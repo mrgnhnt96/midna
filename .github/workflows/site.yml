@@ -1,14 +1,8 @@
 name: Deploy website
 
 # Builds site/ (landing page, docs and changelog) and publishes it to GitHub
-# Pages at midna.mrgnhnt.com.
+# Pages at midna.mrgnhnt.com. Run by hand: gh workflow run site.yml
 on:
-  push:
-    branches: [main]
-    paths:
-      - "site/**"
-      - "CHANGELOG.md"
-      - ".github/workflows/site.yml"
   workflow_dispatch:
 
 permissions:

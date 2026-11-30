@@ -1,8 +1,10 @@
 name: Release
 
-# Pushing a version tag (v0.2.0, see scripts/release.sh) builds the Apple
+# Running this workflow on a version tag (v0.2.0) builds the Apple
 # Silicon app, signs and notarizes it, packs it in a DMG and publishes a
 # GitHub release. The website's Download button links to the latest release.
+# scripts/release.sh pushes the tag, then runs
+# `gh workflow run release.yml --ref v0.2.0`, so the run's ref name is the tag.
 #
 # The app's updater reads releases/download/channels/{channel}.json:
 # stable.json names the newest public release, beta.json the newest of any.
@@ -17,8 +19,7 @@ name: Release
 # Calls to Apple go through scripts/retry.sh, since its service drops
 # connections now and then.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
