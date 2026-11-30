@@ -8,7 +8,8 @@
 # TB_RELEASE set and records the release on the board when it succeeds. Run on
 # its own, the script refuses unless you pass --force. A leading v is optional.
 #
-# Pushing the v0.2.0 tag runs .github/workflows/release.yml, which builds,
+# The script then runs .github/workflows/release.yml on the v0.2.0 tag by hand
+# (Actions never start on a push), which builds,
 # signs and notarizes Midna.app and publishes the GitHub release with the DMG
 # and the update archive attached. The website's Download button and the
 # app's updater both read that release.
@@ -86,7 +87,9 @@ git add Cargo.toml Cargo.lock
 git diff --cached --quiet || git commit -m "chore: release $tag"
 git tag -a "$tag" -m "Midna $version"
 push "$branch" "$tag"
+# Actions don't start on a tag push, so run the release workflow on the tag.
+gh workflow run release.yml --repo mrgnhnt96/midna --ref "$tag"
 
 echo
-echo "Pushed $tag. The release workflow builds the app and publishes the release:"
+echo "Pushed $tag and started the release workflow. It builds the app and publishes the release:"
 echo "  https://github.com/mrgnhnt96/midna/actions/workflows/release.yml"
