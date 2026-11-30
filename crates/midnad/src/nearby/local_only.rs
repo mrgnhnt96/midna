@@ -93,9 +93,10 @@ fn setting(d: &Daemon, method: &str, params: &Value) -> bool {
 }
 
 /// Would approving `item` run something local-only: an agent's deferred call that is (a pairing's
-/// code, an incoming share, a human-only setting or method), or a rule's removal?
+/// code, an incoming share, a human-only setting or method), a rule's removal, or commands an
+/// agent asked the human to run?
 pub fn approval(d: &Daemon, item: &NeedsYou) -> bool {
-    if item.kind == NeedsYouKind::RuleRemoval {
+    if matches!(item.kind, NeedsYouKind::RuleRemoval | NeedsYouKind::RunCommand) {
         return true;
     }
     let deferred = d.core().state.deferred.get(&item.id).cloned();

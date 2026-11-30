@@ -575,7 +575,10 @@ fn build() -> Vec<MethodSpec> {
              asker went away) or timeout. wait_secs blocks until it is answered (max 600). For a call made with caller.no_wait, \
              also the result or error that call ended with. Items closed before midnad last restarted are not found."),
         m::<NeedsYouRaiseParams, NeedsYou>("needs_you.raise").mutating().d(
-            "Get the human's attention. kind=blocked when you cannot continue without them, kind=note for an FYI. Keep message to one short line (details in `detail`); don't raise one per step."),
+            "Get the human's attention. kind=blocked when you cannot continue without them, kind=note for an FYI. Keep message to one short line (details in `detail`); don't raise one per step. \
+             kind=run_command asks the human to run exact command lines (`commands`, in order) in a terminal (`session_id`, default \
+             yours) with `message` as the one-line reason: on Run midna types them there as the human, the way `!` does, once \
+             the agent is idle, so the output lands in that conversation. A monitor grant can't answer it."),
         m::<NeedsYouResolveParams, ResolveResult>("needs_you.resolve").mutating().d(
             "Resolve a needs-you item: approve{scope: once|minutes|session|always}, deny, dismiss (human), done, restart. \
              Agents may only approve their own session's requests and only if setting approve.from_cli is on. A terminal \

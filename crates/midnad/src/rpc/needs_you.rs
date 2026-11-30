@@ -108,11 +108,17 @@ pub fn get(d: &Daemon, p: NeedsYouGetParams) -> R {
 }
 
 pub fn raise(d: &Daemon, ctx: &Ctx, p: NeedsYouRaiseParams) -> R {
-    if !matches!(p.kind, NeedsYouKind::Blocked | NeedsYouKind::Note) {
-        return Err(RpcError::bad_params("needs_you.raise accepts kind blocked or note"));
+    if !matches!(p.kind, NeedsYouKind::Blocked | NeedsYouKind::Note | NeedsYouKind::RunCommand) {
+        return Err(RpcError::bad_params("needs_you.raise accepts kind blocked, note or run_command"));
     }
     if p.message.trim().is_empty() {
         return Err(RpcError::bad_params("message must not be empty"));
+    }
+    if p.kind == NeedsYouKind::RunCommand {
+        return raise_run(d, ctx, p);
+    }
+    if !p.commands.is_empty() || p.session_id.is_some() {
+        return Err(RpcError::bad_params("commands and session_id only go with kind run_command"));
     }
     let mut item = d.new_needs_you(p.kind, p.message, ctx.actor(), ctx.session.clone());
     item.detail = p.detail.unwrap_or_default();
@@ -125,6 +131,84 @@ pub fn raise(d: &Daemon, ctx: &Ctx, p: NeedsYouRaiseParams) -> R {
         }
     }
     ok(d.raise_needs_you(item))
+}
+
+/// Most command lines one `run_command` item asks for.
+const RUN_MAX_COMMANDS: usize = 20;
+/// Longest command line it takes.
+const RUN_MAX_LEN: usize = 2000;
+
+/// An agent asks the human to run exact command lines in a terminal (`run_command`). The item is
+/// about the terminal they would run in; the asker is `asked_by`.
+fn raise_run(d: &Daemon, ctx: &Ctx, p: NeedsYouRaiseParams) -> R {
+    let commands: Vec<String> = p.commands.iter().map(|c| c.trim().to_string()).collect();
+    run_commands_ok(&commands).map_err(RpcError::bad_params)?;
+    let sid = p.session_id.clone().or_else(|| ctx.session.clone()).ok_or_else(|| RpcError::bad_params("session_id is required outside a midna terminal"))?;
+    run_prefix(d, &sid)?;
+    let reason = p.message.trim().to_string();
+    if reason.contains('\n') {
+        return Err(RpcError::bad_params("keep the reason (message) to one line; put more in detail"));
+    }
+    let more = if commands.len() > 1 { format!(" (+{} more)", commands.len() - 1) } else { String::new() };
+    let mut item = d.new_needs_you(NeedsYouKind::RunCommand, format!("Run `{}`{more}?", commands[0]), ctx.actor(), Some(sid.clone()));
+    item.detail = match p.detail.as_deref().map(str::trim).filter(|x| !x.is_empty()) {
+        Some(more) => format!("{reason}\n\n{more}"),
+        None => reason,
+    };
+    item.commands = commands;
+    item.screen_excerpt = d.rt(&sid).and_then(|rt| rt.read(true)).map(|(l, _, _)| super::session::tail_nonempty(l, 8));
+    ok(d.raise_needs_you(item))
+}
+
+/// Command lines a `run_command` item may carry: at least one, each a single non-empty line.
+fn run_commands_ok(commands: &[String]) -> Result<(), String> {
+    if commands.is_empty() {
+        return Err("give at least one command to run".into());
+    }
+    if commands.len() > RUN_MAX_COMMANDS {
+        return Err(format!("at most {RUN_MAX_COMMANDS} commands per request"));
+    }
+    for c in commands {
+        if c.is_empty() {
+            return Err("a command is empty".into());
+        }
+        if c.contains(['\n', '\r']) {
+            return Err(format!("each command must be one line (give several commands instead): {c:?}"));
+        }
+        if c.chars().count() > RUN_MAX_LEN {
+            return Err(format!("a command is longer than {RUN_MAX_LEN} characters"));
+        }
+        if c.chars().any(|ch| ch.is_control() && ch != '\t') {
+            return Err(format!("a command holds a control character: {c:?}"));
+        }
+    }
+    Ok(())
+}
+
+/// What goes before the command line in terminal `sid`: `!` for an agent (its shell escape, so
+/// the output lands in its conversation), nothing for a plain shell.
+fn run_prefix(d: &Daemon, sid: &str) -> Result<&'static str, RpcError> {
+    let core = d.core();
+    let s = core.state.session(sid).ok_or_else(|| RpcError::not_found(format!("no terminal {sid}")))?;
+    if s.status.state.is_terminal() {
+        return Err(RpcError::conflict(format!("terminal {sid} has ended")));
+    }
+    Ok(if s.agent.is_some() { "!" } else { "" })
+}
+
+/// The one line typed for a `run_command` item: its commands in order, each only after the
+/// one before it succeeded.
+pub(crate) fn run_line(prefix: &str, commands: &[String]) -> String {
+    format!("{prefix}{}", commands.join(" && "))
+}
+
+/// Run: queue the line first in the terminal's queue, typed as the human once the agent is ready.
+fn run_approved(d: &Daemon, item: &NeedsYou) -> Result<Id, RpcError> {
+    let sid = item.session_id.clone().ok_or_else(|| RpcError::bad_params("the item has no terminal to run in"))?;
+    run_commands_ok(&item.commands).map_err(RpcError::bad_params)?;
+    let line = run_line(run_prefix(d, &sid)?, &item.commands);
+    let m = crate::queue::add(d, &sid, line, true, vec![], SendWhen::Idle, Some(0), Actor::human(), None)?;
+    Ok(m.id)
 }
 
 /// Kinds that never expire: requests the human acts on in their own time.
@@ -231,6 +315,7 @@ fn by_monitor_grant(d: &Daemon, ctx: &Ctx, item: &NeedsYou, res: &Resolution) ->
             Some("a monitor grant approves once; approving for longer adds a rule, which only the human can".to_string())
         }
         NeedsYouKind::Approval => None,
+        NeedsYouKind::RunCommand => Some("running a command an agent asked for stays with the human".to_string()),
         k => Some(format!("a monitor grant doesn't cover {} items", serde_json::to_value(k).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default())),
     };
     match refused {
@@ -258,9 +343,10 @@ fn authorize_agent(d: &Daemon, ctx: &Ctx, item: &NeedsYou, res: &Resolution) -> 
             }
             Ok(())
         }
-        Resolution::Done | Resolution::Deny if raised_by_me && matches!(item.kind, NeedsYouKind::Note | NeedsYouKind::Blocked | NeedsYouKind::Approval) => Ok(()),
+        Resolution::Approve { .. } if item.kind == NeedsYouKind::RunCommand => Err(RpcError::human_only("only the human can run the commands an agent asked for")),
+        Resolution::Done | Resolution::Deny if raised_by_me && matches!(item.kind, NeedsYouKind::Note | NeedsYouKind::Blocked | NeedsYouKind::Approval | NeedsYouKind::RunCommand) => Ok(()),
         // Dismiss records the human waving it off; the agent that raised it clears it as done.
-        Resolution::Dismiss if raised_by_me && matches!(item.kind, NeedsYouKind::Note | NeedsYouKind::Blocked | NeedsYouKind::Approval) => {
+        Resolution::Dismiss if raised_by_me && matches!(item.kind, NeedsYouKind::Note | NeedsYouKind::Blocked | NeedsYouKind::Approval | NeedsYouKind::RunCommand) => {
             Err(RpcError::bad_params("you raised this item: clear it with resolution done (`midna approve <id> --done`), not dismiss"))
         }
         _ => Err(RpcError::human_only("only the human can resolve this item this way")),
@@ -278,11 +364,15 @@ pub fn resolve(d: &Arc<Daemon>, ctx: &Ctx, p: NeedsYouResolveParams) -> R {
     if p.value.is_some() && !(matches!(p.resolution, Resolution::Approve { .. }) && item.setting.is_some()) {
         return Err(RpcError::bad_params("value only applies to approving a setting change"));
     }
-    if matches!(p.resolution, Resolution::Approve { .. }) && !matches!(item.kind, NeedsYouKind::Approval | NeedsYouKind::RuleRemoval | NeedsYouKind::PermissionPrompt) {
+    if matches!(p.resolution, Resolution::Approve { .. }) && !matches!(item.kind, NeedsYouKind::Approval | NeedsYouKind::RuleRemoval | NeedsYouKind::PermissionPrompt | NeedsYouKind::RunCommand) {
         return Err(RpcError::bad_params(format!("{:?} items can't be approved", item.kind).to_lowercase()));
+    }
+    if matches!(p.resolution, Resolution::Approve { ref scope } if *scope != ApprovalScope::Once) && item.kind == NeedsYouKind::RunCommand {
+        return Err(RpcError::bad_params("a run_command item runs once: approve it with scope once"));
     }
     let deferred = d.core().state.deferred.get(&item.id).cloned();
     let mut rule = None;
+    let mut queued = None;
     match (&p.resolution, item.kind) {
         (Resolution::Approve { scope }, NeedsYouKind::Approval) => {
             if let Some(def) = &deferred {
@@ -317,6 +407,7 @@ pub fn resolve(d: &Arc<Daemon>, ctx: &Ctx, p: NeedsYouResolveParams) -> R {
             crate::trust::answer(d, &item, matches!(p.resolution, Resolution::Approve { .. }))
         }
         (Resolution::Approve { .. } | Resolution::Deny, NeedsYouKind::PermissionPrompt) => answer_prompt(d, &item, &p.resolution),
+        (Resolution::Approve { .. }, NeedsYouKind::RunCommand) => queued = Some(run_approved(d, &item)?),
         (Resolution::Restart, _) => {
             let sid = item.session_id.clone().ok_or_else(|| RpcError::bad_params("item has no session to restart"))?;
             // An update notice restarts when the agent is idle; a failed terminal right away.
@@ -330,6 +421,10 @@ pub fn resolve(d: &Arc<Daemon>, ctx: &Ctx, p: NeedsYouResolveParams) -> R {
     // the agent reads this back (needs_you.get): say what was saved when it isn't what it asked
     if let (Some(v), Some(o)) = (p.value.as_ref().filter(|_| matches!(p.resolution, Resolution::Approve { .. })), recorded.as_object_mut()) {
         o.insert("value".into(), v.clone());
+    }
+    // the queued message that types the commands, for the asker to follow
+    if let (Some(q), Some(o)) = (queued, recorded.as_object_mut()) {
+        o.insert("queued".into(), Value::String(q));
     }
     // which terminal answered through its monitor grant: history and the inbox show it
     if let (Some(g), Some(o)) = (by_grant, recorded.as_object_mut()) {
@@ -377,6 +472,7 @@ mod expire_tests {
             stream: None,
             question: None,
             setting: None,
+            commands: vec![],
             local_only: false,
         }
     }
@@ -403,5 +499,31 @@ mod expire_tests {
         let night = [crate::clock::Sleep { from: time::parse_rfc3339("2026-10-06T18:00:00Z").unwrap(), to: time::parse_rfc3339("2026-10-07T08:00:00Z").unwrap() }];
         assert_eq!(stale(&items, 24, |t| crate::clock::awake_between(&night, t, now)), Vec::<Id>::new());
         assert_eq!(stale(&items, 10, |t| crate::clock::awake_between(&night, t, now)), vec!["approval".to_string()]);
+    }
+}
+
+#[cfg(test)]
+mod run_tests {
+    use super::*;
+
+    fn v(c: &[&str]) -> Vec<String> {
+        c.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn commands_are_whole_single_lines() {
+        assert!(run_commands_ok(&v(&["gh pr merge 12 --squash", "git pull"])).is_ok());
+        assert!(run_commands_ok(&[]).unwrap_err().contains("at least one"));
+        assert!(run_commands_ok(&v(&["ls", ""])).unwrap_err().contains("empty"));
+        assert!(run_commands_ok(&v(&["ls\nrm -rf x"])).unwrap_err().contains("one line"));
+        assert!(run_commands_ok(&v(&["ls\r"])).unwrap_err().contains("one line"));
+        assert!(run_commands_ok(&v(&["ls \x1b[A"])).unwrap_err().contains("control"));
+        assert!(run_commands_ok(&vec!["ls".to_string(); RUN_MAX_COMMANDS + 1]).is_err());
+    }
+
+    #[test]
+    fn the_line_runs_each_after_the_last_succeeds() {
+        assert_eq!(run_line("!", &v(&["gh pr merge 12", "git pull"])), "!gh pr merge 12 && git pull");
+        assert_eq!(run_line("", &v(&["make"])), "make");
     }
 }

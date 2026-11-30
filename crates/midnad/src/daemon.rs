@@ -476,6 +476,7 @@ impl Daemon {
             stream: None,
             question: None,
             setting: None,
+            commands: vec![],
             local_only: false,
         }
     }

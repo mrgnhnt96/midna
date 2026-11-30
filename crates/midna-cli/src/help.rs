@@ -467,15 +467,23 @@ pub static VERBS: &[Verb] = &[
     Verb {
         name: "needs",
         aliases: &["needs-you"],
-        usage: "needs\n       needs get <n_id>\n       needs wait <n_id> [--timeout S]",
-        summary: "list what is waiting on the human; follow one item",
+        usage: "needs\n       needs get <n_id>\n       needs wait <n_id> [--timeout S]\n       \
+                needs run --reason \"<why>\" [--session <id>] [--detail D] -- \"<command>\" [\"<command>\"...]",
+        summary: "list what is waiting on the human; follow one item; ask the human to run a command",
         details: "Approvals, permission prompts (also an agent's \"trust this folder?\" dialog: don't type into it;\n\
                   folders in the human-only setting agents.trust_folders are answered Yes), blocked agents,\n\
                   notes, failures, rule-removal requests, missing webhook secrets. `midna explain <n_id>` explains one.\n\
                   get   where one item stands: open, resolved (how, by whom), withdrawn (its terminal or its asker\n\
                   \x20     went away) or timeout; for a --no-wait call also what that call ended with.\n\
-                  wait  block until it is answered (default 300 s), then print the same. Exit 4 while still open.",
-        methods: &["needs_you.list", "needs_you.get"],
+                  wait  block until it is answered (default 300 s), then print the same. Exit 4 while still open.\n\
+                  run   ask the human to run exact command lines you can't (a merge that needs their sign-off, a command\n\
+                  \x20     your permission mode blocks) instead of telling them to type `! <command>`. Each argument after\n\
+                  \x20     `--` is one whole command (unquoted words with no spaces are one command); several run in order,\n\
+                  \x20     each only if the last succeeded. They go in your\n\
+                  \x20     terminal (or --session's). The human sees the exact commands and taps Run or Deny; on Run midna\n\
+                  \x20     types them there as the human's `!` once the agent is idle, so the output lands in the\n\
+                  \x20     conversation. End your turn after asking. A monitor grant can't answer it.",
+        methods: &["needs_you.list", "needs_you.get", "needs_you.raise"],
     },
     Verb {
         name: "approve",

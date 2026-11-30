@@ -834,7 +834,11 @@ pub fn withdraw(id: &str, cx: &mut App) {
 fn words(n: &NeedsYou) -> (String, Option<String>, Option<String>) {
     // a setting change reads as the setting, not the call
     let change = n.setting.is_some();
-    let command = n.approval.as_ref().map(|a| a.action.value.clone()).filter(|v| !v.is_empty() && !change);
+    let command = match n.kind {
+        NeedsYouKind::RunCommand => Some(n.commands.join(" && ")),
+        _ => n.approval.as_ref().map(|a| a.action.value.clone()),
+    }
+    .filter(|v| !v.is_empty() && !change);
     let title = match n.question.as_ref().filter(|q| !q.text.trim().is_empty()) {
         Some(q) if !q.header.trim().is_empty() => q.header.trim().to_string(),
         Some(_) => "Asked a question".to_string(),
@@ -877,7 +881,7 @@ fn remote_rows(feeds: &[crate::mac_feed::Feed], colors: &HashMap<String, String>
                 title,
                 detail,
                 command,
-                approval: n.is_approval(),
+                approval: answers(n),
                 ask: n.question.clone(),
                 image: None,
                 at: n.created_at.clone(),
@@ -983,7 +987,7 @@ pub fn sync(m: &crate::app::MainWindow, cx: &mut App) {
                 title,
                 detail,
                 command,
-                approval: n.is_approval(),
+                approval: answers(n),
                 ask: n.question.clone(),
                 image,
                 at: n.created_at.clone(),
@@ -1026,7 +1030,7 @@ pub fn sync(m: &crate::app::MainWindow, cx: &mut App) {
 /// A needs-you item's notification kind (as midnad picks it).
 pub(super) fn category_of(k: NeedsYouKind) -> &'static str {
     match k {
-        NeedsYouKind::Approval | NeedsYouKind::PermissionPrompt => "approval",
+        NeedsYouKind::Approval | NeedsYouKind::PermissionPrompt | NeedsYouKind::RunCommand => "approval",
         NeedsYouKind::Blocked | NeedsYouKind::Note => "attention",
         NeedsYouKind::Failed => "failed",
         _ => "requests",
@@ -2048,7 +2052,7 @@ impl Badge {
                     title: need.as_ref().map(|n| super::setting_change::title(n).unwrap_or_else(|| capitalize(n.title.trim()))).unwrap_or(first),
                     detail: need.as_ref().map(|n| super::setting_change::summary(n).unwrap_or_else(|| n.detail.trim().to_string())).filter(|d| !d.is_empty()),
                     command: need.as_ref().filter(|n| n.setting.is_none()).and_then(|n| n.approval.as_ref()).map(|a| a.action.value.clone()).filter(|v| !v.is_empty()),
-                    approval: need.as_ref().map_or(p.category == "approval", |n| n.is_approval()),
+                    approval: need.as_ref().map_or(p.category == "approval", answers),
                     ask: need.as_ref().and_then(|n| n.question.clone()),
                     image: p.image.clone().map(PathBuf::from),
                     at: midna_proto::time::now_rfc3339(),
@@ -3041,10 +3045,21 @@ fn options(t: &Theme, w: &Waiting, q: &NeedsYouQuestion, last: bool, picked: &[u
     col
 }
 
-/// An approval's two buttons: Trust / Don't trust for an agent's folder-trust dialog, else
-/// Approve / Deny.
+/// An approval's two buttons: Trust / Don't trust for an agent's folder-trust dialog, Run / Deny
+/// for a request to run a command (``Run `…`?``), else Approve / Deny.
 fn approve_labels(title: &str) -> (&'static str, &'static str) {
-    if super::needs_you::is_trust(title) { ("Trust", "Don't trust") } else { ("Approve", "Deny") }
+    if super::needs_you::is_trust(title) {
+        ("Trust", "Don't trust")
+    } else if title.starts_with("Run `") {
+        ("Run", "Deny")
+    } else {
+        ("Approve", "Deny")
+    }
+}
+
+/// Answered with Approve / Deny on its card: an approval, or a request to run a command.
+fn answers(n: &NeedsYou) -> bool {
+    n.is_approval() || n.kind == NeedsYouKind::RunCommand
 }
 
 fn button(t: &Theme, id: impl Into<ElementId>, label: &str, primary: bool) -> Stateful<Div> {
@@ -4448,6 +4463,7 @@ mod tests {
         assert_eq!(approve_labels("Trust this folder? /Users/me/src/app/.claude/worktrees/slot-2"), ("Trust", "Don't trust"));
         assert_eq!(approve_labels("Approve npm publish?"), ("Approve", "Deny"));
         assert_eq!(approve_labels("Run: rm -rf trust this folder?"), ("Approve", "Deny"));
+        assert_eq!(approve_labels("Run `cargo build` (+1 more)?"), ("Run", "Deny"));
     }
     use gpui_kit::TestAppContext;
     use ::core::prelude::v1::test;

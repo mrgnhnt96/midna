@@ -612,6 +612,22 @@ impl FakeBackend {
                 ..Default::default()
             });
         }
+        if crate::dev::var("MIDNA_FAKE_RUN").is_ok() {
+            // dev (screenshots): an agent asking you to run two commands in its terminal first
+            needs.insert(0, NeedsYou {
+                id: "n_runcmd".into(),
+                session_id: Some("a1f00002".into()),
+                project_id: Some("p_zonai1".into()),
+                kind: NeedsYouKind::RunCommand,
+                title: "Run `gh auth login --web` (+1 more)?".into(),
+                detail: "The push needs a GitHub login, which only you can do".into(),
+                asked_by: Actor { kind: "agent".into(), session: Some("a1f00002".into()), name: Some("claude".into()) },
+                created_at: ago(0),
+                commands: vec!["gh auth login --web".into(), "git push -u origin feat/schedule-rules".into()],
+                local_only: true,
+                ..Default::default()
+            });
+        }
         for i in 0..many() {
             projects.push(p(&format!("p_many{i:03}"), &format!("busy-{i:03}"), 10 + 2 * i as u32));
             projects.push(p(&format!("p_gone{i:03}"), &format!("closed-{i:03}"), 11 + 2 * i as u32));

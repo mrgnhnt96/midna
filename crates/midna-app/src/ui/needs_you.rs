@@ -37,6 +37,7 @@ fn filter_of(n: &NeedsYou) -> Filter {
     match n.kind {
         NeedsYouKind::Blocked | NeedsYouKind::SecretNeeded => Filter::Blocked,
         NeedsYouKind::Failed => Filter::Failed,
+        NeedsYouKind::RunCommand => Filter::Approvals,
         _ if approves(n) => Filter::Approvals,
         _ => Filter::Other,
     }
@@ -163,6 +164,7 @@ fn meta(t: &Theme, n: &NeedsYou) -> Meta {
         NeedsYouKind::Failed => ("Failed exit", t.err),
         NeedsYouKind::RuleRemoval => ("Rule removal", t.need),
         NeedsYouKind::SecretNeeded => ("Secret needed", t.accent),
+        NeedsYouKind::RunCommand => ("Run command", t.need),
         NeedsYouKind::Other => ("Needs you", t.need),
     };
     let (label, color) = match () {
@@ -192,6 +194,7 @@ fn other_actions(n: &NeedsYou) -> (Option<(&'static str, Option<Resolution>)>, O
         NeedsYouKind::Note => (Some(("Got it", Some(Resolution::Dismiss))), None),
         NeedsYouKind::RuleRemoval => (Some(("Remove rule", Some(Resolution::Approve { scope: ApprovalScope::Once }))), Some(("Keep rule", Resolution::Deny))),
         NeedsYouKind::SecretNeeded => (Some(("Open Triggers", None)), Some(("Dismiss", Resolution::Dismiss))),
+        NeedsYouKind::RunCommand => (Some(("Run", Some(Resolution::Approve { scope: ApprovalScope::Once }))), Some(("Deny", Resolution::Deny))),
         _ => (None, Some(("Dismiss", Resolution::Dismiss))),
     }
 }
@@ -496,7 +499,8 @@ pub fn show(m: &mut MainWindow, id: String, window: &mut Window, cx: &mut Contex
 /// More than a card shows: its request is longer than one line, or its question takes more
 /// screen than the card's last `TAIL` lines. A notification click opens the terminal instead.
 pub fn too_long(n: &NeedsYou) -> bool {
-    if n.setting.is_some() {
+    // a run request is answered here, never in its terminal
+    if n.setting.is_some() || n.kind == NeedsYouKind::RunCommand {
         return false;
     }
     let request = n.approval.as_ref().map(|a| a.action.value.as_str()).unwrap_or("");
@@ -779,6 +783,24 @@ fn hint(t: &Theme, key: &str, label: &str) -> Div {
 
 /// The selected item in full: kind, terminal, title, why, the request, and a permission
 /// prompt's screen (the prompt is the question). Anything else is answered in its terminal.
+/// A run request's heading: who asks, and how many commands.
+fn run_heading(who: &str, count: usize) -> String {
+    match count {
+        1 => format!("{who} asks you to run this command"),
+        n => format!("{who} asks you to run these {n} commands, in order"),
+    }
+}
+
+/// The exact commands a run request types, each whole on its own line (never cut short: the
+/// human decides on exactly what runs).
+fn run_commands(t: &Theme, commands: &[String]) -> impl IntoElement {
+    let mut body = div().flex().flex_col().gap(px(4.)).px(px(12.)).py(px(9.)).font_family(t.mono_font.clone()).text_size(px(12.5)).line_height(px(12.5 * 1.5));
+    for c in commands {
+        body = body.child(div().flex().gap(px(8.)).child(div().flex_none().text_color(t.dim).child("!")).child(div().flex_1().min_w_0().text_color(t.fg).child(c.clone())));
+    }
+    div().rounded(px(8.)).border_1().border_color(t.line).bg(t.term).max_h(px(220.)).overflow_hidden().child(body)
+}
+
 fn card(m: &MainWindow, t: &Theme, n: &NeedsYou, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let mt = meta(t, n);
     let sess = session_of(m, n);
@@ -807,6 +829,9 @@ fn card(m: &MainWindow, t: &Theme, n: &NeedsYou, cx: &mut Context<MainWindow>) -
     }
     if let Some(r) = request.clone() {
         grid = grid.child(grow("Request", div().truncate().font_family(t.mono_font.clone()).text_size(px(12.5)).child(r).into_any_element()));
+    }
+    if n.kind == NeedsYouKind::RunCommand {
+        grid = grid.child(grow("Runs in", div().child(format!("{where_}, as you, once it is idle")).into_any_element()));
     }
 
     let excerpt = n.screen_excerpt.clone().filter(|e| n.kind == NeedsYouKind::PermissionPrompt && e.iter().any(|l| !l.trim().is_empty()));
@@ -949,6 +974,10 @@ fn card(m: &MainWindow, t: &Theme, n: &NeedsYou, cx: &mut Context<MainWindow>) -
             (false, None, Some(offer)) => d
                 .child(div().text_size(px(22.)).line_height(px(28.)).font_weight(FontWeight::BOLD).child(n.title.clone()))
                 .child(super::share::panel(m, t, &offer)),
+            (false, None, None) if n.kind == NeedsYouKind::RunCommand => d
+                .child(div().text_size(px(22.)).line_height(px(28.)).font_weight(FontWeight::BOLD).child(run_heading(&who, n.commands.len())))
+                .child(run_commands(t, &n.commands))
+                .child(grid),
             (false, None, None) => d
                 .child(div().text_size(px(22.)).line_height(px(28.)).font_weight(FontWeight::BOLD).child(n.title.clone()))
                 .child(grid)

@@ -902,6 +902,10 @@ pub enum NeedsYouKind {
     SecretNeeded,
     /// A stream midnad runs keeps failing (`stream`); resolves itself once it runs 10 minutes.
     StreamFailing,
+    /// An agent asks the human to run exact command lines (`commands`) in a terminal. Approving
+    /// (Run) types them there as the human, the way `!` does, so the output lands in that
+    /// terminal's conversation.
+    RunCommand,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -964,6 +968,9 @@ pub struct NeedsYou {
     /// Approving may save a different value (`needs_you.resolve`'s `value`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub setting: Option<SettingChange>,
+    /// The exact command lines a `run_command` item asks the human to run, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<String>,
     /// Approving it runs something only this Mac's own human may do (DECISIONS.md, Local-only),
     /// so another of my Macs driving this one shows "Decide at <Mac>" instead of Approve. Set by
     /// `needs_you.list` and `needs_you.get`.

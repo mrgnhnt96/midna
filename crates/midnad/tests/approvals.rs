@@ -498,3 +498,80 @@ fn a_global_ask_steps_aside_for_tools_the_human_launched_the_agent_with() {
     call(&mut h, "rule.add", json!({ "effect": "deny", "matcher": { "kind": "tool", "pattern": slack } }));
     assert_eq!(check(&mut h, &mine, slack).0, "deny");
 }
+
+fn run_items(h: &mut Client) -> Vec<Value> {
+    call(h, "needs_you.list", json!({})).as_array().unwrap().iter().filter(|n| n["kind"] == "run_command").cloned().collect()
+}
+
+#[test]
+fn an_agent_asks_the_human_to_run_commands_and_run_types_them_as_the_human() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let me = open_sh(&mut h);
+    let mut a = d.agent(Some(&me));
+    let ask = |commands: Value| json!({ "kind": "run_command", "message": "needs your sign-off", "commands": commands });
+    // Each command is one line; at least one.
+    assert!(call_err(&mut a, "needs_you.raise", ask(json!([]))).message.contains("at least one"));
+    assert!(call_err(&mut a, "needs_you.raise", ask(json!(["echo a\necho b"]))).message.contains("one line"));
+    assert!(call_err(&mut a, "needs_you.raise", json!({ "kind": "note", "message": "x", "commands": ["ls"] })).message.contains("run_command"));
+
+    let n = call(&mut a, "needs_you.raise", ask(json!(["echo ran-$((40+2))", "echo second-ok"])));
+    assert_eq!(n["kind"], "run_command");
+    assert_eq!(n["session_id"], me.as_str());
+    assert_eq!(n["commands"], json!(["echo ran-$((40+2))", "echo second-ok"]));
+    assert_eq!(n["title"], "Run `echo ran-$((40+2))` (+1 more)?");
+    assert_eq!(n["detail"], "needs your sign-off");
+    assert_eq!(run_items(&mut h).len(), 1);
+
+    // Only the human runs them: not the agent that asked, and only once.
+    let run = |scope: &str| json!({ "id": n["id"], "resolution": { "kind": "approve", "scope": { "kind": scope } } });
+    assert_eq!(call_err(&mut a, "needs_you.resolve", run("once")).code, HUMAN_ONLY);
+    assert!(call_err(&mut h, "needs_you.resolve", run("session")).message.contains("once"));
+    call(&mut h, "needs_you.resolve", run("once"));
+    assert!(run_items(&mut h).is_empty());
+    wait_for(10, "the commands' output", || {
+        let screen = read(&mut h, &me);
+        (screen.contains("ran-42") && screen.contains("second-ok")).then_some(())
+    });
+    let g = call(&mut a, "needs_you.get", json!({ "id": n["id"] }));
+    assert_eq!((g["state"].as_str(), g["resolution"]["kind"].as_str(), g["resolved_by"]["kind"].as_str()), (Some("resolved"), Some("approve"), Some("human")), "{g}");
+    assert!(g["resolution"]["queued"].as_str().is_some_and(|q| q.starts_with("q_")), "{g}");
+    let events = call(&mut h, "events.list", json!({ "limit": 500 }));
+    let sent = events.as_array().unwrap().iter().find(|e| e["kind"] == "session.queue" && e["data"]["action"] == "sent").cloned().expect("a sent queue event");
+    assert_eq!(sent["actor"]["kind"], "human", "typed as the human: {sent}");
+    assert_eq!(sent["data"]["text"], "echo ran-$((40+2)) && echo second-ok", "a plain shell gets no `!`: {sent}");
+}
+
+#[test]
+fn a_run_command_ask_is_the_humans_to_deny_or_withdraw_and_no_monitor_answers_it() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let target = open_sh(&mut h);
+    let monitor = open_sh(&mut h);
+    let mut a = d.agent(Some(&target));
+    let ask = json!({ "kind": "run_command", "message": "merge", "commands": ["echo never-$((1+1))"] });
+
+    // A monitor grant can't answer it.
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor, "scope": "all" }));
+    let n = call(&mut a, "needs_you.raise", ask.clone());
+    let mut m = d.agent(Some(&monitor));
+    for res in [json!({ "kind": "approve", "scope": { "kind": "once" } }), json!({ "kind": "deny" })] {
+        let e = call_err(&mut m, "needs_you.resolve", json!({ "id": n["id"], "resolution": res }));
+        assert_eq!(e.code, HUMAN_ONLY, "{}", e.message);
+    }
+    // The human denies: nothing runs.
+    call(&mut h, "needs_you.resolve", json!({ "id": n["id"], "resolution": { "kind": "deny" } }));
+    assert_eq!(call(&mut a, "needs_you.get", json!({ "id": n["id"] }))["resolution"]["kind"], "deny");
+
+    // The agent that asked takes it back.
+    let n = call(&mut a, "needs_you.raise", ask.clone());
+    call(&mut a, "needs_you.resolve", json!({ "id": n["id"], "resolution": { "kind": "done" } }));
+    assert!(run_items(&mut h).is_empty());
+
+    // Its terminal closes: the ask is withdrawn.
+    let n = call(&mut a, "needs_you.raise", ask);
+    call(&mut h, "session.close", json!({ "id": target }));
+    assert_eq!(call(&mut h, "needs_you.get", json!({ "id": n["id"] }))["state"], "withdrawn");
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert!(!read(&mut h, &monitor).contains("never-2"));
+}
