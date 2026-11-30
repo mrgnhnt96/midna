@@ -6,8 +6,9 @@
 //! this device to auto-accept agent starts): then its midnad opens a new agent terminal in its
 //! checkout of that project (where a tab would open) with the prompt as the agent's first
 //! ([`open`]). With `want_reply` it watches that terminal: when the agent's first turn ends it
-//! keeps the agent's last message, cut to a message's limit, as an answer owed to the sender
-//! ([`turn_ended`], or [`ended`] if the terminal ends first), and the delivery thread offers it
+//! keeps the agent's last message as an answer owed to the sender ([`turn_ended`]; a Claude
+//! answer too long for a message first sends the agent back to share it another way,
+//! [`answer_too_long`], and one still too long is cut to fit, or [`ended`] if the terminal ends first), and the delivery thread offers it
 //! back as a message whose `reply_to` is the agent start ([`deliver`]). On the sender that
 //! message is read at once, fires `share.answered`, and `share.answer` returns it ([`answered`],
 //! [`answer`]).
@@ -173,13 +174,46 @@ pub(super) fn start(d: &Arc<Daemon>, ctx: &Ctx, it: &ShareItem, place: &Place, p
     Ok((format!("opened as {} {here}", s.id), s.id))
 }
 
-/// `text` as a message may carry it: at most [`nb::MAX_MESSAGE_TEXT`] bytes, with … when cut.
+/// `text` as a message may carry it: at most [`nb::MAX_MESSAGE_TEXT`] bytes. A longer one is cut,
+/// and ends with a note that says so.
 fn message_text(text: &str) -> String {
     let text = text.trim();
     if text.len() <= nb::MAX_MESSAGE_TEXT {
         return text.to_string();
     }
-    format!("{}…", tab::cut_bytes(text, nb::MAX_MESSAGE_TEXT - '…'.len_utf8()))
+    let note = format!(
+        "…\n\n(midna cut this answer: it was {} KiB, and a message carries at most {} KiB.)",
+        text.len().div_ceil(1024),
+        nb::MAX_MESSAGE_TEXT / 1024
+    );
+    format!("{}{note}", tab::cut_bytes(text, nb::MAX_MESSAGE_TEXT - note.len()))
+}
+
+/// Claude in terminal `sid` is ending its turn with `message`, which would answer an agent start
+/// or ask from a paired Mac but is longer than a message carries. Instead of cutting it, the Stop
+/// hook keeps the turn going with this: send the full text another way, then answer in short.
+/// Only once: `told` (Claude's `stop_hook_active`) means a Stop hook already sent it back, and
+/// that answer is cut to fit instead.
+pub fn answer_too_long(d: &Daemon, sid: &str, message: Option<&str>, told: bool) -> Option<String> {
+    let message = message?.trim();
+    if told || message.len() <= nb::MAX_MESSAGE_TEXT {
+        return None;
+    }
+    let peer = {
+        let mut i = d.nearby.inner();
+        let inbox = i.inbox(&d.cfg.home);
+        let e = inbox.items.iter().find(|e| e.item.direction == ShareDirection::Incoming && e.watch.as_deref() == Some(sid) && e.queued.is_none())?;
+        e.item.peer_name.replace('\'', "")
+    };
+    let (size, max) = (message.len().div_ceil(1024), nb::MAX_MESSAGE_TEXT / 1024);
+    Some(format!(
+        "midna: your last message goes back to {peer} as your answer, but it is {size} KiB and an answer carries at most \
+         {max} KiB, so it would be cut. Don't end your turn with it. Send the full text to {peer} yourself first: as a \
+         snippet (`midna share send '{peer}' --title '<what it is>' < <file>`, up to {} KiB) or as a file \
+         (`midna share send '{peer}' <path>`). Then end your turn with a short answer (well under {max} KiB) that says \
+         what you sent.",
+        nb::MAX_SNIPPET / 1024
+    ))
 }
 
 /// Keep `text` as the answer owed for the first incoming share `pick` chooses (every one with
@@ -328,9 +362,12 @@ mod tests {
     #[test]
     fn an_answer_fits_in_a_message() {
         assert_eq!(message_text("  done \n"), "done");
+        let fits = "a".repeat(nb::MAX_MESSAGE_TEXT);
+        assert_eq!(message_text(&fits), fits);
         let long = "é".repeat(nb::MAX_MESSAGE_TEXT);
         let cut = message_text(&long);
-        assert!(cut.len() <= nb::MAX_MESSAGE_TEXT && cut.ends_with('…'), "{}", cut.len());
+        assert!(cut.len() <= nb::MAX_MESSAGE_TEXT && cut.starts_with("éé"), "{}", cut.len());
+        assert!(cut.ends_with("(midna cut this answer: it was 128 KiB, and a message carries at most 64 KiB.)"), "{cut}");
         assert!(SharePayload::Message { text: cut, reply_to: Some("sh_abcd".into()) }.check().is_ok());
     }
 

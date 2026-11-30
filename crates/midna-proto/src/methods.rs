@@ -2337,6 +2337,10 @@ pub struct AgentHookResult {
     pub ok: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<StatusState>,
+    /// A Stop that mustn't end the turn yet: what to tell the agent (Claude's Stop hook blocks with
+    /// it as the reason, and the agent carries on).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub block: Option<String>,
 }
 
 // ------------------------------------------------------------------ global hooks

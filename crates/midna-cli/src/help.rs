@@ -876,7 +876,7 @@ pub static VERBS: &[Verb] = &[
                   devices only): short ones go in the prompt; longer ones (up to 1 MiB) are fetched like a file once\n\
                   they accept, saved in their Midna home (nearby/notes/<id>.md), and the prompt tells the agent where.\n\
                   Their approval shows the notes' size and first lines. With --wait it waits for that agent's first turn to end and\n\
-                  prints its last message (cut to 4 KiB; exit 4 if --timeout runs out first; `share answer <id> --wait`\n\
+                  prints its last message (at most 64 KiB; exit 4 if --timeout runs out first; `share answer <id> --wait`\n\
                   waits again). The answer also arrives in the inbox as a message in reply to it (share.answered).\n\
                   agent-ask asks an agent terminal already open on one of your own devices (`peers sessions <device>`\n\
                   lists them; --session takes an id or a name there). Once they accept, the prompt is queued in that\n\

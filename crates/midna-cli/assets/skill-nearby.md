@@ -56,8 +56,17 @@ checkout or login):
 3. First the human here approves sending it (the call waits for that), then a person on that Mac
    accepts it, or it starts at once if they set this Mac to auto-accept agent starts. `--wait`
    then waits (default 30m, `--timeout 2h`) until that agent's first turn ends and prints its
-   last message, cut to 4 KiB. The answer also lands in `midna inbox` as a message in reply to
-   the agent start.
+   last message (at most 64 KiB). The answer also lands in `midna inbox` as a message in reply
+   to the agent start.
+
+### When your answer goes back to another Mac
+
+An agent started or asked from a paired Mac answers with its last message, which may be at most
+64 KiB. Keep that message short. Send anything longer (a full report, a diff, logs) to the asker
+yourself first, as a snippet (`midna share send <device> --title '…' < report.md`, up to
+256 KiB) or a file (`midna share send <device> <path>`), and say in your answer what you sent.
+If a Claude agent ends its turn with a longer message, midna stops it from ending and tells it
+this; Codex's (and a second too-long one) is cut to fit, with a note saying so.
 
 ### Asking an agent tab that is already open on another Mac
 

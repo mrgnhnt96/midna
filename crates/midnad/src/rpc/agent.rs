@@ -20,19 +20,27 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
         if ev == "SessionEnd" {
             session_ended(d, &sid, &end.project.clone(), &actor, p.agent, payload, Some(end));
         }
-        return ok(AgentHookResult { ok: true, status: None });
+        return ok(AgentHookResult { ok: true, status: None, block: None });
     };
     // A claude that the terminal's own agent started (a script's `claude -p` in its Bash tool)
     // inherits MIDNA_SESSION. Its SessionEnd and Stop would show this terminal done mid-turn.
     if let Some(pid) = ctx.pid.filter(|_| p.session.is_none())
         && crate::guard::hook_from_nested_agent(d, &sid, pid)
     {
-        return ok(AgentHookResult { ok: true, status: Some(cur) });
+        return ok(AgentHookResult { ok: true, status: Some(cur), block: None });
     }
     if ev == "SessionEnd" {
         session_ended(d, &sid, &project, &actor, p.agent, payload, d.ends.take(&sid));
     }
     note_hooked(d, &sid, ctx.pid);
+    // Claude ending a turn whose answer goes back to a paired Mac with a message too long to carry:
+    // the turn goes on, and the agent shares the full text another way first.
+    if p.agent == AgentKind::Claude && ev == "Stop" {
+        let told = payload.get("stop_hook_active").and_then(Value::as_bool).unwrap_or(false);
+        if let Some(why) = crate::nearby::agent_start::answer_too_long(d, &sid, payload.get("last_assistant_message").and_then(Value::as_str), told) {
+            return ok(AgentHookResult { ok: true, status: Some(cur), block: Some(why) });
+        }
+    }
     if !(p.agent == AgentKind::Codex && is_codex_title_turn(payload)) {
         track(d, &sid, &project, p.agent, ev, payload);
         crate::links::after_hook(d, &sid, p.agent, ev, payload);
@@ -51,7 +59,7 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
             if p.agent == AgentKind::Claude {
                 crate::usage::observe(d, &sid, &project, payload);
             }
-            return ok(AgentHookResult { ok: true, status: Some(cur) });
+            return ok(AgentHookResult { ok: true, status: Some(cur), block: None });
         }
         "UserPromptSubmit" => {
             // The whole prompt: local triggers resend it (`{{last_prompt}}`).
@@ -86,7 +94,7 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
             // Codex 0.160.0 also notifies for its internal title-generation turn (a separate
             // thread); that is not the user's work.
             if is_codex_title_turn(payload) {
-                return ok(AgentHookResult { ok: true, status: Some(cur) });
+                return ok(AgentHookResult { ok: true, status: Some(cur), block: None });
             }
             // Codex notify arrives once per finished turn; it carries the inputs of that turn.
             let msgs: Vec<String> = payload.get("input-messages").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
@@ -127,7 +135,7 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
         // first; this hook names what it actually asks.
         retitle_prompt(d, &sid, &crate::agent_state::prompt_label(payload), crate::agent_state::question(payload));
     }
-    ok(AgentHookResult { ok: true, status: Some(status) })
+    ok(AgentHookResult { ok: true, status: Some(status), block: None })
 }
 
 /// Mark the terminal's agent as past its trust dialog (`AgentRt::hooked`). Only a hook from
