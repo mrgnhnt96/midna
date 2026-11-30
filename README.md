@@ -66,7 +66,7 @@ packaging/e2e/update-e2e.sh                  # full install + auto-update test (
 ```
 
 What happens on first launch of the packaged app:
-- It installs `midnad` into `MIDNA_HOME/bin/<version>`.
+- It installs `midnad` at `MIDNA_HOME/bin/current/midnad`, one fixed path every update is renamed over, so macOS asks about Local Network once.
 - It registers the LaunchAgent through SMAppService.
 - It links the CLI into `~/.local/bin`.
 - It checks the update feed every 6 hours.

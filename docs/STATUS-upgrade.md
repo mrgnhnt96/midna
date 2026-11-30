@@ -15,7 +15,7 @@ target/debug/midna daemon upgrade path/to/midnad   # human only: from a terminal
 target/debug/midnad --upgrade-to path/to/midnad    # same request
 kill -TERM <pid>                                   # graceful restart (MIDNA_SIGTERM=stop makes it a stop)
 kill -INT <pid>                                    # stop: SIGHUP every terminal's process groups, then exit
-target/debug/midnad --install-self                 # $MIDNA_HOME/bin/<ver>-<hash>/, bin/current -> it
+target/debug/midnad --install-self                 # renamed over $MIDNA_HOME/bin/current/midnad, old build kept as midnad.prev
 ```
 
 `daemon.stop` is human only (agents get an approval). Watch `midna events --kind daemon.` for `daemon.upgraded` / `daemon.upgrade_failed` / `daemon.stopping`.

@@ -112,7 +112,13 @@ Midna.app/Contents/
   `AssociatedBundleIdentifiers [com.mrgnhnt.midna]`, env `MIDNA_SIGTERM=stop`. launchd always
   starts the bundle's binary (SMAppService requires `BundleProgram`), and `--launchd` makes it
   exec the stable copy at `MIDNA_HOME/bin/current/midnad` right away (installing itself there
-  if there is none). That's what `spikes/install-update` proved.
+  if there is none), before it touches the network. That's what `spikes/install-update` proved.
+  Every build runs from that one path, because macOS keys midnad's Local Network answer on
+  (signing id, path): one prompt and one row in Privacy & Security › Local Network, kept
+  through updates.
+- **Info.plist Local Network keys**: `NSLocalNetworkUsageDescription` and `NSBonjourServices`
+  stay, for when the hand-off fails and midnad serves from `Contents/MacOS`. macOS checks a
+  program inside the bundle under Midna.app's id; the loose `bin/current/midnad` isn't checked.
 - **Signing** is inside-out: `midnad` (identifier `com.mrgnhnt.midna.daemon`), `midna`
   (`com.mrgnhnt.midna.cli`), then the bundle. Hardened runtime, secure timestamp,
   `packaging/entitlements.plist` (deliberately empty). The identity is the first "Developer ID
@@ -143,9 +149,12 @@ aren't quarantined.
 idempotent, so later launches only check:
 
 1. **Install the daemon**: if `MIDNA_HOME/bin/current/midnad` isn't byte-identical to the
-   bundled one, run `Contents/MacOS/midnad --install-self`. That copies `midnad` and `midna` to
-   `bin/<version>-<hash>/` and swaps the `current` symlink atomically. Old versions are pruned
-   to the current one plus two.
+   bundled one (or `bin/current` is still an older install's symlink), run
+   `Contents/MacOS/midnad --install-self`. `bin/current` is a real directory, and each build is
+   renamed over `bin/current/midnad` and `bin/current/midna` in place, so the path never
+   changes. The build it replaces stays as `bin/current/midnad.prev` for the upgrade
+   watchdog's fallback. A symlinked `bin/current` is turned into a directory with one atomic
+   swap first.
 2. **Register the LaunchAgent**: `SMAppService.agent(plistName:)` on macOS 13+. If macOS says
    *requires approval*, Settings ▸ Permissions ▸ Login item shows "Needs your OK in Login Items"
    with **Fix** (`SMAppService.openSystemSettingsLoginItems()`), and the app polls until it's on.
@@ -156,9 +165,13 @@ idempotent, so later launches only check:
    it isn't, Settings offers "Install to ~/.local/bin" plus the `export PATH=…` line to add
    yourself. midna never edits shell rc files. A `midna` there that isn't our symlink is left
    alone. midna's own terminals always have the CLI dir on `PATH`.
-4. **Connect**, and if the running daemon isn't `bin/current/midnad` (compared through
-   `daemon.info.binary`), call `daemon.upgrade` with it. That's a same-PID re-exec, and the shells
-   survive. If the agent is enabled but not answering after about 4s, `launchctl kickstart`.
+4. **Connect**, and unless the daemon runs `bin/current/midnad` with our version and the
+   installed file's build id (`daemon.info.binary`, `version`, `build_id`: the first 16 hex
+   digits of the file's SHA-256), call `daemon.upgrade` with it. That's a same-PID re-exec onto
+   the same path, and the shells survive. A daemon without a `build_id` is older than the fixed
+   path, so the path check upgrades it. Once the daemon is current, the `bin/<version>-<hash>/`
+   directories older installs left are deleted. If the agent is enabled but not answering after
+   about 4s, `launchctl kickstart`.
 
 **Dev mode** (`MIDNA_DEV=1`, or running outside a `.app`, e.g. `target/debug/midna-app`)
 skips all of that. If midnad isn't answering, it starts the `midnad` next to the binary
