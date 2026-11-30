@@ -16,8 +16,9 @@ limit stopped are left out: midna resumes them itself (`agents.resume_after_limi
 
 The human's own limits come first: the monitor rules, a markdown file in midna's home
 (`monitor-rules.md`) saying what a monitor may and may not do ("everything except Slack messages
-sent straight to a person"). It is in the briefing and in every note. Leave what it rules out for
-the human: don't answer it, don't deny it. When the human asks, keep the file for them:
+sent straight to a person"). It is in the briefing; later notes only point to it ("Rules
+unchanged (v3)") and carry it in full again when it changes or your session compacts. Leave what
+it rules out for the human: don't answer it, don't deny it. When the human asks, keep the file for them:
 `midna monitor rules` lists it, `midna monitor rules add "<rule>"` appends one, `midna monitor
 rules remove <n|text>` takes one out, and `midna monitor rules path` prints the file to edit.
 

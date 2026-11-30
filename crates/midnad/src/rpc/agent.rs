@@ -53,6 +53,9 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
     if ev == "SessionStart" && matches!(payload.get("source").and_then(Value::as_str), Some("startup" | "resume")) {
         crate::usage::forget_process(d, &sid);
     }
+    if ev == "SessionStart" {
+        crate::monitor::on_session_start(d, &sid);
+    }
     match ev {
         "statusline" => {
             record_cost(d, &sid, &project, &actor, payload);
