@@ -617,6 +617,16 @@ impl TerminalView {
         self.preview_close(cx);
     }
 
+    /// The app's main button (`primary`): opens its URL, which the app acts on.
+    fn preview_primary(&mut self, url: &str, cx: &mut Context<Self>) {
+        if crate::dev::var_os("MIDNA_DEBUG_TERM").is_some() {
+            eprintln!("midna-app debug-term: link {url}");
+        } else {
+            cx.open_url(url);
+        }
+        self.preview_close(cx);
+    }
+
     fn preview_add_link(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.card_link() else { return };
         let (backend, session) = (self.backend.clone(), self.session_id.clone());
@@ -822,7 +832,13 @@ impl TerminalView {
         let chevron = |d: Stateful<Div>| d.child(Icon::Chevron.el(10., t.accent_fg));
 
         let mut row = div().flex().items_center().gap(px(6.)).px(px(10.)).py(px(8.)).border_t_1().border_color(t.line);
-        if c.link.url {
+        if let (true, Body::App(AppPreview { primary: Some((label, url)), .. })) = (c.link.url, &c.body) {
+            let url = url.clone();
+            row = row
+                .child(primary("lp-primary").on_click(cx.listener(move |t, _, _, cx| t.preview_primary(&url, cx))).child(label.clone()))
+                .child(secondary("lp-copy", "Copy URL").on_click(cx.listener(|t, _, _, cx| t.preview_copy(cx))))
+                .when(!c.listed, |r| r.child(secondary("lp-add", "Add to links").on_click(cx.listener(|t, _, _, cx| t.preview_add_link(cx)))));
+        } else if c.link.url {
             row = row
                 .child(primary("lp-browse").on_click(cx.listener(|t, _, _, cx| t.preview_browse(cx))).child(match (&c.body, &c.link.app) {
                     (Body::App(AppPreview { open_label: Some(l), .. }), _) => l.clone(),
@@ -1374,7 +1390,12 @@ fn ttl(b: &Body) -> Duration {
 //
 //   {"title": "…", "subtitle": "…", "status": {"label": "Working", "tone": "ok|warn|err|busy|idle"},
 //    "fields": [["Goal", "G6"], …], "lines": ["…", …], "progress": {"done": 1, "total": 2},
-//    "open_label": "Open task", "actions": [{"label": "Mark done", "run": ["tb", "done", "T42"]}, …]}
+//    "open_label": "Open task", "primary": {"label": "Start", "open": "myapp://task/T42?do=start"},
+//    "actions": [{"label": "Mark done", "run": ["tb", "done", "T42"]}, …]}
+//
+// `primary` takes the main button's place, so the card's one-click step is the app's (Start,
+// Pause) and opening the link stays a click on it; only an `open` item with no `confirm` counts,
+// since it runs without the approval a command needs.
 //
 // `actions` replace the items of the link's own menu (`links.actions.register`), for this link
 // only; the link menu drops any it isn't allowed (`link_actions::preview_item_allowed`).
@@ -1406,6 +1427,8 @@ pub(super) struct AppPreview {
     /// (done, total), total > 0.
     progress: Option<(u64, u64)>,
     open_label: Option<String>,
+    /// (label, URL): the app's main button in place of Open.
+    primary: Option<(String, String)>,
     /// The valid ones of `actions`, at most `link_actions::MAX_ITEMS`.
     pub(super) actions: Vec<midna_proto::LinkMenuItem>,
 }
@@ -1446,7 +1469,12 @@ fn parse_app_value(v: &Value) -> Option<AppPreview> {
         .filter(|i| midna_proto::link_actions::validate_item(i).is_ok())
         .take(midna_proto::link_actions::MAX_ITEMS)
         .collect();
-    Some(AppPreview { title, subtitle: app_text(v.get("subtitle"), 300), status, fields, lines, progress, open_label: app_text(v.get("open_label"), 40), actions })
+    let primary = v
+        .get("primary")
+        .and_then(|a| serde_json::from_value::<midna_proto::LinkMenuItem>(a.clone()).ok())
+        .filter(|i| i.confirm.is_none() && midna_proto::link_actions::validate_item(i).is_ok())
+        .and_then(|i| Some((app_text(Some(&json!(i.label)), 40)?, i.open?)));
+    Some(AppPreview { title, subtitle: app_text(v.get("subtitle"), 300), status, fields, lines, progress, open_label: app_text(v.get("open_label"), 40), primary, actions })
 }
 
 /// (the Mac it ran on, None for this one; the URL or a pattern's command) -> when it was asked
@@ -2119,9 +2147,20 @@ mod tests {
                 lines: vec!["one".into(), "two".into()],
                 progress: Some((2, 2)),
                 open_label: Some("Open task".into()),
+                primary: None,
                 actions: vec![],
             })
         );
+        // `primary`: an open item with no confirm becomes the main button; anything else is dropped.
+        let p = parse_app_preview(br#"{"title": "T", "primary": {"label": "Start", "open": "app://task/T1?do=start"}}"#).unwrap();
+        assert_eq!(p.primary, Some(("Start".into(), "app://task/T1?do=start".into())));
+        for bad in [
+            &br#"{"title": "T", "primary": {"label": "Start", "run": ["tb", "start", "T1"]}}"#[..],
+            br#"{"title": "T", "primary": {"label": "Stop", "open": "app://x", "confirm": "Sure?"}}"#,
+            br#"{"title": "T", "primary": {"label": "Start"}}"#,
+        ] {
+            assert_eq!(parse_app_preview(bad).unwrap().primary, None, "{}", String::from_utf8_lossy(bad));
+        }
         // Only the title is needed; an unknown tone is idle; an empty total is no progress.
         let p = parse_app_preview(br#"{"title": "T", "status": {"label": "Odd", "tone": "purple"}, "progress": {"done": 0, "total": 0}}"#).unwrap();
         assert_eq!((p.status, p.progress, p.fields.len()), (Some(("Odd".into(), Tone::Idle)), None, 0));
