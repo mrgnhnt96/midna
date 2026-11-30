@@ -493,7 +493,7 @@ pub fn close_inner(d: &Daemon, ctx: &Ctx, sid: &str, force: bool, how: &'static 
         .iter()
         .filter_map(|n| {
             let target = n.approval.as_ref().and_then(|a| a.target_session.as_deref()) == Some(sid);
-            (target || n.session_id.as_deref() == Some(sid)).then(|| (n.id.clone(), n.kind == NeedsYouKind::Approval))
+            (target || n.session_id.as_deref() == Some(sid)).then(|| (n.id.clone(), matches!(n.kind, NeedsYouKind::Approval | NeedsYouKind::RunCommand)))
         })
         .collect();
     for (id, approval) in open {

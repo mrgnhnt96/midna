@@ -9,6 +9,7 @@
 //! - `MIDNA_DEBUG_REMOTE=1|<name>` — also open another of my Macs' window (the fake's second Mac).
 //! - `MIDNA_FAKE_LINK=finding|proving|loading` — hold that window on a connecting step;
 //!   `reconnecting|offline` — its link drops 3 s in (`offline`: the pill's Mac tab goes asleep).
+//! - `MIDNA_FAKE_RUN=1` — an agent's request to run two commands first in the needs-you list.
 //! - `MIDNA_FAKE_NEEDS=<n>` / `MIDNA_FAKE_MAC_NEEDS=<n>` — keep that many needs-you items on this
 //!   Mac / the Mac mini (the other Macs get none); `MIDNA_FAKE_MAC_ARRIVE=<s>` — one comes in on
 //!   the Mac mini after that.

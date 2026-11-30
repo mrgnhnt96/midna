@@ -641,9 +641,44 @@ fn needs(a: &Args, out: OutFn) -> Res {
                 return Err(Fail::Pending(format!("{id} is still waiting on the human")));
             }
         }
-        Some(other) => return Err(Fail::Usage(format!("unknown needs subcommand `{other}` (get|wait)"))),
+        Some("run") => {
+            a.check(&["session", "reason", "detail"])?;
+            let commands = run_commands(a)?;
+            let reason = a.get("reason").map(str::trim).filter(|r| !r.is_empty()).ok_or_else(|| Fail::Usage("missing --reason \"<one line: why the human should run it>\"".into()))?;
+            let v = call("needs_you.raise", json!({ "kind": "run_command", "message": reason, "detail": a.get("detail"), "commands": commands, "session_id": a.get("session") }))?;
+            out(&v, &|v| {
+                let id = v["id"].as_str().unwrap_or("");
+                println!("asked the human to run it ({id}); on Run it is typed in {} as theirs, once the agent is idle.", v["session_id"].as_str().unwrap_or("the terminal"));
+                println!("End your turn: the output lands in that conversation. `midna needs wait {id}` says how it was answered.");
+            });
+        }
+        Some(other) => return Err(Fail::Usage(format!("unknown needs subcommand `{other}` (get|wait|run)"))),
     }
     Ok(())
+}
+
+/// `needs run`'s commands: each argument after `--` is one whole command line.
+fn run_commands(a: &Args) -> Result<Vec<String>, Fail> {
+    if a.pos.len() > 2 {
+        return Err(Fail::Usage("give the commands after `--`, each one quoted whole: midna needs run --reason \"why\" -- \"gh pr merge 12 --squash\" \"git pull\"".into()));
+    }
+    split_commands(&a.rest).map_err(Fail::Usage)
+}
+
+/// The command lines of `needs run -- <args>`: each argument is one whole command, except that
+/// words with no spaces in any of them (`-- gh auth login`) are one unquoted command.
+fn split_commands(rest: &[String]) -> Result<Vec<String>, String> {
+    if rest.is_empty() {
+        return Err("give the commands after `--`, each one quoted whole: midna needs run --reason \"why\" -- \"gh pr merge 12 --squash\" \"git pull\"".into());
+    }
+    if rest.len() > 1 && !rest.iter().any(|w| w.contains(char::is_whitespace)) {
+        return Ok(vec![rest.join(" ")]);
+    }
+    // An option on its own (`-- git commit -m "fix it"`) means a command wasn't quoted whole.
+    if let Some(flag) = rest.iter().find(|c| c.starts_with('-')) {
+        return Err(format!("`{flag}` looks like part of a command: quote each command whole, one argument per command"));
+    }
+    Ok(rest.to_vec())
 }
 
 fn parse_scope(s: &str) -> Result<Value, Fail> {
@@ -1955,8 +1990,21 @@ fn window_params(pos: &[String]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use super::window_params;
+    use super::{split_commands, window_params};
     use serde_json::json;
+
+    fn words(args: &[&str]) -> Vec<String> {
+        args.iter().map(|a| a.to_string()).collect()
+    }
+
+    #[test]
+    fn needs_run_takes_each_quoted_command_whole_and_an_unquoted_one_as_one() {
+        assert_eq!(split_commands(&words(&["gh auth login --web", "git push"])), Ok(words(&["gh auth login --web", "git push"])));
+        assert_eq!(split_commands(&words(&["gh", "auth", "login", "--web"])), Ok(words(&["gh auth login --web"])));
+        assert_eq!(split_commands(&words(&["make"])), Ok(words(&["make"])));
+        assert!(split_commands(&words(&["git", "commit", "-m", "fix it"])).unwrap_err().contains("`-m`"));
+        assert!(split_commands(&[]).is_err());
+    }
 
     fn params(args: &[&str]) -> serde_json::Value {
         window_params(&args.iter().map(|a| a.to_string()).collect::<Vec<_>>())

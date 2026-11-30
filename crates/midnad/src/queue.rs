@@ -293,6 +293,16 @@ fn type_message(d: &Arc<Daemon>, sid: &str, m: &QueuedMessage) -> Result<(), Str
     };
     let (text, trailing) = crate::rpc::session::split_trailing_enter(&m.text);
     let enter = m.enter || trailing;
+    // An agent's shell escape (`!cmd`, how a `run_command` item runs): `!` goes in on its own
+    // first, as typed, so the agent switches to its shell mode before the command arrives.
+    let agent = d.core().state.session(sid).is_some_and(|s| s.agent.is_some());
+    if let Some(cmd) = shell_escape(text, agent)
+        && m.images.is_empty()
+    {
+        input("!", false, vec![])?;
+        std::thread::sleep(PASTE_GAP);
+        return input(cmd, enter, vec![]);
+    }
     if !text.contains('\n') {
         return input(text, enter, m.images.clone());
     }
@@ -313,6 +323,12 @@ fn type_message(d: &Arc<Daemon>, sid: &str, m: &QueuedMessage) -> Result<(), Str
         }
     }
     Ok(())
+}
+
+/// The command after a one-line `!cmd` for an agent terminal (None: type it as it is).
+fn shell_escape(text: &str, agent: bool) -> Option<&str> {
+    let cmd = text.strip_prefix('!')?;
+    (agent && !cmd.trim().is_empty() && !cmd.contains('\n')).then_some(cmd)
 }
 
 fn ctx_for(by: &Actor) -> Ctx {
@@ -565,4 +581,18 @@ pub fn add_steps(d: &Daemon, sid: &str, t: &Trigger, by: Actor, steps: Vec<(Stri
         }
     }
     Ok(n)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shell_escape;
+
+    #[test]
+    fn a_one_line_bang_into_an_agent_types_the_bang_first() {
+        assert_eq!(shell_escape("!git pull", true), Some("git pull"));
+        assert_eq!(shell_escape("!git pull", false), None, "a plain shell takes it as typed");
+        assert_eq!(shell_escape("! ", true), None);
+        assert_eq!(shell_escape("!a\nb", true), None);
+        assert_eq!(shell_escape("fix the !bug", true), None);
+    }
 }

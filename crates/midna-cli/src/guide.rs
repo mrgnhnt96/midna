@@ -348,9 +348,13 @@ const TOPICS: &[(&str, &str)] = &[
         a value an agent passes itself is marked exposed. Replacing a secret the human stored asks the human; only \
         the human removes secrets. Never ask for a value in chat."),
     ("needs-you", "Needs-you items are what the human must look at: approval, permission_prompt, blocked, note, failed, \
-        trigger_waiting, rule_removal, secret_needed. Agents raise blocked/note with `midna attention`, and clear one \
+        trigger_waiting, rule_removal, secret_needed, run_command. Agents raise blocked/note with `midna attention`, and clear one \
         they raised once they no longer need the human with `midna approve <id> --done` (a new prompt to the agent \
         clears its blocked items by itself). The human resolves the rest: approve{scope}, deny, dismiss, done, restart. \
+        When only the human can run a command (a merge that needs their sign-off, one your permission mode blocks), \
+        don't tell them to type `! <command>`: ask with `midna needs run --reason \"<why>\" -- \"<command>\" [\"<command>\"...]` \
+        and end your turn. They see the exact commands and tap Run or Deny; on Run midna types them in your terminal as \
+        their `!` once you are idle (each only if the last succeeded), so the output lands in your conversation. \
         An agent's \"trust this folder?\" startup dialog is a \
         permission_prompt too (approve = Yes, deny = No; approving one answers Yes on the same project's other open trust items; \
         any Yes, here or in the terminal, adds the folder to agents.trust_folders); \
@@ -825,6 +829,7 @@ fn kind_meaning(kind: &str) -> &'static str {
         "trigger_waiting" => "a trigger wants to start something and waits for the human",
         "rule_removal" => "an agent asked the human to remove a rule",
         "secret_needed" => "a trigger needs its webhook secret pasted by the human",
+        "run_command" => "an agent asked the human to run exact commands in a terminal; Run types them there as the human's `!`",
         "stream_failing" => "a stream's producer keeps exiting (5 times in 10 minutes); it resolves itself once the stream runs 10 minutes or is paused",
         _ => "",
     }

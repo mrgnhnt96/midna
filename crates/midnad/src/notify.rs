@@ -211,13 +211,16 @@ fn draft_for(d: &Daemon, e: &Event) -> Option<Draft> {
         kinds::NEEDS_YOU_RAISED => {
             let item: NeedsYou = serde_json::from_value(e.data.clone()).ok()?;
             let category = match item.kind {
-                NeedsYouKind::Approval | NeedsYouKind::PermissionPrompt => "approval",
+                NeedsYouKind::Approval | NeedsYouKind::PermissionPrompt | NeedsYouKind::RunCommand => "approval",
                 NeedsYouKind::Blocked | NeedsYouKind::Note => "attention",
                 NeedsYouKind::Failed | NeedsYouKind::StreamFailing => "failed",
                 NeedsYouKind::TriggerWaiting | NeedsYouKind::SecretNeeded | NeedsYouKind::RuleRemoval => "requests",
             };
             let mut body = capitalize(&item.title);
-            let action = item.approval.as_ref().map(|a| a.action.value.clone()).unwrap_or_default();
+            let action = match item.kind {
+                NeedsYouKind::RunCommand => item.commands.join(" && "),
+                _ => item.approval.as_ref().map(|a| a.action.value.clone()).unwrap_or_default(),
+            };
             if item.kind == NeedsYouKind::Approval && item.approval.is_some() {
                 body = format!("Approve? {action}");
             }

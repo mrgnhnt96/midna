@@ -402,6 +402,23 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
                         .featured("Needs you"),
                 );
             }
+            NeedsYouKind::RunCommand => {
+                let line = n.commands.join(" && ");
+                let mut c = Command::new(format!("need:{}:run", n.id), CmdIcon::Approve, format!("Run in {}: {line}", sess.map(|x| x.name.as_str()).unwrap_or("terminal")), resolve(Resolution::Approve { scope: ApprovalScope::Once }))
+                    .sub(sub.clone())
+                    .kw("run command shell bang approve pending")
+                    .cli(format!("midna approve {}", n.id))
+                    .featured("Needs you");
+                c.pending = true;
+                c.human_only = true;
+                out.push(c);
+                out.push(
+                    Command::new(format!("need:{}:deny", n.id), CmdIcon::Deny, format!("Don't run: {line}"), resolve(Resolution::Deny))
+                        .sub(sub)
+                        .kw("run command deny reject")
+                        .cli(format!("midna approve {} --deny", n.id)),
+                );
+            }
             NeedsYouKind::SecretNeeded => {
                 let mut c = Command::new(format!("need:{}:secret", n.id), CmdIcon::Trigger, format!("Set secret: {}", n.title), Run::Screen { screen: "triggers".into() })
                     .sub(sub)

@@ -1419,11 +1419,19 @@ pub struct NeedsYouListParams {
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct NeedsYouRaiseParams {
-    /// `blocked` (you cannot continue without the human) or `note` (FYI).
+    /// `blocked` (you cannot continue without the human), `note` (FYI) or `run_command` (ask the
+    /// human to run `commands`; `message` is the one-line reason).
     pub kind: NeedsYouKind,
     pub message: String,
     #[serde(default)]
     pub detail: Option<String>,
+    /// `run_command`: the exact command lines, one per entry, run in order (each only if the one
+    /// before it succeeded).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<String>,
+    /// `run_command`: the terminal to run them in (default: the caller's own).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<Id>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
