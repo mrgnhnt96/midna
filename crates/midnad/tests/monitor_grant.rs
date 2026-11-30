@@ -448,7 +448,7 @@ fn with_approve_human_only_a_grant_approves_other_agents_human_only_asks_but_nev
 }
 
 #[test]
-fn the_humans_rules_ride_in_the_briefing_and_every_note_and_human_only_asks_join_when_allowed() {
+fn the_humans_rules_ride_in_the_briefing_notes_point_to_them_and_human_only_asks_join_when_allowed() {
     let d = TestDaemon::start();
     let mut h = d.human();
     let monitor = agent_tab(&d, &mut h);
@@ -459,16 +459,65 @@ fn the_humans_rules_ride_in_the_briefing_and_every_note_and_human_only_asks_join
 
     call(&mut h, "session.monitor_grant", json!({ "id": monitor }));
     let q = wait_for(5, "briefing and note", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 2));
-    let rules = "The human's rules for you, ahead of everything else here (`midna monitor rules`):\n- Everything except Slack messages sent straight to a person.\nWhat they rule out";
+    let rules = "The human's rules for you (v1), ahead of everything else here (`midna monitor rules`):\n- Everything except Slack messages sent straight to a person.\nWhat they rule out";
     assert!(q[0].contains(rules) && q[0].contains("human-only actions, approving"), "{q:?}");
-    // Off: the human-only ask isn't the monitor's to see.
-    assert!(q[1].contains(rules) && q[1].contains(&p) && !q[1].contains(&ask), "{q:?}");
+    // The note behind it only points to them. Off: the human-only ask isn't the monitor's to see.
+    assert!(q[1].contains("Rules unchanged (v1): `midna monitor rules`") && !q[1].contains("Slack") && q[1].contains(&p) && !q[1].contains(&ask), "{q:?}");
+    assert!(q[1].ends_with("Handle each per your briefing, then end your turn."), "{q:?}");
 
     // On: a fresh grant's briefing says so, and the ask joins the note.
     call(&mut h, "settings.set", json!({ "key": "monitor.approve_human_only", "value": true }));
     call(&mut h, "session.monitor_grant", json!({ "id": monitor }));
     let q = wait_for(5, "rebriefed", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 3 && q[2].contains(&ask)));
-    assert!(q[1].contains("confirm another agent's human-only action") && q[2].contains(rules), "{q:?}");
+    assert!(q[1].contains("confirm another agent's human-only action") && q[1].contains(rules) && q[2].contains("Rules unchanged (v1)"), "{q:?}");
+}
+
+/// Queue item `i` of terminal `sid` goes out (the way it would be typed).
+fn send_out(h: &mut Client, sid: &str, i: usize) {
+    let id = call(h, "queue.list", json!({ "session": sid }))["items"][i]["id"].as_str().unwrap().to_string();
+    call(h, "queue.remove", json!({ "session": sid, "id": id }));
+}
+
+#[test]
+fn the_rules_go_again_in_full_when_they_change_or_the_monitors_session_starts_over() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let monitor = agent_tab(&d, &mut h);
+    let worker = agent_tab(&d, &mut h);
+    let mut m = d.agent(Some(&monitor));
+    let file = d.home.join(midnad::monitor::RULES_FILE);
+    std::fs::write(&file, "- No Slack DMs.\n").unwrap();
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor }));
+    wait_for(5, "briefing", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 1));
+    let p1 = raise_prompt(&d, &worker, "Bash: cargo build", false);
+    let q = wait_for(5, "note", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 2));
+    assert!(q[1].contains(&p1) && q[1].contains("Rules unchanged (v1)"), "{q:?}");
+
+    // The human edits the rules: the waiting note carries them, marked as changed.
+    std::fs::write(&file, "- No Slack DMs.\n- No force pushes.\n").unwrap();
+    midnad::monitor::check(&d.daemon());
+    let q = queued(&mut h, &monitor);
+    assert!(q[1].contains("The human's rules for you changed (v2), ahead") && q[1].contains("- No force pushes.") && q[1].contains(&p1), "{q:?}");
+    // Once it went out, the next note only points to them.
+    send_out(&mut h, &monitor, 1);
+    let p2 = raise_prompt(&d, &worker, "Bash: cargo test", false);
+    let q = wait_for(5, "next note", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 2 && q[1].contains(&p2)));
+    assert!(q[1].contains("Rules unchanged (v2)") && !q[1].contains("force pushes") && !q[1].contains(&p1), "{q:?}");
+
+    // Its session starts before the briefing is typed: the briefing still brings the rules.
+    call(&mut m, "agent.hook", json!({ "agent": "claude", "event": "SessionStart", "payload": { "source": "startup" } }));
+    assert!(queued(&mut h, &monitor)[1].contains("Rules unchanged (v2)"));
+    // It compacts after: the waiting note carries the rules and the full closing line again.
+    send_out(&mut h, &monitor, 0);
+    call(&mut m, "agent.hook", json!({ "agent": "claude", "event": "SessionStart", "payload": { "source": "compact" } }));
+    let q = queued(&mut h, &monitor);
+    assert!(q[0].contains(&p2) && q[0].contains("The human's rules for you (v2), ahead") && q[0].contains("- No force pushes."), "{q:?}");
+    assert!(q[0].ends_with("Handle each the way your monitor briefing says, then end your turn: midna sends the next note."), "{q:?}");
+    // And once that went out, back to the pointer.
+    send_out(&mut h, &monitor, 0);
+    let p3 = raise_prompt(&d, &worker, "Bash: cargo doc", false);
+    let q = wait_for(5, "pointer again", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 1 && q[0].contains(&p3)));
+    assert!(q[0].contains("Rules unchanged (v2)"), "{q:?}");
 }
 
 #[test]

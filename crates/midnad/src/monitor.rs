@@ -25,8 +25,12 @@
 //! `resume.rs` to bring it back.
 //!
 //! The human's own limits (`monitor-rules.md` in midna's home, a markdown file the human or any
-//! agent edits, `midna monitor rules add|remove`) go in the briefing and in every note, so they
-//! survive the agent compacting its context. With `monitor.approve_human_only` on, the
+//! agent edits, `midna monitor rules add|remove`) go in the briefing, numbered (`v1`, `v2`…, one
+//! more each time the file changes). A note after it only points to them ("Rules unchanged (v3)")
+//! and ends in a few words, so a long watch doesn't fill the agent's context with the same block;
+//! the rules go in full again, marked as changed, when the file changes, and with the closing
+//! line in full after the agent's session compacts, clears or starts over (its `SessionStart`),
+//! when the briefing may be gone from its context. With `monitor.approve_human_only` on, the
 //! grant also covers approvals that confirm another agent's human-only call (see
 //! [`deferred_refusal`]).
 //!
@@ -40,6 +44,8 @@ use std::time::{Duration, Instant};
 /// First line of the note that gathers what other terminals need.
 pub const NOTE_HEAD: &str = "[midna monitor] Other tabs need a look:";
 const NOTE_FOOT: &str = "Handle each the way your monitor briefing says, then end your turn: midna sends the next note.";
+/// The closing line of a note to a monitor that has its briefing in context.
+const NOTE_FOOT_SHORT: &str = "Handle each per your briefing, then end your turn.";
 /// The file in midna's home that holds the human's rules for monitors (markdown, usually a list).
 pub const RULES_FILE: &str = "monitor-rules.md";
 
@@ -50,12 +56,21 @@ pub struct Limits {
     pub rules: String,
     /// `monitor.approve_human_only`: it may approve approvals that confirm a human-only call.
     pub human_only: bool,
+    /// The rules' number: one more each time this daemon reads them changed.
+    pub version: u32,
 }
 
 impl Limits {
     pub fn read(d: &Daemon) -> Limits {
         let rules = std::fs::read_to_string(d.cfg.home.join(RULES_FILE)).unwrap_or_default().trim().to_string();
-        Limits { rules, human_only: d.core().state.setting_bool("monitor.approve_human_only") }
+        let version = {
+            let mut seen = d.monitor.rules.lock().unwrap_or_else(|e| e.into_inner());
+            if seen.1 == 0 || seen.0 != rules {
+                *seen = (rules.clone(), seen.1 + 1);
+            }
+            seen.1
+        };
+        Limits { rules, human_only: d.core().state.setting_bool("monitor.approve_human_only"), version }
     }
 }
 
@@ -70,13 +85,40 @@ const LIMIT_HOLD: i64 = 15 * 60;
 struct Watch {
     /// Keys already put in a note that went out (typed, or removed by the human).
     told: HashSet<String>,
-    /// The waiting note's queue id and its keys, as last written.
-    note: Option<(Id, Vec<String>)>,
+    /// The waiting note, as last written.
+    note: Option<Waiting>,
+    /// The rules version the agent has in context, from its briefing or a note that went out;
+    /// None before the briefing and once its session compacts, clears or starts over.
+    rules: Option<u32>,
+    /// The briefing's queue id: a session that starts before it is typed still gets it.
+    briefing: Option<Id>,
+}
+
+/// A note waiting in a monitor's queue.
+struct Waiting {
+    id: Id,
+    keys: Vec<String>,
+    /// Its text, to tell whether it needs rewriting.
+    text: String,
+    /// The rules version it carries in full (or with the full closing line), if it does.
+    rules: Option<u32>,
+}
+
+impl Watch {
+    /// Note `n` went out (typed, or removed by the human): its lines and rules were told.
+    fn went_out(&mut self, n: Waiting) {
+        self.told.extend(n.keys);
+        if n.rules.is_some() {
+            self.rules = n.rules;
+        }
+    }
 }
 
 #[derive(Default)]
 pub struct Runtime {
     watch: Mutex<HashMap<Id, Watch>>,
+    /// The rules as last read and their version (see [`Limits::version`]).
+    rules: Mutex<(String, u32)>,
     last_check: Mutex<Option<Instant>>,
     /// Terminals whose last turn died on a usage limit -> until when (unix) they count as limited.
     limited: Mutex<HashMap<Id, i64>>,
@@ -106,6 +148,22 @@ fn limited(d: &Daemon, sid: &str, now: i64) -> bool {
 /// Whether notes to monitor `m` wait: the account is at its usage limit, or `m` itself is.
 fn held(d: &Daemon, m: &str, now: i64) -> bool {
     crate::usage::get(d).claude.is_some_and(|u| u.limited) || limited(d, m, now)
+}
+
+/// Terminal `sid`'s agent started a session (`SessionStart`: a compaction, a /clear, a start or
+/// resume): its briefing and rules may be gone from its context, so its next note carries them.
+pub fn on_session_start(d: &Daemon, sid: &str) {
+    {
+        let mut watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
+        let Some(w) = watches.get_mut(sid) else { return };
+        // The briefing is still to come: it brings the rules.
+        if w.briefing.as_deref().is_some_and(|b| waiting(d, sid, b)) {
+            return;
+        }
+        w.briefing = None;
+        w.rules = None;
+    }
+    check(d);
 }
 
 pub fn start(d: &Arc<Daemon>) {
@@ -248,16 +306,28 @@ fn item_line(item: &NeedsYou, tab: &str) -> String {
     format!("- `{}` {what} in {tab}: {}", item.id, item.title.lines().next().unwrap_or(""))
 }
 
-pub fn note(lines: &[&str], limits: &Limits) -> String {
-    let rules = rules_line(limits).map(|r| format!("{r}\n")).unwrap_or_default();
-    format!("{NOTE_HEAD}\n{}\n{rules}{NOTE_FOOT}", lines.join("\n"))
+/// A note with `lines` for a monitor that holds rules version `held` (None: nothing it can count
+/// on): a pointer when it holds these rules, the rules in full when it doesn't. Also returns the
+/// version the note carries in full, if it does.
+pub fn note(lines: &[&str], limits: &Limits, held: Option<u32>) -> (String, Option<u32>) {
+    let v = limits.version;
+    let (rules, foot) = match held {
+        Some(h) if h == v && limits.rules.is_empty() => (String::new(), NOTE_FOOT_SHORT),
+        Some(h) if h == v => (format!("Rules unchanged (v{v}): `midna monitor rules`\n"), NOTE_FOOT_SHORT),
+        Some(_) if limits.rules.is_empty() => (format!("The human's rules for you changed (v{v}): there are none now.\n"), NOTE_FOOT_SHORT),
+        Some(_) => (format!("{}\n", rules_line(limits, " changed").unwrap_or_default()), NOTE_FOOT_SHORT),
+        None => (rules_line(limits, "").map(|r| format!("{r}\n")).unwrap_or_default(), NOTE_FOOT),
+    };
+    let full = (held != Some(v)).then_some(v);
+    (format!("{NOTE_HEAD}\n{}\n{rules}{foot}", lines.join("\n")), full)
 }
 
 /// The human's rules for a note or the briefing (None without any): the file as it is, between a
-/// line that says what it is and one that says what to do with what it rules out.
-fn rules_line(limits: &Limits) -> Option<String> {
-    let r = limits.rules.as_str();
-    (!r.is_empty()).then(|| format!("The human's rules for you, ahead of everything else here (`midna monitor rules`):\n{r}\nWhat they rule out, leave for the human: don't answer or deny it."))
+/// line that says what it is (and its version, after `changed`) and one that says what to do with
+/// what it rules out.
+fn rules_line(limits: &Limits, changed: &str) -> Option<String> {
+    let (r, v) = (limits.rules.as_str(), limits.version);
+    (!r.is_empty()).then(|| format!("The human's rules for you{changed} (v{v}), ahead of everything else here (`midna monitor rules`):\n{r}\nWhat they rule out, leave for the human: don't answer or deny it."))
 }
 
 /// Rewrite `m`'s waiting note to hold what it wants and wasn't told yet.
@@ -265,12 +335,12 @@ fn sync_note(d: &Daemon, m: &str, want: Vec<(String, String)>) {
     let limits = Limits::read(d);
     let mut watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
     let w = watches.entry(m.to_string()).or_default();
-    // The last note went out (or the human removed it): its keys were told.
-    if let Some((id, keys)) = w.note.take() {
-        if waiting(d, m, &id) {
-            w.note = Some((id, keys));
+    // The last note went out (or the human removed it): its keys (and rules) were told.
+    if let Some(n) = w.note.take() {
+        if waiting(d, m, &n.id) {
+            w.note = Some(n);
         } else {
-            w.told.extend(keys);
+            w.went_out(n);
         }
     }
     // Forget what no longer applies, so it can come back (an idle tab after it worked again).
@@ -279,23 +349,25 @@ fn sync_note(d: &Daemon, m: &str, want: Vec<(String, String)>) {
     let fresh: Vec<&(String, String)> = want.iter().filter(|(k, _)| !w.told.contains(k)).collect();
     let keys: Vec<String> = fresh.iter().map(|(k, _)| k.clone()).collect();
     let lines: Vec<&str> = fresh.iter().map(|(_, l)| l.as_str()).collect();
+    let (text, rules) = note(&lines, &limits, w.rules);
     match w.note.take() {
-        Some((id, old)) if old == keys => w.note = Some((id, old)),
-        Some((id, _)) if keys.is_empty() => {
-            let _ = crate::queue::remove(d, m, &id, Actor::system());
+        Some(n) if n.keys == keys && n.text == text => w.note = Some(n),
+        Some(n) if keys.is_empty() => {
+            let _ = crate::queue::remove(d, m, &n.id, Actor::system());
         }
-        Some((id, old)) => {
-            let p = QueueUpdateParams { session: Some(m.into()), id: id.clone(), text: Some(note(&lines, &limits)), enter: None, when: None, retry: false };
+        Some(n) => {
+            let p = QueueUpdateParams { session: Some(m.into()), id: n.id.clone(), text: Some(text.clone()), enter: None, when: None, retry: false };
             match crate::queue::update(d, m, p, Actor::system()) {
-                Ok(_) => w.note = Some((id, keys)),
+                Ok(_) => w.note = Some(Waiting { id: n.id, keys, text, rules }),
                 // It started typing meanwhile: those were told; the rest go in a new note.
                 Err(_) => {
-                    let rest: Vec<usize> = (0..keys.len()).filter(|&i| !old.contains(&keys[i])).collect();
-                    w.told.extend(old);
+                    let rest: Vec<usize> = (0..keys.len()).filter(|&i| !n.keys.contains(&keys[i])).collect();
+                    w.went_out(n);
                     if !rest.is_empty() {
                         let lines: Vec<&str> = rest.iter().map(|&i| lines[i]).collect();
-                        if let Ok(q) = queue(d, m, note(&lines, &limits)) {
-                            w.note = Some((q.id, rest.iter().map(|&i| keys[i].clone()).collect()));
+                        let (text, rules) = note(&lines, &limits, w.rules);
+                        if let Ok(q) = queue(d, m, text.clone()) {
+                            w.note = Some(Waiting { id: q.id, keys: rest.iter().map(|&i| keys[i].clone()).collect(), text, rules });
                         }
                     }
                 }
@@ -303,8 +375,8 @@ fn sync_note(d: &Daemon, m: &str, want: Vec<(String, String)>) {
         }
         None if keys.is_empty() => {}
         None => {
-            if let Ok(q) = queue(d, m, note(&lines, &limits)) {
-                w.note = Some((q.id, keys));
+            if let Ok(q) = queue(d, m, text.clone()) {
+                w.note = Some(Waiting { id: q.id, keys, text, rules });
             }
         }
     }
@@ -315,9 +387,9 @@ fn sync_note(d: &Daemon, m: &str, want: Vec<(String, String)>) {
 fn hold_note(d: &Daemon, m: &str) {
     let mut watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
     let Some(w) = watches.get_mut(m) else { return };
-    let Some((id, keys)) = w.note.take() else { return };
-    if !waiting(d, m, &id) || crate::queue::remove(d, m, &id, Actor::system()).is_err() {
-        w.told.extend(keys);
+    let Some(n) = w.note.take() else { return };
+    if !waiting(d, m, &n.id) || crate::queue::remove(d, m, &n.id, Actor::system()).is_err() {
+        w.went_out(n);
     }
 }
 
@@ -332,8 +404,8 @@ fn queue(d: &Daemon, m: &str, text: String) -> Result<QueuedMessage, RpcError> {
 
 fn drop_note(d: &Daemon, m: &str) {
     let note = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner()).remove(m).and_then(|w| w.note);
-    if let Some((id, _)) = note {
-        let _ = crate::queue::remove(d, m, &id, Actor::system());
+    if let Some(n) = note {
+        let _ = crate::queue::remove(d, m, &n.id, Actor::system());
     }
 }
 
@@ -346,7 +418,12 @@ fn granted(d: &Daemon, m: &str) {
     drop_note(d, m);
     let every = d.core().state.setting_i64("monitor.check_secs");
     let limits = Limits::read(d);
-    let _ = queue(d, m, briefing(&grant, every, &limits));
+    if let Ok(q) = queue(d, m, briefing(&grant, every, &limits)) {
+        // The notes after it come behind it in the queue, so they can count on its rules.
+        let mut watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
+        let w = watches.entry(m.to_string()).or_default();
+        (w.rules, w.briefing) = (Some(limits.version), Some(q.id));
+    }
     check(d);
 }
 
@@ -367,7 +444,7 @@ pub fn briefing(g: &MonitorGrant, check_secs: i64, limits: &Limits) -> String {
     } else {
         "- Never yours, grant or not: questions an agent asks the human, folder-trust prompts, human-only actions, approving for longer than once, and closing a tab that is working."
     };
-    let rules = rules_line(limits).map(|r| format!("- {r}\n")).unwrap_or_default();
+    let rules = rules_line(limits, "").map(|r| format!("- {r}\n- Later notes only point to these rules (`Rules unchanged (v{})`) and carry them again when they change.\n", limits.version)).unwrap_or_default();
     let when = if check_secs > 0 { format!("checks the other tabs every {check_secs}s and ") } else { String::new() };
     format!(
         "[midna monitor] The human made this terminal the monitor for the other tabs, {until}. Your one job: keep the other agents working, and tidy up the tabs that are finished.\n\
@@ -423,9 +500,10 @@ mod tests {
 
     #[test]
     fn the_briefing_carries_the_humans_rules_and_human_only_approvals() {
-        let limits = Limits { rules: "everything except Slack DMs".into(), human_only: true };
+        let limits = Limits { rules: "everything except Slack DMs".into(), human_only: true, version: 2 };
         let b = briefing(&grant(MonitorScope::All, None), 30, &limits);
-        assert!(b.contains("- The human's rules for you, ahead of everything else here (`midna monitor rules`):\neverything except Slack DMs\nWhat they rule out"), "{b}");
+        assert!(b.contains("- The human's rules for you (v2), ahead of everything else here (`midna monitor rules`):\neverything except Slack DMs\nWhat they rule out"), "{b}");
+        assert!(b.contains("Later notes only point to these rules (`Rules unchanged (v2)`)"), "{b}");
         assert!(b.contains("confirm another agent's human-only action") && b.contains("anything about monitor grants"), "{b}");
         // a prompts-only grant answers no approvals, human-only or not
         let b = briefing(&grant(MonitorScope::Prompts, None), 30, &limits);
@@ -434,9 +512,30 @@ mod tests {
 
     #[test]
     fn a_note_has_its_head_lines_and_foot() {
-        let n = note(&["- `n_1` a", "- b"], &Limits::default());
-        assert_eq!(n, format!("{NOTE_HEAD}\n- `n_1` a\n- b\n{NOTE_FOOT}"));
-        let n = note(&["- b"], &Limits { rules: "- no Slack DMs\n- no force pushes".into(), human_only: false });
-        assert!(n.starts_with(&format!("{NOTE_HEAD}\n- b\nThe human's rules for you, ahead of everything else here (`midna monitor rules`):\n- no Slack DMs\n- no force pushes\nWhat they")) && n.ends_with(NOTE_FOOT), "{n}");
+        let none = Limits { version: 1, ..Limits::default() };
+        // Nothing the monitor can count on: the full closing line.
+        assert_eq!(note(&["- `n_1` a", "- b"], &none, None), (format!("{NOTE_HEAD}\n- `n_1` a\n- b\n{NOTE_FOOT}"), Some(1)));
+        // Briefed, and no rules: the short one, nothing else.
+        assert_eq!(note(&["- b"], &none, Some(1)), (format!("{NOTE_HEAD}\n- b\n{NOTE_FOOT_SHORT}"), None));
+    }
+
+    #[test]
+    fn a_note_carries_the_rules_only_when_the_monitor_lacks_them() {
+        let limits = Limits { rules: "- no Slack DMs\n- no force pushes".into(), human_only: false, version: 3 };
+        // It has these rules: a one-line pointer and a short foot.
+        let (n, full) = note(&["- b"], &limits, Some(3));
+        assert_eq!(n, format!("{NOTE_HEAD}\n- b\nRules unchanged (v3): `midna monitor rules`\n{NOTE_FOOT_SHORT}"));
+        assert_eq!(full, None);
+        // It has older ones: in full, marked as changed.
+        let (n, full) = note(&["- b"], &limits, Some(2));
+        assert!(n.starts_with(&format!("{NOTE_HEAD}\n- b\nThe human's rules for you changed (v3), ahead of everything else here (`midna monitor rules`):\n- no Slack DMs\n- no force pushes\nWhat they")) && n.ends_with(NOTE_FOOT_SHORT), "{n}");
+        assert_eq!(full, Some(3));
+        // Its context compacted: in full, with the full foot.
+        let (n, full) = note(&["- b"], &limits, None);
+        assert!(n.contains("The human's rules for you (v3), ahead") && n.ends_with(NOTE_FOOT), "{n}");
+        assert_eq!(full, Some(3));
+        // The rules were emptied since it was told them.
+        let (n, _) = note(&["- b"], &Limits { version: 4, ..Limits::default() }, Some(3));
+        assert!(n.contains("The human's rules for you changed (v4): there are none now.") && n.ends_with(NOTE_FOOT_SHORT), "{n}");
     }
 }
