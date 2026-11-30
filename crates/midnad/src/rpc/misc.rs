@@ -14,7 +14,8 @@ pub fn daemon_info(d: &Daemon, ctx: &Ctx) -> R {
         socket: d.cfg.socket.to_string_lossy().into_owned(),
         role: if ctx.role == Role::Human { "human" } else { "agent" }.into(),
         session: ctx.session.clone(),
-        binary: crate::install::running_binary().map(|p| p.to_string_lossy().into_owned()),
+        binary: crate::install::running_image_path().map(|p| p.to_string_lossy().into_owned()),
+        build_id: crate::install::build_id(),
         streams: crate::producers::summary(d),
     })
 }

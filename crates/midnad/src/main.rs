@@ -2,7 +2,8 @@
 //!
 //!   midnad [--foreground|-f] [--home DIR] [--socket PATH]
 //!   midnad --upgrade-to PATH      ask the running daemon to upgrade in place (daemon.upgrade)
-//!   midnad --install-self         copy this binary to $MIDNA_HOME/bin/<version>-<hash>, point bin/current at it
+//!   midnad --install-self         rename this binary over $MIDNA_HOME/bin/current/midnad, the one path
+//!                                 midnad runs from (the build it replaces stays as midnad.prev)
 //!   midnad --launchd              how launchd starts us (SMAppService plist in Midna.app): foreground,
 //!                                 output to $MIDNA_HOME/midnad.log, and hand off to bin/current/midnad
 //!   midnad --selftest             upgrade preflight: print {"ok":true,"handoff_versions":[..]}
@@ -26,7 +27,7 @@ fn usage() -> ! {
 }
 
 fn main() {
-    midnad::install::running_binary(); // resolve bin/current before anything can re-point it
+    midnad::install::running_binary(); // record the image we run before an install renames another over its path
     let mut foreground = false;
     let mut cfg = midnad::Config::from_env();
     cfg.owns_process = true;
@@ -91,7 +92,11 @@ fn main() {
     }
     if install {
         match midnad::install::install_self(&cfg.home) {
-            Ok(dir) => println!("installed {} (bin/current -> {})", dir.join("midnad").display(), dir.display()),
+            Ok(r) => {
+                let what = if r.changed { "installed" } else { "already installed" };
+                let migrated = if r.migrated { " (bin/current was a symlink; it is a directory now)" } else { "" };
+                println!("{what} {}{migrated}", r.binary.display());
+            }
             Err(e) => {
                 eprintln!("midnad --install-self: {e}");
                 std::process::exit(1);
@@ -225,8 +230,10 @@ fn install_signals(d: std::sync::Arc<midnad::daemon::Daemon>) {
 /// launchd runs the binary inside Midna.app (SMAppService needs a `BundleProgram`). That copy
 /// is replaced by every app update, so hand off to the stable install at `bin/current/midnad`
 /// (installing ourselves first if there is none) — a crash restart or a login then runs the
-/// version the last upgrade chose, and `daemon.restart` finds us under `bin/`. launchd gives us
-/// no useful stdout/stderr, so both go to `$MIDNA_HOME/midnad.log`.
+/// version the last upgrade chose, from the one path that holds midnad's Local Network answer,
+/// and `daemon.restart` finds us under `bin/`. Nothing here touches the network: the first
+/// connection is made by the image at the fixed path. launchd gives us no useful stdout/stderr,
+/// so both go to `$MIDNA_HOME/midnad.log`.
 fn launchd_setup(cfg: &midnad::Config, passthrough: &[String]) {
     use std::os::unix::ffi::OsStrExt;
     let _ = std::fs::create_dir_all(&cfg.home);

@@ -51,14 +51,23 @@ impl Bin {
 
     /// The daemon reports this load average.
     fn start_with_load(load1: f64) -> Bin {
+        Bin::start_from("v1", load1)
+    }
+
+    /// Installed: started from `bin/current/midnad` (a link to `built()`), as launchd runs it.
+    fn start_installed() -> Bin {
+        Bin::start_from("bin/current/midnad", 0.)
+    }
+
+    fn start_from(program: &str, load1: f64) -> Bin {
         let home = PathBuf::from(format!("/tmp/midna-u-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&home);
-        std::fs::create_dir_all(&home).unwrap();
-        for v in ["v1", "v2"] {
+        std::fs::create_dir_all(home.join("bin/current")).unwrap();
+        for v in ["v1", "v2", "bin/current/midnad"] {
             std::fs::hard_link(built(), home.join(v)).unwrap();
         }
         let log = std::fs::File::create(home.join("daemon.log")).unwrap();
-        let child = Command::new(home.join("v1"))
+        let child = Command::new(home.join(program))
             .args(["--foreground", "--home"])
             .arg(&home)
             .env_remove("MIDNA_SOCKET")
@@ -473,4 +482,96 @@ fn a_busy_mac_postpones_the_upgrade_unless_forced() {
     let up = d.wait_upgraded(1);
     assert_eq!(up["fallback"], json!(false), "{up}");
     assert_eq!(d.info()["pid"].as_i64().unwrap(), pid0);
+}
+
+/// What `midnad --install-self` does with a new build: the installed one stays as
+/// `midnad.prev` (`keep_prev`), the new one is renamed over `bin/current/midnad`.
+fn install_over(d: &Bin, new: &Path, keep_prev: bool) {
+    let cur = d.home.join("bin/current/midnad");
+    let prev = d.home.join("bin/current/midnad.prev");
+    let _ = std::fs::remove_file(&prev);
+    if keep_prev {
+        std::fs::hard_link(&cur, &prev).unwrap();
+    }
+    std::fs::rename(new, &cur).unwrap();
+}
+
+/// A build that passes the selftest (delegating to the real one) and then dies.
+fn dying_build(d: &Bin) -> PathBuf {
+    let dies = d.home.join("bin/current/.midnad.new");
+    std::fs::write(&dies, format!("#!/bin/sh\n[ \"$1\" = --selftest ] && exec {} --selftest\necho 'new build crashed: simulated' >&2\nexit 7\n", built().display())).unwrap();
+    std::fs::set_permissions(&dies, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    dies
+}
+
+fn ino(p: &Path) -> u64 {
+    std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(p).unwrap())
+}
+
+#[test]
+fn installed_restart_runs_the_new_build_at_the_fixed_path() {
+    let d = Bin::start_installed();
+    let cur = d.home.join("bin/current/midnad");
+    let info = d.info();
+    assert!(info["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "{info}");
+    let id = info["build_id"].as_str().unwrap().to_string();
+    assert!(id.len() == 16 && id.chars().all(|c| c.is_ascii_hexdigit()), "{info}");
+    let mut c = d.human();
+    let (sh_id, sh_pid) = open(&mut c, "shell", &["/bin/zsh", "-f"]);
+    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains('%').then_some(()));
+    // A new build (another file with the same bytes) goes in over the fixed path.
+    let new = d.home.join("bin/current/.midnad.new");
+    std::fs::copy(built(), &new).unwrap();
+    install_over(&d, &new, true);
+    let moved = d.info();
+    assert!(moved["binary"].as_str().unwrap().ends_with("/bin/current/midnad.prev"), "the running build is midnad.prev now: {moved}");
+    let new_ino = ino(&cur);
+    let r = call(&mut c, "daemon.restart", json!({}));
+    assert!(r["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "{r}");
+    let up = d.wait_upgraded(1);
+    assert_eq!(up["fallback"], json!(false), "{up}");
+    assert!(up["to"]["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "{up}");
+    let after = d.info();
+    assert!(after["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "{after}");
+    assert_eq!(after["build_id"].as_str(), Some(id.as_str()), "same bytes, same build id");
+    assert_eq!(ino(&cur), new_ino, "the new build stays at the fixed path");
+    let mut c = d.human();
+    assert_eq!(session(&mut c, &sh_id)["pid"].as_i64(), Some(sh_pid));
+}
+
+/// The new build dies: the watchdog puts the old one back at the fixed path and runs it there.
+fn fallback_restores_the_old_build(keep_prev: bool) {
+    let d = Bin::start_installed();
+    let cur = d.home.join("bin/current/midnad");
+    let old = std::fs::read(&cur).unwrap();
+    let mut c = d.human();
+    let hup = d.path("hup");
+    let (loop_id, loop_pid) = open(&mut c, "monitor", &["/bin/sh", "-c", &counter_cmd(&hup)]);
+    let dies = dying_build(&d);
+    install_over(&d, &dies, keep_prev);
+    let r = call(&mut c, "daemon.restart", json!({}));
+    assert!(r["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "{r}");
+    let up = d.wait_upgraded(1);
+    assert_eq!(up["fallback"], json!(true), "{up}");
+    assert_eq!(up["sessions_kept"], json!(1), "{up}");
+    assert!(up["to"]["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "the fallback runs the fixed path: {up}");
+    assert!(std::fs::read(&cur).unwrap() == old, "the old build is back at bin/current/midnad");
+    assert!(!d.home.join("bin/current/midnad.prev").exists(), "midnad.prev was renamed back");
+    let info = d.info();
+    assert!(info["binary"].as_str().unwrap().ends_with("/bin/current/midnad"), "{info}");
+    let mut c = d.human();
+    assert!(alive(loop_pid));
+    let n0 = *counts(&read(&mut c, &loop_id, 3000)).last().unwrap();
+    counts_past(&mut c, &loop_id, 3000, n0 + 5, "counting after fallback");
+    assert!(d.log().contains("restored"), "{}", d.log());
+}
+
+#[test]
+fn installed_fallback_restores_prev_over_the_fixed_path() {
+    fallback_restores_the_old_build(true);
+}
+
+#[test]
+fn installed_fallback_writes_the_running_build_out_when_no_prev_holds_it() {
+    fallback_restores_the_old_build(false);
 }

@@ -20,6 +20,11 @@
 //! WATCHDOG_MAX), or is killed then, the watchdog itself execs the old binary with `--resume --fallback` on the
 //! same handoff. It holds the fds, so the terminals survive; the shells are no longer the
 //! daemon's children, so exits are tracked with kqueue and carry no exit code.
+//!
+//! Installed daemons run from one fixed path (`bin/current/midnad`, see install.rs), so after
+//! an install the old build lives on only as `midnad.prev`. The watchdog then runs from
+//! `midnad.prev`, renames it back over `bin/current/midnad` and execs that: the fallback keeps
+//! the fixed path (and its Local Network answer), and launchd's next start runs the good build.
 use crate::daemon::{Config, Daemon};
 use crate::engine::{Engine, TermSnap};
 use crate::term::{self, EngineMsg};
@@ -59,6 +64,10 @@ pub struct Handoff {
     pub to_binary: String,
     /// What the watchdog execs if the new image doesn't come up.
     pub fallback_binary: String,
+    /// Renamed over `fallback_binary` first: the old build, kept as `midnad.prev` once an
+    /// install put the new one at the fixed path. The watchdog runs from here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_restore: Option<String>,
     pub home: String,
     pub socket: String,
     #[serde(default)]
@@ -169,14 +178,50 @@ pub fn run_selftest(bin: &Path) -> Result<Value, String> {
 /// The binary `daemon.restart` / SIGTERM re-exec: `MIDNA_HOME/bin/current/midnad` when we run
 /// from the installed location, else our own executable (which may have been rebuilt).
 pub fn restart_binary(cfg: &Config) -> PathBuf {
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("midnad"));
     let current = crate::install::current_binary(&cfg.home);
-    let installed_root = std::fs::canonicalize(cfg.home.join("bin")).unwrap_or_else(|_| cfg.home.join("bin"));
-    let exe_canon = std::fs::canonicalize(&exe).unwrap_or_else(|_| exe.clone());
-    if current.is_file() && exe_canon.starts_with(&installed_root) {
+    if current.is_file() && crate::install::running_installed(&cfg.home) {
         return current;
     }
-    exe
+    std::env::current_exe().unwrap_or_else(|_| PathBuf::from("midnad"))
+}
+
+/// Where the upgrade watchdog finds the old (running) build if the new image doesn't come up.
+#[derive(Debug, PartialEq)]
+pub struct Fallback {
+    /// What the watchdog execs.
+    pub exec: PathBuf,
+    /// Renamed over `exec` first; the watchdog runs from here.
+    pub restore: Option<PathBuf>,
+}
+
+impl Fallback {
+    /// The binary the watchdog process runs: the old build.
+    pub fn watchdog(&self) -> &Path {
+        self.restore.as_deref().unwrap_or(&self.exec)
+    }
+}
+
+/// Installed: the fixed path when it still holds our build, else our build as `midnad.prev`
+/// (written there from the image we started from if an install since left it nowhere on
+/// disk), restored over the fixed path. Not installed (a dev build): our own executable.
+pub fn fallback_plan(home: &Path) -> Fallback {
+    use crate::install;
+    let own = || Fallback { exec: std::env::current_exe().unwrap_or_else(|_| PathBuf::from("midnad")), restore: None };
+    if !install::running_installed(home) {
+        return own();
+    }
+    let fixed = install::current_binary(home);
+    if install::is_running_image(&fixed) {
+        return Fallback { exec: fixed, restore: None };
+    }
+    let prev = install::prev_binary(home);
+    if !install::is_running_image(&prev)
+        && let Err(e) = install::save_running_image(&prev)
+    {
+        log(&format!("can't keep this build as {} for a fallback ({e}); the watchdog would rerun {}", prev.display(), own().exec.display()));
+        return own();
+    }
+    Fallback { exec: fixed, restore: Some(prev) }
 }
 
 /// `daemon.upgrade` / `daemon.restart`: selftest now (errors go to the caller), then hand off
@@ -247,6 +292,8 @@ pub fn handoff_and_exec(d: &Arc<Daemon>, bin: &Path, reason: &str) -> String {
         if listener < 0 {
             return Err("no listening socket fd".into());
         }
+        // Before the pause: it may have to write this build out as midnad.prev.
+        let fallback = fallback_plan(&d.cfg.home);
         if !term::pause_readers(Duration::from_secs(2)) {
             return Err("PTY readers did not pause".into());
         }
@@ -288,7 +335,8 @@ pub fn handoff_and_exec(d: &Arc<Daemon>, bin: &Path, reason: &str) -> String {
             created_at: time::now_rfc3339(),
             daemon_pid: std::process::id() as i32,
             from_version: midna_proto::VERSION.into(),
-            fallback_binary: from_binary.clone(),
+            fallback_binary: fallback.exec.to_string_lossy().into_owned(),
+            fallback_restore: fallback.restore.as_ref().map(|p| p.to_string_lossy().into_owned()),
             from_binary,
             to_binary: bin.to_string_lossy().into_owned(),
             home: d.cfg.home.to_string_lossy().into_owned(),
@@ -312,7 +360,7 @@ pub fn handoff_and_exec(d: &Arc<Daemon>, bin: &Path, reason: &str) -> String {
             set_cloexec(fd, false);
         }
         // The watchdog (the old binary, known good) inherits the fds at the same numbers.
-        let wd = std::process::Command::new(&h.fallback_binary)
+        let wd = std::process::Command::new(fallback.watchdog())
             .arg("--upgrade-watchdog")
             .arg(&path)
             .stdin(std::process::Stdio::null())
@@ -544,14 +592,26 @@ pub fn watchdog_main(path: &Path) -> ! {
     if dir.join("resumed").exists() {
         std::process::exit(0);
     }
-    log(&format!("upgrade watchdog: {why}; falling back to {}", h.fallback_binary));
+    let mut fallback = h.fallback_binary.clone();
+    if let Some(prev) = &h.fallback_restore {
+        // Put the old build back at the fixed path, so the fallback keeps its Local Network
+        // answer and launchd's next start runs it too.
+        match std::fs::rename(prev, &h.fallback_binary) {
+            Ok(()) => log(&format!("upgrade watchdog: restored {prev} over {}", h.fallback_binary)),
+            Err(e) => {
+                log(&format!("upgrade watchdog: can't restore {prev} over {} ({e}); running it where it is", h.fallback_binary));
+                fallback = prev.clone();
+            }
+        }
+    }
+    log(&format!("upgrade watchdog: {why}; falling back to {fallback}"));
     let _ = std::fs::write(dir.join("watchdog.pid"), std::process::id().to_string());
     let cs = |s: &str| CString::new(s).unwrap_or_default();
-    let prog = cs(&h.fallback_binary);
+    let prog = cs(&fallback);
     let args = [prog.clone(), cs("--foreground"), cs("--resume"), CString::new(path.as_os_str().as_bytes()).unwrap_or_default(), cs("--fallback")];
     let mut argv: Vec<*const libc::c_char> = args.iter().map(|a| a.as_ptr()).collect();
     argv.push(std::ptr::null());
     unsafe { libc::execv(prog.as_ptr(), argv.as_ptr()) };
-    log(&format!("upgrade watchdog: execv {} failed: {}", h.fallback_binary, std::io::Error::last_os_error()));
+    log(&format!("upgrade watchdog: execv {fallback} failed: {}", std::io::Error::last_os_error()));
     std::process::exit(1)
 }
