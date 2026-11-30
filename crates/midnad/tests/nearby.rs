@@ -1731,17 +1731,26 @@ fn an_agent_start_runs_only_once_accepted_and_its_answer_comes_back() {
     assert_eq!(e.code, midna_proto::error::CONFLICT, "{}", e.message);
     assert_eq!(agents(&mut hb).len(), 1);
 
-    // The first turn ends: its last message goes back, cut to the message limit, read at once.
+    // The first turn ends with a message too long to carry: the turn goes on, and the agent is
+    // told to send the full text another way first. Nothing goes back yet.
     let long = format!("The build needs Zig 0.15.2. {}", "x".repeat(nb::MAX_MESSAGE_TEXT));
     let mut w = a.human();
     let wid = id.clone();
     let waiter = std::thread::spawn(move || call(&mut w, "share.answer", json!({ "id": wid, "wait_secs": 30 })));
-    let stop = json!({ "agent": "claude", "event": "Stop", "payload": { "last_assistant_message": long } });
-    call(&mut b.agent(Some(&sid)), "agent.hook", stop);
+    let stop = json!({ "agent": "claude", "event": "Stop", "payload": { "last_assistant_message": long, "stop_hook_active": false } });
+    let blocked = call(&mut b.agent(Some(&sid)), "agent.hook", stop);
+    let why = blocked["block"].as_str().unwrap_or_else(|| panic!("{blocked}"));
+    assert!(why.contains("midna share send") && why.contains("snippet") && why.contains("64 KiB"), "{why}");
+    assert_eq!(call(&mut hb, "session.get", json!({ "id": sid }))["status"]["state"], blocked["status"], "the turn goes on");
+    stays(1, "no answer while the agent shares it", || answers_to(&mut ha, &id).is_empty());
+
+    // Still too long after it was told: cut to fit, with a note saying so, and read at once.
+    let stop = json!({ "agent": "claude", "event": "Stop", "payload": { "last_assistant_message": long, "stop_hook_active": true } });
+    assert!(call(&mut b.agent(Some(&sid)), "agent.hook", stop)["block"].is_null());
     let r = waiter.join().unwrap();
     let ans = &r["answer"];
     let text = ans["payload"]["text"].as_str().unwrap_or_else(|| panic!("{r}"));
-    assert!(text.starts_with("The build needs Zig 0.15.2.") && text.ends_with('…') && text.len() <= nb::MAX_MESSAGE_TEXT, "{} bytes", text.len());
+    assert!(text.starts_with("The build needs Zig 0.15.2.") && text.ends_with("at most 64 KiB.)") && text.len() <= nb::MAX_MESSAGE_TEXT, "{} bytes", text.len());
     assert_eq!((ans["payload"]["reply_to"].as_str(), ans["direction"].as_str()), (Some(id.as_str()), Some("incoming")), "{r}");
     assert_eq!((ans["state"].as_str(), ans["auto"].as_bool()), (Some("accepted"), Some(true)), "{r}");
     assert!(ans["needs_you_id"].is_null(), "an answer asks nothing: {r}");

@@ -584,8 +584,9 @@ pub struct PeerLeft {
 }
 
 /// Sharing between paired devices (`share.*`, `inbox.list`): the most a message's text may be,
-/// in bytes.
-pub const MAX_MESSAGE_TEXT: usize = 4096;
+/// in bytes. An agent's answer is a message too: a longer one isn't cut, its agent is told to send
+/// the full text another way (a snippet or a file) and answer in short.
+pub const MAX_MESSAGE_TEXT: usize = 64 * 1024;
 /// … a snippet's text.
 pub const MAX_SNIPPET: usize = 256 * 1024;
 /// … a link's URL.
@@ -1199,7 +1200,11 @@ impl SharePayload {
                     return Err("the message is empty".into());
                 }
                 if text.len() > MAX_MESSAGE_TEXT {
-                    return Err(format!("a message may be at most {MAX_MESSAGE_TEXT} bytes; send longer text as a snippet"));
+                    return Err(format!(
+                        "a message may be at most {} KiB; send longer text as a snippet (up to {} KiB) or a file",
+                        MAX_MESSAGE_TEXT / 1024,
+                        MAX_SNIPPET / 1024
+                    ));
                 }
                 if reply_to.as_deref().is_some_and(|r| !valid_share_id(r)) {
                     return Err("reply_to isn't a share id (sh_…)".into());

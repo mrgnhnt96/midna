@@ -858,7 +858,7 @@ fn build() -> Vec<MethodSpec> {
              settings (keys; none = every changed setting that may leave) or queue (q_… ids). Projects travel by name; \
              secrets, local paths, trust settings and anything tied to one terminal are refused. The receiver's \
              approval shows what would change there; rules, triggers and human-only settings apply only on its human's \
-             accept, and triggers arrive disabled. Limits: message 4 KiB, snippet 256 KiB, URL 4 KiB, object 256 KiB \
+             accept, and triggers arrive disabled. Limits: message 64 KiB, snippet 256 KiB, URL 4 KiB, object 256 KiB \
              or 200 items, 4000 files and folders per share, a tab's scrollback its newest 256 KiB, a transcript 256 MiB, \
              a prompt 32 KiB."),
         m::<ShareAcceptParams, ShareItem>("share.accept").mutating().human().d(

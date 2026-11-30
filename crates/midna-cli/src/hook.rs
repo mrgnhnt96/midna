@@ -1,7 +1,8 @@
 //! `midna hook <claude|codex> [event]`: the agent hook bridge.
 //!
 //!   claude: hook JSON on stdin -> agent.hook. For PreToolUse also policy.request, printing
-//!           Claude's decision JSON (allow/deny/ask) only when midna has an opinion.
+//!           Claude's decision JSON (allow/deny/ask) only when midna has an opinion. For Stop,
+//!           prints a block when midnad says the turn mustn't end yet (`stop_block`).
 //!   claude statusline: reports cost, prints a short status line.
 //!   codex notify '<json>': Codex's legacy notify (payload is the last argv).
 //!
@@ -59,7 +60,12 @@ pub fn run(a: &Args) -> Res {
     let _ = c.set_read_timeout(Some(Duration::from_secs(5)));
     // agent.hook fails when midnad doesn't place this process in a midna terminal (e.g. an app
     // started from one inherited MIDNA_SESSION): then midna's policy must not touch it either.
-    let reported = c.call_value("agent.hook", json!({ "agent": agent, "event": event, "payload": payload })).is_ok();
+    let result = c.call_value("agent.hook", json!({ "agent": agent, "event": event, "payload": payload }));
+    let reported = result.is_ok();
+    if agent == "claude" && event == "Stop"
+        && let Some(out) = result.as_ref().ok().and_then(stop_block) {
+            println!("{out}");
+        }
     if reported && agent == "claude" && event == "PreToolUse" {
         // policy.request may block while the human decides.
         let _ = c.set_read_timeout(None);
@@ -106,6 +112,12 @@ pub fn claude_decision(r: &Value) -> Option<Value> {
     }))
 }
 
+/// Claude Stop output when midnad's `agent.hook` result says the turn must go on (`block`).
+pub fn stop_block(r: &Value) -> Option<Value> {
+    let reason = r.get("block")?.as_str()?;
+    Some(json!({ "decision": "block", "reason": reason }))
+}
+
 fn status_line(p: &Value) -> String {
     let model = p.pointer("/model/display_name").and_then(Value::as_str).unwrap_or("claude");
     match p.pointer("/cost/total_cost_usd").and_then(Value::as_f64) {
@@ -122,6 +134,13 @@ mod tests {
     fn values() {
         assert_eq!(tool_value(&json!({"tool_name": "Bash", "tool_input": {"command": "ls -la"}})), "Bash(ls -la)");
         assert_eq!(tool_value(&json!({"tool_name": "TodoWrite", "tool_input": {}})), "TodoWrite");
+    }
+
+    #[test]
+    fn a_stop_blocks_only_when_midnad_says_so() {
+        assert!(stop_block(&json!({"ok": true, "status": "working"})).is_none());
+        let b = stop_block(&json!({"ok": true, "block": "send it as a snippet"})).unwrap();
+        assert_eq!(b, json!({"decision": "block", "reason": "send it as a snippet"}));
     }
 
     #[test]
