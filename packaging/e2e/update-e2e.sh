@@ -35,6 +35,10 @@ bad() { printf '  \033[31mFAIL\033[0m %s\n' "$*"; FAIL=$((FAIL+1)); }
 check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 cli() { MIDNA_HOME="$TH" MIDNA_SOCKET="$TH/midnad.sock" "$TH/bin/current/midna" "$@"; }
 app_pids() { pgrep -f "$APP/Contents/MacOS/midna-app" || true; }
+field() { python3 -c 'import json,sys; print(json.load(sys.stdin).get(sys.argv[1]) or "")' "$1"; }  # <key> < json
+build_id() { shasum -a 256 "$1" | cut -c1-16; }  # what daemon.info's build_id is for a file
+# midnad runs from the one fixed path: a real bin/current directory, no versioned folder.
+fixed_path() { [ -d "$TH/bin/current" ] && [ ! -L "$TH/bin/current" ] && [ "$(ls -A "$TH/bin")" = current ]; }
 wait_for() {  # <secs> <cmd...>
   local n=$(( $1 * 5 )); shift
   while [ $n -gt 0 ]; do if eval "$*"; then return 0; fi; sleep 0.2; n=$((n-1)); done; return 1
@@ -85,6 +89,7 @@ mkdir -p "$DEST_DIR"; rm -rf "$APP"
 open -n "$APP"
 check "app 0.1.0 started" "wait_for 20 '[ -n \"\$(app_pids)\" ]'"
 check "first launch installed midnad into bin/current" "wait_for 20 '[ -x $TH/bin/current/midnad ]'"
+check "bin/current is a real directory, the only one in bin/" fixed_path
 STATUS="$("$APP/Contents/MacOS/midna-app" --login-item-status 2>&1)"
 echo "  SMAppService: $STATUS"
 if [ "$STATUS" = "RequiresApproval" ]; then
@@ -95,8 +100,10 @@ check "login item enabled" "[ \"$STATUS\" = Enabled ]"
 check "daemon up under launchd" "wait_for 20 '[ -S $TH/midnad.sock ] && cli info >/dev/null 2>&1'"
 check "launchd job loaded" "launchctl print gui/$(id -u)/$LABEL >/dev/null 2>&1"
 INFO0="$(cli info --json)"; echo "  $INFO0"
-D_PID="$(echo "$INFO0" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pid"])')"
-check "daemon runs the installed copy (trampoline)" "echo '$INFO0' | grep -q 'mdt-e2e/bin/0.1.0-'"
+D_PID="$(echo "$INFO0" | field pid)"
+BIN0="$(echo "$INFO0" | field binary)" ID0="$(echo "$INFO0" | field build_id)"
+check "daemon runs the fixed path bin/current/midnad (trampoline)" "[[ '$BIN0' == */mdt-e2e/bin/current/midnad ]]"
+check "daemon's build id is the installed file's ($ID0)" "[ -n '$ID0' ] && [ '$ID0' = \"\$(build_id $TH/bin/current/midnad)\" ]"
 check "daemon reports 0.1.0" "echo '$INFO0' | grep -q '\"version\": *\"0.1.0\"'"
 check "CLI linked for agents" "[ \"\$(readlink $TH/localbin/midna)\" = $TH/bin/current/midna ]"
 
@@ -120,9 +127,13 @@ check "installed bundle is 0.1.1" "wait_for 60 '[ \"\$(/usr/libexec/PlistBuddy -
 check "app relaunched as 0.1.1" "wait_for 30 'grep -q \"v0.1.1 pid .* launch from\" $TH/app.log'"
 check "daemon upgraded in place to 0.1.1" "wait_for 30 'cli info --json 2>/dev/null | grep -q \"\\\"version\\\": *\\\"0.1.1\\\"\"'"
 INFO1="$(cli info --json)"; echo "  $INFO1"
-D_PID1="$(echo "$INFO1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["pid"])')"
+D_PID1="$(echo "$INFO1" | field pid)"
+BIN1="$(echo "$INFO1" | field binary)" ID1="$(echo "$INFO1" | field build_id)"
 check "same daemon pid ($D_PID -> $D_PID1)" "[ '$D_PID' = '$D_PID1' ]"
-check "daemon now runs bin/0.1.1-*" "echo '$INFO1' | grep -q 'mdt-e2e/bin/0.1.1-'"
+check "daemon still runs the fixed path bin/current/midnad" "[[ '$BIN1' == */mdt-e2e/bin/current/midnad ]]"
+check "daemon runs the new build ($ID0 -> $ID1)" "[ -n '$ID1' ] && [ '$ID1' != '$ID0' ] && [ '$ID1' = \"\$(build_id $TH/bin/current/midnad)\" ]"
+check "the replaced build is kept as midnad.prev" "[ \"\$(build_id $TH/bin/current/midnad.prev)\" = '$ID0' ]"
+check "bin/current is still a real directory, the only one in bin/" fixed_path
 check "session $SID still listed" "cli list --json | grep -q '$SID'"
 check "shell pid $SHELL_PID alive" "kill -0 $SHELL_PID 2>/dev/null"
 SCREEN1="$(cli read "$SID" --screen)"

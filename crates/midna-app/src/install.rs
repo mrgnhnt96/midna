@@ -1,11 +1,12 @@
 //! First-launch install: where midna runs from and how midnad gets started.
 //!
-//! - **Installed** (`Midna.app/Contents/MacOS/midna-app`, no `MIDNA_DEV`): copy the bundled
-//!   midnad into `MIDNA_HOME/bin/<version>-<hash>/` (via `midnad --install-self`), register the
-//!   LaunchAgent in `Contents/Library/LaunchAgents/` with SMAppService (macOS 13+; a plain
-//!   `~/Library/LaunchAgents` plist + `launchctl bootstrap` below that), link the `midna` CLI
-//!   into `~/.local/bin` when that is on the login shell's PATH, then make sure the running
-//!   daemon is the installed build (`daemon.upgrade` in place otherwise; shells survive).
+//! - **Installed** (`Midna.app/Contents/MacOS/midna-app`, no `MIDNA_DEV`): rename the bundled
+//!   midnad over `MIDNA_HOME/bin/current/midnad`, the one path every build runs from (via
+//!   `midnad --install-self`), register the LaunchAgent in `Contents/Library/LaunchAgents/` with
+//!   SMAppService (macOS 13+; a plain `~/Library/LaunchAgents` plist + `launchctl bootstrap`
+//!   below that), link the `midna` CLI into `~/.local/bin` when that is on the login shell's
+//!   PATH, then make sure the running daemon is the installed build, by its build id
+//!   (`daemon.upgrade` in place otherwise; shells survive).
 //! - **Dev** (`MIDNA_DEV=1`, or not inside a bundle): nothing is registered; if midnad isn't
 //!   answering, the sibling `midnad` binary is started directly (opt out: `MIDNA_NO_SPAWN=1`).
 //!
@@ -218,12 +219,17 @@ fn home_dir() -> PathBuf {
 
 // ------------------------------------------------------------------ stable daemon binary
 
-/// `bin/current/midnad` under MIDNA_HOME (what launchd's trampoline and upgrades run).
+/// `bin/current/midnad` under MIDNA_HOME: the one path every midnad build runs from (launchd's
+/// trampoline, `daemon.restart`, `daemon.upgrade` and the upgrade watchdog's fallback), so macOS
+/// asks for Local Network access once. `bin/current` is a real directory, and each install
+/// renames the new build over this file, keeping the one it replaces as `midnad.prev`.
 pub fn current_daemon(home: &Path) -> PathBuf {
     home.join("bin/current/midnad")
 }
 
-/// Make `bin/current` the bundled midnad (and CLI). Skips the copy when it already is.
+/// Make `bin/current/midnad` the bundled midnad (and `bin/current/midna` the bundled CLI):
+/// `midnad --install-self` renames them over the fixed paths in place, and turns a `bin/current`
+/// left a symlink by an older install into a real directory. Skips it when it already is.
 pub fn install_daemon(bundle: &Path, home: &Path) -> Result<PathBuf, String> {
     midna_proto::paths::guard_write(home).map_err(|e| e.to_string())?;
     let bundled = bundle.join("Contents/MacOS/midnad");
@@ -231,15 +237,19 @@ pub fn install_daemon(bundle: &Path, home: &Path) -> Result<PathBuf, String> {
         return Err(format!("{} is missing", bundled.display()));
     }
     let cur = current_daemon(home);
-    if same_bytes(&bundled, &cur) {
+    if current_is_dir(home) && same_bytes(&bundled, &cur) {
         return Ok(cur);
     }
     let o = Command::new(&bundled).arg("--install-self").env("MIDNA_HOME", home).output().map_err(|e| e.to_string())?;
     if !o.status.success() {
         return Err(format!("midnad --install-self: {}", String::from_utf8_lossy(&o.stderr).trim()));
     }
-    prune_old_installs(home);
     Ok(cur)
+}
+
+/// `bin/current` is a real directory (not an older install's symlink to `bin/<version>-<hash>/`).
+fn current_is_dir(home: &Path) -> bool {
+    std::fs::symlink_metadata(home.join("bin/current")).is_ok_and(|m| m.is_dir())
 }
 
 fn same_bytes(a: &Path, b: &Path) -> bool {
@@ -249,24 +259,61 @@ fn same_bytes(a: &Path, b: &Path) -> bool {
     ma.len() == mb.len() && std::fs::read(a).ok() == std::fs::read(b).ok()
 }
 
-/// Keep `current` plus the two most recent other versions (an upgrade watchdog may fall back
-/// to the previous binary); delete the rest.
+/// The build id `daemon.info` reports for the build in `path`: the first 16 hex digits of the
+/// SHA-256 of its bytes (midnad's `install::build_id`).
+pub fn build_id_of(path: &Path) -> Option<String> {
+    use std::io::Read;
+    let mut f = std::fs::File::open(path).ok()?;
+    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        match f.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => ctx.update(&buf[..n]),
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => return None,
+        }
+    }
+    Some(ctx.finish().as_ref().iter().take(8).map(|b| format!("{b:02x}")).collect())
+}
+
+/// Does the daemon `daemon.info` describes run the installed build, from `bin/current/midnad`?
+/// Every build runs from that one path, so its build id tells them apart: a daemon still
+/// running the build an install replaced reports `midnad.prev` and the old id. Daemons from
+/// before build ids (0.1.0-beta.61 and older) report a `bin/<version>-<hash>/` path, which the
+/// path and version checks catch.
+pub fn runs_installed(info: &Value, home: &Path) -> bool {
+    let want = current_daemon(home);
+    let Ok(want) = std::fs::canonicalize(&want) else {
+        return false;
+    };
+    let running = info.get("binary").and_then(Value::as_str).and_then(|b| std::fs::canonicalize(b).ok());
+    if running.as_ref() != Some(&want) || info.get("version").and_then(Value::as_str) != Some(midna_proto::VERSION) {
+        return false;
+    }
+    match info.get("build_id").and_then(Value::as_str) {
+        Some(id) => build_id_of(&want).as_deref() == Some(id),
+        None => true,
+    }
+}
+
+/// Delete the `bin/<version>-<hash>/` directories that installs before the fixed path made.
+/// The upgrade watchdog falls back to `bin/current/midnad.prev` now, so none is kept. Only once
+/// `bin/current` is a real directory, and only call it once the running daemon runs
+/// `bin/current/midnad` ([`runs_installed`]): an older daemon still running from a versioned
+/// directory needs it for its own fallback.
 pub fn prune_old_installs(home: &Path) {
-    let root = home.join("bin");
-    let current = std::fs::canonicalize(root.join("current")).ok();
-    let mut dirs: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(&root)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
-        .filter(|e| std::fs::canonicalize(e.path()).ok() != current)
-        .filter_map(|e| Some((e.metadata().ok()?.modified().ok()?, e.path())))
-        .collect();
-    dirs.sort();
-    let n = dirs.len();
-    for (_, d) in dirs.into_iter().take(n.saturating_sub(2)) {
-        let _ = std::fs::remove_dir_all(d);
+    if !current_is_dir(home) {
+        return;
+    }
+    let dirs = std::fs::read_dir(home.join("bin")).into_iter().flatten().flatten();
+    for e in dirs {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        if name == "current" || name.starts_with('.') || !e.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let _ = std::fs::remove_dir_all(e.path());
     }
 }
 
@@ -400,6 +447,80 @@ mod tests {
     fn path_membership() {
         assert!(dir_on_path(Path::new("/usr/bin"), "/opt/x:/usr/bin"));
         assert!(!dir_on_path(Path::new("/usr/sbin"), "/opt/x:/usr/bin"));
+    }
+
+    fn temp_home(tag: &str) -> PathBuf {
+        let h = std::env::temp_dir().join(format!("midna-app-inst-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&h);
+        std::fs::create_dir_all(h.join("bin/current")).unwrap();
+        h
+    }
+
+    #[test]
+    fn build_id_is_midnads() {
+        let home = temp_home("id");
+        let f = home.join("bin/current/midnad");
+        std::fs::write(&f, b"abc").unwrap();
+        // SHA-256("abc") starts ba7816bf8f01cfea.
+        assert_eq!(build_id_of(&f).as_deref(), Some("ba7816bf8f01cfea"));
+        assert_eq!(build_id_of(&home.join("missing")), None);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn the_build_id_tells_builds_at_the_fixed_path_apart() {
+        let home = temp_home("runs");
+        let cur = current_daemon(&home);
+        let prev = home.join("bin/current/midnad.prev");
+        std::fs::write(&cur, b"new build").unwrap();
+        std::fs::write(&prev, b"old build").unwrap();
+        let info = |binary: &Path, version: &str, id: Option<String>| json_info(binary, version, id);
+        let (new_id, old_id) = (build_id_of(&cur), build_id_of(&prev));
+        assert!(runs_installed(&info(&cur, midna_proto::VERSION, new_id.clone()), &home));
+        assert!(!runs_installed(&info(&cur, midna_proto::VERSION, old_id.clone()), &home), "another build at the fixed path");
+        assert!(!runs_installed(&info(&prev, midna_proto::VERSION, old_id), &home), "the replaced build, still running");
+        assert!(!runs_installed(&info(&cur, "0.0.1", new_id), &home), "another version");
+        // A daemon from before build ids: its path and version decide.
+        assert!(runs_installed(&info(&cur, midna_proto::VERSION, None), &home));
+        let versioned = home.join("bin/0.1.0-beta.61-abcd1234/midnad");
+        std::fs::create_dir_all(versioned.parent().unwrap()).unwrap();
+        std::fs::write(&versioned, b"new build").unwrap();
+        assert!(!runs_installed(&info(&versioned, midna_proto::VERSION, None), &home), "a versioned directory");
+        std::fs::remove_file(&cur).unwrap();
+        assert!(!runs_installed(&info(&cur, midna_proto::VERSION, None), &home), "nothing installed");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    fn json_info(binary: &Path, version: &str, id: Option<String>) -> Value {
+        let mut v = serde_json::json!({ "binary": binary, "version": version });
+        if let Some(id) = id {
+            v["build_id"] = id.into();
+        }
+        v
+    }
+
+    #[test]
+    fn pruning_removes_versioned_dirs_once_current_is_a_directory() {
+        let home = temp_home("prune");
+        let bin = home.join("bin");
+        for d in ["0.1.0-beta.60-aaaa1111", "0.1.0-beta.61-bbbb2222", ".current.new.42"] {
+            std::fs::create_dir_all(bin.join(d)).unwrap();
+            std::fs::write(bin.join(d).join("midnad"), b"x").unwrap();
+        }
+        std::fs::write(bin.join("current/midnad"), b"x").unwrap();
+        // While bin/current is still a symlink, nothing goes.
+        std::fs::rename(bin.join("current"), bin.join("real")).unwrap();
+        std::os::unix::fs::symlink("0.1.0-beta.61-bbbb2222", bin.join("current")).unwrap();
+        prune_old_installs(&home);
+        assert!(bin.join("0.1.0-beta.60-aaaa1111").is_dir() && bin.join("real").is_dir());
+        std::fs::remove_file(bin.join("current")).unwrap();
+        std::fs::rename(bin.join("real"), bin.join("current")).unwrap();
+        prune_old_installs(&home);
+        let mut left: Vec<String> = std::fs::read_dir(&bin).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, [".current.new.42", "current"]);
+        assert!(bin.join("current/midnad").is_file());
+        let _ = std::fs::remove_dir_all(&home);
     }
 
     #[test]

@@ -25,9 +25,9 @@ Midna.app/Contents/MacOS/midna-app --uninstall | --login-item-status
   - signs inside-out with Developer ID, or ad-hoc with `--adhoc` or when there's no certificate (both branches tested)
   - `--version` sets one version for every binary (`midna_proto::VERSION`)
 - **First launch.**
-  - `midnad --install-self` into `bin/<v>-<hash>`.
+  - `midnad --install-self` into `bin/<v>-<hash>`. **Later (2026-11-30):** renamed over `bin/current/midnad` in place, `bin/current` a real directory (see DECISIONS.md, Stable location).
   - SMAppService `agentServiceWithPlistName` is registered and **Enabled** without a prompt.
-  - launchd starts the bundle's midnad, and `--launchd` hands off to `bin/current` (`daemon.info.binary` = `…/bin/0.1.0-<hash>/midnad`).
+  - launchd starts the bundle's midnad, and `--launchd` hands off to `bin/current` (`daemon.info.binary` was `…/bin/0.1.0-<hash>/midnad`; now `…/bin/current/midnad`, with `build_id` telling builds apart).
   - The CLI is symlinked.
   - The app connects.
 - **Auto-update, end to end (`update-e2e.sh`: 20/20 checks pass):**

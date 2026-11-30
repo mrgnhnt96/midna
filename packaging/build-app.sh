@@ -120,10 +120,16 @@ $(env_dict)
   </dict>"
 fi
 
-# Nearby (midnad's Bonjour, crates/midnad/src/nearby): midnad runs from this bundle, so macOS asks
-# for Local Network access in its name and only lets it use the service types listed here. Midna
-# Dev only ever uses _midna-dev._tcp; the installed Midna uses _midna._tcp on its own home and
-# _midna-dev._tcp on any other (MIDNA_HOME).
+# Nearby (midnad's Bonjour, crates/midnad/src/nearby): midnad doesn't serve from this bundle. The
+# LaunchAgent starts Contents/MacOS/midnad --launchd, which execs MIDNA_HOME/bin/current/midnad
+# before it touches the network. That loose program at one fixed path is what macOS asks about:
+# it keys the Local Network answer on (signing id, exact path), so one prompt and one row in
+# Privacy & Security, kept through updates; and it doesn't check a loose program's Bonjour types.
+# These keys are for when the hand-off fails and midnad serves from Contents/MacOS: macOS checks a
+# program inside the bundle under Midna.app's id, so only the service types listed here work
+# (spikes/ln-helper, on the spike/ln-helper-identity branch). Midna Dev only ever uses
+# _midna-dev._tcp; the installed Midna uses _midna._tcp on its own home and _midna-dev._tcp on any
+# other (MIDNA_HOME).
 BONJOUR="<string>_midna-dev._tcp</string>"
 if [ -z "$DEV_HOME" ]; then
   BONJOUR="<string>_midna._tcp</string>$BONJOUR"
@@ -200,9 +206,10 @@ cat > "$APPEX/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# SMAppService runs the bundle's midnad (BundleProgram); `--launchd` makes it hand off to the
-# stable copy in MIDNA_HOME/bin/current (proven in spikes/install-update). MIDNA_SIGTERM=stop:
-# launchd's SIGTERM (unregister, logout) stops midnad instead of re-exec'ing it.
+# SMAppService runs the bundle's midnad (BundleProgram); `--launchd` makes it exec the installed
+# build at the fixed path MIDNA_HOME/bin/current/midnad (installing itself there first if there is
+# none), so midnad always runs from that one path. MIDNA_SIGTERM=stop: launchd's SIGTERM
+# (unregister, logout) stops midnad instead of re-exec'ing it.
 cat > "$APP/Contents/Library/LaunchAgents/$LABEL.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -426,9 +426,11 @@ impl Worker {
         r
     }
 
-    /// The running daemon must be `bin/current/midnad`; if not (the app was just updated),
-    /// upgrade it in place. Terminals survive (same-PID execv with the PTYs handed over). A busy
-    /// Mac postpones it unless `force`.
+    /// The running daemon must be the installed build at `bin/current/midnad`; if not (the app
+    /// was just updated), upgrade it in place. Every build runs from that one path, so the build
+    /// id from `daemon.info` tells them apart (see [`install::runs_installed`]). Terminals
+    /// survive (same-PID execv with the PTYs handed over). A busy Mac postpones it unless
+    /// `force`.
     fn ensure_daemon_current(&self, home: &Path, force: bool) -> Upgrade {
         let want = install::current_daemon(home);
         let fail = |e: String| {
@@ -436,23 +438,24 @@ impl Worker {
             self.send(Msg::DaemonUpgrade(Some(e)));
             Upgrade::Failed
         };
-        let Ok(want_canon) = std::fs::canonicalize(&want) else {
+        if !want.is_file() {
             return fail(format!("no installed daemon at {}", want.display()));
-        };
+        }
         let info = match self.backend.call("daemon.info", json!({})) {
             Ok(v) => v,
             Err(e) => return fail(format!("daemon.info: {e}")),
         };
-        let running = info.get("binary").and_then(Value::as_str).and_then(|b| std::fs::canonicalize(b).ok());
-        let version = info.get("version").and_then(Value::as_str).unwrap_or("?");
-        // Same binary and our version: nothing to do. (Daemons before 0.1.1 reported the
-        // unresolved bin/current path, so the version check catches those.)
-        if running.as_ref() == Some(&want_canon) && version == midna_proto::VERSION {
+        let field = |k: &str| info.get(k).and_then(Value::as_str).unwrap_or("?").to_string();
+        let (version, running, id) = (field("version"), field("binary"), field("build_id"));
+        if install::runs_installed(&info, home) {
             self.send(Msg::DaemonUpgrade(None));
-            log(&format!("daemon {version} is current ({})", want_canon.display()));
+            log(&format!("daemon {version} ({id}) is current ({running})"));
+            // No daemon runs from a bin/<version>-<hash>/ directory now.
+            install::prune_old_installs(home);
             return Upgrade::Done;
         }
-        log(&format!("daemon {version} runs {:?}; upgrading in place to {}{}", running, want_canon.display(), if force { " (forced)" } else { "" }));
+        let want_id = install::build_id_of(&want).unwrap_or_else(|| "?".into());
+        log(&format!("daemon {version} ({id}) runs {running}; upgrading in place to {} ({want_id}){}", want.display(), if force { " (forced)" } else { "" }));
         match self.backend.call("daemon.upgrade", json!({ "binary_path": want, "force": force })) {
             Ok(v) => {
                 log(&format!("daemon.upgrade: {v}"));
