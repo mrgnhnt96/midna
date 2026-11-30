@@ -879,10 +879,14 @@ pub struct DaemonInfo {
     pub role: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub session: Option<Id>,
-    /// Absolute path of the running midnad executable (lets the app tell whether the daemon
-    /// runs the installed `bin/current` build).
+    /// Absolute path of the file holding the running midnad build: `bin/current/midnad` when
+    /// installed, or `bin/current/midnad.prev` once an install renamed a newer build over it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub binary: Option<String>,
+    /// Tells two builds apart now that every build runs from the one path: the first 16 hex
+    /// digits of the SHA-256 of the running executable (hash `bin/current/midnad` to compare).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build_id: Option<String>,
     /// How the streams midnad runs are doing (`midna stream list` has the details).
     #[serde(default)]
     pub streams: crate::streams::StreamsHealth,
