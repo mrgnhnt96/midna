@@ -60,24 +60,30 @@ pub(super) fn start(m: &mut MainWindow, window: &mut Window, cx: &mut Context<Ma
     }
     m.composer.paste.started = Some(Instant::now());
     m.composer.paste.submit = false;
-    native(m, |n| { replace(n, n.tv.selectedRange(), " can you fix it?"); });
     let read = crate::clipboard::read(cx);
     cx.spawn_in(window, async move |this, cx| {
         let item = read.await;
         let _ = this.update_in(cx, |m, window, cx| landed(m, id, item, window, cx));
     })
     .detach();
-    // Tick the hint's seconds, and give up on a copy that isn't coming.
-    cx.spawn(async move |this, cx| {
+    // Tick the hint's seconds, and give up on a copy that isn't coming. A ↩ pressed meanwhile
+    // still sends what was typed: the paste failing mustn't swallow the message.
+    cx.spawn_in(window, async move |this, cx| {
         loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
-            let going = this.update(cx, |m, cx| {
+            let going = this.update_in(cx, |m, window, cx| {
                 if m.composer.paste.count != id || m.composer.paste.started.is_none() {
                     return false;
                 }
                 if m.composer.paste.waiting().is_some_and(|w| w >= GIVE_UP) {
+                    let send = m.composer.paste.submit;
                     cancel(m, cx);
-                    m.toast(format!("Nothing arrived from the clipboard in {}s, so nothing was pasted.", GIVE_UP.as_secs()), cx);
+                    let what = if send { "so it was sent without the paste" } else { "so nothing was pasted" };
+                    m.toast(format!("Nothing arrived from the clipboard in {}s, {what}.", GIVE_UP.as_secs()), cx);
+                    if send {
+                        let text = super::text(m);
+                        submit(m, text, window, cx);
+                    }
                     return false;
                 }
                 cx.notify();
