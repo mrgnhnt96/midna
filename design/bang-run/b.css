@@ -1,0 +1,8 @@
+.cmdline:hover, .cmdline.is-hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.cmdline.cmd { background: color-mix(in srgb, var(--accent) 14%, transparent); cursor: pointer; }
+.cmdline.cmd .t { text-decoration: underline; text-underline-offset: 3px; }
+.cmdline .tip { position: absolute; left: 10px; bottom: calc(100% + 4px); z-index: 4; display: none; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--fg); font: 500 0.75rem/1.3 -apple-system, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 4px 12px rgba(0,0,0,.25); }
+.cmdline:hover .tip, .cmdline.is-hover .tip, .cmdline.cmd .tip { display: block; }
+.cmdline .tip b { color: var(--accent); }
+.cmdline.sent { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.cmdline .after { margin-left: 10px; vertical-align: 1px; }

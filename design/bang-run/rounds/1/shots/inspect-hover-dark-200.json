@@ -1,0 +1,440 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "counts": {
+  "text": 21,
+  "controls": 5,
+  "tabStops": 5,
+  "issues": 3,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "cut",
+   "el": "span \"● midnad · 3 terminals\"",
+   "by": "section \"taskboard lens review ✳ waiting for you working · 2s working\"",
+   "px": 1
+  },
+  {
+   "kind": "cut",
+   "el": "span \"Policy auto\"",
+   "by": "section \"taskboard lens review ✳ waiting for you working · 2s working\"",
+   "px": 1
+  },
+  {
+   "kind": "cut",
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "by": "section \"taskboard lens review ✳ waiting for you working · 2s working\"",
+   "px": 1
+  }
+ ],
+ "focusOrder": [
+  "1 button.row.on \"lens review ✳ waiting for you working · 2s working · 4m\" @80,182",
+  "2 button.row \"board screener ✳ working · 12m\" @80,259",
+  "3 button.row \"shell >_\" @80,408",
+  "4 span.cmdline.is-hover[role=button] \"Run: for t in T735 T827 T701; do node ~/.config/taskboard/ho\" @336,412",
+  "5 button.g \"Run in this terminal\" @345,414"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/bang-run/rounds/1/shots/inspect-hover-dark-200.json",
+ "elements": [
+  {
+   "el": "span.gcap \"taskboard\"",
+   "text": "taskboard",
+   "font": "22/700",
+   "box": [
+    94,
+    153,
+    141,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span \"lens review\"",
+   "text": "lens review",
+   "font": "26/600",
+   "box": [
+    116,
+    189,
+    132,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    297,
+    191,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "span.sub \"waiting for you\"",
+   "text": "waiting for you",
+   "font": "24/500",
+   "box": [
+    116,
+    224,
+    154,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "span \"board screener\"",
+   "text": "board screener",
+   "font": "26/600",
+   "box": [
+    116,
+    266,
+    104,
+    65
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    297,
+    286,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.sub \"working · 12m\"",
+   "text": "working · 12m",
+   "font": "24/500",
+   "box": [
+    116,
+    337,
+    146,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "text": "midna",
+   "font": "22/700",
+   "box": [
+    94,
+    379,
+    78,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span \"shell\"",
+   "text": "shell",
+   "font": "26/600",
+   "box": [
+    116,
+    415,
+    55,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3
+  },
+  {
+   "el": "span.ag \">_\"",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    297,
+    417,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "b \"lens review\"",
+   "text": "lens review",
+   "font": "30/700",
+   "box": [
+    344,
+    115,
+    157,
+    35
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    511,
+    120,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "div.term \"I asked on the board twice, but its screener answered both t\"",
+   "text": "I asked on the board twice, but its screener answe",
+   "font": "26/400",
+   "box": [
+    346,
+    175,
+    1127,
+    554
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 3
+  },
+  {
+   "el": "span.cmdline.is-hover[role=button] \"Run: for t in T735 T827 T701; do node ~/.config/taskboard/ho\"",
+   "text": "Click to run in this terminal · drag to select ! f",
+   "font": "26/400",
+   "box": [
+    346,
+    417,
+    1064,
+    70
+   ],
+   "fg": "#b79ae8",
+   "bg": "#1d1c28",
+   "ratio": 7.07,
+   "need": 3
+  },
+  {
+   "el": "span.tip \"Click to run in this terminal · drag to select\"",
+   "text": "Click to run in this terminal · drag to select",
+   "font": "24/500",
+   "box": [
+    355,
+    373,
+    439,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "span.c \"lens-ledger.mjs\"",
+   "text": "lens-ledger.mjs",
+   "font": "26/400",
+   "box": [
+    831,
+    538,
+    235,
+    30
+   ],
+   "fg": "#b79ae8",
+   "bg": "#0b0d12",
+   "ratio": 8.14,
+   "need": 3
+  },
+  {
+   "el": "span.d \">\"",
+   "text": ">",
+   "font": "26/400",
+   "box": [
+    346,
+    754,
+    16,
+    30
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 3
+  },
+  {
+   "el": "span.hintline \"? for shortcuts\"",
+   "text": "? for shortcuts",
+   "font": "24/400",
+   "box": [
+    346,
+    801,
+    246,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 3
+  },
+  {
+   "el": "span \"● midnad · 3 terminals\"",
+   "text": "● midnad · 3 terminals",
+   "font": "24/400",
+   "box": [
+    92,
+    985,
+    235,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"taskboard lens review ✳ waiting for you working · 2s working\"",
+    "px": 1
+   }
+  },
+  {
+   "el": "span \"Policy auto\"",
+   "text": "Policy auto",
+   "font": "24/400",
+   "box": [
+    343,
+    985,
+    112,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"taskboard lens review ✳ waiting for you working · 2s working\"",
+    "px": 1
+   }
+  },
+  {
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "text": "⌘K commands · ⌘J next",
+   "font": "24/400",
+   "box": [
+    1250,
+    985,
+    258,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"taskboard lens review ✳ waiting for you working · 2s working\"",
+    "px": 1
+   }
+  },
+  {
+   "el": "button.row.on \"lens review ✳ waiting for you working · 2s working · 4m\"",
+   "control": true,
+   "size": [
+    247,
+    77
+   ],
+   "box": [
+    80,
+    182,
+    247,
+    77
+   ]
+  },
+  {
+   "el": "button.row \"board screener ✳ working · 12m\"",
+   "control": true,
+   "size": [
+    247,
+    113
+   ],
+   "box": [
+    80,
+    259,
+    247,
+    113
+   ]
+  },
+  {
+   "el": "button.row \"shell >_\"",
+   "control": true,
+   "size": [
+    247,
+    45
+   ],
+   "box": [
+    80,
+    408,
+    247,
+    45
+   ]
+  },
+  {
+   "el": "span.cmdline.is-hover[role=button] \"Run: for t in T735 T827 T701; do node ~/.config/taskboard/ho\"",
+   "control": true,
+   "size": [
+    1176,
+    81
+   ],
+   "box": [
+    336,
+    412,
+    1176,
+    81
+   ]
+  },
+  {
+   "el": "button.g \"Run in this terminal\"",
+   "control": true,
+   "size": [
+    34,
+    35
+   ],
+   "box": [
+    345,
+    414,
+    34,
+    35
+   ]
+  }
+ ]
+}

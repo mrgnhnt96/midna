@@ -1,0 +1,591 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "counts": {
+  "text": 26,
+  "controls": 8,
+  "tabStops": 8,
+  "issues": 7,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "cut",
+   "el": "div.term \"I asked on the board twice, but its screener answered both t\"",
+   "by": "itself",
+   "px": 18
+  },
+  {
+   "kind": "cut",
+   "el": "span.k \"↩\"",
+   "by": "div.term \"I asked on the board twice, but its screener answered both t\"",
+   "px": 2
+  },
+  {
+   "kind": "cut",
+   "el": "span.k \"⌥↩\"",
+   "by": "div.term \"I asked on the board twice, but its screener answered both t\"",
+   "px": 2
+  },
+  {
+   "kind": "cut",
+   "el": "span.k \"⌘C\"",
+   "by": "div.term \"I asked on the board twice, but its screener answered both t\"",
+   "px": 2
+  },
+  {
+   "kind": "covered",
+   "el": "span.c \"lens-ledger.mjs\"",
+   "by": "button[role=menuitem] \"Copy command ⌘C\""
+  },
+  {
+   "kind": "overlap",
+   "el": "button[role=menuitem] \"Copy command ⌘C\"",
+   "with": "span.c \"lens-ledger.mjs\""
+  },
+  {
+   "kind": "target",
+   "el": "button.g \"Run in this terminal\"",
+   "size": [
+    17,
+    18
+   ],
+   "min": 24,
+   "wcag": "pass by spacing"
+  }
+ ],
+ "focusOrder": [
+  "1 button.row.on \"lens review ✳ waiting for you working · 2s working · 4m\" @480,392",
+  "2 button.row \"board screener ✳ working · 12m\" @480,435",
+  "3 button.row \"shell >_\" @480,515",
+  "4 span.cmdline[role=button] \"Run: for t in T735 T827 T701; do node ~/.config/taskboard/ho\" @688,500",
+  "5 button.g \"Run in this terminal\" @697,502",
+  "6 button[role=menuitem] \"Run in this terminal ↩\" @914,527",
+  "7 button[role=menuitem] \"Put in input, don’t send ⌥↩\" @914,554",
+  "8 button[role=menuitem] \"Copy command ⌘C\" @914,590"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/bang-run/rounds/1/shots/inspect-menu-640.json",
+ "elements": [
+  {
+   "el": "span.gcap \"taskboard\"",
+   "text": "taskboard",
+   "font": "11/700",
+   "box": [
+    494,
+    369,
+    75,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"lens review\"",
+   "text": "lens review",
+   "font": "13/600",
+   "box": [
+    516,
+    397,
+    71,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    398,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"waiting for you\"",
+   "text": "waiting for you",
+   "font": "12/500",
+   "box": [
+    516,
+    414,
+    85,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span \"board screener\"",
+   "text": "board screener",
+   "font": "13/600",
+   "box": [
+    516,
+    440,
+    96,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    442,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"working · 12m\"",
+   "text": "working · 12m",
+   "font": "12/500",
+   "box": [
+    516,
+    458,
+    80,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    494,
+    493,
+    41,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"shell\"",
+   "text": "shell",
+   "font": "13/600",
+   "box": [
+    516,
+    522,
+    30,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    649,
+    524,
+    14,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "b \"lens review\"",
+   "text": "lens review",
+   "font": "15/700",
+   "box": [
+    696,
+    334,
+    82,
+    18
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    788,
+    336,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "div.term \"I asked on the board twice, but its screener answered both t\"",
+   "text": "I asked on the board twice, but its screener answe",
+   "font": "13/400",
+   "box": [
+    698,
+    382,
+    407,
+    317
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 18
+   }
+  },
+  {
+   "el": "span.cmdline[role=button] \"Run: for t in T735 T827 T701; do node ~/.config/taskboard/ho\"",
+   "text": "! for t in T735 T827 T701; do node ~/.config/taskb",
+   "font": "13/400",
+   "box": [
+    698,
+    502,
+    399,
+    55
+   ],
+   "fg": "#b79ae8",
+   "bg": "#0b0d12",
+   "ratio": 8.14,
+   "need": 4.5
+  },
+  {
+   "el": "button[role=menuitem] \"Run in this terminal ↩\"",
+   "text": "Run in this terminal ↩",
+   "font": "13/400",
+   "box": [
+    924,
+    532,
+    116,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"↩\"",
+   "text": "↩",
+   "font": "13/400",
+   "box": [
+    1109,
+    532,
+    13,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5,
+   "cut": {
+    "by": "div.term \"I asked on the board twice, but its screener answered both t\"",
+    "px": 2
+   }
+  },
+  {
+   "el": "button[role=menuitem] \"Put in input, don’t send ⌥↩\"",
+   "text": "Put in input, don’t send ⌥↩",
+   "font": "13/400",
+   "box": [
+    924,
+    559,
+    141,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"⌥↩\"",
+   "text": "⌥↩",
+   "font": "13/400",
+   "box": [
+    1096,
+    559,
+    26,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5,
+   "cut": {
+    "by": "div.term \"I asked on the board twice, but its screener answered both t\"",
+    "px": 2
+   }
+  },
+  {
+   "el": "button[role=menuitem] \"Copy command ⌘C\"",
+   "text": "Copy command ⌘C",
+   "font": "13/400",
+   "box": [
+    924,
+    595,
+    95,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"⌘C\"",
+   "text": "⌘C",
+   "font": "13/400",
+   "box": [
+    1101,
+    595,
+    21,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5,
+   "cut": {
+    "by": "div.term \"I asked on the board twice, but its screener answered both t\"",
+    "px": 2
+   }
+  },
+  {
+   "el": "span.c \"lens-ledger.mjs\"",
+   "text": "lens-ledger.mjs",
+   "font": "13/400",
+   "box": [
+    941,
+    583,
+    117,
+    15
+   ],
+   "fg": "#b79ae8",
+   "bg": "#0b0d12",
+   "ratio": 8.14,
+   "need": 4.5,
+   "covered": "button[role=menuitem] \"Copy command ⌘C\""
+  },
+  {
+   "el": "span.d \">\"",
+   "text": ">",
+   "font": "13/400",
+   "box": [
+    698,
+    719,
+    8,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5
+  },
+  {
+   "el": "span.hintline \"? for shortcuts\"",
+   "text": "? for shortcuts",
+   "font": "12/400",
+   "box": [
+    698,
+    745,
+    123,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5
+  },
+  {
+   "el": "span \"● midnad · 3 terminals\"",
+   "text": "● midnad · 3 terminals",
+   "font": "12/400",
+   "box": [
+    492,
+    781,
+    130,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Policy auto\"",
+   "text": "Policy auto",
+   "font": "12/400",
+   "box": [
+    638,
+    781,
+    62,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "text": "⌘K commands · ⌘J next",
+   "font": "12/400",
+   "box": [
+    968,
+    781,
+    140,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.row.on \"lens review ✳ waiting for you working · 2s working · 4m\"",
+   "control": true,
+   "size": [
+    199,
+    44
+   ],
+   "box": [
+    480,
+    392,
+    199,
+    44
+   ]
+  },
+  {
+   "el": "button.row \"board screener ✳ working · 12m\"",
+   "control": true,
+   "size": [
+    199,
+    44
+   ],
+   "box": [
+    480,
+    435,
+    199,
+    44
+   ]
+  },
+  {
+   "el": "button.row \"shell >_\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    515,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "span.cmdline[role=button] \"Run: for t in T735 T827 T701; do node ~/.config/taskboard/ho\"",
+   "control": true,
+   "size": [
+    424,
+    60
+   ],
+   "box": [
+    688,
+    500,
+    424,
+    60
+   ]
+  },
+  {
+   "el": "button.g \"Run in this terminal\"",
+   "control": true,
+   "size": [
+    17,
+    18
+   ],
+   "box": [
+    697,
+    502,
+    17,
+    18
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Run in this terminal ↩\"",
+   "control": true,
+   "size": [
+    218,
+    27
+   ],
+   "box": [
+    914,
+    527,
+    218,
+    27
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Put in input, don’t send ⌥↩\"",
+   "control": true,
+   "size": [
+    218,
+    27
+   ],
+   "box": [
+    914,
+    554,
+    218,
+    27
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Copy command ⌘C\"",
+   "control": true,
+   "size": [
+    218,
+    27
+   ],
+   "box": [
+    914,
+    590,
+    218,
+    27
+   ]
+  }
+ ]
+}

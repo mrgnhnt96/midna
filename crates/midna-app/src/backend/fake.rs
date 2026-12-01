@@ -11,7 +11,7 @@
 //! records, for timing a long sidebar (`MIDNA_DEBUG_TERM=benchwheel:…`).
 //! `MIDNA_FAKE_LINK=finding|proving|loading` holds another Mac's window (`MIDNA_DEBUG_REMOTE`)
 //! on that step of its connecting card; `reconnecting|offline` drops its link once its terminals
-//! have shown.
+//! have shown. `MIDNA_FAKE_BANG` puts `! <command>` lines in the first agent's transcript.
 use super::{AttachRequest, Backend, BackendEvent, ConnState, Mac, TermStream};
 use crate::frame::FrameSink;
 use crate::model::*;
@@ -375,6 +375,33 @@ const ERR: &str = "\x1b[38;2;242;102;92m";
 const NEED: &str = "\x1b[38;2;242;169;59m";
 const RST: &str = "\x1b[0m";
 
+/// `MIDNA_FAKE_BANG`: Claude asks the human to run a command (`terminal/bang_run.rs`), once in
+/// an earlier reply and once in the latest.
+fn bang_script() -> String {
+    let rule = "─".repeat(60);
+    transcript(&[
+        (DIM, "❯ push it"),
+        ("", ""),
+        ("", "⏺ I can't push from here. Run this:"),
+        ("", ""),
+        (ACC, "  ! git push origin feat/lens-ledger"),
+        ("", ""),
+        (DIM, "❯ done, now publish the records"),
+        ("", ""),
+        ("", "⏺ I asked on the board twice, but its screener answered both times for you."),
+        ("", ""),
+        ("", "  To publish, run this in this terminal:"),
+        ("", ""),
+        (ACC, "  ! for t in T735 T827 T701; do node ~/.config/taskboard/hooks/lens-ledger.mjs $t --any-project; done"),
+        ("", ""),
+        ("", "  Or add a Bash allow rule for lens-ledger.mjs and tell me to retry."),
+        ("", ""),
+        (DIM, &rule),
+        ("", "❯ "),
+        (DIM, &rule),
+    ])
+}
+
 fn transcript(lines: &[(&str, &str)]) -> String {
     let mut s = String::new();
     for (c, t) in lines {
@@ -705,6 +732,10 @@ impl FakeBackend {
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
         .collect();
+        let mut scripts = scripts;
+        if crate::dev::var_os("MIDNA_FAKE_BANG").is_some() {
+            scripts.insert("a1f00001".into(), bang_script());
+        }
         FakeBackend {
             st: Arc::new(Mutex::new(FakeState {
                 projects,
@@ -1278,6 +1309,8 @@ impl Backend for FakeBackend {
                 let id = p("id").unwrap_or_default();
                 let Some(s) = st.sessions.iter_mut().find(|s| s.id == sid) else { bail!("rpc error 3: no terminal {sid}") };
                 let mut action = m.trim_start_matches("queue.").to_string();
+                // queue.add answers with the message, as midnad does.
+                let mut added = None;
                 match m {
                     "queue.list" => {}
                     "queue.add" => {
@@ -1285,8 +1318,10 @@ impl Backend for FakeBackend {
                             "id": format!("q_f{:05x}", s.queue.len() + 1), "text": p("text").unwrap_or_default(), "by": {"kind": "human"},
                             "queued_at": now_rfc3339(), "when": params.get("when").cloned().unwrap_or(json!({"kind": "idle"}))
                         }))?;
-                        q.enter = true;
-                        s.queue.push(q);
+                        q.enter = params.get("enter").and_then(Value::as_bool).unwrap_or(true);
+                        let at = params.get("position").and_then(Value::as_u64).map_or(s.queue.len(), |n| (n as usize).min(s.queue.len()));
+                        added = Some(serde_json::to_value(&q)?);
+                        s.queue.insert(at, q);
                         action = "added".into();
                     }
                     "queue.update" => {
@@ -1318,7 +1353,7 @@ impl Backend for FakeBackend {
                     "queue.pause" => s.queue_paused = params.get("paused").and_then(Value::as_bool).unwrap_or(true),
                     _ => bail!("rpc error -32601: unknown method {m}"),
                 }
-                let out = json!({ "session": sid, "paused": s.queue_paused, "items": s.queue });
+                let out = added.unwrap_or_else(|| json!({ "session": sid, "paused": s.queue_paused, "items": s.queue }));
                 let left = s.queue.len();
                 if m != "queue.list" {
                     st.emit("session.queue", Some(&sid), json!({ "action": action, "id": id, "left": left }));
