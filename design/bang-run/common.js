@@ -1,0 +1,3 @@
+  function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  function mid(t) { t = t.replace(/\s+/g, ' '); return t.length <= 60 ? t : t.slice(0, 28) + ' … ' + t.slice(-28); }
+  function menu(t, ran) { return '<div class="menu" role="menu" style="left:300px;top:1.6em"><div class="mh mono">' + esc(mid(t)) + '</div><hr>' + (ran ? '<button role="menuitem">Run again…<span class="k"></span></button>' : '<button role="menuitem">Run in this terminal<span class="k">⇧⌘↩</span></button>') + '<button role="menuitem">Put in input, don’t send<span class="k">⌥⌘↩</span></button><hr><button role="menuitem">Copy command<span class="k">⌘C</span></button></div>'; }

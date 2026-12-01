@@ -42,6 +42,8 @@ pub enum Icon {
     // command bar / needs-you (CommandBar-A, NeedsYou-C)
     Project,
     Play,
+    /// A filled ▶: an agent's `! <command>` line runs on a click (`terminal/bang_run.rs`).
+    PlayFill,
     Screen,
     /// A Mac: a display on a stand (Settings ▸ Nearby's devices).
     Mac,
@@ -156,6 +158,7 @@ impl Icon {
             Icon::Arrow => "icons/arrow.svg",
             Icon::Project => "icons/project.svg",
             Icon::Play => "icons/play.svg",
+            Icon::PlayFill => "icons/play-fill.svg",
             Icon::Screen => "icons/screen.svg",
             Icon::Mac => "icons/mac.svg",
             Icon::MacOff => "icons/mac-off.svg",
@@ -387,6 +390,9 @@ fn source(path: &str) -> Option<&'static str> {
         }
         "icons/project.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 4a1 1 0 0 1 1-1h3.6l1.6 1.6h5.8a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z"/></svg>"##
+        }
+        "icons/play-fill.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="#000" stroke="#000" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg>"##
         }
         "icons/play.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.5" stroke-linejoin="round"><path d="M4.5 2.8v10.4L13 8z"/></svg>"##

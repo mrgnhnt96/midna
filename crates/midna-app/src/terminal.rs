@@ -24,6 +24,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+mod bang_run;
 mod link_menu;
 mod link_preview;
 mod pending_paste;
@@ -158,6 +159,8 @@ pub struct TerminalView {
     hover_link: Option<(u16, u16, u16)>,
     /// The pull request links on screen (`terminal/pr_status.rs`).
     prs: Vec<pr_status::Found>,
+    /// An agent's `! <command>` lines on screen and the runs started from them (`bang_run.rs`).
+    bangs: bang_run::Runs,
     /// The cell the last ⌘-hover probe was sent for.
     hover_probe: Option<(i32, i32)>,
     /// ⌘ is held over the link (the pointing hand: ⌘-click opens it).
@@ -510,6 +513,7 @@ impl TerminalView {
             find: None,
             hover_link: None,
             prs: vec![],
+            bangs: Default::default(),
             hover_probe: None,
             hover_cmd: false,
             preview: Default::default(),
@@ -777,6 +781,7 @@ impl TerminalView {
         self.rows = f.rows;
         if rows_changed {
             self.scan_prs(cx);
+            self.scan_bangs();
         }
         let moved = self.cursor != f.cursor;
         self.cursor = f.cursor;
@@ -2336,6 +2341,7 @@ impl TerminalView {
     }
 
     fn on_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let had_focus = self.focus.is_focused(window) && window.is_window_active();
         self.focus.focus(window, cx);
         self.kbd_sel = None;
         self.link_menu.click += 1;
@@ -2352,12 +2358,21 @@ impl TerminalView {
             self.open_link_at(x, y, window, cx);
             return;
         }
+        self.bangs.menu = None;
         // Right-click (or ctrl-click) opens the menu, unless the app reports the mouse
         // (shift forces the menu even then).
         let ctrl_click = ev.button == MouseButton::Left && ev.modifiers.control;
+        // On an agent's `! <command>` line the menu is about the line, even where the agent
+        // reports the mouse.
+        if (ev.button == MouseButton::Right || ctrl_click) && self.bang_menu(ev.position, y, cx) {
+            return;
+        }
         if (ev.button == MouseButton::Right || ctrl_click) && (!self.ext.mouse_tracking || ev.modifiers.shift) {
             self.open_menu(ev.position, x, y, window, cx);
             return;
+        }
+        if ev.button == MouseButton::Left && ev.modifiers.number_of_modifiers() == 0 {
+            self.bang_press(y.floor() as i32, had_focus, cx);
         }
         let button = Self::button_of(ev.button);
         if button == 0 || (button != 1 && !self.ext.mouse_tracking) {
@@ -2390,6 +2405,8 @@ impl TerminalView {
         } else if self.hover_link.is_some() || self.hover_probe.is_some() {
             self.clear_hover(cx);
         }
+        let row = (inside && over_grid && self.pressed == 0 && x >= 0. && y >= 0.).then(|| y.floor() as i32);
+        self.bang_hover(row, cx);
         let cell = (x.floor() as i32, y.floor() as i32);
         let mut mods = mods_of(&ev.modifiers);
         if let Some((at, moved)) = self.agent_press.as_mut() {
@@ -2421,6 +2438,14 @@ impl TerminalView {
         let (x, y) = self.cell_pos(ev.position).unwrap_or((0., 0.));
         let cell = (x.floor() as i32, y.floor() as i32);
         let clicked = self.press_at.take() == Some(cell) && ev.click_count == 1;
+        let unmoved = self.agent_press.is_none_or(|(_, moved)| !moved);
+        if button == 1 && self.bang_click(cell.1, clicked && unmoved && ev.modifiers.number_of_modifiers() == 0, cx) {
+            // It ran (or was cancelled): end midna's selection press, and the agent doesn't
+            // get the click.
+            let mods = if self.agent_press.take().is_some() { MOD_SHIFT } else { 0 };
+            self.send_msg(ClientMsg::Mouse(MouseMsg { action: MouseAction::Release, button, mods, x, y }));
+            return;
+        }
         // A plain click on Claude's "Restart to update" brings back the update prompt.
         if clicked && self.is_agent() && on_update_notice(&self.grid, cell) {
             crate::ui::update_banner::ask(&self.session_id, cx);
@@ -2607,6 +2632,10 @@ impl TerminalView {
 
     fn menu_action(&mut self, what: &str, window: &mut Window, cx: &mut Context<Self>) {
         self.menu = None;
+        if what.starts_with("bang_") {
+            self.bang_menu_action(what, cx);
+        }
+        self.bangs.menu = None;
         match what {
             "copy" => self.copy_selection(window, cx),
             "paste" => self.with_clipboard(Self::paste_item_text, window, cx),
@@ -2659,8 +2688,18 @@ impl TerminalView {
             .shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.3), offset: point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.), inset: false }])
             .on_mouse_down_out(cx.listener(|t, _, _, cx| {
                 t.menu = None;
+                t.bangs.menu = None;
                 cx.notify();
             }))
+            .when_some(self.bang_menu_line(cx), |d, (cmd, run)| {
+                let (id, label) = run.item();
+                d.child(div().px(px(10.)).pt(px(5.)).pb(px(3.)).whitespace_nowrap().text_size(px(11.5)).text_color(theme.dim).font_family(self.font_family.clone()).child(mid_cut(&cmd, 60)))
+                    .child(sep())
+                    .child(item(id, label, "", true, cx))
+                    .child(item("bang_input", "Put in Input, Don't Send", "", true, cx))
+                    .child(item("bang_copy", "Copy Command", "", true, cx))
+                    .child(sep())
+            })
             .child(item("copy", "Copy", "⌘C", has_sel, cx))
             .child(item("paste", "Paste", "⌘V", true, cx))
             .child(item("paste_secret", "Paste as Secret", "⌥⌘V", true, cx))
@@ -2998,6 +3037,8 @@ impl Render for TerminalView {
         let hover_link = self.hover_link;
         let link_color = theme.accent;
         let prs = self.pr_marks(&theme, cx);
+        let bangs = self.bang_marks(&theme, cx);
+        let bang_hand = self.bang_clickable(cx);
         let menu = self.render_menu(&theme, cx);
         let link_menu = self.render_link_menu(&theme, cx);
         let secret_sheet = self.render_secret_sheet(&theme, window, cx);
@@ -3052,7 +3093,7 @@ impl Render for TerminalView {
             .size_full()
             .relative()
             .bg(term_bg)
-            .cursor(if self.hover_link.is_some() && self.hover_cmd {
+            .cursor(if self.hover_link.is_some() && self.hover_cmd || bang_hand {
                 CursorStyle::PointingHand
             } else if self.ext.mouse_tracking {
                 CursorStyle::Arrow
@@ -3074,6 +3115,9 @@ impl Render for TerminalView {
             .on_hover(cx.listener(|t, over: &bool, _, cx| {
                 if !*over && (t.hover_link.is_some() || t.hover_probe.is_some()) {
                     t.clear_hover(cx);
+                }
+                if !*over {
+                    t.bang_hover(None, cx);
                 }
             }))
             .on_key_down(cx.listener(Self::on_key))
@@ -3130,8 +3174,10 @@ impl Render for TerminalView {
                             }
                         });
                         window.paint_layer(bounds, |window| {
+                            bang_run::paint_under(&bangs, bounds, window);
                             paint_grid(&grid, bounds, cw, &family, dfg, dbg, pal, cursor, cstyle, &selection, &prs, window, cx);
                             pr_status::paint(&prs, bounds, cw, window, cx);
+                            bang_run::paint_over(&bangs, bounds, cw, &family, window, cx);
                             if let (Some(m), Some((x, y))) = (&marked, cursor.or(Some((0, 0)))) {
                                 paint_marked(m, bounds, cw, &family, pal, x, y, window, cx);
                             }
@@ -3208,6 +3254,17 @@ fn not_running_detail(s: &Value) -> String {
         Some(cwd) => format!("{why} Restart it to run it again in {}.", crate::commands::tilde(cwd)),
         None => format!("{why} Restart it to run it again."),
     }
+}
+
+/// `s` on one line, at most `max` characters: its middle cut out when longer.
+fn mid_cut(s: &str, max: usize) -> String {
+    let c: Vec<char> = s.split_whitespace().collect::<Vec<_>>().join(" ").chars().collect();
+    if c.len() <= max {
+        return c.into_iter().collect();
+    }
+    let half = (max - 3) / 2;
+    let (a, b): (String, String) = (c[..half].iter().collect(), c[c.len() - half..].iter().collect());
+    format!("{} … {}", a.trim_end(), b.trim_start())
 }
 
 /// Is `(col, row)` on Claude's "✔ Update installed · Restart to update" notice? Like the

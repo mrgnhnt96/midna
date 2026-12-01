@@ -1,0 +1,40 @@
+{
+  "title": "Run a ! command",
+  "initialPreset": "macbook",
+  "limits": {
+    "minWidth": 640,
+    "minHeight": 480,
+    "maxWidth": 2560,
+    "maxHeight": 1440
+  },
+  "states": [
+    {
+      "id": "rest",
+      "label": "At rest (hover the line yourself)"
+    },
+    {
+      "id": "hover",
+      "label": "Pointer over the line"
+    },
+    {
+      "id": "menu",
+      "label": "Right-click on the line"
+    },
+    {
+      "id": "wrap",
+      "label": "Command wraps to 2 rows (hover)"
+    },
+    {
+      "id": "sent",
+      "label": "Ran: typed in and sent"
+    },
+    {
+      "id": "stale",
+      "label": "Agent moved on (older line)"
+    },
+    {
+      "id": "queued",
+      "label": "Agent busy: queued"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "section": "the ! command line in an agent's output",
+  "concepts": [
+    { "id": "c", "label": "Play button always there", "position": "Every ! line gets a small ▶ in front, shown all the time. Hovering the line bands it and fills the ▶; a click anywhere on the line (or the ▶) types it into the agent and sends it, and a drag still selects text. Afterwards the ▶ turns into ✓ (sent) or ⋯ (queued until the agent stops)", "screen": "c/screen.html" },
+    { "id": "a", "label": "Hover band + Run button", "position": "Hovering the line paints a band across it with ▶ Run and Copy at its right end; clicking Run types it into the agent and sends it. Clicking the text still selects it", "screen": "a/screen.html" },
+    { "id": "b", "label": "⌘-click, like links", "position": "No buttons: the line acts like a link. Hover shows a faint band and a hint; hold ⌘ and it underlines, and ⌘-click runs it (⌥⌘-click only puts it in the input)", "screen": "b/screen.html" }
+  ]
+}

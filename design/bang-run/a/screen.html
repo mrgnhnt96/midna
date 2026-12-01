@@ -1,0 +1,127 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.app { height: 100%; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 200px minmax(0, 1fr); } }
+.sb { display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.hd { display: flex; align-items: center; height: 30px; padding: 0 14px; margin-top: 6px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.row { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px; column-gap: 8px; align-items: center; width: 100%; min-height: 32px; padding: 5px 12px 5px 14px; font-weight: 600; }
+.row:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.row .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.row .sub { grid-column: 2 / 4; font-weight: 500; font-size: 0.75rem; color: var(--dim); }
+.dot { width: 9px; height: 9px; border-radius: 50%; justify-self: center; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.top .tstat { margin-left: auto; }
+.term { flex: 1; min-height: 0; overflow: hidden; padding: 14px 18px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
+.term .d { color: var(--dim); }
+.term .c { color: var(--accent); }
+.term .ok { color: var(--ok); }
+.cmdline { position: relative; display: block; margin: 0 -10px; padding: 0 10px; border-radius: 6px; color: var(--accent); }
+.cbox { margin-top: 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.cbox.bash { border-color: color-mix(in srgb, var(--need) 70%, transparent); }
+.cbox.bash .p { color: var(--need); }
+.cur { display: inline-block; width: 0.6em; height: 1.2em; vertical-align: text-bottom; background: var(--fg); }
+.hintline { color: var(--dim); font-size: 0.75rem; }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 6px; font: 600 0.75rem/1 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.btn.pri { background: var(--accent); color: var(--accent-fg); }
+.btn.sec { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.btn.sec:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.btn kbd { font: inherit; opacity: .75; }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 5px; font: 600 0.75rem/1 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.tag.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.tag.q { color: var(--work); background: color-mix(in srgb, var(--work) 14%, transparent); }
+.menu { position: absolute; z-index: 5; min-width: 230px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); box-shadow: 0 8px 24px rgba(0,0,0,.3); font: 400 0.8125rem/1.3 -apple-system, system-ui, sans-serif; color: var(--fg); white-space: nowrap; }
+.menu button { display: flex; width: 100%; justify-content: space-between; gap: 24px; padding: 5px 10px; border-radius: 5px; }
+.menu button:hover, .menu button:focus-visible { background: var(--accent); color: var(--accent-fg); outline: none; }
+.menu .k { color: var(--dim); }
+.menu button:hover .k { color: inherit; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.cmdline { padding-right: 150px; }
+.cmdline .acts { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; gap: 6px; font-family: -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.cmdline:hover, .cmdline.is-hover { background: color-mix(in srgb, var(--accent) 12%, var(--raised)); cursor: default; }
+.cmdline:hover .acts, .cmdline.is-hover .acts, .cmdline:focus-within .acts { display: inline-flex; }
+.cmdline.sent { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.cmdline.sent .acts, .cmdline.queued .acts { display: inline-flex; }
+.cmdline.queued { background: color-mix(in srgb, var(--work) 10%, transparent); }
+
+</style>
+
+<section data-screen="claude" data-title="Claude asks you to run a command">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar">
+      <div class="hd"><span class="gcap">taskboard</span></div>
+      <button class="row on" aria-current="true"><span class="dot ok"></span><span>lens review</span><span class="ag">✳</span><span class="sub" data-show-state="rest hover menu wrap">waiting for you</span><span class="sub" data-show-state="sent">working · 2s</span><span class="sub" data-show-state="queued">working · 4m</span></button>
+      <button class="row"><span class="dot work"></span><span>board screener</span><span class="ag">✳</span><span class="sub">working · 12m</span></button>
+      <div class="hd"><span class="gcap">midna</span></div>
+      <button class="row"><span class="dot idle"></span><span>shell</span><span class="ag">&gt;_</span></button>
+    </nav>
+    <div class="main">
+      <div class="top"><b>lens review</b><span class="ag">✳</span></div>
+      <div class="term">  I asked on the board twice, but its screener answered both times for you
+  ("Morgan runs it") without sending the question.
+
+  To publish, run this in this terminal:
+
+<span data-slot="cmd"></span>
+  Or add a Bash allow rule for <span class="c">lens-ledger.mjs</span> and tell me to retry.
+
+  After that I'll re-check all your review records, refresh the results page,
+  close B1267 and move B1295 off the goal.
+<span data-show-state="rest hover menu wrap"><div class="cbox"><span class="d">&gt;</span> <span class="cur"></span></div><span class="hintline">  ? for shortcuts</span></span><span data-show-state="sent"><div class="cbox bash"><span class="p">!</span> for t in T735 T827 T701; do node ~/.config/taskboard/hooks/lens-ledger.mjs $t --any-project; done</div><span class="hintline">  <span style="color:var(--need)">! for bash mode</span> · running…</span></span><span data-show-state="queued"><div class="cbox"><span class="d">&gt;</span> <span class="cur"></span></div><span class="hintline">  <span class="d">✻ Thinking… (esc to interrupt)</span></span></span></div>
+    </div>
+    <div class="status"><span>● midnad · 3 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  var root = canvas.root || document;
+  var CMD = 'for t in T735 T827 T701; do node ~/.config/taskboard/hooks/lens-ledger.mjs $t --any-project; done';
+  var WRAP = 'for t in T735 T827 T701; do node ~/.config/taskboard/hooks/lens-ledger.mjs $t\n    --any-project; done';
+    function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+  var MENU = '<div class="menu" role="menu" style="left:220px;top:1.6em"><button role="menuitem">Run in this terminal<span class="k">↩</span></button><button role="menuitem">Put in input, don’t send<span class="k">⌥↩</span></button><hr><button role="menuitem">Copy command<span class="k">⌘C</span></button></div>';
+  var O = { line: function (s, t) {
+    var cls = s === 'hover' || s === 'menu' || s === 'wrap' ? ' is-hover' : s === 'sent' ? ' sent' : s === 'queued' ? ' queued' : '';
+    var acts = s === 'sent' ? '<span class="tag ok">✓ Sent to lens review</span>'
+      : s === 'queued' ? '<span class="tag q">Queued · runs when the agent stops</span><button class="btn sec">Cancel</button>'
+      : '<button class="btn pri" title="Type it into the agent and send (↩)">▶ Run</button><button class="btn sec" title="Copy (⌘C)">Copy</button>';
+    return '<span class="cmdline' + cls + '" tabindex="0">  ! ' + esc(t) + '<span class="acts">' + acts + '</span>' + (s === 'menu' ? MENU : '') + '</span>';
+  } };
+
+  var el = root.querySelector('[data-slot="cmd"]');
+  el.innerHTML = ['rest','hover','menu','sent','queued','wrap'].map(function (s) {
+    return '<span data-show-state="' + s + '">' + O.line(s, s === 'wrap' ? WRAP : CMD) + '</span>';
+  }).join('');
+};
+</script>

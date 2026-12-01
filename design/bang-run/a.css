@@ -1,0 +1,7 @@
+.cmdline { padding-right: 150px; }
+.cmdline .acts { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; gap: 6px; font-family: -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.cmdline:hover, .cmdline.is-hover { background: color-mix(in srgb, var(--accent) 12%, var(--raised)); cursor: default; }
+.cmdline:hover .acts, .cmdline.is-hover .acts, .cmdline:focus-within .acts { display: inline-flex; }
+.cmdline.sent { background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.cmdline.sent .acts, .cmdline.queued .acts { display: inline-flex; }
+.cmdline.queued { background: color-mix(in srgb, var(--work) 10%, transparent); }
