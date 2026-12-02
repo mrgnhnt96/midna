@@ -274,6 +274,13 @@ impl NeedsYou {
     pub fn is_approval(&self) -> bool {
         self.approval.is_some() || (matches!(self.kind, NeedsYouKind::Approval | NeedsYouKind::PermissionPrompt) && self.question.is_none())
     }
+
+    /// Items the banner under their terminal shows: midna's own approvals, and an agent's prompt
+    /// that names its call (approving it for a while or always adds a rule, which the agent's
+    /// own dialog can't). A prompt without one is answered in the terminal, where it shows.
+    pub fn in_banner(&self) -> bool {
+        self.is_approval() && (self.kind != NeedsYouKind::PermissionPrompt || self.approval.is_some())
+    }
 }
 
 /// Resolutions and approval scopes use the daemon's exact wire form (`{"kind":"approve",...}`).
@@ -490,6 +497,17 @@ mod tests {
         assert!(prompt.is_approval());
         let question = NeedsYou { question: Some(NeedsYouQuestion { text: "Which?".into(), ..Default::default() }), ..prompt };
         assert!(!question.is_approval());
+    }
+
+    #[test]
+    fn the_banner_shows_a_prompt_only_when_it_names_its_call() {
+        let action = PolicyAction { kind: "tool".into(), value: "mcp__x__delete".into(), ..Default::default() };
+        let prompt = NeedsYou { kind: NeedsYouKind::PermissionPrompt, ..Default::default() };
+        assert!(!prompt.in_banner());
+        let named = NeedsYou { approval: Some(ApprovalRequest { action, matched_rule: None }), ..prompt.clone() };
+        assert!(named.in_banner());
+        assert!(NeedsYou { kind: NeedsYouKind::Approval, ..Default::default() }.in_banner());
+        assert!(!NeedsYou { kind: NeedsYouKind::Note, ..Default::default() }.in_banner());
     }
 
     /// The daemon serializes proto's strict types; the GUI's lenient copies must read them.

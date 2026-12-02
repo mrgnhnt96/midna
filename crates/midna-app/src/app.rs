@@ -1791,7 +1791,7 @@ impl MainWindow {
     /// prompt is already on screen in that terminal and is answered there, so it never counts.
     pub fn approval_for_selected(&self) -> Option<&NeedsYou> {
         let sid = self.selected.as_ref()?;
-        self.needs.iter().find(|n| n.session_id.as_deref() == Some(sid) && n.is_approval() && n.kind != NeedsYouKind::PermissionPrompt)
+        self.needs.iter().find(|n| n.session_id.as_deref() == Some(sid) && n.in_banner())
     }
 
     /// The project heading's badge. A background terminal's items don't count: they belong to the
