@@ -7,6 +7,8 @@ _MIDNA_MAIN="${_MIDNA_MAIN%/.git}"
 [ -d "$_MIDNA_MAIN/.toolchain" ] || _MIDNA_MAIN="$_MIDNA_ROOT"
 export PATH="$_MIDNA_MAIN/.toolchain/fakebin:$_MIDNA_MAIN/.toolchain/zig:$PATH"
 export GHOSTTY_SOURCE_DIR="$_MIDNA_MAIN/.toolchain/ghostty-src"
+# Holds ghostty's Zig packages (scripts/setup-toolchain.sh), so the build downloads nothing.
+export ZIG_GLOBAL_CACHE_DIR="$_MIDNA_MAIN/.toolchain/zig-cache"
 # Debug builds of libghostty are ~5000x slower; always optimize it.
 export LIBGHOSTTY_VT_SYS_OPTIMIZE=ReleaseFast
 # Each checkout keeps its own target/. Never point a worktree's CARGO_TARGET_DIR or build dir
