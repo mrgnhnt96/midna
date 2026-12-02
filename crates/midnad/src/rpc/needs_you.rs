@@ -1,7 +1,7 @@
 //! needs_you.* handlers. Resolution side effects: approvals wake policy.request waiters and
 //! may create rules; rule_removal approval removes the rule; deferred human-only calls run.
 use super::{Ctx, R, ok};
-use crate::agent_state::screen_shows_prompt;
+use crate::agent_state::{prompt_keys, screen_prompt};
 use crate::daemon::Daemon;
 use midna_proto::*;
 use serde_json::Value;
@@ -442,13 +442,15 @@ fn answer_prompt(d: &Daemon, item: &NeedsYou, res: &Resolution) {
     let Some(sid) = &item.session_id else { return };
     let Some(rt) = d.rt(sid) else { return };
     let Some((screen, _, _)) = rt.read(true) else { return };
-    if !screen_shows_prompt(&screen) {
-        return;
+    let Some(prompt) = screen_prompt(&screen) else { return };
+    // Approve moves to "Yes" first: some of Claude's prompts open on "No". Esc cancels. Keys are
+    // encoded for the app's keyboard mode (Claude runs with the kitty protocol on).
+    for (i, k) in prompt_keys(&prompt, matches!(res, Resolution::Approve { .. })).into_iter().enumerate() {
+        if i > 0 {
+            std::thread::sleep(Duration::from_millis(80));
+        }
+        rt.key(k);
     }
-    // Claude/Codex prompts default to "Yes" on Enter; Esc cancels. Keys are encoded for the
-    // app's keyboard mode (Claude runs with the kitty protocol on).
-    let key = if matches!(res, Resolution::Approve { .. }) { crate::term::Key::Enter } else { crate::term::Key::Escape };
-    rt.key(key);
 }
 
 #[cfg(test)]
