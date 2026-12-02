@@ -14,7 +14,7 @@ pub const SHOW_AFTER: Duration = Duration::from_millis(150);
 /// From here the placeholder counts the seconds, so a slow copy doesn't look stuck.
 pub const SLOW: Duration = Duration::from_secs(2);
 /// A copy this slow isn't coming: stop waiting, and keep what was typed meanwhile.
-pub const GIVE_UP: Duration = Duration::from_secs(20);
+pub const GIVE_UP: Duration = Duration::from_secs(3);
 
 /// The clipboard's contents, read off the main thread: files (with their names as text), else
 /// text, else an image, as `cx.read_from_clipboard()` gives them.
