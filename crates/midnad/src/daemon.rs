@@ -136,6 +136,11 @@ pub struct AgentRt {
     pub prompt_raised_at: Option<Instant>,
     /// A stopped-title re-check is already scheduled.
     pub settle_pending: bool,
+    /// Claude's permission prompts still open, oldest first: one per `PermissionRequest`, until
+    /// that call's PostToolUse/PermissionDenied, or its agent's turn ends (`auto_answer.rs`).
+    pub asking: Vec<crate::auto_answer::Ask>,
+    /// The thread that answers prompts a rule allows runs for this terminal.
+    pub answering: bool,
     /// A queued restart is running (see `restart::tick`).
     pub restarting: bool,
     /// The agent process sent a hook since it started. Until then it may still be showing its

@@ -18,7 +18,7 @@ fn complete(d: &Daemon, ctx: &Ctx, mut a: PolicyAction) -> PolicyAction {
     a
 }
 
-fn check_now(d: &Daemon, a: &PolicyAction) -> CheckResult {
+pub(crate) fn check_now(d: &Daemon, a: &PolicyAction) -> CheckResult {
     let core = d.core();
     let mut res = evaluate(&core.state.rules, a, time::now_unix(), &core.state.setting_str("policy.default"));
     // A global or project ask is a safety net for agents in general; a terminal the human
@@ -51,7 +51,7 @@ fn evaluate_and_fire(d: &Daemon, a: &PolicyAction, actor: &Actor) -> CheckResult
     res
 }
 
-fn fire(d: &Daemon, a: &PolicyAction, actor: &Actor, res: &CheckResult) {
+pub(crate) fn fire(d: &Daemon, a: &PolicyAction, actor: &Actor, res: &CheckResult) {
     if res.rule.is_none() {
         let setting = d.core().state.setting_str("policy.default");
         // An unmatched tool call has no midna opinion: the agent's own permission flow decides.

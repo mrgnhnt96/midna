@@ -9,11 +9,21 @@ fn s<'a>(v: &'a Value, k: &str) -> &'a str {
 
 /// `Bash(git push)`, `Edit(/path/file.rs)`, or just the tool name (same form as policy values).
 pub fn tool_label(p: &Value) -> String {
+    tool_text(p, 160)
+}
+
+/// The tool call as policy rules match it, in full: what `midna hook` sends as a PreToolUse's
+/// `policy.request` action (`Bash(git push)`, `mcp__server__tool`).
+pub fn tool_value(p: &Value) -> String {
+    tool_text(p, usize::MAX)
+}
+
+fn tool_text(p: &Value, max: usize) -> String {
     let name = p.get("tool_name").and_then(Value::as_str).unwrap_or("tool");
     let input = p.get("tool_input").cloned().unwrap_or(Value::Null);
     let arg = ["command", "file_path", "notebook_path", "path", "url", "pattern", "query"].iter().find_map(|k| input.get(k).and_then(Value::as_str));
     match arg {
-        Some(a) => format!("{name}({})", a.chars().take(160).collect::<String>()),
+        Some(a) => format!("{name}({})", a.chars().take(max).collect::<String>()),
         None => name.to_string(),
     }
 }

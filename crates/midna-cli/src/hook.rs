@@ -75,7 +75,25 @@ pub fn run(a: &Args) -> Res {
                 println!("{out}");
             }
     }
+    // Claude still asks about some tools a PreToolUse "allow" covered (an MCP tool that
+    // deletes): a rule that allows the call answers that prompt too.
+    if reported && agent == "claude" && event == "PermissionRequest" {
+        let action = json!({ "kind": "tool", "value": tool_value(&payload) });
+        if let Ok(r) = c.call_value("policy.check", json!({ "action": action }))
+            && let Some(out) = permission_allow(&r) {
+                println!("{out}");
+            }
+    }
     Ok(())
+}
+
+/// Claude PermissionRequest output: allow when a rule the human made allows the call, else None
+/// (the human answers, in Claude or in midna). An agent's own allow rule never answers for them.
+pub fn permission_allow(r: &Value) -> Option<Value> {
+    let ruled = r.get("decision").and_then(Value::as_str) == Some("allow")
+        && r.get("source").and_then(Value::as_str) == Some("rule")
+        && r.pointer("/rule/added_by/kind").and_then(Value::as_str) == Some("human");
+    ruled.then(|| json!({ "hookSpecificOutput": { "hookEventName": "PermissionRequest", "decision": { "behavior": "allow" } } }))
 }
 
 /// `Bash(git push)`, `Edit(/path/file.rs)`, `WebFetch(https://…)`, or just the tool name.
@@ -134,6 +152,20 @@ mod tests {
     fn values() {
         assert_eq!(tool_value(&json!({"tool_name": "Bash", "tool_input": {"command": "ls -la"}})), "Bash(ls -la)");
         assert_eq!(tool_value(&json!({"tool_name": "TodoWrite", "tool_input": {}})), "TodoWrite");
+    }
+
+    #[test]
+    fn a_rule_allow_answers_a_permission_request() {
+        let human = json!({"added_by": {"kind": "human"}});
+        let out = permission_allow(&json!({"decision": "allow", "source": "rule", "rule": human})).unwrap();
+        assert_eq!(out["hookSpecificOutput"]["hookEventName"], "PermissionRequest");
+        assert_eq!(out["hookSpecificOutput"]["decision"]["behavior"], "allow");
+        // No rule (Claude's own flow decides), a deny or an ask: the human answers.
+        assert!(permission_allow(&json!({"decision": "allow", "source": "default"})).is_none());
+        // An allow rule an agent added doesn't answer for the human.
+        assert!(permission_allow(&json!({"decision": "allow", "source": "rule", "rule": {"added_by": {"kind": "agent"}}})).is_none());
+        assert!(permission_allow(&json!({"decision": "deny", "source": "rule"})).is_none());
+        assert!(permission_allow(&json!({"decision": "ask", "source": "rule"})).is_none());
     }
 
     #[test]

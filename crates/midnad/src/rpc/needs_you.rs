@@ -406,7 +406,18 @@ pub fn resolve(d: &Arc<Daemon>, ctx: &Ctx, p: NeedsYouResolveParams) -> R {
         (Resolution::Approve { .. } | Resolution::Deny, NeedsYouKind::PermissionPrompt) if crate::trust::is_trust_item(&item) => {
             crate::trust::answer(d, &item, matches!(p.resolution, Resolution::Approve { .. }))
         }
-        (Resolution::Approve { .. } | Resolution::Deny, NeedsYouKind::PermissionPrompt) => answer_prompt(d, &item, &p.resolution),
+        (Resolution::Approve { scope }, NeedsYouKind::PermissionPrompt) => {
+            // A scope beyond once adds a rule for the call it asks about; the prompts like it
+            // still open are then midna's to answer (`auto_answer`).
+            rule = super::policy::rule_from_approval(d, &item, scope, ctx.actor());
+            answer_prompt(d, &item, &p.resolution);
+            if rule.is_some()
+                && let Some(sid) = &item.session_id
+            {
+                crate::auto_answer::start(d, sid);
+            }
+        }
+        (Resolution::Deny, NeedsYouKind::PermissionPrompt) => answer_prompt(d, &item, &p.resolution),
         (Resolution::Approve { .. }, NeedsYouKind::RunCommand) => queued = Some(run_approved(d, &item)?),
         (Resolution::Restart, _) => {
             let sid = item.session_id.clone().ok_or_else(|| RpcError::bad_params("item has no session to restart"))?;
