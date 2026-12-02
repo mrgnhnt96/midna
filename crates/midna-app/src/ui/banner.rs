@@ -1,6 +1,7 @@
 //! Approval banner at the bottom of the terminal pane when the selected session has a midna
-//! approval waiting (not the agent's own prompt, which the terminal already shows). Every
-//! option calls `needs_you.resolve`.
+//! approval waiting, or an agent prompt that names its call (`NeedsYou::in_banner`): its scoped
+//! approvals add a rule, which the agent's own dialog can't. Every option calls
+//! `needs_you.resolve`.
 use super::border_w;
 use super::sidebar::menu_box;
 use crate::app::{MainWindow, Menu};
