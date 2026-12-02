@@ -2817,12 +2817,26 @@ impl TerminalView {
     }
 
     /// Report focus changes (window activation included) to apps using mode 1004.
+    ///
+    /// Another Mac's terminal hears focus once, when it's first focused, and never loses it:
+    /// Claude Code there checks that Mac's clipboard each time it regains focus, and with
+    /// Universal Clipboard that pulls whatever this Mac copied across ("Pasting from …"), every
+    /// time a pasted image's sheet hands focus back or this window is switched to.
     fn report_focus(&mut self, focused: bool) {
-        if self.reported_focus != Some(focused) && self.stream().is_some() {
+        if focus_to_report(self.reported_focus, focused, self.backend.mac().is_some()) && self.stream().is_some() {
             self.reported_focus = Some(focused);
             self.send_msg(ClientMsg::Focus(focused));
         }
     }
+}
+
+/// Whether a focus change goes to the terminal's apps: each change on this Mac; on another
+/// Mac's terminal (`remote`), only the first focus (see `report_focus`).
+fn focus_to_report(reported: Option<bool>, focused: bool, remote: bool) -> bool {
+    if remote {
+        return focused && reported.is_none();
+    }
+    reported != Some(focused)
 }
 
 /// Open `path` at `line`: `$VISUAL`/`$EDITOR` (from the user's login shell) in a new terminal
@@ -3499,8 +3513,23 @@ fn give_credits(stream: Option<&dyn TermStream>, owed: &mut u32, n: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{caps_text, give_credits, editor_command, escaped_path, key_msg, link_span, not_running_detail, on_update_notice, other_text, there_editor_command};
+    use super::{caps_text, focus_to_report, give_credits, editor_command, escaped_path, key_msg, link_span, not_running_detail, on_update_notice, other_text, there_editor_command};
     use serde_json::json;
+
+    #[test]
+    fn another_macs_terminal_hears_focus_once_and_never_loses_it() {
+        // This Mac: every change.
+        assert!(focus_to_report(None, true, false));
+        assert!(focus_to_report(Some(true), false, false));
+        assert!(focus_to_report(Some(false), true, false));
+        assert!(!focus_to_report(Some(true), true, false));
+        // Another Mac: the first focus only, so Claude there never regains focus and reads
+        // that Mac's clipboard.
+        assert!(focus_to_report(None, true, true));
+        assert!(!focus_to_report(None, false, true));
+        assert!(!focus_to_report(Some(true), false, true));
+        assert!(!focus_to_report(Some(true), true, true));
+    }
 
     #[derive(Default)]
     struct Wants(std::sync::atomic::AtomicU32);
