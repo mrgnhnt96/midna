@@ -3,6 +3,7 @@
 #
 #   .toolchain/zig/            Zig 0.15.2, the only version libghostty-vt builds with
 #   .toolchain/ghostty-src/    ghostty at the commit libghostty-vt-sys pins
+#   .toolchain/zig-cache/      Zig's global cache, holding ghostty's Zig packages up front
 #   .toolchain/fakebin/xcrun   only when the default SDK is newer than Zig 0.15.2 links
 #                              against: answers SDK questions with a MacOSX15 SDK
 #
@@ -36,6 +37,17 @@ if [ "$(cat "$dir/ghostty-src/.ghostty-commit" 2>/dev/null)" != "$ghostty_commit
   git clone -q --filter=blob:none --no-checkout https://github.com/ghostty-org/ghostty.git "$dir/ghostty-src"
   git -C "$dir/ghostty-src" checkout -q "$ghostty_commit"
   echo "$ghostty_commit" > "$dir/ghostty-src/.ghostty-commit"
+fi
+
+# Without these, zig build downloads ghostty's packages on every clean build, and a stalled
+# download has no timeout: it hung a release build for 30 minutes. env.sh points
+# ZIG_GLOBAL_CACHE_DIR here, so the build finds them and fetches nothing.
+if [ "$(cat "$dir/zig-cache/.ghostty-commit" 2>/dev/null)" != "$ghostty_commit" ]; then
+  echo "==> ghostty's Zig packages"
+  rm -rf "$dir/zig-cache"
+  PATH="$PWD/$dir/zig:$PATH" ZIG_GLOBAL_CACHE_DIR="$PWD/$dir/zig-cache" \
+    sh "$dir/ghostty-src/nix/build-support/fetch-zig-cache.sh"
+  echo "$ghostty_commit" > "$dir/zig-cache/.ghostty-commit"
 fi
 
 # Zig 0.15.2 can't link against the macOS 26 SDK. When that's the default,

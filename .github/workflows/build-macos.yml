@@ -47,6 +47,7 @@ jobs:
           key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh') }}
 
       - name: Set up toolchain
+        timeout-minutes: 15
         run: ./scripts/setup-toolchain.sh
 
       # CI has no signing identity here, so sign ad-hoc. macOS treats each

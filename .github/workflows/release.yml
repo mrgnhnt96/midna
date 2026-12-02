@@ -61,6 +61,7 @@ jobs:
           key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh') }}
 
       - name: Set up toolchain
+        timeout-minutes: 15
         run: ./scripts/setup-toolchain.sh
 
       - name: Import signing certificate
@@ -71,7 +72,9 @@ jobs:
 
       # The release public key is compiled in; without it the app would never
       # accept an update, so refuse to build rather than ship that.
+      # About 11 minutes on a cold Rust cache: anything near 30 is a hang, so fail it then.
       - name: Build and sign app
+        timeout-minutes: 30
         env:
           MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
           MIDNA_SIGN_IDENTITY: ${{ vars.DEVELOPER_ID_IDENTITY }}
