@@ -144,25 +144,64 @@ pub fn title_hint(title: &str) -> TitleHint {
     }
 }
 
-/// Screen check: does the visible screen show an agent *permission* prompt (one where Enter
-/// means "yes" and Esc means "no")? Only the bottom of the screen counts, where the dialogs
-/// render, so the same words quoted in the transcript don't match. Tuned on real screens
-/// (tests/fixtures/*.screen.txt): Claude Code 2.1.288's tool dialogs ("Do you want to proceed?",
-/// "Do you want to make this edit to …?" over a `1. Yes` list) and Codex's approval overlay.
-/// Startup dialogs (Claude's folder trust, Codex's hooks review) must NOT match: Enter there
-/// selects "No, exit" / "Review hooks".
-pub fn screen_shows_prompt(lines: &[String]) -> bool {
-    let tail: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
-    let tail = &tail[tail.len().saturating_sub(25)..];
-    let has = |p: &str| tail.iter().any(|l| l.contains(p));
-    let claude = has("Do you want to") && tail.iter().any(|l| l.trim_start_matches(['❯', '>', ' ']).starts_with("1. Yes"));
-    let codex = has("Would you like to run the following command") || has("Would you like to make the following edits") || has("Yes, proceed") || has("Allow command?");
-    claude || codex
+/// An agent permission prompt on screen, as [`screen_prompt`] finds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Prompt {
+    /// Claude Code's "Do you want to …?" over a choice list. The list's order and the choice
+    /// highlighted at first vary: `❯ 1. Yes` / `2. Yes, and …` / `3. No` for most tools, and
+    /// `❯ No` / `Yes` (no numbers, "No" highlighted) for a tool Claude asks about on every use
+    /// (2.1.334, an MCP tool that deletes).
+    Claude(Choices),
+    /// Codex's approval overlay: Enter means yes.
+    Codex,
 }
 
-/// An agent's "do you trust this folder?" startup dialog, as found on screen.
+/// Screen check: does the visible screen show an agent *permission* prompt (one midna can
+/// answer: "Yes" to approve, Esc to deny)? Only the bottom of the screen counts, where the
+/// dialogs render, so the same words quoted in the transcript don't match. Tuned on real
+/// screens (tests/fixtures/*.screen.txt): Claude Code's tool dialogs ("Do you want to proceed?",
+/// "Do you want to make this edit to …?" over a Yes/No list with a highlighted choice) and
+/// Codex's approval overlay. Startup dialogs (Claude's folder trust, Codex's hooks review) must
+/// NOT match: Enter there selects "No, exit" / "Review hooks".
+pub fn screen_prompt(lines: &[String]) -> Option<Prompt> {
+    let tail: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    let tail = &tail[tail.len().saturating_sub(25)..];
+    // The choices under the last question, with one highlighted: the list is live.
+    if let Some(q) = tail.iter().rposition(|l| l.contains("Do you want to"))
+        && let Some(c) = choices(&tail[q + 1..]).filter(|c| c.cursor.is_some())
+    {
+        return Some(Prompt::Claude(c));
+    }
+    let has = |p: &str| tail.iter().any(|l| l.contains(p));
+    let codex = has("Would you like to run the following command") || has("Would you like to make the following edits") || has("Yes, proceed") || has("Allow command?");
+    codex.then_some(Prompt::Codex)
+}
+
+pub fn screen_shows_prompt(lines: &[String]) -> bool {
+    screen_prompt(lines).is_some()
+}
+
+/// Keys that answer a permission prompt: approve moves to the first "Yes" and presses Enter
+/// (Enter alone would pick "No" where that comes first); deny is Esc, Claude's and Codex's
+/// "no" in every layout.
+pub fn prompt_keys(p: &Prompt, approve: bool) -> Vec<crate::term::Key> {
+    use crate::term::Key;
+    match (p, approve) {
+        (_, false) => vec![Key::Escape],
+        (Prompt::Codex, true) => vec![Key::Enter],
+        (Prompt::Claude(c), true) => {
+            let from = c.cursor.unwrap_or(0);
+            let step = if c.yes < from { Key::Up } else { Key::Down };
+            let mut keys = vec![step; from.abs_diff(c.yes)];
+            keys.push(Key::Enter);
+            keys
+        }
+    }
+}
+
+/// A Yes/No choice list on screen (a folder-trust dialog or a permission prompt).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TrustDialog {
+pub struct Choices {
     /// Position of the "Yes …" and "No …" choices in the list, and of the highlighted one.
     pub yes: usize,
     pub no: Option<usize>,
@@ -176,7 +215,7 @@ pub struct TrustDialog {
 /// or one you trust?" over `❯ No, exit` / `Yes, I trust this folder`), so this looks for a
 /// trust question about a folder/files/directory above a Yes/No choice list, in the bottom of
 /// the screen only.
-pub fn screen_shows_trust(lines: &[String]) -> Option<TrustDialog> {
+pub fn screen_shows_trust(lines: &[String]) -> Option<Choices> {
     let tail: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
     let tail = &tail[tail.len().saturating_sub(25)..];
     let asks = tail.iter().any(|l| {
@@ -186,8 +225,13 @@ pub fn screen_shows_trust(lines: &[String]) -> Option<TrustDialog> {
     if !asks {
         return None;
     }
+    choices(tail)
+}
+
+/// The Yes/No choices among `lines` (other lines are skipped), with the highlighted one.
+fn choices(lines: &[&str]) -> Option<Choices> {
     let (mut yes, mut no, mut cursor, mut n) = (None, None, None, 0usize);
-    for l in tail {
+    for l in lines {
         let marked = l.starts_with(['❯', '›', '>']);
         let rest = l.trim_start_matches(['❯', '›', '>', ' ']);
         // An optional `1.` before the choice.
@@ -209,12 +253,12 @@ pub fn screen_shows_trust(lines: &[String]) -> Option<TrustDialog> {
         }
         n += 1;
     }
-    Some(TrustDialog { yes: yes?, no, cursor })
+    Some(Choices { yes: yes?, no, cursor })
 }
 
 /// Keys that pick "Yes" (`approve`) or "No" in a trust dialog: arrows from the highlighted
 /// choice, then Enter. With no "No" choice on screen, deny is Esc.
-pub fn trust_keys(t: &TrustDialog, approve: bool) -> Vec<crate::term::Key> {
+pub fn trust_keys(t: &Choices, approve: bool) -> Vec<crate::term::Key> {
     use crate::term::Key;
     let Some(to) = (if approve { Some(t.yes) } else { t.no }) else { return vec![Key::Escape] };
     let from = t.cursor.unwrap_or(0);
@@ -291,6 +335,12 @@ mod tests {
         for f in ["claude-2.1.288-permission.screen.txt", "claude-2.1.288-interrupted.screen.txt", "claude-2.1.288-trust-folder.screen.txt", "codex-0.160.0-idle.screen.txt"] {
             assert!(!screen_shows_question(&screen(f)), "{f}");
         }
+        // Claude Code 2.1.334, a tool it asks about on every use: "No" first and highlighted.
+        let always = screen("claude-2.1.334-subagent-always-ask.screen.txt");
+        assert!(screen_shows_prompt(&always));
+        assert!(screen_waits_on_human(&always));
+        assert!(!screen_shows_question(&always));
+        assert!(screen_shows_trust(&always).is_none());
         // Quoted in the transcript, far above the input box: not a live prompt.
         let mut quoted = vec!["Do you want to proceed?".to_string(), "1. Yes".to_string()];
         quoted.extend(screen("claude-2.1.288-interrupted.screen.txt"));
@@ -299,11 +349,36 @@ mod tests {
     }
 
     #[test]
+    fn prompt_answers() {
+        use crate::term::Key::*;
+        // Most prompts open on "1. Yes": Enter approves.
+        let p = screen_prompt(&screen("claude-2.1.288-permission.screen.txt")).expect("prompt");
+        assert_eq!(p, Prompt::Claude(Choices { yes: 0, no: Some(2), cursor: Some(0) }));
+        assert_eq!(prompt_keys(&p, true), vec![Enter]);
+        assert_eq!(prompt_keys(&p, false), vec![Escape]);
+        // An always-ask tool opens on "No": approving moves to "Yes" first; Enter alone would deny.
+        let p = screen_prompt(&screen("claude-2.1.334-subagent-always-ask.screen.txt")).expect("prompt");
+        assert_eq!(p, Prompt::Claude(Choices { yes: 1, no: Some(0), cursor: Some(0) }));
+        assert_eq!(prompt_keys(&p, true), vec![Down, Enter]);
+        assert_eq!(prompt_keys(&p, false), vec![Escape]);
+        // The cursor already moved down to "Yes": approving is Enter.
+        let moved: Vec<String> = ["Do you want to proceed?", "  No", "❯ Yes", "Esc to cancel"].map(str::to_string).to_vec();
+        assert_eq!(prompt_keys(&screen_prompt(&moved).unwrap(), true), vec![Enter]);
+        // A list nothing is highlighted in isn't live.
+        let bare: Vec<String> = ["Do you want to proceed?", "No", "Yes"].map(str::to_string).to_vec();
+        assert!(screen_prompt(&bare).is_none());
+        // Codex: Enter approves.
+        let codex: Vec<String> = ["Would you like to run the following command?", "$ ls", "› 1. Yes, proceed"].map(str::to_string).to_vec();
+        assert_eq!(screen_prompt(&codex), Some(Prompt::Codex));
+        assert_eq!(prompt_keys(&Prompt::Codex, true), vec![Enter]);
+    }
+
+    #[test]
     fn trust_dialogs() {
         use crate::term::Key::*;
         // Claude Code 2.1.288: "No, exit" first and highlighted.
         let t = screen_shows_trust(&screen("claude-2.1.288-trust-folder.screen.txt")).expect("trust dialog");
-        assert_eq!(t, TrustDialog { yes: 1, no: Some(0), cursor: Some(0) });
+        assert_eq!(t, Choices { yes: 1, no: Some(0), cursor: Some(0) });
         assert_eq!(trust_keys(&t, true), vec![Down, Enter]);
         assert_eq!(trust_keys(&t, false), vec![Enter]);
         assert!(screen_waits_on_human(&screen("claude-2.1.288-trust-folder.screen.txt")));
@@ -312,7 +387,7 @@ mod tests {
             .map(str::to_string)
             .to_vec();
         let t = screen_shows_trust(&old).expect("old trust dialog");
-        assert_eq!(t, TrustDialog { yes: 0, no: Some(1), cursor: Some(0) });
+        assert_eq!(t, Choices { yes: 0, no: Some(1), cursor: Some(0) });
         assert_eq!(trust_keys(&t, true), vec![Enter]);
         assert_eq!(trust_keys(&t, false), vec![Down, Enter]);
         // Not a trust dialog: permission prompts, idle screens, the words without a choice list.

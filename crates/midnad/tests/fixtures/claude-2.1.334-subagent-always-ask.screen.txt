@@ -1,0 +1,25 @@
+⏺ 40 done (lines 1-40). Next batch: lines 41-80.
+
+  Calling claude-artifacts 10 times…
+
+────────────────────────────────────────────────────────────────────────────────────────────────────
+ Tool use · from the general-purpose agent
+ claude-artifacts — Delete one of this artifact’… Tool: (MCP)
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ slug: "d91204bf-4506-4d38-a062-8689ef689858"
+ id: "d6f38bf6c548f40ac5641299b38ab89f"
+ shared_live: "org"
+ artifact_title: "Tablet Screen Review"
+╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌
+ About the claude-artifacts — Delete one of this artifact’… Tool:
+ │ Delete one asset from an artifact of yours that nobody else can open, or
+ │ artifact_title. This cannot be undone: every version of the page that use
+ (ctrl+o to expand description)
+
+ Claude Code asks before every use of this tool.
+
+ Do you want to proceed?
+ ❯ No
+   Yes
+
+ Esc to cancel · Tab to amend · ctrl+x ctrl+k twice to stop background agents
