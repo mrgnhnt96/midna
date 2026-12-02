@@ -77,3 +77,94 @@ fn claude_question_review_screen_refuses_agent_keys() {
     call(&mut h, "session.key", json!({ "id": sid, "key": "down" }));
     let _ = std::fs::remove_file(bin);
 }
+
+/// Claude Code 2.1.334 asking about a tool it asks about on every use: "No" first and
+/// highlighted. The script reports the keys it gets, then asks again (a batch of calls).
+const CLAUDE_ALWAYS_ASK: &str = r#"printf '\033]0;\342\227\220 work\007'
+stty -icanon -icrnl -echo min 1
+ask() {
+  printf '\033[2J\033[H'
+  printf 'Tool use \302\267 from the general-purpose agent\r\n claude-artifacts \342\200\224 Delete one asset %s (MCP)\r\n\r\n' "$1"
+  printf 'Claude Code asks before every use of this tool.\r\n\r\nDo you want to proceed?\r\n\342\235\257 No\r\n  Yes\r\n\r\nEsc to cancel \302\267 Tab to amend\r\n'
+  got=''
+  while :; do
+    c=$(dd bs=1 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')
+    got="$got$c"
+    [ "$c" = 0d ] && break
+  done
+  printf '\033[2J\033[H'
+  echo "answered $1: $got"
+  # Claude's spinner moves on while it works.
+  printf '\033]0;\342\227\221 work\007'
+  sleep 0.5
+  printf '\033]0;\342\227\222 work\007'
+}
+ask 1
+ask 2
+sleep 30
+"#;
+
+#[test]
+fn approve_always_answers_the_rest_of_a_batch() {
+    let bin = script("always", CLAUDE_ALWAYS_ASK);
+    let b = bin.to_string_lossy().into_owned();
+    let d = TestDaemon::start_with(move |c| c.agent_bin = Some(b));
+    let mut h = d.human();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp", "cols": 120, "rows": 30 }))["id"].as_str().unwrap().to_string();
+    let mut a = d.agent(Some(&sid));
+    let tool = "mcp__claude-artifacts__delete_asset";
+    let ask = |a: &mut Client, id: &str| {
+        call(a, "agent.hook", json!({ "agent": "claude", "event": "PreToolUse", "payload": { "tool_name": tool, "agent_id": "sub1", "tool_input": { "id": id } } }));
+        call(a, "agent.hook", json!({ "agent": "claude", "event": "PermissionRequest", "payload": { "tool_name": tool, "agent_id": "sub1", "tool_input": { "id": id } } }));
+    };
+    let done = |a: &mut Client, id: &str| {
+        call(a, "agent.hook", json!({ "agent": "claude", "event": "PostToolUse", "payload": { "tool_name": tool, "agent_id": "sub1", "tool_input": { "id": id } } }));
+    };
+
+    // The first call: no rule, so the human is asked, and the item names the call.
+    // Claude draws the dialog right after the hook; here it is up first.
+    wait_for(10, "the first prompt", || read(&mut h, &sid).contains("Do you want to proceed?").then_some(()));
+    ask(&mut a, "a1");
+    let item = wait_for(10, "a needs-you item for the prompt", || prompt_item(&mut h, &sid));
+    assert_eq!(item["approval"]["action"]["value"], tool, "{item}");
+    // It stays up: the title still spins, but the prompt is on screen.
+    std::thread::sleep(std::time::Duration::from_secs(3));
+    assert!(prompt_item(&mut h, &sid).is_some(), "the item must stay while the prompt is up");
+    assert_eq!(state(&mut h, &sid), "needs_you");
+
+    // Approve always: a rule for the call, and "Yes" picked (Down from "No", then Enter).
+    let res = call(&mut h, "needs_you.resolve", json!({ "id": item["id"], "resolution": { "kind": "approve", "scope": { "kind": "always" } } }));
+    assert_eq!(res["rule"]["effect"], "allow", "{res}");
+    assert_eq!(res["rule"]["matcher"]["pattern"], tool, "{res}");
+    wait_for(10, "the first answer", || read(&mut h, &sid).contains("answered 1: 1b5b420d").then_some(()));
+    done(&mut a, "a1");
+
+    // The next call: the rule answers it, with no item for the human.
+    ask(&mut a, "a2");
+    wait_for(10, "the second answer, from the rule", || read(&mut h, &sid).contains("answered 2: 1b5b420d").then_some(()));
+    assert!(prompt_item(&mut h, &sid).is_none(), "a prompt a rule allows doesn't wait on the human");
+    wait_for(10, "the terminal working", || (state(&mut h, &sid) != "needs_you").then_some(()));
+    let _ = std::fs::remove_file(bin);
+}
+
+#[test]
+fn an_agents_own_allow_rule_never_answers_for_the_human() {
+    let bin = script("agent-rule", CLAUDE_ALWAYS_ASK);
+    let b = bin.to_string_lossy().into_owned();
+    let d = TestDaemon::start_with(move |c| c.agent_bin = Some(b));
+    let mut h = d.human();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp", "cols": 120, "rows": 30 }))["id"].as_str().unwrap().to_string();
+    let mut a = d.agent(Some(&sid));
+    let tool = "mcp__claude-artifacts__delete_asset";
+    // The agent allows the call itself (agents may add rules).
+    call(&mut a, "rule.add", json!({ "effect": "allow", "matcher": { "kind": "tool", "pattern": tool } }));
+    wait_for(10, "the prompt", || read(&mut h, &sid).contains("Do you want to proceed?").then_some(()));
+    call(&mut a, "agent.hook", json!({ "agent": "claude", "event": "PermissionRequest", "payload": { "tool_name": tool, "agent_id": "sub1", "tool_input": { "id": "a1" } } }));
+    // The prompt still waits on the human, and nothing was typed into it.
+    let item = wait_for(10, "a needs-you item for the prompt", || prompt_item(&mut h, &sid));
+    assert_eq!(item["approval"]["action"]["value"], tool, "{item}");
+    std::thread::sleep(std::time::Duration::from_secs(2));
+    assert!(!read(&mut h, &sid).contains("answered 1"), "midna must not answer it");
+    assert!(prompt_item(&mut h, &sid).is_some());
+    let _ = std::fs::remove_file(bin);
+}

@@ -123,17 +123,23 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
     let compacted_mid_turn = ev == "SessionStart"
         && payload.get("source").and_then(Value::as_str) == Some("compact")
         && d.core().agents.get(&sid).is_some_and(|a| a.in_turn);
+    // A prompt a rule allows is midna's to answer (`auto_answer`): it never waits on the human.
+    let ruled = p.agent == AgentKind::Claude && crate::auto_answer::on_hook(d, &sid, ev, payload);
+    let ruled = ruled
+        || (ev == "Notification" && payload.get("notification_type").and_then(Value::as_str) == Some("permission_prompt") && crate::auto_answer::all_allowed(d, &sid));
     let mut status = cur;
-    if let Some((next, reason)) = transition(cur, ev, payload).filter(|_| !compacted_mid_turn) {
+    if let Some((next, reason)) = transition(cur, ev, payload).filter(|_| !compacted_mid_turn && !ruled) {
         if cur == StatusState::NeedsYou && next != StatusState::NeedsYou {
             d.clear_session_needs_you(&sid, NeedsYouKind::PermissionPrompt);
         }
         if next == StatusState::NeedsYou {
-            raise_prompt(d, &sid, &actor, &reason, crate::agent_state::question(payload));
+            // What it asks, as rules match it: approving with a scope adds a rule for it.
+            let action = crate::auto_answer::first_unallowed(d, &sid);
+            raise_prompt(d, &sid, &actor, &reason, crate::agent_state::question(payload), action);
         }
         d.set_status(&sid, next, Some(reason), None, actor.clone());
         status = next;
-    } else if ev == "PermissionRequest" && cur == StatusState::NeedsYou {
+    } else if ev == "PermissionRequest" && cur == StatusState::NeedsYou && !ruled {
         // Claude's generic `Notification` ("Claude needs your permission") can open the prompt
         // first; this hook names what it actually asks.
         retitle_prompt(d, &sid, &crate::agent_state::prompt_label(payload), crate::agent_state::question(payload));
@@ -202,7 +208,7 @@ fn track(d: &Daemon, sid: &str, project: &str, agent: AgentKind, ev: &str, paylo
     }
 }
 
-fn raise_prompt(d: &Daemon, sid: &str, actor: &Actor, reason: &str, question: Option<NeedsYouQuestion>) {
+fn raise_prompt(d: &Daemon, sid: &str, actor: &Actor, reason: &str, question: Option<NeedsYouQuestion>, action: Option<PolicyAction>) {
     let open = d.core().state.needs_you.iter().any(|n| n.kind == NeedsYouKind::PermissionPrompt && n.session_id.as_deref() == Some(sid));
     if open {
         return;
@@ -211,6 +217,7 @@ fn raise_prompt(d: &Daemon, sid: &str, actor: &Actor, reason: &str, question: Op
     let mut item = d.new_needs_you(NeedsYouKind::PermissionPrompt, title, actor.clone(), Some(sid.to_string()));
     item.screen_excerpt = d.rt(sid).and_then(|rt| rt.read(true)).map(|(l, _, _)| super::session::tail_nonempty(l, 12));
     item.question = question;
+    item.approval = action.filter(|_| item.question.is_none()).map(|action| ApprovalRequest { action, matched_rule: None, target_session: None });
     d.raise_needs_you(item);
     d.core().agents.entry(sid.to_string()).or_default().prompt_raised_at = Some(std::time::Instant::now());
 }
@@ -223,7 +230,7 @@ pub fn raise_codex_prompt(d: &Daemon, sid: &str, screen: &[String]) {
     let edits = screen.iter().any(|l| l.contains("Would you like to make the following edits"));
     let reason = if edits { "Codex wants to make edits" } else { "Codex wants to run a command" }.to_string();
     let actor = Actor { kind: ActorKind::Agent, session: Some(sid.to_string()), name: Some(AgentKind::Codex.as_str().into()), trigger: None, via: None, peer: None };
-    raise_prompt(d, sid, &actor, &reason, None);
+    raise_prompt(d, sid, &actor, &reason, None, None);
     d.set_status(sid, StatusState::NeedsYou, Some(reason), None, actor);
 }
 
