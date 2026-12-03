@@ -866,6 +866,49 @@ fn custom_header_buttons_run_and_click() {
 }
 
 #[test]
+fn each_tab_records_who_opened_it_and_keeps_it_across_a_restart() {
+    let mut d = TestDaemon::start();
+    let opened_by = |c: &mut Client| {
+        let s = call(c, "session.open", json!({ "kind": "shell", "cwd": "/tmp", "command": ["/bin/sh"] }));
+        (s["id"].as_str().unwrap().to_string(), s["opened_by"].clone())
+    };
+    let named = |session: Option<&str>, client: &str| {
+        let mut c = Client::connect(d.socket()).unwrap();
+        let caller = midna_proto::Caller { session: session.map(Into::into), role: Some("agent".into()), client: Some(client.into()), ..Default::default() };
+        c.set_caller(Some(caller));
+        c
+    };
+    let (human, by) = opened_by(&mut d.human());
+    assert_eq!(by, json!({ "kind": "human" }));
+    // An agent in a terminal is that terminal, whatever it calls itself.
+    let (agent, by) = opened_by(&mut named(Some("abcd1234"), "tb"));
+    assert_eq!(by, json!({ "kind": "agent", "session": "abcd1234" }));
+    // An outside caller is just an agent, unless it names itself; the name is tidied.
+    let (_, by) = opened_by(&mut d.agent(None));
+    assert_eq!(by, json!({ "kind": "agent" }));
+    let (outside, by) = opened_by(&mut named(None, "  tb\n"));
+    assert_eq!(by, json!({ "kind": "agent", "client": "tb" }));
+    let (_, by) = opened_by(&mut named(None, &"x".repeat(100)));
+    assert_eq!(by["client"].as_str().map(str::len), Some(64));
+    let (_, by) = opened_by(&mut named(None, " \t "));
+    assert_eq!(by, json!({ "kind": "agent" }));
+    // The human can't be named either.
+    let mut h = d.human();
+    h.set_caller(Some(midna_proto::Caller { client: Some("tb".into()), ..Default::default() }));
+    assert_eq!(opened_by(&mut h).1, json!({ "kind": "human" }));
+    std::thread::sleep(Duration::from_millis(400)); // saver interval
+    d.restart();
+    let mut h = d.human();
+    let get = |h: &mut Client, id: &str| call(h, "session.get", json!({ "id": id }))["opened_by"].clone();
+    assert_eq!(get(&mut h, &human), json!({ "kind": "human" }));
+    assert_eq!(get(&mut h, &agent), json!({ "kind": "agent", "session": "abcd1234" }));
+    assert_eq!(get(&mut h, &outside), json!({ "kind": "agent", "client": "tb" }));
+    let listed = call(&mut h, "session.list", json!({}));
+    let row = listed.as_array().unwrap().iter().find(|s| s["id"] == outside.as_str()).unwrap();
+    assert_eq!(row["opened_by"]["client"], "tb");
+}
+
+#[test]
 fn state_persists_across_restart() {
     let home = {
         let d = TestDaemon::start();
