@@ -42,14 +42,22 @@
 //! slot (`guard.model_slots`) in their own line, which an idle-looking run keeps: a model on the
 //! GPU uses next to no CPU.
 //!
+//! Orphans: every TICK also notes each process under a tab (not the tab's own process), with
+//! its start time, the tab and who opened it (`Session.opened_by`). One that is later alive
+//! outside every tab (its tab closed, or it left the tree for launchd: `nohup`, `disown`,
+//! `setsid` dev servers holding their ports) is an orphan. When no human opened its tab, it is
+//! stopped (SIGTERM, then SIGKILL) after `ORPHAN_GRACE_SECS`; a human's tab's (or one opened
+//! before midna recorded who did) are only reported. Only what midnad saw under its own tabs
+//! counts, so whatever escaped before it started is never touched. `procs.orphans` lists them.
+//!
 //! Dev: `MIDNA_DEBUG_LOAD=<load1>` reports that load average instead of the real one,
 //! `MIDNA_DEBUG_CPU=<cpu>[:<midna>]` that CPU in use (and midna's terminals' share of it), and
 //! `MIDNA_DEBUG_MEMORY=<normal|warning|critical>[:<MB>]` that memory pressure (and that much
-//! memory available).
+//! memory available). `MIDNA_ORPHAN_GRACE_SECS=<secs>` changes the orphans' grace period.
 use crate::daemon::Daemon;
 use crate::policy::glob_match;
 use crate::procs;
-use midna_proto::system::{self as sys, BuildSlot, DaemonUsage, HeavyTerminal, MemoryPressure, MemoryTerminal, OtherProcess, Paused, SystemLoad};
+use midna_proto::system::{self as sys, BuildSlot, DaemonUsage, HeavyTerminal, MemoryPressure, MemoryTerminal, OrphanProcess, OrphanReason, OtherProcess, Paused, SystemLoad};
 use midna_proto::*;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
@@ -113,6 +121,30 @@ struct Inner {
     /// midnad's own CPU over the last sample (percent of one core) and memory footprint.
     daemon_cpu: f64,
     daemon_memory: u64,
+    /// Every live process seen under a tab since midnad started (not the tabs' own processes),
+    /// by pid.
+    seen: HashMap<i32, Seen>,
+}
+
+/// A process seen under a tab, kept to notice when it escapes.
+#[derive(Clone, Debug)]
+struct Seen {
+    /// Unix seconds, to tell it from a later process reusing the pid.
+    start: i64,
+    name: String,
+    session: Id,
+    tab: String,
+    opened_by: Option<Actor>,
+    /// Found alive outside its tab: when (unix seconds) and why.
+    orphaned: Option<(i64, OrphanReason)>,
+}
+
+/// A live tab as the orphan watch sees it.
+struct Tab {
+    id: Id,
+    name: String,
+    root: i32,
+    opened_by: Option<Actor>,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -433,6 +465,7 @@ fn tick(d: &Arc<Daemon>) {
     memory_alert(d);
     background(d, &table);
     stop_old_loops(d, &table);
+    watch_orphans(d, &table);
     drop_stale_pauses(d);
 }
 
@@ -1234,6 +1267,169 @@ fn terminate(pids: &[i32]) {
     });
 }
 
+// ------------------------------------------------------------------ orphans
+
+/// Only a tab someone other than the human opened has its orphans stopped. The human's (also
+/// from a paired Mac) and a tab opened before midna recorded who did only report theirs.
+fn stops_orphans(opened_by: Option<&Actor>) -> bool {
+    opened_by.is_some_and(|a| a.kind != ActorKind::Human)
+}
+
+fn orphan_grace() -> i64 {
+    std::env::var("MIDNA_ORPHAN_GRACE_SECS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(sys::ORPHAN_GRACE_SECS)
+}
+
+fn tabs(d: &Daemon) -> Vec<Tab> {
+    let pids: HashMap<Id, i32> = d.terminal_pids().into_iter().collect();
+    let core = d.core();
+    core.state
+        .sessions
+        .iter()
+        .filter_map(|s| pids.get(&s.id).map(|&root| Tab { id: s.id.clone(), name: s.name.clone(), root, opened_by: s.opened_by.clone() }))
+        .collect()
+}
+
+/// One look at the process table: forget what ended, note what runs under each tab now, and mark
+/// what is alive outside every tab. Returns the pids newly found outside their tab.
+fn watch(seen: &mut HashMap<i32, Seen>, table: &HashMap<i32, procs::Row>, tabs: &[Tab], open: &dyn Fn(&str) -> bool, now: i64) -> Vec<i32> {
+    seen.retain(|pid, s| table.get(pid).is_some_and(|r| r.start == s.start));
+    let me = std::process::id() as i32;
+    let roots: HashSet<i32> = tabs.iter().map(|t| t.root).collect();
+    let mut under: HashSet<i32> = HashSet::new();
+    for t in tabs {
+        for pid in procs::descendants(table, t.root) {
+            let r = &table[&pid];
+            // midnad itself, and processes whose start time the OS won't say, are left alone.
+            if roots.contains(&pid) || pid <= 1 || pid == me || r.start <= 0 {
+                continue;
+            }
+            under.insert(pid);
+            let s = seen.entry(pid).or_insert_with(|| Seen { start: r.start, name: r.name.clone(), session: t.id.clone(), tab: t.name.clone(), opened_by: t.opened_by.clone(), orphaned: None });
+            s.name.clone_from(&r.name);
+            s.tab.clone_from(&t.name);
+            s.orphaned = None;
+        }
+    }
+    let mut found = vec![];
+    for (&pid, s) in seen.iter_mut() {
+        if s.orphaned.is_some() || under.contains(&pid) || roots.contains(&pid) {
+            continue;
+        }
+        let reason = if open(&s.session) { OrphanReason::LeftTab } else { OrphanReason::TabClosed };
+        s.orphaned = Some((now, reason));
+        found.push(pid);
+    }
+    found.sort_unstable();
+    found
+}
+
+/// Orphans whose grace period has run out: the ones to stop now.
+fn due(seen: &HashMap<i32, Seen>, now: i64, grace: i64) -> Vec<i32> {
+    let mut due: Vec<i32> = seen
+        .iter()
+        .filter(|(_, s)| stops_orphans(s.opened_by.as_ref()) && s.orphaned.is_some_and(|(since, _)| now >= since + grace))
+        .map(|(&pid, _)| pid)
+        .collect();
+    due.sort_unstable();
+    due
+}
+
+fn orphan(pid: i32, s: &Seen, ports: &HashMap<i32, Vec<u16>>, grace: i64) -> OrphanProcess {
+    let (since, reason) = s.orphaned.unwrap_or((0, OrphanReason::LeftTab));
+    OrphanProcess {
+        pid,
+        name: s.name.clone(),
+        command: procs::command_line(pid).unwrap_or_default().chars().take(300).collect(),
+        session_id: s.session.clone(),
+        tab: s.tab.clone(),
+        opened_by: s.opened_by.clone(),
+        reason,
+        since: time::format_unix(since),
+        stops_at: stops_orphans(s.opened_by.as_ref()).then(|| time::format_unix(since + grace)),
+        ports: ports.get(&pid).cloned().unwrap_or_default(),
+    }
+}
+
+/// Who opened a tab, for the log.
+fn opener(a: Option<&Actor>) -> String {
+    let Some(a) = a else { return "no one knows who".into() };
+    let who = match a.kind {
+        ActorKind::Human if a.via.as_deref() == Some("peer") => "the human, from a paired Mac".to_string(),
+        ActorKind::Human => "the human".into(),
+        ActorKind::Agent => match (&a.session, &a.client) {
+            (Some(s), _) => format!("the agent in {s}"),
+            (None, Some(c)) => format!("{c} (outside midna)"),
+            (None, None) => "an agent outside midna".into(),
+        },
+        ActorKind::Trigger => format!("trigger {}", a.name.as_deref().or(a.trigger.as_deref()).unwrap_or("?")),
+        ActorKind::System => "midnad".into(),
+    };
+    format!("{who} opened it")
+}
+
+fn ports_label(ports: &[u16]) -> String {
+    if ports.is_empty() {
+        return "no ports".into();
+    }
+    let list: Vec<String> = ports.iter().map(u16::to_string).collect();
+    format!("port{} {}", if ports.len() > 1 { "s" } else { "" }, list.join(", "))
+}
+
+/// Note what runs under each tab, report what escaped, and stop the orphans of tabs no human
+/// opened once their grace period is over. Public so tests can run it without waiting a TICK.
+pub fn watch_orphans(d: &Daemon, table: &HashMap<i32, procs::Row>) {
+    let tabs = tabs(d);
+    let open: HashSet<Id> = d.core().state.sessions.iter().map(|s| s.id.clone()).collect();
+    let (now, grace) = (time::now_unix(), orphan_grace());
+    let (found, due) = {
+        let mut g = d.guard.inner();
+        let found = watch(&mut g.seen, table, &tabs, &|id| open.contains(id), now);
+        let found: Vec<(i32, Seen)> = found.into_iter().map(|pid| (pid, g.seen[&pid].clone())).collect();
+        let due: Vec<(i32, Seen)> = due(&g.seen, now, grace).into_iter().filter_map(|pid| g.seen.remove(&pid).map(|s| (pid, s))).collect();
+        (found, due)
+    };
+    if found.is_empty() && due.is_empty() {
+        return;
+    }
+    let pids: Vec<i32> = found.iter().chain(&due).map(|(pid, _)| *pid).collect();
+    let ports = procs::listening_ports(&pids);
+    for (pid, s) in &found {
+        let o = orphan(*pid, s, &ports, grace);
+        let then = if o.stops_at.is_some() { format!("stopping it in {}s", grace.max(0)) } else { "only reporting it".into() };
+        log(&format!(
+            "pid {pid} ({}) runs on after {}: tab {} “{}”, {}; {}; {then}",
+            o.name, o.reason.label(), s.session, s.tab, opener(s.opened_by.as_ref()), ports_label(&o.ports)
+        ));
+        d.emit(kinds::PROCS_ORPHANED, Actor::system(), None, Some(s.session.clone()), json!(o));
+    }
+    for (pid, s) in &due {
+        let o = orphan(*pid, s, &ports, grace);
+        terminate(&[*pid]);
+        let mins = (now - s.orphaned.map_or(now, |(since, _)| since)) as f64 / 60.;
+        log(&format!(
+            "stopped orphan pid {pid} ({}) {mins:.1} min after {}: tab {} “{}”, {}; {}: {}",
+            o.name, o.reason.label(), s.session, s.tab, opener(s.opened_by.as_ref()), ports_label(&o.ports), o.command
+        ));
+        let data = json!({ "pid": pid, "name": o.name, "command": o.command, "session_id": o.session_id, "tab": o.tab, "reason": o.reason, "ports": o.ports });
+        d.emit(kinds::PROCS_ORPHAN_STOPPED, Actor::system(), None, Some(s.session.clone()), data);
+    }
+}
+
+/// `procs.orphans`: what escaped its tab and is still running, oldest first.
+pub fn orphans(d: &Daemon) -> Result<Value, RpcError> {
+    let table = procs::table();
+    let grace = orphan_grace();
+    let waiting: Vec<(i32, Seen)> = {
+        let g = d.guard.inner();
+        g.seen.iter().filter(|(pid, s)| s.orphaned.is_some() && table.get(pid).is_some_and(|r| r.start == s.start)).map(|(&pid, s)| (pid, s.clone())).collect()
+    };
+    let pids: Vec<i32> = waiting.iter().map(|(pid, _)| *pid).collect();
+    let ports = procs::listening_ports(&pids);
+    let mut out: Vec<OrphanProcess> = waiting.iter().map(|(pid, s)| orphan(*pid, s, &ports, grace)).collect();
+    out.sort_by(|a, b| a.since.cmp(&b.since).then(a.pid.cmp(&b.pid)));
+    Ok(json!(out))
+}
+
 // ------------------------------------------------------------------ rpc
 
 fn root_of(d: &Daemon, sid: &str) -> Result<i32, RpcError> {
@@ -1457,6 +1653,69 @@ mod tests {
         assert!(released(&b(false, ago(SLOT_MAX.as_secs() + 1), 0), true));
         assert_eq!(build_processes("flutter")[0], "dart");
         assert_eq!(build_processes("cargo"), vec!["cargo"]);
+    }
+
+    fn row(pid: i32, ppid: i32, start: i64) -> (i32, procs::Row) {
+        (pid, procs::Row { pid, ppid, name: format!("p{pid}"), start, cpu_ns: 0, memory: 0 })
+    }
+
+    fn tab(id: &str, root: i32, opened_by: Option<Actor>) -> Tab {
+        Tab { id: id.into(), name: format!("tab {id}"), root, opened_by }
+    }
+
+    #[test]
+    fn processes_that_escape_a_tab_are_orphans_and_only_a_non_human_tabs_are_stopped() {
+        let agent = Actor { kind: ActorKind::Agent, ..Actor::human() };
+        // Tab a (an agent's): shell 10 -> server 11 -> worker 12. Tab h (the human's): shell 20
+        // -> 21. Tab u (opened before midna recorded who): shell 30 -> 31. 40 escaped to
+        // launchd before midnad ever looked.
+        let mut table: HashMap<i32, procs::Row> = [row(10, 1, 5), row(11, 10, 5), row(12, 11, 5), row(20, 1, 5), row(21, 20, 5), row(30, 1, 5), row(31, 30, 5), row(40, 1, 5)].into();
+        let mut tabs = vec![tab("a", 10, Some(agent)), tab("h", 20, Some(Actor::human())), tab("u", 30, None)];
+        let mut seen = HashMap::new();
+        let open = |tabs: &[Tab]| -> HashSet<String> { tabs.iter().map(|t| t.id.clone()).collect() };
+        let o = open(&tabs);
+        assert!(watch(&mut seen, &table, &tabs, &|id| o.contains(id), 100).is_empty());
+        let mut tracked: Vec<i32> = seen.keys().copied().collect();
+        tracked.sort();
+        assert_eq!(tracked, vec![11, 12, 21, 31], "tabs' own processes and what was never under a tab aren't tracked");
+        // The server leaves tab a for launchd (its worker goes with it); every tab closes but a.
+        table.insert(11, row(11, 1, 5).1);
+        table.remove(&10);
+        table.remove(&20);
+        table.remove(&30);
+        tabs.truncate(1);
+        tabs[0].root = 13;
+        table.insert(13, row(13, 1, 50).1);
+        let o = open(&tabs);
+        assert_eq!(watch(&mut seen, &table, &tabs, &|id| o.contains(id), 200), vec![11, 12, 21, 31]);
+        assert_eq!(seen[&11].orphaned, Some((200, OrphanReason::LeftTab)));
+        assert_eq!(seen[&21].orphaned, Some((200, OrphanReason::TabClosed)));
+        // Found once; the next look finds nothing new.
+        assert!(watch(&mut seen, &table, &tabs, &|id| o.contains(id), 210).is_empty());
+        // Only the agent's tab's orphans are stopped, and only after the grace period.
+        assert!(due(&seen, 200 + 119, 120).is_empty());
+        assert_eq!(due(&seen, 200 + 120, 120), vec![11, 12]);
+        // One that ended, or whose pid a new process took, is forgotten.
+        table.remove(&12);
+        table.insert(31, row(31, 1, 999).1);
+        watch(&mut seen, &table, &tabs, &|id| o.contains(id), 220);
+        assert!(!seen.contains_key(&12) && !seen.contains_key(&31));
+        // An orphan back under a tab isn't one anymore.
+        table.insert(21, row(21, 13, 5).1);
+        watch(&mut seen, &table, &tabs, &|id| o.contains(id), 230);
+        assert_eq!(seen[&21].orphaned, None);
+    }
+
+    #[test]
+    fn who_opened_an_orphans_tab() {
+        assert!(!stops_orphans(None));
+        assert!(!stops_orphans(Some(&Actor::human())));
+        assert!(!stops_orphans(Some(&Actor { via: Some("peer".into()), ..Actor::human() })));
+        assert!(stops_orphans(Some(&Actor { kind: ActorKind::Agent, ..Actor::human() })));
+        assert!(stops_orphans(Some(&Actor { kind: ActorKind::Trigger, ..Actor::human() })));
+        assert!(stops_orphans(Some(&Actor::system())));
+        assert_eq!(opener(Some(&Actor { kind: ActorKind::Agent, client: Some("tb".into()), ..Actor::human() })), "tb (outside midna) opened it");
+        assert_eq!(ports_label(&[5173, 8080]), "ports 5173, 8080");
     }
 
     /// Scheduling priority `ps` reports (background mode drops it to 4).

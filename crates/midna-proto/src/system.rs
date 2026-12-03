@@ -36,10 +36,13 @@
 //!   (midnad `admit.rs`). The human's own start anyway, with a warning.
 //! - Runaway loops: background `while`/`until` shell loops an agent started (polling for a
 //!   build, a file, a process) that outlive `guard.loop_max_hours` are stopped.
+//! - Orphans: a process midnad saw under one of its tabs that now runs outside it (its tab
+//!   closed, or it left for launchd: `nohup`, `disown`, `setsid`) is stopped after
+//!   [`ORPHAN_GRACE_SECS`] when no human opened that tab, and only reported when one did.
 //! - Worktrees: linked git worktrees of repos midna's terminals use are removed after
 //!   `worktrees.auto_clean_hours` without activity, when nothing runs in them and they hold no
 //!   uncommitted work. Branches are kept.
-use crate::types::{Id, Timestamp};
+use crate::types::{Actor, Id, Timestamp};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -346,6 +349,52 @@ pub struct StoppedProcess {
     pub name: String,
     #[serde(default)]
     pub command: String,
+}
+
+/// How long a process that escaped a tab no human opened runs on before midnad stops it.
+pub const ORPHAN_GRACE_SECS: i64 = 120;
+
+/// `procs.orphans`: a process midnad saw under one of its tabs that now runs outside it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct OrphanProcess {
+    pub pid: i32,
+    pub name: String,
+    #[serde(default)]
+    pub command: String,
+    /// The tab it ran under, and that tab's name when midnad last saw it there.
+    pub session_id: Id,
+    pub tab: String,
+    /// Who opened that tab (`Session.opened_by`); None: unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened_by: Option<Actor>,
+    pub reason: OrphanReason,
+    /// When midnad found it outside its tab.
+    pub since: Timestamp,
+    /// When midnad stops it (SIGTERM, then SIGKILL). None: the human opened that tab (or no one
+    /// knows who did), so it is only reported.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stops_at: Option<Timestamp>,
+    /// TCP ports it listens on.
+    #[serde(default)]
+    pub ports: Vec<u16>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OrphanReason {
+    /// Its tab closed and it ran on.
+    TabClosed,
+    /// Its tab is still open, but it left the tab's process tree (reparented to launchd).
+    LeftTab,
+}
+
+impl OrphanReason {
+    pub fn label(self) -> &'static str {
+        match self {
+            OrphanReason::TabClosed => "its tab closed",
+            OrphanReason::LeftTab => "it left its tab",
+        }
+    }
 }
 
 /// A linked git worktree midna tracks.

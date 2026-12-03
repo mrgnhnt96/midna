@@ -466,6 +466,14 @@ fn build() -> Vec<MethodSpec> {
              SIGTERM to every process under the terminal's own process, or only `pids` (and their children), then \
              SIGKILL after 3s for any still running. The shell or agent itself keeps running, so the conversation \
              goes on. Human only; agents get a needs-you approval. Event procs.stopped."),
+        m::<NoParams, Vec<OrphanProcess>>("procs.orphans").d(
+            "Processes midnad saw under one of its tabs that now run outside it: the tab closed, or the process \
+             left its tree for launchd (nohup, disown, setsid), often a dev server still holding its port. Each says \
+             which tab it came from, who opened that tab (opened_by), why (reason), since when, the TCP ports it \
+             listens on, and stops_at: when midnad stops it (SIGTERM, then SIGKILL), 2 min after it was found, for a \
+             tab no human opened. A tab the human opened (or one opened before midna recorded who did) has no \
+             stops_at: it is only reported. Only processes seen under a tab since midnad started count. Events \
+             procs.orphaned and procs.orphan_stopped."),
         m::<NoParams, SystemLoad>("system.load").d(
             "The Mac's CPU in use (cpu_percent, all cores) and what midna's terminals use of it (midna_percent), \
              whether it counts as CPU busy (system.busy_cpu), held (busy because of midna's terminals: the busy gate \

@@ -1864,6 +1864,12 @@ pub mod kinds {
     /// A background shell loop an agent left polling ran past `guard.loop_max_hours` and was
     /// stopped (`{pid, command, hours}`).
     pub const PROCS_LOOP_STOPPED: &str = "procs.loop_stopped";
+    /// A process midnad saw under a tab now runs outside it (`OrphanProcess`): its tab closed or
+    /// it left for launchd. `stops_at` null: the human opened that tab, so it is only reported.
+    pub const PROCS_ORPHANED: &str = "procs.orphaned";
+    /// An orphaned process ran past its grace period and was stopped (`{pid, name, command,
+    /// session_id, tab, reason, ports}`).
+    pub const PROCS_ORPHAN_STOPPED: &str = "procs.orphan_stopped";
     /// An agent's tool call was denied by the load guard (`{action, reason}`): the Mac is busy
     /// (`guard.busy_gate`) or it already runs `guard.max_subagents` subagents.
     pub const GUARD_HELD: &str = "guard.held";

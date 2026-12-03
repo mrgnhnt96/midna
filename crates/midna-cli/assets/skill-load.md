@@ -28,6 +28,10 @@
   command line contains the pattern, so two such loops see each other and never end. Wait for
   your background task's completion notice, or on a file the command writes. midnad stops poll
   loops under agent terminals after `guard.loop_max_hours`.
+- A process you leave running when your terminal closes, or detach with `nohup`, `disown` or
+  `setsid` so it escapes its terminal (a dev server holding its port), is an orphan: midnad stops
+  it 2 min later unless the human opened that terminal. `midna procs --orphans` lists them. Run
+  servers as background tasks of your own terminal, and stop them when you're done.
 - `midna system pause|resume|stop <terminal>` are human only (you get an approval); the app
   offers them when the Mac stays overloaded (`system.overloaded`).
 - `midna daemon upgrade|restart` wait while the load average is high (`busy`, error 7); `--force`

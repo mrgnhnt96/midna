@@ -309,6 +309,33 @@ fn run(a: &Args) -> Res {
             });
             Ok(())
         }
+        "procs" | "processes" if a.has("orphans") => {
+            let orphans = call("procs.orphans", json!({}))?;
+            out(&orphans, &|v| {
+                let rows = v.as_array().cloned().unwrap_or_default();
+                if rows.is_empty() {
+                    println!("no orphaned processes");
+                }
+                for o in rows {
+                    let o: midna_proto::system::OrphanProcess = match serde_json::from_value(o) {
+                        Ok(o) => o,
+                        Err(_) => continue,
+                    };
+                    let cmd = if o.command.is_empty() { o.name.clone() } else { o.command.clone() };
+                    let ports = if o.ports.is_empty() { String::new() } else { format!("  [ports {}]", o.ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")) };
+                    let then = match &o.stops_at {
+                        Some(t) => {
+                            let left = midna_proto::time::parse_rfc3339(t).map_or(0, |t| (t - midna_proto::time::now_unix()).max(0));
+                            if left > 0 { format!("stops in {}m{:02}s", left / 60, left % 60) } else { "stopping now".into() }
+                        }
+                        None => "only reported: the human opened that tab, or no one knows who did".into(),
+                    };
+                    println!("{:>7}  {cmd}{ports}", o.pid);
+                    println!("         from {} “{}” ({}), {then}", o.session_id, o.tab, o.reason.label());
+                }
+            });
+            Ok(())
+        }
         "procs" | "processes" => {
             let id = a.need(1, "terminal id")?;
             let procs = call("session.processes", json!({ "id": id }))?;
