@@ -42,6 +42,7 @@ pub mod setup_screen;
 pub mod settings;
 pub mod setting_change;
 pub mod project_drag;
+pub mod row_drag;
 pub mod sidebar;
 pub mod share;
 pub mod shelf;
@@ -373,7 +374,13 @@ impl Render for MainWindow {
             .when(self.queue.read(cx).is_open(), |d| d.child(self.queue.clone()))
             // Setup's theme step browses with ← and → wherever focus is.
             .capture_key_down(cx.listener(|m, ev: &KeyDownEvent, w, cx| {
-                if project_drag::escape(m, ev, w, cx) || setup_screen::on_key(m, ev, w, cx) || crate::composer::escape_in_terminal(m, &ev.keystroke, w, cx) || screens::cancel_key(m, ev, w, cx) {
+                // Esc while a sidebar row or project is lifted puts it back, before anything else hears it.
+                if row_drag::escape(m, ev, w, cx)
+                    || project_drag::escape(m, ev, w, cx)
+                    || setup_screen::on_key(m, ev, w, cx)
+                    || crate::composer::escape_in_terminal(m, &ev.keystroke, w, cx)
+                    || screens::cancel_key(m, ev, w, cx)
+                {
                     cx.stop_propagation();
                 }
             }))

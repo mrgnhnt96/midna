@@ -394,6 +394,21 @@ pub fn row_menu(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWin
             cx.notify();
         })));
     }
+    // Moving it within its project without a drag (`ui::row_drag`): only the moves it can make.
+    use crate::ui::row_drag::{Step, can_step, step};
+    let moves = [
+        (Step::Up, "up", "Move up", m.key_label("keys.move_terminal_up")),
+        (Step::Down, "down", "Move down", m.key_label("keys.move_terminal_down")),
+        (Step::Top, "top", "Move to top", String::new()),
+        (Step::Bottom, "bottom", "Move to bottom", String::new()),
+    ];
+    for (to, key, label, hint) in moves.into_iter().filter(|mv| can_step(m, &id, mv.0)) {
+        let mid = id.clone();
+        list = list.child(super::sidebar::menu_item(t, &format!("row-menu-move-{key}-{id}"), label, &hint, cx.listener(move |m, _: &ClickEvent, _, cx| {
+            m.menu = Menu::None;
+            step(m, &mid, to, cx);
+        })));
+    }
     let xid = id.clone();
     list = list.child(sep(t)).child(super::sidebar::menu_item(t, &format!("row-menu-close-{id}"), "Close terminal…", "", cx.listener(move |m, _: &ClickEvent, _, cx| {
         m.menu = Menu::None;
