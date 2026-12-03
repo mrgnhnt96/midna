@@ -1,0 +1,7 @@
+{
+  "concepts": [
+    { "id": "a", "label": "Lift the whole project", "position": "Grab a heading and the whole project (heading and rows) lifts and glides; the others slide apart. Pinned and unpinned are two runs: a project stops at the pinned line, and Pin/Unpin in its ⋯ menu is how it crosses", "screen": "a/screen.html" },
+    { "id": "b", "label": "Fold to headings, then glide", "position": "Grab a heading and every project folds to its heading (with a count) so the whole order fits; it glides like A and stops at the pinned line; let go and they unfold", "screen": "b/screen.html" },
+    { "id": "c", "label": "Fold, and the line pins", "position": "Like B, but the pinned line can be crossed: drop a project above it to pin it, below it to unpin it (the chip says which); pinned still always sit on top", "screen": "c/screen.html" }
+  ]
+}

@@ -943,6 +943,13 @@ pub struct ProjectUpdateParams {
     pub pinned: Option<bool>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct ProjectReorderParams {
+    /// Project ids (or names) in their new sidebar order. Projects left out keep their places;
+    /// the listed ones swap into the places they held, in this order.
+    pub ids: Vec<Id>,
+}
+
 // ------------------------------------------------------------------ sessions
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]

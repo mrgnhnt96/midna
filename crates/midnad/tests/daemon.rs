@@ -1180,6 +1180,30 @@ fn pinned_projects_survive_a_restart() {
 }
 
 #[test]
+fn reorder_moves_the_listed_projects_into_their_places() {
+    let mut d = TestDaemon::start();
+    let mut h = d.human();
+    let dirs: Vec<_> = (0..4).map(|i| std::env::temp_dir().join(format!("midna-reorder-{}-{i}", std::process::id()))).collect();
+    dirs.iter().for_each(|p| std::fs::create_dir_all(p).unwrap());
+    let ids: Vec<String> = dirs.iter().map(|t| call(&mut h, "project.add", json!({ "path": t }))["id"].as_str().unwrap().to_string()).collect();
+    let order = |h: &mut Client| call(h, "project.list", json!({})).as_array().unwrap().iter().map(|p| p["id"].as_str().unwrap().to_string()).filter(|id| ids.contains(id)).collect::<Vec<_>>();
+    assert_eq!(order(&mut h), ids);
+    // The sidebar lists only some (here 3, 1, 0): they swap into the places they held; 2 stays put.
+    let out = call(&mut h, "project.reorder", json!({ "ids": [&ids[3], &ids[1], &ids[0]] }));
+    assert!(out.as_array().is_some_and(|a| a.len() >= 4), "{out}");
+    assert_eq!(order(&mut h), [ids[3].clone(), ids[1].clone(), ids[2].clone(), ids[0].clone()]);
+    let ev = call(&mut h, "events.list", json!({ "filter": { "kinds": ["project.reordered"] } }));
+    assert!(ev.to_string().contains(&ids[3]), "{ev}");
+    // Unknown and repeated ids are refused, and change nothing.
+    assert!(h.call_value("project.reorder", json!({ "ids": [&ids[0], "p_nope"] })).is_err());
+    assert!(h.call_value("project.reorder", json!({ "ids": [&ids[0], &ids[0]] })).is_err());
+    drop(h);
+    d.restart();
+    let mut h = d.human();
+    assert_eq!(order(&mut h), [ids[3].clone(), ids[1].clone(), ids[2].clone(), ids[0].clone()], "kept across a restart");
+}
+
+#[test]
 fn another_terminals_id_is_a_link_to_it() {
     let d = TestDaemon::start();
     let mut c = d.human();

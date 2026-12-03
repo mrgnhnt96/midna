@@ -211,6 +211,8 @@ pub struct MainWindow {
     /// A sidebar row drag in progress: the rows moving and where the cursor is (window coords),
     /// to move them to another window when released outside this one.
     pub drag_out: Option<(Vec<String>, Point<Pixels>)>,
+    /// A project heading being dragged to a new place (`ui::project_drag`).
+    pub project_drag: Option<crate::ui::project_drag::ProjectDrag>,
     /// Closing this window with terminals in it: close them or move them? (`ui::close_window`)
     pub close_ask: Option<crate::ui::close_window::CloseAsk>,
     /// Sidebar multi-selection (⌘-click toggles a row, ⇧-click selects a range): every
@@ -518,6 +520,7 @@ impl MainWindow {
             id,
             windows,
             drag_out: None,
+            project_drag: None,
             close_ask: None,
             marked: vec![],
             mark_anchor: None,
@@ -1461,7 +1464,8 @@ impl MainWindow {
             }
         }
         if let Some(mut p) = r.projects {
-            p.sort_by_key(|p| p.order);
+            // Pinned projects always come first, each run in the order it was dragged to.
+            p.sort_by_key(|p| (!p.pinned, p.order));
             self.projects = p;
         }
         if let Some(d) = r.discovered {
@@ -1651,6 +1655,13 @@ impl MainWindow {
                     }
                     // dev: a project's … menu open (`project-menu:p_taskboard1`)
                     s if s.starts_with("project-menu:") => self.menu = Menu::Project(s["project-menu:".len()..].to_string()),
+                    // dev: a project held mid-drag, moved by dy points (`project-drag:p_taskboard1:-60`)
+                    s if s.starts_with("project-drag:") => {
+                        if let Some((pid, dy)) = s["project-drag:".len()..].rsplit_once(':') {
+                            crate::ui::project_drag::moved(self, pid, px(0.), cx);
+                            crate::ui::project_drag::moved(self, pid, px(dy.parse().unwrap_or(0.)), cx);
+                        }
+                    }
                     "commands" => self.set_overlay(Overlay::CommandBar, window, cx),
                     // dev: ⌘K open on a typed query (`commands:Agent on Studio: `), once the other Macs are listed
                     s if s.starts_with("commands:") => {

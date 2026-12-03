@@ -1,0 +1,13 @@
+{
+  "title": "Drag projects to reorder them",
+  "initialPreset": "macbook",
+  "limits": { "minWidth": 640, "minHeight": 480, "maxWidth": 2560, "maxHeight": 1440 },
+  "states": [
+    { "id": "rest", "label": "Try it: drag a project heading" },
+    { "id": "pressing", "label": "Pressed, not moved yet" },
+    { "id": "dragging", "label": "Dragging drops-app above zonai" },
+    { "id": "into-pinned", "label": "zonai pulled up into the pinned ones" },
+    { "id": "out-of-pinned", "label": "midna (pinned) pulled down" },
+    { "id": "above", "label": "Pulled past the top of the window" }
+  ]
+}

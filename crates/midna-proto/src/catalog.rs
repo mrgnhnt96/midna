@@ -132,6 +132,10 @@ fn build() -> Vec<MethodSpec> {
         m::<ProjectUpdateParams, Project>("project.update").mutating().d(
             "Change a project's name, icon, saved commands, or whether it's pinned to the sidebar. Saved commands ({name, run, pinned}) show up in the human's command bar as \"Run <name>\"; pinned ones are suggested. `commands` replaces the whole list. \
              A project with `pinned` true stays in the sidebar with no terminals open; clicking it opens one."),
+        m::<ProjectReorderParams, Vec<Project>>("project.reorder").mutating().d(
+            "Put projects in a new sidebar order. `ids` lists projects in the order they should come; any left out keep \
+             their places, and the listed ones fill the places they held. The sidebar shows pinned projects above the rest, \
+             each run in this order. Returns every project in the new order."),
         m::<IdParams, OkResult>("project.remove").mutating().human().d(
             "Remove a project and close its terminals. Human only: an agent's call becomes a needs-you approval the human answers. \
              Exception: agents may remove a project midna created for one of their session.open calls (`auto_created`) once \

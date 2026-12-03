@@ -1,0 +1,442 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --err: light-dark(#AE2219, #F2665C);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  --lift: 0 8px 24px light-dark(rgb(20 25 35 / .18), rgb(0 0 0 / .5)), 0 1px 3px light-dark(rgb(20 25 35 / .12), rgb(0 0 0 / .4));
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+  -webkit-user-select: none; user-select: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+svg { display: block; flex: none; }
+.app { height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 232px minmax(0, 1fr); } }
+.sb { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 44px; }
+.needs { margin: 0 10px 8px; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border: 1.5px solid var(--need); border-radius: 8px; color: var(--need); font-weight: 600; background: color-mix(in srgb, var(--need) 8%, transparent); }
+.needs .k { margin-left: auto; font-size: 0.6875rem; }
+.needs .nd { width: 8px; height: 8px; border-radius: 50%; background: var(--need); }
+.list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 12px; }
+.proj { position: relative; background: var(--bg); margin-top: 8px; }
+.proj.root { margin-top: 0; }
+/* Project heading, as in ui/sidebar.rs: chevron, caps name, pin, (badge), +, ⋯ */
+.hd { position: relative; display: flex; align-items: center; gap: 6px; padding: 8px 8px 2px 10px; width: 100%; touch-action: none; cursor: pointer; }
+.hd .chev { width: 10px; color: var(--dim); transition: transform .18s; }
+.proj.folded .hd .chev { transform: rotate(-90deg); }
+.hd .nm { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hd .pin { color: var(--dim); }
+.hd .sp { flex: 1; }
+.hd .badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--need); color: var(--accent-fg); font-size: 0.6875rem; font-weight: 700; display: grid; place-items: center; }
+.hd .cnt { display: none; color: var(--dim); font-size: 0.6875rem; font-weight: 600; }
+.hd .ib { width: 26px; height: 26px; display: grid; place-items: center; color: var(--dim); border-radius: 6px; }
+.hd .ib:hover { background: var(--raised); }
+.row { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 14px; background: var(--bg); }
+.row .l1 { display: flex; align-items: center; gap: 9px; }
+.row .dw { width: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+.row .rn { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .ag { width: 14px; flex: none; color: var(--dim); font: 600 0.75rem ui-monospace, monospace; text-align: center; }
+.row .l2 { padding-left: 21px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2.need { color: var(--need); } .l2.err { color: var(--err); }
+.row:hover { background: color-mix(in srgb, var(--raised) 50%, var(--bg)); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.ghost-row { display: flex; align-items: center; gap: 9px; margin: 4px 10px 0; padding: 6px 4px; border: 1px dashed var(--line); border-radius: 6px; color: var(--dim); }
+.fbar { display: flex; gap: 2px; height: 3px; margin: 6px 14px 4px 30px; }
+.fbar i { border-radius: 2px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot.work { background: var(--work); } .dot.ok { background: var(--ok); } .dot.err { background: var(--err); }
+.dot.idle { border: 1.5px solid var(--dim); }
+.dot.need { background: var(--need); box-shadow: 0 0 0 3px color-mix(in srgb, var(--need) 28%, transparent); border-radius: 3px; }
+.foot { flex: none; padding: 10px; border-top: 1px solid var(--line); }
+.today { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); padding: 10px 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 8px; }
+.today .t { grid-column: 1 / 4; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; color: var(--dim); }
+.today b { font-size: 0.9375rem; } .today span { font-size: 0.6875rem; color: var(--dim); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; font-weight: 600; } .top .br { color: var(--dim); }
+.term { flex: 1; min-height: 0; overflow: hidden; padding: 16px 20px; font: 400 0.8125rem/1.6 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
+.term .d { color: var(--dim); } .term .a { color: var(--accent); }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+.menu { position: absolute; z-index: 50; min-width: 220px; padding: 4px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); box-shadow: var(--lift); }
+.menu [role=menuitem] { display: flex; align-items: center; gap: 12px; width: 100%; height: 26px; padding: 0 10px; border-radius: 5px; }
+.menu [role=menuitem]:hover, .menu [role=menuitem]:focus { background: var(--accent-soft); outline: none; }
+.menu [role=menuitem][aria-disabled=true] { color: var(--dim); opacity: .55; pointer-events: none; }
+.menu .k { margin-left: auto; color: var(--dim); font-size: 0.75rem; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* drag */
+.dragging, .dragging * { cursor: grabbing !important; }
+.dragging .row:hover:not(.on) { background: var(--bg); }
+.proj.lifted { z-index: 10; border-radius: 8px; background: light-dark(var(--raised), color-mix(in srgb, var(--raised) 92%, var(--fg))); box-shadow: var(--lift), inset 0 1px 0 light-dark(transparent, rgb(255 255 255 / .06)); outline: 1px solid light-dark(var(--line), var(--dim)); padding-bottom: 4px; }
+.proj.lifted .row, .proj.lifted .row.on { background: transparent; }
+.proj.lifted .hd .nm { color: var(--fg); }
+.proj.press .hd { background: var(--raised); border-radius: 6px; }
+.proj.root.away { opacity: .4; }
+.pinline { position: absolute; left: 10px; right: 10px; height: 0; border-top: 1px solid var(--line); pointer-events: none; z-index: 11; display: none; }
+.dragging .pinline { display: block; }
+.pinline span { position: absolute; right: 0; top: -8px; padding: 0 0 0 6px; background: var(--bg); font-size: 0.625rem; font-weight: 700; letter-spacing: .05em; color: var(--dim); text-transform: uppercase; }
+.verdict { display: none; margin-left: 4px; padding: 1px 6px; border-radius: 9px; font-size: 0.6875rem; font-weight: 600; color: var(--accent); background: var(--accent-soft); white-space: nowrap; }
+.proj.lifted.topin .verdict, .proj.lifted.tounpin .verdict { display: inline-block; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* A · Lift the whole project: heading and rows ride together; pinned and unpinned are two runs */
+.proj { transition: background-color .12s; }
+.proj.lifted .hd { cursor: grabbing; }
+.proj.lifted.edge { outline-color: var(--dim); }
+.proj.settle { box-shadow: 0 0 0 1.5px var(--accent-soft); border-radius: 8px; }
+
+</style>
+
+<section data-screen="sidebar" data-title="Reorder projects">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar">
+      <div class="needs"><span class="nd"></span>2 need you<span class="k">⌘J</span></div>
+      <div class="list" data-uh="sidebar.list.projects"></div>
+      <div class="sr" aria-live="polite"></div>
+      <div class="foot"><div class="today"><span class="t">TODAY</span><b>38</b><b>52</b><b>$4.12</b><span>agent turns</span><span>messages sent</span><span>spent</span></div></div>
+    </nav>
+    <div class="main">
+      <div class="top"><b class="sel-name">migrate</b><span class="br">feat/auth</span></div>
+      <div class="term"><span class="d">Plan: apply 3 migrations</span>
+  0042_add_tokens
+  0043_backfill_sessions
+  0044_drop_legacy_keys
+
+Would you like to run the following command?
+  <span class="a">pnpm db:migrate --env staging</span>
+</div>
+    </div>
+    <div class="status"><span>● midnad · 11 terminals</span><span>Policy ask</span><span class="r">⌘K commands · ⌘J next</span></div>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  var O = {"fold":false,"cross":false};
+  var root = canvas.root || document;
+  var scr = root.querySelector('[data-screen="sidebar"]');
+  var list = scr.querySelector('.list'), sr = scr.querySelector('.sr');
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var CHEV = '<svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PIN = '<svg class="pin" width="11" height="11" viewBox="0 0 12 12" aria-label="pinned"><path d="M7.6 1.2l3.2 3.2-1.6.6-1.9 1.9.3 2.2-1 1-2-2-2.6 2.6-.6-.6L4 7.5l-2-2 1-1 2.2.3L7.1 2.9z" fill="currentColor"/></svg>';
+  var PLUS = '<svg width="12" height="12" viewBox="0 0 12 12"><path d="M6 2v8M2 6h8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  var DOTS = '<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="3" cy="7" r="1.2" fill="currentColor"/><circle cx="7" cy="7" r="1.2" fill="currentColor"/><circle cx="11" cy="7" r="1.2" fill="currentColor"/></svg>';
+  var T = {
+    notes: { name: 'notes', dot: 'idle', icon: '>_' },
+    spike: { name: 'spike', dot: 'work', icon: '✳' },
+    tb: { name: 'taskboard', dot: 'work', icon: '✳' },
+    api: { name: 'api', dot: 'work', icon: '✳' },
+    migrate: { name: 'migrate', dot: 'need', icon: '⬡', line: 'Approve db:migrate on staging? · 4m', lc: 'need' },
+    tests: { name: 'tests', dot: 'ok', icon: '∿' },
+    zsh: { name: 'zsh', dot: 'idle', icon: '>_' },
+    golden: { name: 'golden', dot: 'need', icon: '✳', line: 'Asked a question · 12m', lc: 'need' },
+    flutter: { name: 'flutter build', dot: 'err', icon: '>_', line: 'exit 1 · 9m', lc: 'err' },
+    gw1: { name: 'deploy', dot: 'ok', icon: '>_' }, gw2: { name: 'logs', dot: 'work', icon: '>_' }
+  };
+  // Root terminals come first with no heading; then pinned projects; then the rest.
+  var START = [
+    { id: 'midna', pinned: true, rows: ['spike'] },
+    { id: 'dotfiles', pinned: true, rows: [] },
+    { id: 'taskboard', pinned: true, rows: ['tb'] },
+    { id: 'zonai', pinned: false, rows: ['api', 'migrate', 'tests', 'zsh'] },
+    { id: 'drops-app', pinned: false, rows: ['golden', 'flutter'] },
+    { id: 'api-gateway', pinned: false, rows: ['gw1', 'gw2'], folded: true }
+  ];
+  var E = { canvas: canvas, root: root, scr: scr, list: list, reduce: reduce, sel: 'migrate', O: O };
+  E.reset = function () { E.P = START.map(function (p) { return { id: p.id, pinned: p.pinned, rows: p.rows.slice(), folded: !!p.folded }; }); };
+  E.reset();
+  E.get = function (id) { return E.P.filter(function (p) { return p.id === id; })[0]; };
+  E.nPinned = function () { return E.P.filter(function (p) { return p.pinned; }).length; };
+  E.idx = function (id) { return E.P.indexOf(E.get(id)); };
+  E.k = function () { return scr.getBoundingClientRect().width / scr.offsetWidth || 1; };
+  E.announce = function (m) { sr.textContent = ''; setTimeout(function () { sr.textContent = m; }, 30); };
+  function rowHtml(id) {
+    var t = T[id], on = id === E.sel;
+    return '<div class="row' + (on ? ' on' : '') + '" role="option" aria-selected="' + on + '" tabindex="-1" data-id="' + id + '"><span class="l1"><span class="dw"><span class="dot ' + t.dot + '"></span></span><span class="rn">' + t.name + '</span><span class="ag" aria-hidden="true">' + t.icon + '</span></span>' + (t.line ? '<span class="l2 ' + t.lc + '">' + t.line + '</span>' : '') + '</div>';
+  }
+  function barHtml(p) {
+    var c = { work: 'var(--work)', ok: 'var(--ok)', need: 'var(--need)', err: 'var(--err)', idle: 'var(--dim)' };
+    return '<div class="fbar">' + p.rows.map(function (r) { return '<i style="flex:1;background:' + c[T[r].dot] + '"></i>'; }).join('') + '</div>';
+  }
+  E.render = function () {
+    var f = root.activeElement && root.activeElement.closest && root.activeElement.closest('.proj');
+    var focusId = f && f.dataset.p && root.activeElement.classList.contains('hd') ? f.dataset.p : null;
+    var nP = E.nPinned();
+    list.innerHTML = '<div class="proj root" role="group" aria-label="Root">' + ['notes'].map(rowHtml).join('') + '</div>' +
+      E.P.map(function (p, i) {
+        var needs = p.rows.filter(function (r) { return T[r].dot === 'need'; }).length;
+        return '<div class="proj' + (p.folded ? ' folded' : '') + (p.pinned ? ' pinned' : '') + '" data-p="' + p.id + '" role="group" aria-labelledby="h-' + p.id + '">' +
+          '<div class="hd" role="button" tabindex="0" aria-expanded="' + !p.folded + '" aria-roledescription="project, draggable" aria-describedby="h-' + p.id + '-d">' + CHEV + '<span class="nm" id="h-' + p.id + '">' + p.id + '</span>' + (p.pinned ? PIN : '') +
+          '<span class="verdict" aria-hidden="true"></span><span class="sp"></span>' +
+          '<span class="cnt">' + p.rows.length + '</span>' +
+          (needs ? '<span class="badge">' + needs + '</span>' : '') +
+          '<button class="ib plus" tabindex="-1" aria-label="New terminal in ' + p.id + '">' + PLUS + '</button><button class="ib more" tabindex="-1" aria-label="' + p.id + ' actions">' + DOTS + '</button>' +
+          '<span class="sr" id="h-' + p.id + '-d">' + (p.pinned ? 'pinned, ' : '') + 'position ' + (i + 1) + ' of ' + E.P.length + '</span></div>' +
+          (p.folded ? (p.rows.length ? barHtml(p) : '') : '<div class="grp">' + (p.rows.length ? p.rows.map(rowHtml).join('') : '<div class="ghost-row">' + PLUS + ' New agent</div>') + '</div>') +
+          '</div>';
+      }).join('') + '<div class="pinline" aria-hidden="true"><span>Pinned</span></div>';
+    var lastPinned = list.querySelectorAll('.proj.pinned');
+    var pl = list.querySelector('.pinline');
+    if (lastPinned.length) { var lp = lastPinned[lastPinned.length - 1]; pl.style.top = (lp.offsetTop + lp.offsetHeight + 4) + 'px'; } else pl.style.top = '0px';
+    scr.querySelector('.sel-name').textContent = T[E.sel].name;
+    if (focusId) { var h = E.hd(focusId); if (h) h.focus({ preventScroll: true }); }
+  };
+  E.block = function (id) { return list.querySelector('.proj[data-p="' + id + '"]'); };
+  E.hd = function (id) { var b = E.block(id); return b && b.querySelector('.hd'); };
+  E.blocks = function () { return [].slice.call(list.querySelectorAll('.proj[data-p]')); };
+  // FLIP on project blocks (and headings, which move when rows fold).
+  E.flip = function (change, ms) {
+    var before = {};
+    list.querySelectorAll('.proj[data-p]').forEach(function (b) { before[b.dataset.p] = b.getBoundingClientRect().top; });
+    change();
+    if (reduce) return;
+    var k = E.k();
+    list.querySelectorAll('.proj[data-p]').forEach(function (b) {
+      var t0 = before[b.dataset.p]; if (t0 == null) return;
+      var dd = (t0 - b.getBoundingClientRect().top) / k; if (Math.abs(dd) < 0.5) return;
+      b.style.transition = 'none'; b.style.transform = 'translateY(' + dd + 'px)'; b.style.zIndex = 2; b.offsetHeight;
+      b.style.transition = 'transform ' + (ms || 180) + 'ms cubic-bezier(.2,.8,.2,1)'; b.style.transform = '';
+      setTimeout(function () { b.style.transition = ''; b.style.zIndex = ''; }, (ms || 180) + 20);
+    });
+  };
+  // Move project `id` to index `to` among all projects; `pin` sets its pinned state. Pinned
+  // projects always come first: the order is re-sorted so they stay on top.
+  E.place = function (id, to, pin, ms) {
+    var p = E.get(id), rest = E.P.filter(function (x) { return x !== p; });
+    to = Math.max(0, Math.min(rest.length, to));
+    rest.splice(to, 0, p);
+    if (pin != null) p.pinned = pin;
+    var sorted = rest.filter(function (x) { return x.pinned; }).concat(rest.filter(function (x) { return !x.pinned; }));
+    var before = E.idx(id);
+    E.flip(function () { E.P = sorted; E.render(); }, ms);
+    var i = E.idx(id), msg = id + (pin === true ? ' pinned, ' : pin === false ? ' unpinned, ' : ' moved, ') + 'position ' + (i + 1) + ' of ' + E.P.length;
+    E.announce(msg);
+    return i !== before;
+  };
+  E.range = function (id) { var n = E.nPinned(), p = E.get(id); return p.pinned ? [0, n - 1] : [n, E.P.length - 1]; };
+  // Clicking a heading folds or unfolds it, as today.
+  var eat = false;
+  E.eatClick = function () { eat = true; setTimeout(function () { eat = false; }, 0); };
+  list.addEventListener('click', function (ev) {
+    if (eat) return;
+    var more = ev.target.closest('.more');
+    if (more) { var b = more.closest('.proj'); var r = more.getBoundingClientRect(); openMenu(b.dataset.p, r.left, r.bottom); return; }
+    if (ev.target.closest('.plus')) { canvas.toast('New terminal: not part of this design'); return; }
+    var hd = ev.target.closest('.hd');
+    if (hd) { var id = hd.closest('.proj').dataset.p; E.get(id).folded = !E.get(id).folded; E.render(); E.hd(id).focus({ preventScroll: true }); return; }
+    var row = ev.target.closest('.row');
+    if (row) { E.sel = row.dataset.id; E.render(); }
+  });
+  // Project menu: the non-drag way to reorder and pin.
+  var menu = null;
+  function closeMenu(back) { if (!menu) return; var id = menu.dataset.p; menu.remove(); menu = null; if (back) { var h = E.hd(id); if (h) h.focus({ preventScroll: true }); } }
+  E.closeMenu = closeMenu;
+  function openMenu(id, x, y) {
+    closeMenu();
+    var p = E.get(id), i = E.idx(id), r = E.range(id), sect = p.pinned ? 'pinned' : 'projects';
+    var items = [
+      ['up', 'Move up', '⇧⌥⌘↑', i === r[0]], ['down', 'Move down', '⇧⌥⌘↓', i === r[1]],
+      ['top', p.pinned ? 'Move to top' : 'Move to top of unpinned', '', i === r[0]], ['bottom', p.pinned ? 'Move to bottom of pinned' : 'Move to bottom', '', i === r[1]],
+      null, ['pin', p.pinned ? 'Unpin from sidebar' : 'Pin to sidebar', '', false],
+      null, ['sum', 'Open Summary', '⌥⌘Y', false], ['new', 'New terminal', '⌘T', false]
+    ];
+    menu = document.createElement('div'); menu.className = 'menu'; menu.setAttribute('role', 'menu'); menu.dataset.p = id;
+    menu.innerHTML = items.map(function (it) { return it ? '<button role="menuitem" tabindex="-1" data-act="' + it[0] + '"' + (it[3] ? ' aria-disabled="true"' : '') + '>' + it[1] + (it[2] ? '<span class="k">' + it[2] + '</span>' : '') + '</button>' : '<hr>'; }).join('');
+    scr.appendChild(menu);
+    var s = scr.getBoundingClientRect(), k = E.k();
+    menu.style.left = Math.min((x - s.left) / k, scr.offsetWidth - menu.offsetWidth - 8) + 'px';
+    menu.style.top = Math.min((y - s.top) / k, scr.offsetHeight - menu.offsetHeight - 8) + 'px';
+    var first = menu.querySelector('[role=menuitem]:not([aria-disabled])'); if (first) first.focus();
+    canvas.refresh && canvas.refresh();
+  }
+  function act(a, id) {
+    var p = E.get(id), i = E.idx(id), r = E.range(id);
+    closeMenu(true);
+    if (a === 'up') { if (i > r[0]) E.place(id, i - 1); else E.announce(id + ' is already first' + (p.pinned ? ' of the pinned projects' : ' of the unpinned projects')); }
+    else if (a === 'down') { if (i < r[1]) E.place(id, i + 1); else E.announce(id + ' is already last' + (p.pinned ? ' of the pinned projects' : '')); }
+    else if (a === 'top') E.place(id, r[0]);
+    else if (a === 'bottom') E.place(id, r[1]);
+    else if (a === 'pin') E.place(id, p.pinned ? E.nPinned() - 1 : E.nPinned(), !p.pinned);
+    else canvas.toast('Not part of this design');
+    var h = E.hd(id); if (h) h.focus({ preventScroll: true });
+  }
+  scr.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.menu [role=menuitem]');
+    if (b) { act(b.dataset.act, menu.dataset.p); return; }
+    if (menu && !ev.target.closest('.menu') && !ev.target.closest('.more')) closeMenu();
+  });
+  list.addEventListener('contextmenu', function (ev) {
+    var hd = ev.target.closest('.hd'); if (!hd) return;
+    ev.preventDefault(); openMenu(hd.closest('.proj').dataset.p, ev.clientX, ev.clientY);
+  });
+  scr.addEventListener('keydown', function (ev) {
+    if (menu) {
+      var its = [].slice.call(menu.querySelectorAll('[role=menuitem]:not([aria-disabled])')), at = its.indexOf(root.activeElement);
+      if (ev.key === 'Escape' || ev.key === 'Tab') { ev.preventDefault(); closeMenu(true); }
+      else if (ev.key === 'ArrowDown') { ev.preventDefault(); its[(at + 1) % its.length].focus(); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); its[(at - 1 + its.length) % its.length].focus(); }
+      return;
+    }
+    if (E.onKey && E.onKey(ev)) return;
+    var hd = ev.target.closest && ev.target.closest('.hd'); if (!hd) return;
+    var id = hd.closest('.proj').dataset.p;
+    if ((ev.key === 'F10' && ev.shiftKey) || ev.key === 'ContextMenu') { ev.preventDefault(); var r = hd.getBoundingClientRect(); openMenu(id, r.left + 24, r.bottom); }
+    else if (ev.shiftKey && ev.altKey && (ev.metaKey || ev.ctrlKey) && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) { ev.preventDefault(); act(ev.key === 'ArrowUp' ? 'up' : 'down', id); }
+    else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); var hs = [].slice.call(list.querySelectorAll('.hd')), k = hs.indexOf(hd) + (ev.key === 'ArrowDown' ? 1 : -1); if (hs[k]) hs[k].focus(); }
+    else if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); hd.click(); }
+  });
+
+  // ---- Dragging a project by its heading ----
+  var d = null, pend = null, raf = 0, EDGE = 36;
+  function cy(y) { var lb = list.getBoundingClientRect(); return (y - lb.top) / E.k() + list.scrollTop; }
+  function geo() { return E.blocks().map(function (b) { return { id: b.dataset.p, top: b.offsetTop, h: b.offsetHeight }; }); }
+  function begin(id, x, y) {
+    var b = E.block(id);
+    var off = cy(y) - b.offsetTop; // where on the block the pointer holds it
+    if (O.fold) {
+      // Every project folds to its heading for the drag; the held heading stays under the pointer.
+      var hdOff = Math.min(off, b.querySelector('.hd').offsetHeight - 4);
+      E.flip(function () { list.classList.add('foldall'); }, 180);
+      b = E.block(id); off = hdOff;
+    }
+    var g = geo(), from = g.map(function (x) { return x.id; }).indexOf(id);
+    d = { id: id, b: b, from: from, p: from, g: g, off: off, x: x, y: y, cy0: cy(y), dy: 0, wasPinned: E.get(id).pinned, pin: null };
+    b.classList.remove('press'); b.classList.add('lifted');
+    scr.classList.add('dragging'); list.querySelector('.proj.root').classList.add('away');
+    layout(); tick();
+  }
+  function layout() {
+    var me = d.g[d.from], n = E.nPinned();
+    // Allowed run of slots: with a wall, only its own side of the pinned line.
+    var lo = 0, hi = d.g.length - 1;
+    if (!O.cross) { if (d.wasPinned) hi = n - 1; else lo = n; }
+    var loTop = d.g[lo].top, hiBot = d.g[hi].top + d.g[hi].h;
+    // The block moves as far as the pointer has since the press (folding the list around it
+    // doesn't move it to the pointer, so it can't jump to another place on its own).
+    var want = me.top + cy(d.y) - d.cy0;
+    var minTop = loTop, maxTop = hiBot - me.h;
+    var edge = want < minTop ? -1 : want > maxTop ? 1 : 0;
+    var top = edge < 0 ? minTop - Math.min(3, (minTop - want) * 0.05) : edge > 0 ? maxTop + Math.min(6, (want - maxTop) * 0.1) : want;
+    d.dy = top - me.top;
+    d.b.style.transform = 'translateY(' + d.dy + 'px)';
+    d.b.classList.toggle('edge', !!edge);
+    var bot = top + me.h, p = 0;
+    d.g.forEach(function (gm, j) {
+      if (j === d.from) return;
+      var mid = gm.top + gm.h / 2;
+      if (j < d.from && top >= mid) p++;
+      if (j > d.from && bot > mid) p++;
+    });
+    d.p = Math.max(lo, Math.min(hi, p));
+    // Crossing the pinned line pins or unpins (only where the line can be crossed).
+    // Crossing the pinned line pins or unpins (only where the line can be crossed): landing
+    // among the pinned ones pins it; landing past the first unpinned one unpins it.
+    var pinnedOthers = n - (d.wasPinned ? 1 : 0);
+    d.pin = null;
+    if (O.cross) {
+      if (!d.wasPinned && d.p < pinnedOthers) d.pin = true;
+      if (d.wasPinned && d.p > pinnedOthers) d.pin = false;
+    }
+    d.b.classList.toggle('topin', d.pin === true);
+    d.b.classList.toggle('tounpin', d.pin === false);
+    var v = d.b.querySelector('.verdict'); v.textContent = d.pin === true ? 'Pin' : d.pin === false ? 'Unpin' : '';
+    d.g.forEach(function (gm, j) {
+      if (j === d.from) return;
+      var s = (j > d.from && j <= d.p) ? -me.h - 8 : (j < d.from && j >= d.p) ? me.h + 8 : 0;
+      var bl = E.block(gm.id); bl.style.transition = 'transform .18s cubic-bezier(.2,.8,.2,1)'; bl.style.transform = s ? 'translateY(' + s + 'px)' : '';
+    });
+    // The pinned line sits where it will be after the drop.
+    var pl = list.querySelector('.pinline'), nAfter = n + (d.pin === true ? 1 : d.pin === false ? -1 : 0);
+    var lastIdx = -1; // index (in display after the move) of the last pinned block
+    var order = d.g.map(function (x) { return x.id; }).filter(function (x) { return x !== d.id; }); order.splice(d.p, 0, d.id);
+    lastIdx = nAfter - 1;
+    if (lastIdx >= 0) {
+      var lid = order[lastIdx], li = d.g.map(function (x) { return x.id; }).indexOf(lid), lg = d.g[li];
+      var shift = lid === d.id ? d.dy : (li > d.from && li <= d.p) ? -me.h - 8 : (li < d.from && li >= d.p) ? me.h + 8 : 0;
+      pl.style.top = (lg.top + lg.h + shift + 4) + 'px';
+      pl.style.display = '';
+    } else pl.style.display = 'none';
+  }
+  function tick() {
+    cancelAnimationFrame(raf); if (!d) return;
+    var lb = list.getBoundingClientRect(), v = 0;
+    if (d.y < lb.top + EDGE) v = -Math.min(14, (lb.top + EDGE - d.y) / 4);
+    else if (d.y > lb.bottom - EDGE) v = Math.min(14, (d.y - lb.bottom + EDGE) / 4);
+    if (v) { var b0 = list.scrollTop; list.scrollTop += v; if (list.scrollTop !== b0) layout(); }
+    raf = requestAnimationFrame(tick);
+  }
+  function finish(cancel) {
+    var cur = d; d = null; cancelAnimationFrame(raf);
+    scr.classList.remove('dragging');
+    var st = list.scrollTop;
+    if (cancel) { E.flip(function () { list.classList.remove('foldall'); E.render(); list.scrollTop = st; }, 200); return; }
+    var pin = cur.pin;
+    E.flip(function () {
+      list.classList.remove('foldall');
+      var p = E.get(cur.id), rest = E.P.filter(function (x) { return x !== p; });
+      rest.splice(cur.p, 0, p);
+      if (pin != null) p.pinned = pin;
+      E.P = rest.filter(function (x) { return x.pinned; }).concat(rest.filter(function (x) { return !x.pinned; }));
+      E.render(); list.scrollTop = st;
+      var b = E.block(cur.id); b.scrollIntoView({ block: 'nearest' });
+    }, 180);
+    var b = E.block(cur.id); b.classList.add('settle'); setTimeout(function () { b.classList.remove('settle'); }, 400);
+    E.hd(cur.id).focus({ preventScroll: true });
+    var i = E.idx(cur.id);
+    if (pin != null || i !== cur.from) E.announce(cur.id + (pin === true ? ' pinned, ' : pin === false ? ' unpinned, ' : ' moved, ') + 'position ' + (i + 1) + ' of ' + E.P.length);
+    if (pin != null) canvas.toast(cur.id + (pin ? ' pinned' : ' unpinned') + ' · ⌘Z to undo');
+  }
+  list.addEventListener('pointerdown', function (ev) {
+    if (ev.button !== 0 || d) return;
+    var hd = ev.target.closest('.hd'); if (!hd || ev.target.closest('.ib')) return;
+    var b = hd.closest('.proj');
+    pend = { id: b.dataset.p, x: ev.clientX, y: ev.clientY };
+    b.classList.add('press'); hd.setPointerCapture(ev.pointerId);
+  });
+  list.addEventListener('pointermove', function (ev) {
+    if (pend && !d) { if (Math.hypot(ev.clientX - pend.x, ev.clientY - pend.y) < 4) return; begin(pend.id, pend.x, pend.y); }
+    if (d) { d.x = ev.clientX; d.y = ev.clientY; layout(); }
+  });
+  list.addEventListener('pointerup', function () {
+    if (pend) { var b = E.block(pend.id); if (b) b.classList.remove('press'); }
+    pend = null; if (d) { finish(false); E.eatClick(); }
+  });
+  list.addEventListener('pointercancel', function () { pend = null; if (d) finish(true); });
+  E.onKey = function (ev) { if (d && ev.key === 'Escape') { ev.preventDefault(); finish(true); pend = null; return true; } };
+  document.addEventListener('keydown', function (ev) { if (d && ev.key === 'Escape') { finish(true); pend = null; } });
+
+  E.render();
+  function freeze(s) {
+    if (s === 'rest') return;
+    var mid = function (id) { var r = E.hd(id).getBoundingClientRect(); return { x: r.left + 60, y: r.top + r.height / 2, r: r }; };
+    if (s === 'pressing') { E.block('drops-app').classList.add('press'); return; }
+    var m, k = E.k(), by = function (a, b, extra) { return m.y + (E.block(b).offsetTop - E.block(a).offsetTop + extra) * k; };
+    if (s === 'dragging') { m = mid('drops-app'); begin('drops-app', m.x, m.y); d.y = by('drops-app', 'zonai', -6); layout(); }
+    if (s === 'into-pinned') { m = mid('zonai'); begin('zonai', m.x, m.y); d.y = by('zonai', 'taskboard', -4); layout(); }
+    if (s === 'out-of-pinned') { m = mid('midna'); begin('midna', m.x, m.y); d.y = by('midna', 'zonai', 30); layout(); }
+    if (s === 'above') { m = mid('drops-app'); begin('drops-app', m.x, m.y); d.y = scr.getBoundingClientRect().top - 60; layout(); }
+    cancelAnimationFrame(raf);
+  }
+  canvas.onState(function (s) {
+    closeMenu(); if (d) { d = null; scr.classList.remove('dragging'); } pend = null; cancelAnimationFrame(raf);
+    list.classList.remove('foldall'); E.reset(); E.render();
+    requestAnimationFrame(function () { requestAnimationFrame(function () { freeze(s); }); });
+  });
+};
+</script>

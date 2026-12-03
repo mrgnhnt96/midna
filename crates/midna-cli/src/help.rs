@@ -99,7 +99,7 @@ pub static VERBS: &[Verb] = &[
                   suggested). `discover` lists folders under the projects.roots setting\n\
                   that can be opened. `remove` is human only (it asks the human), except for a project midna\n\
                   created for an agent's `open --cwd` (auto_created) once none of its terminals runs.",
-        methods: &["project.list", "project.discover", "project.add", "project.update", "project.remove"],
+        methods: &["project.list", "project.discover", "project.add", "project.update", "project.reorder", "project.remove"],
     },
     Verb {
         name: "list",
