@@ -218,7 +218,7 @@ pub fn row_line(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWin
         .text_color(wcolor)
         .when(open, |d| d.bg(hover))
         .hover(move |st| st.bg(hover))
-        .tooltip(super::header::tip(tip.clone()))
+        .when(!open, |d| d.tooltip(super::header::tip(tip.clone())))
         .child(div().min_w_0().truncate().child(label))
         .children(more.map(|n| div().flex_none().ml(px(3.)).child(n)))
         .child(div().flex_none().opacity(0.8).child(Icon::ChevronDown.el(9., wcolor)))

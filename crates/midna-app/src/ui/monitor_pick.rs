@@ -414,7 +414,7 @@ pub fn body(m: &MainWindow, t: &Theme, mode: Option<&str>, cx: &mut Context<Main
             .tooltip(super::header::tip("Add projects"))
             .child("+ Add")
             .on_click(cx.listener(move |m, _: &ClickEvent, w, cx| unfold(m, w, cx)));
-        let pill = pill(p, home, t).tooltip(super::header::tip("Change projects")).on_click(cx.listener(move |m, _: &ClickEvent, w, cx| unfold(m, w, cx)));
+        let pill = pill(p, home, t, Some("Change projects")).on_click(cx.listener(move |m, _: &ClickEvent, w, cx| unfold(m, w, cx)));
         return Some(b.child(div().flex().items_center().gap(px(6.)).child(pill).child(add)));
     }
     let hint = p.hint();
@@ -452,7 +452,7 @@ pub fn body(m: &MainWindow, t: &Theme, mode: Option<&str>, cx: &mut Context<Main
             .overflow_y_scroll()
             .track_scroll(&m.watch.scroll);
         for item in items {
-            let el = pill(p, item, t).on_click(cx.listener(move |m, _: &ClickEvent, _, cx| {
+            let el = pill(p, item, t, None).on_click(cx.listener(move |m, _: &ClickEvent, _, cx| {
                 if let Some(p) = m.watch.pick.as_mut() {
                     p.toggle(item);
                 }
@@ -483,29 +483,27 @@ pub fn body(m: &MainWindow, t: &Theme, mode: Option<&str>, cx: &mut Context<Main
 
 /// A pill: tick (an empty ring when off, so ticking never changes its width), name, count,
 /// and HERE on the monitor's own project.
-fn pill(p: &Pick, item: Item, t: &Theme) -> Stateful<Div> {
+fn pill(p: &Pick, item: Item, t: &Theme, tip: Option<&str>) -> Stateful<Div> {
     let on = p.ticked(item);
     let (accent, soft) = (t.accent, t.accent_soft);
     let id = match item {
         Item::All => "monitor-pick-all".to_string(),
         Item::Project(i) => format!("monitor-pick-{}", p.projects[i].id),
     };
-    let tick = if on { div().size(px(10.)).flex_none().ml(px(-2.)).child(Icon::Check.el(10., t.accent)) } else { div().size(px(10.)).flex_none().ml(px(-2.)).rounded_full().border_1().border_color(t.dim) };
+    let tick = if on { div().size(px(10.)).flex_none().child(Icon::Check.el(10., t.accent)) } else { div().size(px(10.)).flex_none().rounded_full().border_1().border_color(t.dim) };
     let label = p.label(item).to_string();
-    let tip = match item {
-        Item::All => format!("{label}: every project, including new ones"),
-        Item::Project(_) => label.clone(),
+    let tip = match (tip, item) {
+        (Some(tip), _) => tip.to_string(),
+        (None, Item::All) => format!("{label}: every project, including new ones"),
+        (None, Item::Project(_)) => label.clone(),
     };
     div()
         .id(SharedString::from(id))
         .flex()
-        .flex_none()
-        .max_w_full()
         .items_center()
         .gap(px(5.))
-        .min_h(px(26.))
+        .h(px(26.))
         .px(px(10.))
-        .py(px(3.))
         .rounded(px(13.))
         .border_1()
         .text_size(px(12.))
@@ -515,8 +513,11 @@ fn pill(p: &Pick, item: Item, t: &Theme) -> Stateful<Div> {
         .when(!on, |d| d.border_color(t.line).hover(|s| s.bg(t.fg.opacity(0.06))))
         .tooltip(super::header::tip(tip))
         .child(tick)
-        .child(div().min_w_0().truncate().child(label))
-        .child(div().flex_none().text_size(px(11.)).font_weight(FontWeight::NORMAL).text_color(t.dim).child(p.count(item).to_string()))
+        .child(match item {
+            Item::All => label,
+            Item::Project(_) => clip(&label),
+        })
+        .child(div().text_size(px(11.)).font_weight(FontWeight::NORMAL).text_color(t.dim).child(p.count(item).to_string()))
         .when(p.is_home(item), |d| {
             d.child(div().flex_none().pl(px(5.)).border_l_1().border_color(t.accent.opacity(0.35)).text_size(px(10.)).text_color(t.accent).child("HERE"))
         })
