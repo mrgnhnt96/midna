@@ -455,6 +455,8 @@ impl MainWindow {
         crate::ui::links::wire(&links, cx);
         let watch = crate::ui::monitor_pick::Picker::new(cx);
         crate::ui::monitor_pick::wire(&watch, cx);
+        let stack = crate::ui::needs_you::Stack::new(cx);
+        crate::ui::needs_you::wire(&stack, cx);
         crate::ide::detect(cx);
         // Another Mac's window starts on its connecting card's first step.
         let conn = if backend.mac().is_some() { ConnState::Link(crate::backend::LinkProgress::starting()) } else { ConnState::Connecting };
@@ -554,7 +556,7 @@ impl MainWindow {
             triggers_view: None,
             insights: None,
             palette,
-            stack: crate::ui::needs_you::Stack::new(cx),
+            stack,
             links,
             watch,
             subagents: crate::ui::subagents::SubagentsPanel::new(cx),
@@ -1525,6 +1527,7 @@ impl MainWindow {
         let needs_in = r.needs.is_some();
         if let Some(n) = r.needs {
             self.needs = n;
+            crate::ui::needs_you::drop_held(self);
         }
         // "Open on <Mac>" waited for this window's terminals and items: show them now.
         if self.listed
@@ -1681,6 +1684,11 @@ impl MainWindow {
                         if drive {
                             crate::ui::needs_you::debug_tick_drive(self, id, cx);
                         }
+                    }
+                    // dev: a question whose answer didn't go in (`needs-failed:n_golden`)
+                    s if s.starts_with("needs-failed:") => {
+                        self.set_overlay(Overlay::NeedsYou, window, cx);
+                        crate::ui::needs_you::debug_not_sent(self, &s["needs-failed:".len()..], cx);
                     }
                     "toast" | "toast-long" => crate::ui::toast::debug(self, &s, cx),
                     "close-hold" | "close-hold-wait" => crate::ui::close_hold::debug(self, &s, cx),
@@ -2096,6 +2104,9 @@ impl MainWindow {
         }
         self.menu = Menu::None;
         crate::ui::queue::hide(self, cx);
+        if was == Overlay::NeedsYou && self.overlay != Overlay::NeedsYou {
+            crate::ui::needs_you::on_close(self, cx);
+        }
         match self.overlay {
             Overlay::None => {
                 // Back from the image sheet to an open composer: its ↩ takes the images too.
@@ -2112,7 +2123,7 @@ impl MainWindow {
             }
             Overlay::NeedsYou => {
                 if was != Overlay::NeedsYou {
-                    crate::ui::needs_you::on_open(self);
+                    crate::ui::needs_you::on_open(self, cx);
                 }
                 self.stack.focus.focus(window, cx);
             }

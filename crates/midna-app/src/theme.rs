@@ -44,6 +44,9 @@ pub struct Theme {
     pub err: Hsla,
     pub work: Hsla,
     pub term: Hsla,
+    /// Edges of controls you click or type in (option cards, reply fields): between `line` and
+    /// `dim`, so they stand out from their ground where `line` only divides.
+    pub edge: Hsla,
     /// Text on the need-colored badge (the theme's bg in dark themes, white in light ones).
     pub badge_fg: Hsla,
     /// Selected text in a terminal.
@@ -63,6 +66,11 @@ impl Global for Theme {}
 
 fn hex(s: u32) -> Hsla {
     rgb(s).into()
+}
+
+/// `a` moved `by` (0–1) of the way to `b`.
+fn mix(a: [u8; 3], b: [u8; 3], by: f32) -> [u8; 3] {
+    std::array::from_fn(|i| (a[i] as f32 + (b[i] as f32 - a[i] as f32) * by).round() as u8)
 }
 
 pub fn rgb3(c: [u8; 3], a: f32) -> Hsla {
@@ -95,6 +103,7 @@ impl Theme {
             err: c("err"),
             work: c("work"),
             term: c("term"),
+            edge: rgb3(mix(d.get("line").unwrap_or([128; 3]), d.get("dim").unwrap_or([128; 3]), if d.dark { 0.55 } else { 0.6 }), 1.),
             badge_fg: rgb3(themes::badge_fg(d), 1.),
             selection: soft("accent", a.selection),
             ansi: d.ansi.map(|x| rgb3(x, 1.)),

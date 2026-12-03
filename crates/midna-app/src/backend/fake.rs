@@ -592,7 +592,7 @@ impl FakeBackend {
             },
         ];
         let mut needs = needs;
-        if crate::dev::var("MIDNA_FAKE_PAIRING").is_ok() {
+        if crate::dev::var("MIDNA_FAKE_PAIRING").is_ok() || crate::dev::var("MIDNA_FAKE_INBOX").is_ok_and(|v| v == "kinds") {
             // dev (screenshots): an incoming Nearby pairing first in the inbox
             needs.insert(0, NeedsYou {
                 id: "n_pair01".into(),
@@ -623,7 +623,7 @@ impl FakeBackend {
                 }),
                 ..Default::default()
             });
-        } else if crate::dev::var("MIDNA_FAKE_SHARE").is_ok() {
+        } else if crate::dev::var("MIDNA_FAKE_SHARE").is_ok() || crate::dev::var("MIDNA_FAKE_INBOX").is_ok_and(|v| v == "kinds") {
             // dev (screenshots): a snippet from one of your Macs first in the inbox
             needs.insert(0, NeedsYou {
                 id: "n_share01".into(),
@@ -639,7 +639,7 @@ impl FakeBackend {
                 ..Default::default()
             });
         }
-        if crate::dev::var("MIDNA_FAKE_RUN").is_ok() {
+        if crate::dev::var("MIDNA_FAKE_RUN").is_ok() || crate::dev::var("MIDNA_FAKE_INBOX").is_ok_and(|v| v == "kinds") {
             // dev (screenshots): an agent asking you to run two commands in its terminal first
             needs.insert(0, NeedsYou {
                 id: "n_runcmd".into(),
@@ -654,6 +654,9 @@ impl FakeBackend {
                 local_only: true,
                 ..Default::default()
             });
+        }
+        if let Ok(which) = crate::dev::var("MIDNA_FAKE_INBOX") {
+            needs = fake_needs_inbox(&which, needs);
         }
         for i in 0..many() {
             projects.push(p(&format!("p_many{i:03}"), &format!("busy-{i:03}"), 10 + 2 * i as u32));
@@ -1228,6 +1231,21 @@ impl Backend for FakeBackend {
                 }
                 json!({"ok": true})
             }
+            // Typing an answer into an agent waiting at its prompt; the app's own send.
+            // `MIDNA_FAKE_SEND=fail`: the agent already went back to work.
+            "session.input" | "session.answer_question" => {
+                let id = p("id").ok_or_else(|| anyhow!("id required"))?;
+                if crate::dev::var("MIDNA_FAKE_SEND").is_ok_and(|v| v == "fail") {
+                    bail!("rpc error 2: {id} isn't waiting at its prompt");
+                }
+                if method == "session.answer_question" {
+                    let Some(i) = st.needs.iter().position(|n| n.session_id.as_deref() == Some(id.as_str()) && n.question.is_some()) else { bail!("rpc error 3: no question waiting") };
+                    let item = st.needs.remove(i);
+                    st.emit("needs_you.resolved", Some(&id), json!({"id": item.id, "resolution": {"kind": "done"}}));
+                }
+                st.set_status(&id, StatusState::Working, None);
+                json!({"ok": true})
+            }
             "session.open" => {
                 st.next_id += 1;
                 let id = format!("b2e{:05x}", st.next_id);
@@ -1746,6 +1764,82 @@ fn fake_subagent_log(agent: &str, from: u64) -> Value {
 }
 
 /// The golden-test terminal's question (`MIDNA_DEBUG_SCREEN=toast-long`): long, with options.
+/// Dev (screenshots): `MIDNA_FAKE_INBOX=two|many|kinds|empty`, the needs-you inbox design's
+/// states (design/needs-you/full). `kinds` keeps the other kinds `needs` was given (setting,
+/// pairing, share, run).
+fn fake_needs_inbox(which: &str, needs: Vec<NeedsYou>) -> Vec<NeedsYou> {
+    let agent = |sid: &str| Actor { kind: "agent".into(), session: Some(sid.into()), name: Some("claude".into()) };
+    let need = |id: &str, sid: Option<&str>, pid: Option<&str>, kind: NeedsYouKind, title: &str, detail: &str, mins: i64| NeedsYou {
+        id: id.into(),
+        session_id: sid.map(Into::into),
+        project_id: pid.map(Into::into),
+        kind,
+        title: title.into(),
+        detail: detail.into(),
+        asked_by: sid.map_or(Actor { kind: "midnad".into(), session: None, name: None }, agent),
+        created_at: ago(mins),
+        ..Default::default()
+    };
+    let approval = |kind: &str, value: &str, sid: Option<&str>, pid: Option<&str>| {
+        Some(ApprovalRequest {
+            action: PolicyAction { kind: kind.into(), value: value.into(), session: sid.map(Into::into), project: pid.map(Into::into) },
+            matched_rule: None,
+        })
+    };
+    let pol = NeedsYou {
+        local_only: true,
+        approval: approval("cli", "settings set links.commands '[{\"label\":\"Open in Taskboard\",\"run\":\"tb open {url}\"}]'", None, None),
+        ..need("n_pol001", None, None, NeedsYouKind::Approval, "Taskboard Dev wants to add commands to the link menu", "Human-only action requested by an app: settings set links.commands", 60)
+    };
+    let perm = |id: &str, sid: &str, mins: i64| NeedsYou {
+        bulk_safe: true,
+        approval: approval("command", "Bash(cargo test -p midnad --lib agent_work::)", Some(sid), Some("p_midna1")),
+        screen_excerpt: Some(vec!["⏺ Running the agent_work tests to check the fix.".into(), "".into(), "  Bash(cargo test -p midnad --lib agent_work::)".into(), "".into(), " Do you want to proceed?".into(), " ❯ 1. Yes".into(), "   2. No, and tell Claude what to do differently".into()]),
+        ..need(id, Some(sid), Some("p_midna1"), NeedsYouKind::PermissionPrompt, "Claude wants to run cargo test -p midnad --lib agent_work::", "", mins)
+    };
+    let o = |label: &str, description: &str| midna_proto::QuestionOption { label: label.into(), description: description.into() };
+    let ids = NeedsYou {
+        question: Some(NeedsYouQuestion {
+            text: "How should needs-you items be identified in the CLI?".into(),
+            header: "IDs".into(),
+            multi_select: false,
+            options: vec![o("Short hash", "n_93b4ac, as today"), o("Per-day counter", "N1, N2… reset at midnight"), o("Slug from title", "taskboard-dev-link-menu")],
+            more: vec![],
+        }),
+        ..need("n_ids001", Some("a1f00005"), Some("p_drops1"), NeedsYouKind::Blocked, "How should needs-you items be identified in the CLI?", "", 4)
+    };
+    let blocked = need(
+        "n_t3676",
+        Some("a1f00008"),
+        Some("p_midna1"),
+        NeedsYouKind::Blocked,
+        "Which layout should the final Today-page widget design build on?",
+        "Which layout should the final Today-page widget design build on? A: Rail cards, full cards under the right rail's built-in cards, moved by dragging or the card menu (up, down, top, main column). B: Widget band, compact number and sparkline tiles in a band under the day, right-aligned, where a tile opens in place to its chart and list and tiles reorder left/right. C: Arrange mode, widgets look like built-in cards and land at the bottom of the rail, with an Arrange mode that lets any card, built-in or widget, move between columns.",
+        1,
+    );
+    let exit = NeedsYou {
+        screen_excerpt: Some(vec!["> zonai@0.4.0 dev".into(), "> vite --port 5173".into(), "".into(), "error when starting dev server:".into(), "Error: Port 5173 is already in use".into(), "    at Server.onError (node_modules/vite/dist/node/chunks/dep-C.js:62:28)".into()]),
+        ..need("n_exit01", Some("a1f00006"), Some("p_drops1"), NeedsYouKind::Failed, "npm run dev exited with code 1", "", 6)
+    };
+    match which {
+        "two" => vec![pol, blocked],
+        "many" => vec![pol, perm("n_perm01", "a1f00007", 3), perm("n_perm02", "a1f0000b", 2), ids, blocked, exit],
+        "kinds" => {
+            let mut v: Vec<NeedsYou> = needs.into_iter().filter(|n| matches!(n.id.as_str(), "n_settng" | "n_pair01" | "n_share01" | "n_runcmd")).collect();
+            v.push(need("n_rule01", Some("a1f00007"), Some("p_midna1"), NeedsYouKind::RuleRemoval, "An agent asks to remove the rule “deny git push --force”", "Removing it lets every agent force-push without asking.", 12));
+            v.push(NeedsYou {
+                approval: approval("trigger", "github: pull_request_review", None, Some("p_midna1")),
+                ..need("n_hook01", None, Some("p_midna1"), NeedsYouKind::TriggerWaiting, "A GitHub pull request review wants to start a session in midna", "Trigger “PR review” got a review on #352 and waits for you to let its session start.", 20)
+            });
+            v.push(need("n_secr01", None, None, NeedsYouKind::SecretNeeded, "Trigger “PR review” needs the secret GITHUB_WEBHOOK_SECRET", "Add it in Triggers › PR review › Secrets; until then its deliveries are refused.", 60));
+            v.push(need("n_note01", Some("a1f0000b"), Some("p_midna1"), NeedsYouKind::Note, "Release dry run finished: all 14 checks pass", "", 9));
+            v
+        }
+        "empty" => vec![],
+        _ => needs,
+    }
+}
+
 pub fn fake_question() -> NeedsYouQuestion {
     let o = |label: &str, description: &str| midna_proto::QuestionOption { label: label.into(), description: description.into() };
     NeedsYouQuestion {
