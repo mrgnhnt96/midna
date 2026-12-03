@@ -73,7 +73,8 @@ pub fn system_hint(mcp: bool) -> String {
          Run `midna capabilities` to see what you can do here (terminals, attention, approvals, rules, triggers, settings, windows); \
          the guide is `midna skill` (file $MIDNA_SKILL), which lists its topics.{tools} \
          `[secret:NAME]` is a stored secret midna keeps out of your context: use it with `midna secret exec NAME -- <command>` ($NAME is set there); save a token a command produced with `<command> | midna secret save NAME`. Never ask for, echo or print a secret's value. \
-         Human-only actions become requests the human sees: when midna refuses or denies something, never route around it."
+         Human-only actions become requests the human sees: when midna refuses or denies something, never route around it. \
+         Needs-you ids (n_…) are for your calls only: never show one to the human; say what was asked in plain words."
     )
 }
 
