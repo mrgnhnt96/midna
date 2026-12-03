@@ -1,0 +1,625 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --need-soft: color-mix(in srgb, var(--need) 14%, transparent);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --err: light-dark(#B42318, #F2716B);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button, input { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; }
+button { cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.app { position: relative; height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 220px minmax(0, 1fr); } }
+
+/* ---------- sidebar, as ui/sidebar.rs draws it ---------- */
+.sb { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.sbl { flex: 1; min-height: 0; overflow: auto; padding-bottom: 8px; }
+.hd { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 30px; padding: 0 8px 0 14px; margin-top: 8px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.hd .bdg { min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px; display: grid; place-items: center; font-size: 0.6875rem; font-weight: 700; color: var(--need); background: var(--need-soft); }
+.hd .cnt { font-size: 0.6875rem; color: var(--dim); }
+.hd .chev { margin-left: auto; color: var(--dim); }
+.row { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 14px; }
+.row:hover, .row.ctx { background: color-mix(in srgb, var(--raised) 50%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.l1 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.l1 .dc { width: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+.l1 .nm { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l1 .df { flex: none; font: 400 0.6875rem ui-monospace, monospace; color: var(--dim); }
+.l1 .ag { flex: none; width: 14px; text-align: center; color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.l2 { padding-left: 21px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2.work { color: var(--work); } .l2.need { color: var(--need); } .l2.dim { color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); } .dot.need { background: var(--need); } .dot.err { background: var(--err); }
+
+/* the need-you pill, now a stepper: ‹ 1 of 2 need you › */
+.pill { display: flex; align-items: stretch; margin: 0 10px 4px; height: 30px; border-radius: 8px; background: var(--need-soft); color: var(--need); }
+.pill button { display: grid; place-items: center; border-radius: 8px; }
+.pill .stp { width: 30px; flex: none; }
+.pill .stp:hover, .pill .lbl:hover { background: color-mix(in srgb, var(--need) 14%, transparent); }
+.pill .lbl { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.pill .lbl .k { font-weight: 400; font-size: 0.6875rem; opacity: .9; }
+.pill.clear { background: color-mix(in srgb, var(--ok) 12%, transparent); color: var(--ok); }
+.pill.clear .stp { visibility: hidden; }
+
+.today { margin: 8px 10px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); display: grid; gap: 4px; font-size: 0.75rem; }
+.today .gcap { margin-bottom: 2px; }
+.today div { display: flex; justify-content: space-between; color: var(--dim); }
+.today b { color: var(--fg); font-weight: 600; }
+.links { display: flex; gap: 2px; padding: 6px 6px 8px; }
+.links button { flex: 1; height: 28px; border-radius: 6px; text-align: center; color: var(--dim); font-size: 0.75rem; }
+.links button:hover { background: var(--raised); color: var(--fg); }
+
+/* ---------- main: the item's own terminal ---------- */
+.main { position: relative; overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); min-width: 0; }
+.top b { font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .pj { color: var(--dim); white-space: nowrap; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.top .tools { margin-left: auto; display: flex; gap: 2px; align-items: center; color: var(--dim); }
+.tool { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; }
+@container screen (width < 760px) { .top .tools, .top .pj { display: none; } }
+.term { flex: 1 1 0; min-height: 40px; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 18px 8px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term .d { color: var(--dim); } .term .a { color: var(--accent); } .term .e { color: var(--err); } .term .o { color: var(--ok); } .term .n { color: var(--need); }
+.term .sel { color: var(--accent); font-weight: 700; }
+/* the terminal's own input rows; the answer bar docks right above them */
+.tin { flex: none; padding: 6px 18px 8px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre; overflow: hidden; }
+.tin .box { border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; color: var(--dim); }
+.tin .box .a { color: var(--accent); }
+.tin .st { color: var(--dim); font-size: 0.75rem; padding: 2px 4px 0; }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; white-space: nowrap; overflow: hidden; }
+.status .r { margin-left: auto; }
+
+/* ---------- the answer bar ---------- */
+.bar { flex: none; position: relative; max-height: 64%; overflow: auto; margin: 0 12px; border: 1px solid var(--line); border-top: 2px solid var(--need); border-radius: 10px; background: var(--raised); box-shadow: 0 -6px 24px rgba(0,0,0,.18); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 10px; animation: rise .18s ease-out; }
+.bar.done { border-top-color: var(--ok); padding: 8px 8px 8px 14px; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+@keyframes rise { from { transform: translateY(10px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bar { animation: none; } }
+.bh { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.chip { height: 20px; padding: 0 8px; border-radius: 10px; display: inline-flex; align-items: center; font-size: 0.6875rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--need); background: var(--need-soft); }
+.chip.err { color: var(--err); background: color-mix(in srgb, var(--err) 14%, transparent); }
+.bh .meta { color: var(--dim); font-size: 0.75rem; min-width: 0; }
+.bh .meta b { color: var(--fg); font-weight: 600; }
+.bh .more { margin-left: auto; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.bh .more:hover { background: var(--accent-soft); color: var(--fg); }
+.ask { font-size: 0.875rem; line-height: 1.45; max-width: 72ch; }
+.ask b { font-weight: 600; }
+.body { color: var(--fg); font-size: 0.8125rem; line-height: 1.5; max-width: 72ch; display: grid; gap: 6px; }
+.body .dimt { color: var(--dim); }
+.code { font: 400 0.75rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; background: var(--term); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; overflow-wrap: anywhere; }
+/* options: a reserved radio ring, so choosing never moves anything */
+.opts { display: grid; gap: 4px; max-width: 80ch; }
+.opt { display: grid; grid-template-columns: 22px 22px minmax(0, 1fr); align-items: start; gap: 8px; padding: 7px 10px 7px 8px; border: 1px solid transparent; border-radius: 8px; }
+.opt:hover { background: var(--accent-soft); }
+.opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.opt .ring { width: 16px; height: 16px; margin: 1px 3px; border-radius: 50%; border: 1.5px solid var(--dim); display: grid; place-items: center; }
+.opt[aria-checked="true"] .ring { border-color: var(--accent); }
+.opt[aria-checked="true"] .ring::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.opt .key { width: 20px; height: 20px; border-radius: 5px; border: 1px solid var(--line); display: grid; place-items: center; font: 700 0.6875rem ui-monospace, monospace; color: var(--dim); }
+.opt .t b { font-weight: 600; }
+.opt .t span { color: var(--dim); }
+/* compact choices for a picker the terminal already draws above */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cho { height: 28px; padding: 0 10px 0 6px; border: 1px solid var(--line); border-radius: 14px; display: inline-flex; align-items: center; gap: 6px; }
+.cho:hover { background: var(--accent-soft); }
+.cho .ring { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--dim); display: grid; place-items: center; }
+.cho[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.cho[aria-checked="true"] .ring { border-color: var(--accent); }
+.cho[aria-checked="true"] .ring::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.cho .n { font: 600 0.6875rem ui-monospace, monospace; color: var(--dim); }
+/* action row: reply leading, buttons trailing */
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.reply { flex: 1 1 14rem; min-width: 0; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--term); }
+.reply::placeholder { color: var(--dim); }
+.reply:focus-visible { outline-offset: 0; border-radius: 7px; }
+.btns { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.btn { height: 30px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-weight: 500; }
+.btn:hover { background: var(--accent-soft); }
+.btn .k { font-size: 0.71875rem; color: var(--dim); }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+.btn.pri .k { color: inherit; opacity: .8; }
+.btn.pri:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+.btn[aria-disabled="true"] { opacity: .5; cursor: default; }
+.btn[aria-disabled="true"]:hover { background: var(--accent); }
+.btn.quiet { border-color: transparent; color: var(--dim); }
+.twin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 8px; background: var(--panel); font-size: 0.75rem; color: var(--dim); }
+.twin b { color: var(--fg); font-weight: 600; }
+.twin .btn { margin-left: auto; height: 28px; }
+/* the bar scrolls in a short window, but its answer row stays in view */
+.bar:not(.done) > .act:last-child { position: sticky; bottom: -12px; margin: 0 -14px -12px; padding: 8px 14px 12px; background: var(--raised); }
+@container screen (height < 640px) { .tin .st { display: none; } .tin { padding-block: 4px 6px; } .bar { max-height: 66%; } }
+.done .ok { color: var(--ok); font-weight: 700; }
+.done .msg { flex: 1 1 12rem; min-width: 0; }
+.done .msg b { font-weight: 600; }
+.done .msg span { color: var(--dim); }
+
+/* menus, as ui/sidebar.rs menu_box / menu_item draw them */
+.menu { position: absolute; min-width: 220px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 12px 32px rgba(0,0,0,.35); display: flex; flex-direction: column; z-index: 5; }
+.menu[hidden] { display: none; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 6px 10px; border-radius: 7px; }
+.mi:hover, .mi:focus-visible { background: var(--accent-soft); outline: none; }
+.mi .k { margin-left: auto; padding-left: 12px; font-size: 0.71875rem; color: var(--dim); white-space: nowrap; }
+.msep { height: 1px; margin: 4px 0; background: var(--line); }
+.mcap { padding: 6px 10px 2px; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+
+/* designer notes, not app UI */
+.note { position: absolute; right: 16px; top: 56px; max-width: 300px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); font-size: 0.75rem; background: var(--bg); z-index: 2; }
+.note b { color: var(--fg); font-weight: 600; }
+@container screen (width < 1100px) { .note { display: none; } }
+@container screen (height < 640px) { .note { display: none; } }
+</style>
+
+<section data-screen="answer" data-uh="answer" data-title="1 · ⌘J: answer in the item's own terminal">
+  <div class="app" data-app="answer">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="answer.sidebar"></nav>
+    <main class="main" data-section="Terminal" data-uh="answer.terminal"></main>
+    <div class="status" data-section="Status bar" data-uh="answer.status-bar"></div>
+    <div class="menu" role="menu" hidden data-menu></div>
+  </div>
+</section>
+
+<section data-screen="answered" data-uh="answered" data-title="2 · After answering: the next one is one ⌘J away">
+  <div class="app" data-app="answered">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="answered.sidebar"></nav>
+    <main class="main" data-section="Terminal" data-uh="answered.terminal"></main>
+    <div class="status" data-section="Status bar" data-uh="answered.status-bar"></div>
+    <div class="menu" role="menu" hidden data-menu></div>
+  </div>
+</section>
+</template>
+
+<script>
+window.ultrahandSetup = function (canvas) {
+  var root = canvas.root || document;
+  var CHEV_L = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>';
+  var CHEV_R = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>';
+  var CHEV_D = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>';
+  var MORE = '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12.5" cy="8" r="1.3"/></svg>';
+  var CHECK = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg>';
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  // ---- terminals: the sidebar rows and what their grid shows ----
+  var TERMS = {
+    stale: { name: 'Stale generated tabs monitor', short: 'Stale generated tabs moni…', pj: 'midna', df: '+6 −0' },
+    drag:  { name: 'project drag', pj: 'midna', df: '+6 −0' },
+    lift:  { name: 'T3682 Build lift-and-go drag', short: 'T3682 Build lift-and-g…', pj: 'midna', df: '+147 −124', l2: 'working · 6m', l2c: 'work', dot: 'work' },
+    ids:   { name: 'Needs-you item identifiers', pj: 'midna', df: '+6 −0' },
+    mon:   { name: 'Monitoring task on taskboard', pj: 'taskboard', dot: 'idle' },
+    widg:  { name: 'Custom widgets for Today tab', pj: 'taskboard', dot: 'ok' },
+    gh:    { name: 'GitHub issues search', pj: 'taskboard', dot: 'idle' },
+    t3676: { name: 'T3676 Design Today page widgets', pj: 'taskboard' },
+    t3677: { name: 'T3677 Widget runner, history and tb…', pj: 'taskboard', l2: 'working · 2m', l2c: 'work', dot: 'work' },
+    llm:   { name: 'LLM chat messages', pj: 'wholesale-command-station', df: '+4 −0', ag: '&gt;_' },
+    rel:   { name: 'New release', pj: 'ultrahand', dot: 'idle' }
+  };
+  var PROJECTS = [
+    { id: 'midna', rows: ['stale', 'drag', 'lift', 'ids'] },
+    { id: 'taskboard', rows: ['mon', 'widg', 'gh', 't3676', 't3677'] },
+    { id: 'random', collapsed: 3 }, { id: 'da_hunts', collapsed: 2 },
+    { id: 'wholesale-command-station', rows: ['llm'] },
+    { id: 'ultrahand', rows: ['rel'] }
+  ];
+  var GRID = {
+    t3676: '<span class="d">⏺ Drew the three layouts and pinned the canvas to T3676.</span>\n\n' +
+      '<span class="d">⏺ midna - needs_you_raise (MCP)(kind: "blocked", text: "Which layout should the final…")</span>\n' +
+      '<span class="d">  ⎿  Raised n_7c21e0 · waiting for an answer</span>\n',
+    ids: '<span class="d">⏺ Read crates/midna-cli/src/needs_you.rs. One question before I change the ids.</span>\n\n' +
+      '<span class="d">────────────────────────────────────────────</span>\n' +
+      ' <span class="n">☐ IDs</span>\n\nHow should needs-you items be identified in the CLI?\n\n{OPTS}' +
+      '<span class="d">Enter to select · ↑/↓ to navigate · Esc to cancel</span>',
+    stale: '<span class="d">⏺ Update(crates/midnad/src/agent_work.rs)</span>\n<span class="d">  ⎿  Updated with 6 additions</span>\n\n' +
+      '⏺ Bash(cargo test -p midnad --lib agent_work::)\n\n' +
+      '<span class="d">╭─ Bash command ───────────────────────────────╮</span>\n' +
+      '  cargo test -p midnad --lib agent_work::\n  <span class="d">Run the agent_work unit tests</span>\n\n  Do you want to proceed?\n' +
+      '  <span class="sel">❯ 1. Yes</span>\n    2. Yes, and don\'t ask again for cargo test commands\n    3. No, and tell Claude what to do differently <span class="d">(esc)</span>',
+    drag: '<span class="d">⏺ Update(crates/midna-app/src/ui/sidebar.rs)</span>\n<span class="d">  ⎿  Updated with 6 additions</span>\n\n' +
+      '⏺ Bash(cargo test -p midnad --lib agent_work::)\n\n' +
+      '<span class="d">╭─ Bash command ───────────────────────────────╮</span>\n' +
+      '  cargo test -p midnad --lib agent_work::\n  <span class="d">Run the agent_work unit tests</span>\n\n  Do you want to proceed?\n' +
+      '  <span class="sel">❯ 1. Yes</span>\n    2. Yes, and don\'t ask again for cargo test commands\n    3. No, and tell Claude what to do differently <span class="d">(esc)</span>',
+    llm: '<span class="a">$</span> npm run dev\n\n<span class="d">&gt; llm-chat@0.3.1 dev\n&gt; vite --port 5174</span>\n\n' +
+      '<span class="e">error when starting dev server:\nError: Port 5174 is already in use</span>\n<span class="d">    at Server.onError (node_modules/vite/dist/node/chunks/dep-C6uTJdX2.js:45596:18)</span>\n' +
+      '<span class="e">npm ERR! code 1</span>\n\n<span class="d">[process exited with code 1]</span>',
+    lift: '<span class="d">⏺ Bash(scripts/test.sh -p midna-app sidebar::drag)</span>\n<span class="d">  ⎿  test result: ok. 31 passed; 0 failed</span>\n\n⏺ Drag now lifts the row and holds the furthest place past the edge.\n<span class="d">✻ Wiring the drop preview… (6m · esc to interrupt)</span>'
+  };
+  var AFTER = {
+    t3676: function (a) { return '\n<span class="a">&gt;</span> ' + esc(a) + '\n\n<span class="d">✻ Going with that. Building it out… (esc to interrupt)</span>'; },
+    ids: function (a) { return '\n<span class="o">  ⎿  User answered: ' + esc(a) + '</span>\n\n<span class="d">✻ Changing the ids… (esc to interrupt)</span>'; },
+    stale: function () { return '\n<span class="d">  ⎿  running 9 tests … </span><span class="o">ok</span>'; },
+    drag: function () { return '\n<span class="d">  ⎿  running 9 tests … </span><span class="o">ok</span>'; },
+    llm: function () { return '\n\n<span class="a">$</span> npm run dev\n<span class="d">&gt; vite --port 5174</span>\n<span class="o">  ➜  Local: http://localhost:5174/</span>'; }
+  };
+  var DENIED = { stale: '\n<span class="d">  ⎿  Denied by you in Midna</span>', drag: '\n<span class="d">  ⎿  Denied by you in Midna</span>' };
+  var INPUT = { t3676: 'claude', lift: 'claude', ids: null, stale: null, drag: null, llm: 'shell' };
+
+  // ---- what needs you ----
+  var ITEMS = {
+    q: { kind: 'question', chip: 'Question', term: 'ids', age: '4m', by: 'Claude', header: 'IDs',
+         text: 'How should needs-you items be identified in the CLI?',
+         options: [{ label: 'Short hash', desc: 'n_93b4ac, as today' }, { label: 'Per-day counter', desc: 'N1, N2… reset at midnight' }, { label: 'Slug from title', desc: 'taskboard-dev-link-menu' }] },
+    b: { kind: 'blocked', chip: 'Blocked', term: 't3676', age: '1m', by: 'Claude',
+         lead: 'Which layout should the final Today-page widget design build on?',
+         options: [
+           { key: 'A', label: 'Rail cards', desc: 'Full cards under the right rail\'s built-in cards, moved by dragging or the card menu (up, down, top, main column).' },
+           { key: 'B', label: 'Widget band', desc: 'Compact number and sparkline tiles in a band under the day, right-aligned, where a tile opens in place to its chart and list and tiles reorder left/right.' },
+           { key: 'C', label: 'Arrange mode', desc: 'Widgets look like built-in cards and land at the bottom of the rail, with an Arrange mode that lets any card, built-in or widget, move between columns.' }] },
+    p1: { kind: 'perm', chip: 'Permission', term: 'stale', age: '2m', by: 'Claude', cmd: 'Bash(cargo test -p midnad --lib agent_work::)', twin: 'p2' },
+    p2: { kind: 'perm', chip: 'Permission', term: 'drag', age: '1m', by: 'Claude', cmd: 'Bash(cargo test -p midnad --lib agent_work::)', twin: 'p1' },
+    f:  { kind: 'failed', chip: 'Failed exit', term: 'llm', age: '12m', cmd: 'npm run dev', code: 1 },
+    pol: { kind: 'policy', chip: 'Policy approval', term: null, age: '1h', by: 'Taskboard Dev' }
+  };
+  // Agents that sit idle waiting on you come first, then the rest by age.
+  var ORDER = { two: ['b', 'pol'], many: ['q', 'b', 'p1', 'p2', 'f', 'pol'], empty: [] };
+  var L2 = { question: 'Question', blocked: 'Question', perm: 'Permission', failed: 'Exited 1' };
+
+  // ---- per-screen model ----
+  var M = {}, QUIET = false;
+  function fresh(scr) {
+    var st = canvas.state || 'two';
+    var m = { scr: scr, order: ORDER[st] || [], done: {}, out: {}, sel: {}, txt: {}, from: 'lift', term: 'lift', cur: null, sent: null, ans: {} };
+    if (st === 'empty') {
+      // The end of a walk: the last answer went to T3676 and nothing else waits.
+      m.term = 't3676'; m.out.t3676 = AFTER.t3676('B'); m.sent = { msg: 'Sent “B” to T3676', last: true };
+    } else if (scr === 'answer') {
+      go(m, m.order[0]);
+    } else {
+      // Screen 2 starts just after the first answer went in.
+      go(m, m.order[0]);
+      var it = ITEMS[m.cur];
+      if (it.kind === 'blocked') { m.sel.b = 1; } else if (it.kind === 'question') { m.sel.q = 1; }
+      QUIET = true; primary(m); QUIET = false;
+    }
+    M[scr] = m;
+    return m;
+  }
+  function pending(m) { return m.order.filter(function (id) { return !m.done[id]; }); }
+  function go(m, id) {
+    m.sent = null; m.cur = id;
+    var it = ITEMS[id];
+    if (it.term) m.term = it.term; // an app's request (Root) docks over the terminal you are on
+  }
+  function step(m, dir) {
+    var p = pending(m);
+    if (!p.length) return;
+    var i = m.cur ? m.order.indexOf(m.cur) : -1, n = m.order.length;
+    for (var k = 1; k <= n; k++) {
+      var id = m.order[((i + dir * k) % n + n) % n];
+      if (!m.done[id]) { go(m, id); return; }
+    }
+  }
+  function back(m) { m.cur = null; m.sent = null; m.term = m.from; }
+
+  function finish(m, ids, msg) {
+    ids.forEach(function (id) { m.done[id] = true; });
+    var left = pending(m);
+    m.sent = { msg: msg, next: left.length ? m.order.filter(function (id) { return !m.done[id] && m.order.indexOf(id) > m.order.indexOf(m.cur); })[0] || left[0] : null };
+    if (!QUIET && canvas.toast) canvas.toast(msg, 1600);
+  }
+  function answerText(m, it) {
+    var id = m.cur, t = (m.txt[id] || '').trim();
+    if (t) return t;
+    if (m.sel[id] == null) return '';
+    var o = it.options[m.sel[id]];
+    return it.kind === 'blocked' ? o.key : o.label;
+  }
+  function primary(m) {
+    var id = m.cur, it = ITEMS[id];
+    if (!it || m.sent) return;
+    if (it.kind === 'blocked' || it.kind === 'question') {
+      var a = answerText(m, it); if (!a) return;
+      m.out[it.term] = (m.out[it.term] || '') + AFTER[it.term](a);
+      finish(m, [id], it.kind === 'blocked' ? 'Sent “' + a + '” to ' + TERMS[it.term].name.split(' ')[0] : 'Answered “' + a + '”');
+    } else if (it.kind === 'perm') {
+      m.out[it.term] = (m.out[it.term] || '') + AFTER[it.term]();
+      finish(m, [id], 'Approved once');
+    } else if (it.kind === 'failed') {
+      m.out[it.term] = AFTER.llm(); finish(m, [id], 'Restarted npm run dev');
+    } else if (it.kind === 'policy') {
+      finish(m, [id], 'Approved Taskboard Dev\'s link commands');
+    }
+  }
+  function always(m) { var it = ITEMS[m.cur]; m.out[it.term] = (m.out[it.term] || '') + AFTER[it.term](); finish(m, [m.cur], 'Approved always · rule added for cargo test'); }
+  function both(m) {
+    var it = ITEMS[m.cur]; if (!it.twin || m.done[it.twin]) return;
+    [m.cur, it.twin].forEach(function (id) { var t = ITEMS[id].term; m.out[t] = (m.out[t] || '') + AFTER[t](); });
+    finish(m, [m.cur, it.twin], 'Approved both once');
+  }
+  function deny(m) {
+    var it = ITEMS[m.cur]; if (!it || m.sent) return;
+    if (it.kind === 'perm') { m.out[it.term] = (m.out[it.term] || '') + DENIED[it.term]; finish(m, [m.cur], 'Denied'); }
+    else if (it.kind === 'policy') finish(m, [m.cur], 'Denied · Taskboard Dev\'s commands stay hidden');
+    else if (it.kind === 'failed') finish(m, [m.cur], 'Dismissed');
+  }
+  function dismiss(m, id) { m.cur = id; finish(m, [id], 'Dismissed'); }
+
+  // ---- render ----
+  function kb(s) { return '<span class="k">' + s + '</span>'; }
+  function row(m, id) {
+    var t = TERMS[id], item = m.order.filter(function (k) { return ITEMS[k].term === id && !m.done[k]; })[0];
+    var dot = t.dot || 'idle', l2 = t.l2, l2c = t.l2c;
+    if (item) { var it = ITEMS[item]; dot = it.kind === 'failed' ? 'err' : 'need'; l2 = L2[it.kind] + ' · ' + it.age; l2c = 'need'; }
+    else if (m.out[id]) { dot = id === 'llm' ? 'ok' : 'work'; l2 = id === 'llm' ? 'running · now' : 'working · now'; l2c = 'work'; }
+    var on = m.term === id;
+    return '<button class="row' + (on ? ' on' : '') + '"' + (on ? ' aria-current="true"' : '') + ' data-row="' + id + '"' + (item ? ' data-item="' + item + '"' : '') + ' data-uh="' + m.scr + '.sidebar.list.row-' + id + '">' +
+      '<span class="l1"><span class="dc"><span class="dot ' + dot + '"></span></span><span class="nm">' + esc(t.short || t.name) + '</span>' +
+      (t.df ? '<span class="df">' + t.df + '</span>' : '') + '<span class="ag">' + (t.ag || '✳') + '</span></span>' +
+      (l2 ? '<span class="l2 ' + l2c + '">' + l2 + '</span>' : '') + '</button>';
+  }
+  function head(name, badge, collapsed) {
+    return '<button class="hd" aria-expanded="' + !collapsed + '"><span class="gcap">' + name + '</span>' +
+      (badge ? '<span class="bdg" aria-label="' + badge + ' need you">' + badge + '</span>' : '') +
+      (collapsed ? '<span class="cnt">' + collapsed + '</span>' : '') + '<span class="chev">' + (collapsed ? CHEV_R : CHEV_D) + '</span></button>';
+  }
+  function pill(m) {
+    var p = pending(m), n = p.length;
+    if (!n) return '<div class="pill clear" data-uh="' + m.scr + '.sidebar.pill"><button class="stp" tabindex="-1" aria-hidden="true">' + CHEV_L + '</button><button class="lbl" data-act="back" aria-label="All clear. Back to where you were">' + CHECK + 'All clear</button><button class="stp" tabindex="-1" aria-hidden="true">' + CHEV_R + '</button></div>';
+    var pos = m.cur && !m.done[m.cur] ? (p.indexOf(m.cur) + 1) + ' of ' + n + ' need you' : n + ' need you';
+    return '<div class="pill" role="group" aria-label="Needs you" data-uh="' + m.scr + '.sidebar.pill">' +
+      '<button class="stp" data-act="prev" aria-label="Previous (⌘⇧J)">' + CHEV_L + '</button>' +
+      '<button class="lbl" data-act="next" aria-label="' + pos + ', go (⌘J)">' + pos + '<span class="k">⌘J</span></button>' +
+      '<button class="stp" data-act="next" aria-label="Next (⌘J)">' + CHEV_R + '</button></div>';
+  }
+  function sidebar(m) {
+    var h = pill(m) + '<div class="sbl">';
+    PROJECTS.forEach(function (p) {
+      if (p.collapsed) { h += head(p.id, 0, p.collapsed); return; }
+      var badge = p.rows.filter(function (r) { return m.order.some(function (k) { return ITEMS[k].term === r && !m.done[k]; }); }).length;
+      h += head(p.id, badge) + p.rows.map(function (r) { return row(m, r); }).join('');
+    });
+    h += head('summaries', 0, 21) + head('background', 0, 5) + '</div>';
+    h += '<div class="today"><span class="gcap">Today</span><div>agent turns <b>417</b></div><div>messages sent <b>340</b></div><div>spent <b>$302.20</b></div></div>';
+    h += '<div class="links"><button>Triggers</button><button>Rules</button><button>Settings</button></div>';
+    return h;
+  }
+  function gridFor(m, id) {
+    var g = GRID[id] || '';
+    if (id === 'ids') {
+      var s = m.done.q ? -1 : (m.sel.q == null ? 0 : m.sel.q);
+      g = g.replace('{OPTS}', ITEMS.q.options.map(function (o, i) {
+        return (i === s ? '<span class="sel">❯ ' : '  ') + (i + 1) + '. ' + o.label + (i === s ? '</span>' : '') + '\n     <span class="d">' + o.desc + '</span>\n';
+      }).join('') + '  4. Type something.\n\n');
+      if (m.done.q) g = g.split('<span class="d">────')[0];
+    }
+    if ((id === 'stale' && m.done.p1) || (id === 'drag' && m.done.p2)) g = g.split('\n\n<span class="d">╭')[0];
+    if (id === 'llm' && m.done.f) g = '';
+    return g + (m.out[id] || '');
+  }
+  function input(id) {
+    var k = INPUT[id];
+    if (k === 'claude') return '<div class="tin" aria-hidden="true"><div class="box"><span class="a">&gt;</span> </div><div class="st">⏵⏵ accept edits on (shift+tab to cycle)</div></div>';
+    if (k === 'shell') return '<div class="tin" aria-hidden="true"><span class="a">$</span> </div>';
+    return '';
+  }
+  function barHead(m, it, where) {
+    return '<div class="bh"><span class="chip' + (it.kind === 'failed' ? ' err' : '') + '">' + it.chip + '</span>' +
+      '<span class="meta">' + where + '</span>' +
+      '<button class="more" data-act="menu" aria-haspopup="menu" aria-label="More for this item">' + MORE + '</button></div>';
+  }
+  function bar(m) {
+    var S = m.scr;
+    if (m.sent) {
+      var nx = m.sent.next ? ITEMS[m.sent.next] : null;
+      var fromName = TERMS[m.from].name;
+      return '<div class="bar done" role="status" data-uh="' + S + '.terminal.answer-bar"><span class="ok">' + CHECK + '</span>' +
+        '<span class="msg"><b>' + esc(m.sent.msg) + '</b>' + (nx ? ' <span>· next: ' + nx.chip + ' · ' + (nx.term ? esc(TERMS[nx.term].name) : 'Root') + '</span>' : ' <span>· nothing else needs you</span>') + '</span>' +
+        '<span class="btns">' + (nx ? '<button class="btn quiet" data-act="back">Stay here' + kb('esc') + '</button><button class="btn pri" data-act="next" data-uh="' + S + '.terminal.answer-bar.next">Next' + kb('⌘J') + '</button>'
+          : (m.term !== m.from ? '<button class="btn pri" data-act="back" data-uh="' + S + '.terminal.answer-bar.back">Back to ' + esc(fromName.split(' ').slice(0, 3).join(' ')) + '…' + kb('esc') + '</button>' : '')) + '</span></div>';
+    }
+    var it = ITEMS[m.cur]; if (!it) return '';
+    var h = '<div class="bar" role="region" aria-label="' + it.chip + ' needs you" data-item="' + m.cur + '" data-uh="' + S + '.terminal.answer-bar">';
+    if (it.kind === 'blocked') {
+      var sel = m.sel.b, a = answerText(m, it);
+      h += barHead(m, it, '<b>Claude</b> asks · ' + it.age);
+      h += '<div class="ask"><b>' + esc(it.lead) + '</b></div>';
+      h += '<div class="opts" role="radiogroup" aria-label="Pick one">' + it.options.map(function (o, i) {
+        return '<button class="opt" role="radio" aria-checked="' + (sel === i) + '" tabindex="' + ((sel == null ? 0 : sel) === i ? 0 : -1) + '" data-opt="' + i + '" data-uh="' + S + '.terminal.answer-bar.option-' + o.key.toLowerCase() + '">' +
+          '<span class="ring"></span><span class="key">' + o.key + '</span><span class="t"><b>' + o.label + '</b> <span>' + esc(o.desc) + '</span></span></button>';
+      }).join('') + '</div>';
+      h += '<div class="act"><input class="reply" data-reply aria-label="Or reply in your own words" placeholder="Or reply in your own words…" value="' + esc(m.txt.b || '') + '" data-uh="' + S + '.terminal.answer-bar.reply">' +
+        '<span class="btns"><button class="btn quiet" data-act="next">Skip' + kb('⌘J') + '</button>' +
+        '<button class="btn pri" data-act="primary"' + (a ? '' : ' aria-disabled="true"') + ' data-uh="' + S + '.terminal.answer-bar.send">Send' + kb('⌘↩') + '</button></span></div>';
+    } else if (it.kind === 'question') {
+      var s2 = m.sel.q;
+      h += barHead(m, it, '<b>' + it.header + '</b> · ' + esc(it.text) + ' · ' + it.age);
+      h += '<div class="chips"><span role="radiogroup" aria-label="' + esc(it.text) + '" class="chips">' + it.options.map(function (o, i) {
+        return '<button class="cho" role="radio" aria-checked="' + (s2 === i) + '" tabindex="' + ((s2 == null ? 0 : s2) === i ? 0 : -1) + '" data-opt="' + i + '" data-uh="' + S + '.terminal.answer-bar.choice-' + (i + 1) + '"><span class="ring"></span><span class="n">' + (i + 1) + '</span>' + o.label + '</button>';
+      }).join('') + '</span></div>';
+      h += '<div class="act"><input class="reply" data-reply aria-label="Other answer" placeholder="Other…" value="' + esc(m.txt.q || '') + '" data-uh="' + S + '.terminal.answer-bar.other">' +
+        '<span class="btns"><button class="btn quiet" data-act="next">Skip' + kb('⌘J') + '</button>' +
+        '<button class="btn pri" data-act="primary"' + (answerText(m, it) ? '' : ' aria-disabled="true"') + ' data-uh="' + S + '.terminal.answer-bar.answer">Answer' + kb('⌘↩') + '</button></span></div>';
+    } else if (it.kind === 'perm') {
+      var tw = it.twin && !m.done[it.twin] ? ITEMS[it.twin] : null;
+      h += barHead(m, it, '<b>Claude</b> wants to run <span class="mono">' + esc(it.cmd) + '</span> · ' + it.age);
+      h += '<div class="act"><span class="btns">' +
+        '<button class="btn" data-act="deny" data-uh="' + S + '.terminal.answer-bar.deny">Deny' + kb('⌘⌫') + '</button>' +
+        '<button class="btn" data-act="always" data-uh="' + S + '.terminal.answer-bar.always">Always allow cargo test</button>' +
+        '<button class="btn pri" data-act="primary" data-uh="' + S + '.terminal.answer-bar.approve-once">Approve once' + kb('⌘↩') + '</button></span></div>';
+      if (tw) h += '<div class="twin"><span><b>' + esc(TERMS[tw.term].name) + '</b> asks the same thing</span><button class="btn" data-act="both" data-uh="' + S + '.terminal.answer-bar.approve-both">Approve both once' + kb('⌘⇧↩') + '</button></div>';
+    } else if (it.kind === 'failed') {
+      h += barHead(m, it, '<span class="mono">' + it.cmd + '</span> exited ' + it.code + ' · ' + it.age);
+      h += '<div class="act"><span class="btns"><button class="btn" data-act="deny" data-uh="' + S + '.terminal.answer-bar.dismiss">Dismiss' + kb('⌘⌫') + '</button>' +
+        '<button class="btn pri" data-act="primary" data-uh="' + S + '.terminal.answer-bar.restart">Restart' + kb('⌘↩') + '</button></span></div>';
+    } else if (it.kind === 'policy') {
+      h += barHead(m, it, '<b>Taskboard Dev</b> (an app, not this terminal) · Root · ' + it.age + ' · local only');
+      h += '<div class="ask"><b>Taskboard Dev wants to add commands to the link menu</b></div>';
+      h += '<div class="body"><div>Approving lets Taskboard Dev\'s link menu items run these, with the clicked link\'s text in place of $1 and the like:</div>' +
+        '<div class="code">\'/Users/mrgnhnt96/Applications/Taskboard Dev.app/Contents/MacOS/tb\' focus $1 --port 18792</div>' +
+        '<div class="dimt">Until then they stay hidden; its open and copy items work already. It asks again whenever these change. · <span class="mono">links.actions.approve Taskboard Dev</span></div></div>';
+      h += '<div class="act"><span class="btns"><button class="btn quiet" data-act="next">Skip' + kb('⌘J') + '</button>' +
+        '<button class="btn" data-act="deny" data-uh="' + S + '.terminal.answer-bar.deny">Deny' + kb('⌘⌫') + '</button>' +
+        '<button class="btn pri" data-act="primary" data-uh="' + S + '.terminal.answer-bar.approve">Approve' + kb('⌘↩') + '</button></span></div>';
+    }
+    return h + '</div>';
+  }
+  function main(m) {
+    var t = TERMS[m.term], it = m.cur && ITEMS[m.cur];
+    var dot = 'idle';
+    if (it && !m.sent && it.term === m.term) dot = it.kind === 'failed' ? 'err' : 'need';
+    else if (m.out[m.term] || m.term === 'lift') dot = 'work';
+    var h = '<div class="top"><span class="dot ' + dot + '"></span><b>' + esc(t.name) + '</b><span class="pj">' + t.pj + '</span><span class="ag">' + (t.ag || '✳') + '</span>' +
+      '<span class="tools" aria-hidden="true"><span class="tool">◫</span><span class="tool">⧉</span><span class="tool">↻</span><span class="tool">⋯</span></span></div>';
+    h += '<div class="term" aria-label="Terminal ' + esc(t.name) + '"><div>' + gridFor(m, m.term) + '</div></div>';
+    h += bar(m) + input(m.term);
+    if (m.scr === 'answer' && it && it.kind === 'blocked' && !m.sent)
+      h += '<div class="note"><b>No separate screen.</b> ⌘J (or a Question row) opens the agent\'s own terminal and docks this bar above its input. The terminal stays live: typing in it still works, the bar is a shortcut. The pill walks the queue: ‹ › or ⌘⇧J / ⌘J.<br><br><b>Proposal:</b> Send types your pick (“B”) or your words into this terminal\'s input and presses Return (session input). The A / B / C list is read from the agent\'s free text.</div>';
+    if (m.scr === 'answer' && it && it.kind === 'policy' && !m.sent)
+      h += '<div class="note"><b>No terminal to open:</b> an app\'s request docks over the terminal you are on, and its header says so.</div>';
+    if (m.scr === 'answered' && m.sent && m.sent.next)
+      h += '<div class="note"><b>The answer went in; you stay put.</b> The agent picks up here, its row turns blue. Next ⌘J (or ⌘↩ again) brings the next item; Esc keeps you in this terminal and the pill keeps the count.</div>';
+    return h;
+  }
+  function status(m) {
+    return '<span>● midnad · 14 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span>';
+  }
+  function render(m, focusSel) {
+    var app = root.querySelector('[data-app="' + m.scr + '"]'); if (!app) return;
+    app.querySelector('.sb').innerHTML = sidebar(m);
+    app.querySelector('.main').innerHTML = main(m);
+    app.querySelector('.status').innerHTML = status(m);
+    closeMenu(app);
+    if (focusSel) { var f = app.querySelector(focusSel); if (f) f.focus(); }
+    canvas.refresh && canvas.refresh();
+  }
+  function focusBar(m) {
+    var it = m.cur && ITEMS[m.cur];
+    if (m.sent) return render(m, '.bar .btn.pri');
+    if (!it) return render(m, '.row.on');
+    render(m, it.kind === 'blocked' || it.kind === 'question' ? '.bar [role=radio][tabindex="0"]' : '.bar .btn.pri');
+  }
+
+  // ---- context menu ----
+  function closeMenu(app) { var mn = app.querySelector('[data-menu]'); if (mn && !mn.hidden) { mn.hidden = true; var r = app.querySelector('.ctx'); if (r) r.classList.remove('ctx'); } }
+  function openMenu(app, m, id, x, y, from) {
+    var it = ITEMS[id], mn = app.querySelector('[data-menu]');
+    var copy = it.kind === 'perm' || it.kind === 'failed' ? 'Copy command' : (it.kind === 'policy' ? 'Copy request' : 'Copy question');
+    var h = '<div class="mcap">' + it.chip + '</div>';
+    if (m.cur !== id) h += '<button class="mi" role="menuitem" data-mact="open">' + (it.term ? 'Answer in its terminal' : 'Answer here') + '</button>';
+    h += '<button class="mi" role="menuitem" data-mact="copy">' + copy + '</button>' +
+      '<button class="mi" role="menuitem" data-mact="skip">Skip for now<span class="k">⌘J</span></button>';
+    if (it.kind === 'blocked' || it.kind === 'question') h += '<button class="mi" role="menuitem" data-mact="dismiss">I answered in the terminal</button>';
+    h += '<div class="msep" role="separator"></div><button class="mi" role="menuitem" data-mact="dismiss">Dismiss</button>';
+    mn.innerHTML = h; mn.setAttribute('aria-label', it.chip); mn.dataset.id = id; mn.hidden = false;
+    var ar = app.getBoundingClientRect();
+    var left = Math.min(x - ar.left, app.clientWidth - mn.offsetWidth - 8);
+    var top = Math.min(y - ar.top, app.clientHeight - mn.offsetHeight - 8);
+    mn.style.left = Math.max(8, left) + 'px'; mn.style.top = Math.max(8, top) + 'px';
+    if (from && from.classList.contains('row')) from.classList.add('ctx');
+    mn._from = from;
+    var first = mn.querySelector('.mi'); if (first) first.focus();
+    canvas.refresh && canvas.refresh();
+  }
+
+  // ---- events ----
+  function ctx(e) { var app = e.target.closest && e.target.closest('[data-app]'); return app ? { app: app, m: M[app.getAttribute('data-app')] } : null; }
+  root.addEventListener('click', function (e) {
+    var c = ctx(e); if (!c) return;
+    var app = c.app, m = c.m, t = e.target;
+    var mn = app.querySelector('[data-menu]');
+    if (!mn.hidden && !mn.contains(t)) closeMenu(app);
+    var mi = t.closest('[data-mact]');
+    if (mi) {
+      var id = mn.dataset.id, a = mi.getAttribute('data-mact');
+      closeMenu(app);
+      if (a === 'open') { go(m, id); return focusBar(m); }
+      if (a === 'copy') { canvas.toast && canvas.toast('Copied', 1200); return; }
+      if (a === 'skip') { if (m.cur !== id) go(m, id); step(m, 1); return focusBar(m); }
+      if (a === 'dismiss') { dismiss(m, id); if (ITEMS[id].term) m.term = ITEMS[id].term; return focusBar(m); }
+      return;
+    }
+    var opt = t.closest('[data-opt]');
+    if (opt) { m.sel[m.cur] = +opt.getAttribute('data-opt'); m.txt[m.cur] = ''; return render(m, '.bar [data-opt="' + m.sel[m.cur] + '"]'); }
+    var act = t.closest('[data-act]');
+    if (act) {
+      if (act.getAttribute('aria-disabled') === 'true') return;
+      var k = act.getAttribute('data-act');
+      if (k === 'menu') { var r = act.getBoundingClientRect(); return openMenu(app, m, m.cur, r.right - 220, r.bottom + 4, act); }
+      if (k === 'next') { if (m.cur && m.done[m.cur] || !m.cur) { var p = pending(m); if (m.sent && m.sent.next) go(m, m.sent.next); else if (!m.cur && p.length) go(m, p[0]); else step(m, 1); } else step(m, 1); return focusBar(m); }
+      if (k === 'prev') { step(m, -1); return focusBar(m); }
+      if (k === 'back') { back(m); return render(m, '.row.on'); }
+      if (k === 'primary') { primary(m); return focusBar(m); }
+      if (k === 'deny') { deny(m); return focusBar(m); }
+      if (k === 'always') { always(m); return focusBar(m); }
+      if (k === 'both') { both(m); return focusBar(m); }
+    }
+    var rw = t.closest('.row[data-row]');
+    if (rw) {
+      var tid = rw.getAttribute('data-row'), item = rw.getAttribute('data-item');
+      if (item) { go(m, item); return focusBar(m); }
+      m.cur = null; m.sent = null; m.term = tid; m.from = tid; return render(m, '.row.on');
+    }
+  });
+  root.addEventListener('input', function (e) {
+    var c = ctx(e); if (!c || !e.target.hasAttribute('data-reply')) return;
+    var m = c.m; m.txt[m.cur] = e.target.value;
+    if (e.target.value && m.sel[m.cur] != null) { m.sel[m.cur] = null; }
+    // update radios and Send in place, so the field keeps focus and nothing moves
+    c.app.querySelectorAll('.bar [role=radio]').forEach(function (b) { b.setAttribute('aria-checked', String(m.sel[m.cur] === +b.getAttribute('data-opt'))); });
+    var s = c.app.querySelector('.bar [data-act=primary]');
+    if (s) { if (answerText(m, ITEMS[m.cur])) s.removeAttribute('aria-disabled'); else s.setAttribute('aria-disabled', 'true'); }
+  });
+  root.addEventListener('contextmenu', function (e) {
+    var c = ctx(e); if (!c) return;
+    var host = e.target.closest('[data-item]'); if (!host) return;
+    e.preventDefault();
+    openMenu(c.app, c.m, host.getAttribute('data-item'), e.clientX, e.clientY, host);
+  });
+  root.addEventListener('keydown', function (e) {
+    var c = ctx(e); if (!c) return;
+    var app = c.app, m = c.m, mod = e.metaKey || e.ctrlKey, inField = e.target.matches && e.target.matches('input');
+    var mn = app.querySelector('[data-menu]');
+    if (!mn.hidden) {
+      var items = Array.prototype.slice.call(mn.querySelectorAll('.mi')), i = items.indexOf(e.target);
+      if (e.key === 'Escape') { e.preventDefault(); var f = mn._from; closeMenu(app); if (f && f.focus) f.focus(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); return; }
+      if (e.key === 'Tab') { e.preventDefault(); return; }
+    }
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+      var host = e.target.closest('[data-item]');
+      if (host) { e.preventDefault(); var r = e.target.getBoundingClientRect(); openMenu(app, m, host.getAttribute('data-item'), r.left + 16, r.top + 16, host); }
+      return;
+    }
+    var radio = e.target.closest && e.target.closest('[role=radio]');
+    if (radio && /^Arrow(Up|Down|Left|Right)$/.test(e.key)) {
+      e.preventDefault();
+      var n = ITEMS[m.cur].options.length, cur = +radio.getAttribute('data-opt');
+      var nx = (cur + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + n) % n;
+      m.sel[m.cur] = nx; m.txt[m.cur] = ''; return render(m, '.bar [data-opt="' + nx + '"]');
+    }
+    if (radio && e.key === ' ') { e.preventDefault(); m.sel[m.cur] = +radio.getAttribute('data-opt'); m.txt[m.cur] = ''; return render(m, '.bar [data-opt="' + m.sel[m.cur] + '"]'); }
+    if (mod && e.key === 'Enter') { e.preventDefault(); if (m.sent && m.sent.next) { go(m, m.sent.next); } else if (e.shiftKey) both(m); else primary(m); return focusBar(m); }
+    if (inField && e.key === 'Enter') { e.preventDefault(); primary(m); return focusBar(m); }
+    if (mod && e.key === 'Backspace' && !inField) { e.preventDefault(); deny(m); return focusBar(m); }
+    if (mod && (e.key === 'j' || e.key === 'J')) { e.preventDefault(); if (e.shiftKey) step(m, -1); else if (m.sent && m.sent.next) go(m, m.sent.next); else if (!m.cur) { var p = pending(m); if (p.length) go(m, p[0]); } else step(m, 1); return focusBar(m); }
+    if (e.key === 'Escape' && (m.cur || m.sent)) { e.preventDefault(); back(m); return render(m, '.row.on'); }
+  });
+  root.addEventListener('pointerdown', function (e) {
+    root.querySelectorAll('[data-app]').forEach(function (app) {
+      var mn = app.querySelector('[data-menu]');
+      if (!mn.hidden && !mn.contains(e.target) && !(e.target.closest && e.target.closest('[data-act=menu]'))) closeMenu(app);
+    });
+  });
+
+  function all() { fresh('answer'); fresh('answered'); render(M.answer); render(M.answered); }
+  canvas.onState(all);
+};
+</script>

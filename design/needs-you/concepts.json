@@ -1,0 +1,7 @@
+{
+  "concepts": [
+    { "id": "a", "label": "Answer in the terminal", "position": "No separate screen: ⌘J opens the item's own terminal, and an answer bar docks above its input with that item's controls (options, reply, approve/deny); a stepper in the sidebar pill walks to the next one", "screen": "a/screen.html" },
+    { "id": "b", "label": "One focused card", "position": "No list column: one card at reading width, sized to its content, with the ask as readable text, its answer controls right under it, and the terminal's last lines below; a thin queue strip on top shows what's left", "screen": "b/screen.html" },
+    { "id": "c", "label": "Inbox, answer in place", "position": "One full-width list grouped by what you have to do (Decide, Answer, Fix); each row carries its main action, and the selected row opens in place to the full ask and its controls; no detail column", "screen": "c/screen.html" }
+  ]
+}
