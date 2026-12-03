@@ -2,8 +2,13 @@
 
 A monitor grant is the human letting one terminal's agent answer other terminals for them while it
 watches. Only the human gives one (`midna monitor grant <id> [--scope prompts|approvals|all]
-[--until 2am | --for 8h]`) or revokes it, and it ends by itself at its until. `midna info` and
-`midna capabilities` say when your terminal has one.
+[--projects <a,b>|all] [--until 2am | --for 8h]`) or revokes it, and it ends by itself at its
+until. `midna info` and `midna capabilities` say when your terminal has one.
+
+A grant watches some projects: the ones the human picked, or all (every project, the root's
+terminals and projects added later). A terminal granted in a project watches that project unless
+the human picks more; one at the root watches all. Tabs in other projects aren't yours: midna
+sends no notes about them and refuses your answers there, and the root's tabs come only with all.
 
 midna drives the monitoring agent by itself: on the grant it types a briefing into the terminal
 (once the agent is ready), then a note whenever another tab needs it: a prompt or approval in

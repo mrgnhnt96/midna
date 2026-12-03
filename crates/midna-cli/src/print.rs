@@ -80,9 +80,14 @@ pub fn monitor_grant_text(g: &Value) -> String {
         Some("approvals") => "approvals",
         _ => "prompts and approvals",
     };
+    let projects = match &g["projects"] {
+        Value::Array(ids) if ids.is_empty() => " in no project yet".to_string(),
+        Value::Array(ids) => format!(" in {}", ids.iter().map(plain).collect::<Vec<_>>().join(", ")),
+        _ => String::new(),
+    };
     match g["until"].as_str() {
-        Some(u) => format!("{scope}, until {}", crate::queue::local_time(u)),
-        None => format!("{scope}, until revoked"),
+        Some(u) => format!("{scope}{projects}, until {}", crate::queue::local_time(u)),
+        None => format!("{scope}{projects}, until revoked"),
     }
 }
 

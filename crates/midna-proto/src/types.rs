@@ -412,10 +412,77 @@ impl MonitorScope {
     }
 }
 
+/// Which terminals a monitor grant watches, by project. JSON: `"all"`, or a list of project ids.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum MonitorProjects {
+    /// Every project, the root's own terminals and projects added later.
+    #[default]
+    All,
+    /// Only the terminals of these projects (never the root's: those come only with `All`).
+    Only(Vec<Id>),
+}
+
+impl MonitorProjects {
+    /// Whether a terminal in project `project` is watched.
+    pub fn watches(&self, project: &str) -> bool {
+        match self {
+            MonitorProjects::All => true,
+            MonitorProjects::Only(ids) => project != ROOT_PROJECT_ID && ids.iter().any(|p| p == project),
+        }
+    }
+    /// The default for a monitor in project `home`: only that project, or everything at the root.
+    pub fn default_for(home: &str) -> MonitorProjects {
+        if home == ROOT_PROJECT_ID { MonitorProjects::All } else { MonitorProjects::Only(vec![home.to_string()]) }
+    }
+    pub fn is_all(&self) -> bool {
+        matches!(self, MonitorProjects::All)
+    }
+}
+
+impl Serialize for MonitorProjects {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            MonitorProjects::All => s.serialize_str("all"),
+            MonitorProjects::Only(ids) => ids.serialize(s),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for MonitorProjects {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Repr {
+            Word(String),
+            List(Vec<Id>),
+        }
+        match Repr::deserialize(d)? {
+            Repr::Word(w) if w == "all" => Ok(MonitorProjects::All),
+            Repr::Word(w) => Err(serde::de::Error::custom(format!("projects `{w}`: use \"all\" or a list of project ids"))),
+            Repr::List(ids) => Ok(MonitorProjects::Only(ids)),
+        }
+    }
+}
+
+impl JsonSchema for MonitorProjects {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "MonitorProjects".into()
+    }
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        schemars::json_schema!({
+            "description": "\"all\" (every project, the root's terminals and projects added later), or a list of project ids.",
+            "oneOf": [{ "const": "all" }, { "type": "array", "items": { "type": "string" } }]
+        })
+    }
+}
+
 /// A terminal's monitor grant (see `Session.monitor_grant`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct MonitorGrant {
     pub scope: MonitorScope,
+    /// The projects whose terminals it watches (a grant from before this existed watches all).
+    #[serde(default)]
+    pub projects: MonitorProjects,
     pub granted_at: Timestamp,
     /// When it ends by itself; None lasts until it is revoked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2024,6 +2091,22 @@ impl Segment {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_grants_projects_are_all_or_a_list_and_an_old_grant_watches_all() {
+        let g: MonitorGrant = serde_json::from_value(serde_json::json!({ "scope": "all", "granted_at": "2026-12-03T10:00:00Z" })).unwrap();
+        assert_eq!(g.projects, MonitorProjects::All);
+        assert_eq!(serde_json::to_value(&g).unwrap()["projects"], "all");
+        let only: MonitorProjects = serde_json::from_value(serde_json::json!(["p_a", "p_b"])).unwrap();
+        assert_eq!(only, MonitorProjects::Only(vec!["p_a".into(), "p_b".into()]));
+        assert_eq!(serde_json::to_value(&only).unwrap(), serde_json::json!(["p_a", "p_b"]));
+        assert!(serde_json::from_value::<MonitorProjects>(serde_json::json!("every")).is_err());
+        assert!(only.watches("p_a") && !only.watches("p_c") && !only.watches(ROOT_PROJECT_ID));
+        assert!(!MonitorProjects::Only(vec![ROOT_PROJECT_ID.into()]).watches(ROOT_PROJECT_ID));
+        assert!(MonitorProjects::All.watches(ROOT_PROJECT_ID));
+        assert_eq!(MonitorProjects::default_for(ROOT_PROJECT_ID), MonitorProjects::All);
+        assert_eq!(MonitorProjects::default_for("p_a"), MonitorProjects::Only(vec!["p_a".into()]));
+    }
 
     #[test]
     fn a_stream_trigger_has_no_cooldown_by_default_and_counts_per_stream() {

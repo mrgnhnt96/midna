@@ -152,10 +152,12 @@ fn build() -> Vec<MethodSpec> {
              Its process, status and needs-you items are unchanged."),
         m::<SessionMonitorGrantParams, Session>("session.monitor_grant").mutating().human().d(
             "Give terminal `id` a monitor grant: its agent may answer other terminals' permission prompts (scope prompts), \
-             approval items (approvals) or both (all, the default), until `until` (RFC 3339) or until revoked. Granting \
-             again replaces the grant. Human only: an agent's call becomes a needs-you the human approves. Emits \
+             approval items (approvals) or both (all, the default), until `until` (RFC 3339) or until revoked. `projects` \
+             says whose terminals it watches: \"all\" (every project, the root's terminals and projects added later) or a \
+             list of projects by id or name; omitted, a terminal in a project watches only its project and one at the root watches all. \
+             Granting again replaces the grant. Human only: an agent's call becomes a needs-you the human approves. Emits \
              session.monitor_granted; the grant shows as the terminal's `monitor_grant`. CLI: `midna monitor grant <id> \
-             [--scope prompts|approvals|all] [--until 2am | --for 8h]`."),
+             [--scope prompts|approvals|all] [--projects <a,b>|all] [--until 2am | --for 8h]`."),
         m::<IdParams, Session>("session.monitor_revoke").mutating().human().d(
             "End terminal `id`'s monitor grant now (no-op when it has none). Human only: an agent's call becomes a needs-you. \
              Emits session.monitor_revoked; a grant that reaches its `until` ends by itself with session.monitor_expired. \

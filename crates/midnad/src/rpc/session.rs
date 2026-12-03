@@ -594,9 +594,27 @@ pub fn monitor_grant(d: &Daemon, ctx: &Ctx, p: SessionMonitorGrantParams) -> R {
             None => return Err(RpcError::bad_params(format!("until `{u}` is not an RFC 3339 time"))),
         },
     };
+    // Projects by id or name, stored by id; the root's terminals come only with "all".
+    let projects = match p.projects {
+        Some(MonitorProjects::Only(given)) => {
+            let mut ids: Vec<Id> = Vec::new();
+            for g in given {
+                if g == ROOT_PROJECT_ID {
+                    return Err(RpcError::bad_params("projects: the root's terminals come only with \"all\""));
+                }
+                let id = super::project::resolve(d, &g)?.id;
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+            Some(MonitorProjects::Only(ids))
+        }
+        other => other,
+    };
     let mut core = d.core();
     let s = core.state.session_mut(&p.id).ok_or_else(|| not_found(&p.id))?;
-    let grant = MonitorGrant { scope: p.scope, granted_at: time::format_unix(now), until };
+    let projects = projects.unwrap_or_else(|| MonitorProjects::default_for(&s.project_id));
+    let grant = MonitorGrant { scope: p.scope, projects, granted_at: time::format_unix(now), until };
     let replaced = s.monitor_grant.replace(grant.clone()).is_some();
     let out = s.clone();
     drop(core);
@@ -662,7 +680,7 @@ pub(crate) fn caller_monitor_grant(d: &Daemon, ctx: &Ctx) -> Option<(Id, Monitor
 
 /// How an answer made through a monitor grant is recorded: the terminal and the grant it used.
 pub(crate) fn grant_record(sid: &str, grant: &MonitorGrant) -> serde_json::Value {
-    json!({ "session": sid, "scope": grant.scope, "granted_at": grant.granted_at, "until": grant.until })
+    json!({ "session": sid, "scope": grant.scope, "projects": grant.projects, "granted_at": grant.granted_at, "until": grant.until })
 }
 
 /// Gap between typed text and the Enter that submits it (see `input`).
@@ -680,18 +698,19 @@ fn refuse_prompt_answer(d: &Daemon, ctx: &Ctx, sid: &str, rt: &term::RtHandle) -
     if ctx.is_human() {
         return Ok(None);
     }
-    let (is_agent, pending) = {
+    let (is_agent, project, pending) = {
         let core = d.core();
         let is_agent = core.state.session(sid).is_some_and(|s| s.agent.is_some());
+        let project = core.state.session(sid).map(|s| s.project_id.clone()).unwrap_or_default();
         let pending = core.state.needs_you.iter().find(|n| n.session_id.as_deref() == Some(sid) && n.kind == NeedsYouKind::PermissionPrompt).cloned();
-        (is_agent, pending)
+        (is_agent, project, pending)
     };
     let screen = if is_agent { rt.read(true).map(|(l, _, _)| l) } else { None };
     let on_screen = screen.as_deref().is_some_and(screen_waits_on_human);
     if pending.is_none() && !on_screen {
         return Ok(None);
     }
-    let grant = caller_monitor_grant(d, ctx).filter(|(me, g)| me != sid && g.scope.covers_prompts());
+    let grant = caller_monitor_grant(d, ctx).filter(|(me, g)| me != sid && g.scope.covers_prompts() && g.projects.watches(&project));
     // A grant covers permission prompts only: a question is the agent asking the human, and a
     // folder-trust prompt is the human's call.
     let plain_prompt = pending.as_ref().is_none_or(|n| n.question.is_none() && !crate::trust::is_trust_item(n))

@@ -1032,6 +1032,11 @@ pub struct SessionMonitorGrantParams {
     /// What it may answer: prompts, approvals or all (the default).
     #[serde(default)]
     pub scope: MonitorScope,
+    /// Which projects' terminals it watches: "all", or a list of projects by id or name (stored by
+    /// id; the root's terminals come only with "all"). Omitted: a terminal
+    /// in a project watches only that project, one at the root watches all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub projects: Option<MonitorProjects>,
     /// RFC 3339 time the grant ends by itself; must be in the future. Omit to keep it until revoked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub until: Option<Timestamp>,

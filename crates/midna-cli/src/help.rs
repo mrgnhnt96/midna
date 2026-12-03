@@ -501,13 +501,16 @@ pub static VERBS: &[Verb] = &[
     Verb {
         name: "monitor",
         aliases: &[],
-        usage: "monitor grant <id> [--scope prompts|approvals|all] [--until 2am | --for 8h]\n       \
+        usage: "monitor grant <id> [--scope prompts|approvals|all] [--projects <a,b>|all]\n                [--until 2am | --for 8h]\n       \
                 monitor revoke <id>\n       \
                 monitor [list]\n       \
                 monitor rules [list | add \"<rule>\" | remove <n|text> | path]",
         summary: "let one terminal's agent answer other terminals' prompts and approvals (human only)",
         details: "A monitor grant lets terminal <id>'s agent answer other terminals' permission prompts (--scope\n\
-                  prompts), approval items (approvals) or both (all, the default). --until ends it by itself at a\n\
+                  prompts), approval items (approvals) or both (all, the default). --projects picks whose: the\n\
+                  projects named (ids or names), or all (every project, the root's terminals and projects added\n\
+                  later). Without it, a terminal in a project watches that project and one at the root all.\n\
+                  --until ends it by itself at a\n\
                   time (2am, 17:30: the next time the clock reads it; or RFC 3339), --for after a while (8h, 90m);\n\
                   without either it lasts until revoked. Granting again replaces it. Only the human grants or\n\
                   revokes: an agent's call asks the human with a needs-you instead. `midna list` marks a granted\n\

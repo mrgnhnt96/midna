@@ -217,6 +217,74 @@ fn a_granted_terminal_approves_and_denies_other_terminals_prompts_and_approvals(
     assert!(ev["data"].get("monitor_grant").is_none(), "{ev}");
 }
 
+/// A shell terminal in project `project` (an id, a name or "root"), marked as Claude's with its
+/// queue paused like [`agent_tab`].
+fn agent_tab_in(d: &TestDaemon, h: &mut Client, project: &str) -> String {
+    let s = call(h, "session.open", json!({ "kind": "shell", "project_id": project, "cwd": "/tmp", "command": ["/bin/sh"] }));
+    let sid = s["id"].as_str().unwrap().to_string();
+    d.daemon().core().state.session_mut(&sid).unwrap().agent = Some(midna_proto::AgentKind::Claude);
+    call(h, "queue.pause", json!({ "session": sid }));
+    sid
+}
+
+#[test]
+fn a_grant_watches_only_the_projects_it_names_and_the_root_only_through_all() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let base = std::env::temp_dir().join(format!("midna-monitor-projects-{}", std::process::id()));
+    let project = |h: &mut Client, name: &str| {
+        let dir = base.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        call(h, "project.add", json!({ "path": dir, "name": name }))["id"].as_str().unwrap().to_string()
+    };
+    let (alpha, beta) = (project(&mut h, "alpha"), project(&mut h, "beta"));
+    let monitor = agent_tab_in(&d, &mut h, &alpha);
+    let (in_alpha, in_beta, at_root) = (agent_tab_in(&d, &mut h, &alpha), agent_tab_in(&d, &mut h, &beta), agent_tab_in(&d, &mut h, "root"));
+    let mut m = d.agent(Some(&monitor));
+
+    // Granted from a project with no projects named: that project only.
+    let g = call(&mut h, "session.monitor_grant", json!({ "id": monitor }))["monitor_grant"].clone();
+    assert_eq!(g["projects"], json!([alpha]), "{g}");
+    let ev = events(&mut h, "session.monitor_granted").pop().unwrap();
+    assert_eq!(ev["data"]["monitor_grant"]["projects"], json!([alpha]), "{ev}");
+    let q = wait_for(5, "briefing", || Some(queued(&mut h, &monitor)).filter(|q| !q.is_empty()));
+    assert!(q[0].contains("the monitor for the other tabs in alpha (only that project)"), "{q:?}");
+
+    // Prompts in its project are its to answer; another project's and the root's aren't.
+    let (pa, pb, pr) = (raise_prompt(&d, &in_alpha, "Bash(ls a)", false), raise_prompt(&d, &in_beta, "Bash(ls b)", false), raise_prompt(&d, &at_root, "Bash(ls r)", false));
+    midnad::monitor::check(&d.daemon());
+    let note = queued(&mut h, &monitor).pop().unwrap();
+    assert!(note.contains(&pa) && !note.contains(&pb) && !note.contains(&pr), "{note}");
+    assert!(refused(resolve(&mut m, &pb, "approve")).contains("doesn't watch this terminal's project"));
+    assert!(refused(resolve(&mut m, &pr, "approve")).contains("doesn't watch"));
+    assert_eq!(call_err(&mut m, "session.key", json!({ "id": in_beta, "key": "escape" })).code, HUMAN_ONLY);
+    resolve(&mut m, &pa, "approve").unwrap();
+    assert_eq!(resolution(&mut h, &pa)["monitor_grant"]["projects"], json!([alpha]));
+
+    // Named by name or id (stored by id, once each): both projects, the root still not.
+    let g = call(&mut h, "session.monitor_grant", json!({ "id": monitor, "projects": ["beta", alpha, beta] }))["monitor_grant"].clone();
+    assert_eq!(g["projects"], json!([beta, alpha]), "{g}");
+    resolve(&mut m, &pb, "approve").unwrap();
+    assert!(refused(resolve(&mut m, &pr, "approve")).contains("doesn't watch"));
+    // All: the root's terminals too.
+    let g = call(&mut h, "session.monitor_grant", json!({ "id": monitor, "projects": "all" }))["monitor_grant"].clone();
+    assert_eq!(g["projects"], "all", "{g}");
+    resolve(&mut m, &pr, "approve").unwrap();
+    // Nothing yet: a live grant that watches no project answers nothing.
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor, "projects": [] }));
+    let p = raise_prompt(&d, &in_alpha, "Bash(ls again)", false);
+    assert!(refused(resolve(&mut m, &p, "approve")).contains("doesn't watch"));
+
+    // A root terminal's grant watches all by default.
+    assert_eq!(call(&mut h, "session.monitor_grant", json!({ "id": at_root }))["monitor_grant"]["projects"], "all");
+    // The root by name, an unknown project or a word other than all is refused, the grant unchanged.
+    assert!(call_err(&mut h, "session.monitor_grant", json!({ "id": monitor, "projects": ["root"] })).message.contains("only with \"all\""));
+    assert!(call_err(&mut h, "session.monitor_grant", json!({ "id": monitor, "projects": ["nope"] })).message.contains("no project nope"));
+    assert_eq!(call_err(&mut h, "session.monitor_grant", json!({ "id": monitor, "projects": "every" })).code, -32602);
+    assert_eq!(call(&mut h, "session.get", json!({ "id": monitor }))["monitor_grant"]["projects"], json!([]));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
 #[test]
 fn a_grant_never_reaches_human_only_items_or_its_own_terminal() {
     let d = TestDaemon::start();

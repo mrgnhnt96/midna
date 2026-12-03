@@ -16,7 +16,7 @@ pub fn monitor(a: &Args, out: OutFn) -> Res {
             Ok(())
         }
         "grant" => {
-            a.check(&["scope", "until", "for"])?;
+            a.check(&["scope", "projects", "until", "for"])?;
             let id = a.need(2, "terminal id")?;
             let scope = a.get("scope").unwrap_or("all");
             if !matches!(scope, "prompts" | "approvals" | "all") {
@@ -26,6 +26,9 @@ pub fn monitor(a: &Args, out: OutFn) -> Res {
             let mut p = json!({ "id": id, "scope": scope });
             if let Some(u) = until {
                 p["until"] = json!(u);
+            }
+            if let Some(projects) = a.get("projects") {
+                p["projects"] = projects_param(projects).map_err(Fail::Usage)?;
             }
             let v = call("session.monitor_grant", p)?;
             out(&v, &|v| println!("{id} may answer other terminals' {}", monitor_grant_text(&v["monitor_grant"])));
@@ -143,6 +146,18 @@ pub fn remove_rule(text: &str, which: &str) -> Result<(String, String), String> 
     Ok((out, rule))
 }
 
+/// `--projects all` or `--projects a,b` (ids or names) as `session.monitor_grant`'s `projects`.
+fn projects_param(given: &str) -> Result<Value, String> {
+    if given.trim().eq_ignore_ascii_case("all") {
+        return Ok(json!("all"));
+    }
+    let names: Vec<&str> = given.split(',').map(str::trim).filter(|n| !n.is_empty()).collect();
+    if names.is_empty() {
+        return Err("--projects: name at least one project, or all".into());
+    }
+    Ok(json!(names))
+}
+
 fn list(v: &Value) {
     let list = v.as_array().cloned().unwrap_or_default();
     if list.is_empty() {
@@ -208,6 +223,18 @@ mod tests {
 
     // 2026-11-23T22:30:00Z
     const NOW: i64 = 1_795_473_000;
+
+    #[test]
+    fn projects_are_all_or_a_comma_list() {
+        assert_eq!(projects_param("all"), Ok(json!("all")));
+        assert_eq!(projects_param(" ALL "), Ok(json!("all")));
+        assert_eq!(projects_param("midna, api,"), Ok(json!(["midna", "api"])));
+        assert!(projects_param(" , ").is_err());
+        let g = json!({ "scope": "prompts", "projects": ["midna", "api"] });
+        assert_eq!(monitor_grant_text(&g), "prompts in midna, api, until revoked");
+        assert_eq!(monitor_grant_text(&json!({ "scope": "all", "projects": [] })), "prompts and approvals in no project yet, until revoked");
+        assert_eq!(monitor_grant_text(&json!({ "scope": "all", "projects": "all" })), "prompts and approvals, until revoked");
+    }
 
     #[test]
     fn until_a_time_of_day_is_the_next_time_the_clock_reads_it() {
