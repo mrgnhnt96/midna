@@ -2598,13 +2598,32 @@ impl MainWindow {
     /// below (else above). If any is busy, a second ⌘W within 2 s is needed first.
     fn close_marked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids = self.marked_ids();
+        self.close_many(ids, "Press ⌘W", window, cx);
+    }
+
+    /// A project heading's … menu, "Close all tabs": close every terminal in its group
+    /// (`ids`), as ⌘W does several selected ones. Returns false while a busy one waits for a
+    /// second click, so the menu stays open for it.
+    pub fn close_group(&mut self, ids: Vec<String>, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let ids: Vec<String> = ids.into_iter().filter(|id| self.sessions.iter().any(|s| s.id == *id)).collect();
+        if ids.is_empty() {
+            return true;
+        }
+        self.close_many(ids, "Click Close all tabs", window, cx)
+    }
+
+    /// Close `ids` and select the nearest terminal left below (else above). If any is busy,
+    /// a second try within 2 s is needed first (`again`: "Press ⌘W"). Returns whether it closed.
+    fn close_many(&mut self, ids: Vec<String>, again: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let states: Vec<StatusState> = self.sessions.iter().filter(|s| ids.contains(&s.id)).map(|s| self.effective_state(s)).collect();
         let key = ids.join(",");
         let confirmed = self.close_armed.as_ref().is_some_and(|(a, t)| *a == key && t.elapsed() < Duration::from_secs(2));
         if let Some(why) = busy_count_phrase(&states).filter(|_| !confirmed) {
             self.close_armed = Some((key, Instant::now()));
-            self.toast(format!("Closing {} terminals: {why}. Press ⌘W again to close them.", ids.len()), cx);
-            return;
+            let what = if ids.len() == 1 { "1 terminal".to_string() } else { format!("{} terminals", ids.len()) };
+            let them = if ids.len() == 1 { "it" } else { "them" };
+            self.toast(format!("Closing {what}: {why}. {again} again to close {them}."), cx);
+            return false;
         }
         self.close_armed = None;
         let order: Vec<String> = self.ordered_sessions().iter().map(|s| s.id.clone()).filter(|s| !crate::ui::popout::is_popped(s, cx)).collect();
@@ -2626,9 +2645,11 @@ impl MainWindow {
         crate::sounds::play("closed");
         self.sessions_floor = self.refresh_seq + 1;
         for id in ids {
+            crate::ui::split::forget(self, &id, window, cx);
             self.rpc("session.close", json!({ "id": id, "force": true }), cx, |m, _, _, cx| m.sessions_changed(cx));
         }
         cx.notify();
+        true
     }
 
     /// Select the terminal to show once `id` leaves the main pane ([`neighbour`]), or nothing.
