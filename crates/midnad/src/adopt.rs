@@ -287,9 +287,8 @@ fn release(d: &Daemon, sid: &str, why: &str) {
     {
         let mut core = d.core();
         let Some(s) = core.state.session_mut(sid) else { return };
-        if s.adopted.take().is_none() {
-            return;
-        }
+        let Some(a) = s.adopted.take() else { return };
+        crate::rpc::session::keep_conversation(s, &a.args);
         s.kind = SessionKind::Shell;
         s.agent = None;
         s.agent_info = None;

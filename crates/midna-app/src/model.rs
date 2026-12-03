@@ -570,6 +570,7 @@ mod tests {
             allowed_tools: vec![],
             touched: false,
             monitor_grant: None,
+            last_conversation: None,
             nice: Some(10),
         };
         let v = serde_json::json!({"sessions": [s]});

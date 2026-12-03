@@ -6,17 +6,22 @@ use midna_proto::Client;
 use serde_json::{Value, json};
 
 /// A fake agent that prints a line and exits.
-fn fake_agent(tag: &str) -> String {
+fn fake_agent(tag: &str, secs: &str) -> String {
     let bin = std::path::PathBuf::from(format!("/tmp/midna-soe-{}-{tag}.sh", std::process::id()));
-    std::fs::write(&bin, "#!/bin/sh\necho AGENT-BYE\nsleep 0.3\n").unwrap();
+    std::fs::write(&bin, format!("#!/bin/sh\necho AGENT-BYE\nsleep {secs}\n")).unwrap();
     std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     bin.to_string_lossy().into_owned()
 }
 
 fn start(tag: &str) -> TestDaemon {
+    start_for(tag, "0.3")
+}
+
+/// With an agent that runs for `secs` seconds.
+fn start_for(tag: &str, secs: &str) -> TestDaemon {
     // The shell left behind is $SHELL: keep it free of the user's dotfiles.
     unsafe { std::env::set_var("SHELL", "/bin/sh") };
-    let bin = fake_agent(tag);
+    let bin = fake_agent(tag, secs);
     TestDaemon::start_with(move |c| c.agent_bin = Some(bin))
 }
 
@@ -54,4 +59,62 @@ fn off_leaves_the_agent_exited() {
     let s = get(&mut h, &sid);
     assert_eq!(s["kind"], "agent", "{s}");
     assert!(s["pid"].is_null(), "{s}");
+}
+
+fn shell_after_exit(h: &mut Client, sid: &str) {
+    wait_for(10, "the shell", || {
+        let s = get(h, sid);
+        (s["kind"] == "shell" && !s["pid"].is_null()).then_some(())
+    });
+}
+
+fn closed_record(h: &mut Client, sid: &str) -> Value {
+    call(h, "session.close", json!({ "id": sid, "force": true }));
+    let list = call(h, "summary.list", json!({}));
+    list["closed"].as_array().unwrap().iter().find(|c| c["id"] == sid).cloned().unwrap_or_else(|| panic!("no record of {sid}: {list}"))
+}
+
+#[test]
+fn a_shell_left_by_an_agent_keeps_its_conversation_for_the_summary() {
+    let d = start_for("conv", "1.5");
+    let mut h = d.human();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp", "agent_args": ["--model", "opus"] }))["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    call(&mut d.agent(Some(&sid)), "agent.hook", json!({ "agent": "claude", "event": "SessionStart", "payload": { "session_id": "conv-7", "cwd": "/tmp" } }));
+    shell_after_exit(&mut h, &sid);
+    let c = closed_record(&mut h, &sid);
+    assert_eq!(c["kind"], "agent", "the record reopens the conversation, not a shell: {c}");
+    assert_eq!(c["agent"], "claude", "{c}");
+    assert_eq!(c["conversation_id"], "conv-7", "{c}");
+    assert_eq!(c["agent_args"], json!(["--model", "opus"]), "{c}");
+
+    // Resuming it starts the agent in that conversation.
+    let r = call(&mut h, "summary.resume", json!({ "id": sid }));
+    let cmd = r["session"]["command"].as_array().unwrap().iter().map(|a| a.as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(r["session"]["kind"], "agent");
+    assert!(cmd.windows(2).any(|w| w == ["--resume", "conv-7"]), "{cmd:?}");
+}
+
+#[test]
+fn a_resumed_agent_that_dies_before_its_first_hook_keeps_the_conversation() {
+    let d = start("resume");
+    let mut h = d.human();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp", "resume": "conv-9" }))["id"].as_str().unwrap().to_string();
+    shell_after_exit(&mut h, &sid);
+    let c = closed_record(&mut h, &sid);
+    assert_eq!(c["kind"], "agent", "{c}");
+    assert_eq!(c["conversation_id"], "conv-9", "{c}");
+    assert_eq!(c["cwd"], "/tmp", "{c}");
+}
+
+#[test]
+fn a_plain_shell_records_no_conversation() {
+    let d = start("plain");
+    let mut h = d.human();
+    let sid = call(&mut h, "session.open", json!({ "kind": "shell", "cwd": "/tmp", "command": ["/bin/sh"] }))["id"].as_str().unwrap().to_string();
+    let c = closed_record(&mut h, &sid);
+    assert_eq!(c["kind"], "shell", "{c}");
+    assert!(c["conversation_id"].is_null(), "{c}");
 }

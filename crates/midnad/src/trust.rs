@@ -15,7 +15,8 @@
 //! the item, and "Yes" picked in the terminal itself: a trust item that closes on its own (the dialog
 //! went away without midna answering it, see [`closed`]) has its cwd saved if the agent is
 //! still running a moment later with no dialog on screen ("No" exits the agent).
-use crate::agent_state::{screen_shows_trust, trust_keys};
+use crate::agent_state::{Choices, screen_shows_trust};
+use crate::term::Key;
 use crate::daemon::Daemon;
 use midna_proto::*;
 use serde_json::json;
@@ -29,8 +30,6 @@ const TICK: Duration = Duration::from_secs(1);
 pub const TITLE: &str = "Trust this folder?";
 /// The status reason while the dialog is up.
 const REASON: &str = "folder trust";
-/// Gap between the keys that move to a choice and the Enter that picks it.
-const KEY_GAP: Duration = Duration::from_millis(80);
 
 pub fn is_trust_item(n: &NeedsYou) -> bool {
     n.kind == NeedsYouKind::PermissionPrompt && n.title.starts_with(TITLE)
@@ -258,24 +257,72 @@ fn name_match(pat: &str, name: &str) -> bool {
     left.len() >= last.len() && left.ends_with(last)
 }
 
-/// Type the keys that pick Yes (`approve`) or No, if the dialog is still on screen.
+/// Pick "Yes" (`approve`) or "No" in the dialog, if it is still on screen. See [`steer`].
 fn pick(d: &Daemon, sid: &str, approve: bool) -> bool {
     let Some(rt) = d.rt(sid) else { return false };
-    let Some((screen, _, _)) = rt.read(true) else { return false };
-    let Some(dialog) = screen_shows_trust(&screen) else { return false };
-    memory(d).answered.insert(sid.to_string(), Instant::now());
-    let keys = trust_keys(&dialog, approve);
-    for (i, k) in keys.iter().enumerate() {
-        if i > 0 {
-            std::thread::sleep(KEY_GAP);
-        }
-        rt.key(*k);
+    let read = || rt.read(true).and_then(|(screen, _, _)| screen_shows_trust(&screen));
+    if read().is_none() || just_answered(d, sid) {
+        return false;
     }
+    memory(d).answered.insert(sid.to_string(), Instant::now());
+    let picked = steer(read, |k| {
+        rt.key(k);
+    }, std::thread::sleep, approve);
     let waiting = d.core().state.session(sid).is_some_and(|s| s.status.state == StatusState::NeedsYou && s.status.reason.as_deref() == Some(REASON));
-    if waiting {
+    if picked && waiting {
         d.set_status(sid, StatusState::Idle, Some("folder trust answered".into()), None, Actor::system());
     }
-    true
+    picked
+}
+
+/// How often the screen is read while waiting for the highlight to move.
+const POLL: Duration = Duration::from_millis(10);
+/// How long one arrow key may take to move the highlight before it is sent again (an agent
+/// that has just drawn the dialog may not be reading keys yet).
+const STEP_WAIT: Duration = Duration::from_millis(300);
+/// Arrow keys sent at most before giving up.
+const MAX_STEPS: usize = 6;
+
+/// Move the dialog's highlight onto the choice to pick and press Enter, checking the screen
+/// after every key: Claude's dialog opens on "No, exit", so an Enter after a dropped arrow key
+/// would exit the agent. Enter is only sent once the highlight is seen on the choice; if it
+/// never gets there (or the dialog goes, or nothing is highlighted) nothing is picked and the
+/// dialog stays up for the human. With no "No" choice, deny is Esc.
+fn steer(mut read: impl FnMut() -> Option<Choices>, mut send: impl FnMut(Key), mut sleep: impl FnMut(Duration), approve: bool) -> bool {
+    let Some(dialog) = read() else { return false };
+    let Some(to) = (if approve { Some(dialog.yes) } else { dialog.no }) else {
+        send(Key::Escape);
+        return true;
+    };
+    let Some(mut at) = dialog.cursor else { return false };
+    for _ in 0..=MAX_STEPS {
+        if at == to {
+            send(Key::Enter);
+            return true;
+        }
+        send(if to < at { Key::Up } else { Key::Down });
+        // Wait for the highlight to move; a half-drawn screen (no dialog or no highlight
+        // read) just means read again.
+        let (mut waited, mut seen) = (Duration::ZERO, false);
+        while waited < STEP_WAIT {
+            sleep(POLL);
+            waited += POLL;
+            let now = read();
+            seen |= now.is_some();
+            match now.and_then(|c| c.cursor) {
+                Some(c) if c != at => {
+                    at = c;
+                    break;
+                }
+                _ => {}
+            }
+        }
+        // The dialog went (answered in the terminal, or the agent exited): no more keys.
+        if !seen {
+            return false;
+        }
+    }
+    false
 }
 
 /// Terminals whose dialog was just answered here: the agent takes a moment to redraw, and the
@@ -290,7 +337,99 @@ fn just_answered(d: &Daemon, sid: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::covered;
+    use super::*;
+    use std::cell::RefCell;
+
+    /// A trust dialog on a screen: "No, exit" first and highlighted, like Claude's. Arrow keys
+    /// move the highlight after `lag` reads; the first `drop` keys are lost; Enter picks.
+    struct Dialog {
+        cursor: usize,
+        lag: usize,
+        drop: usize,
+        pending: Option<(Key, usize)>,
+        picked: Option<usize>,
+        sent: Vec<Key>,
+    }
+
+    fn run(mut dialog: Dialog, approve: bool) -> (bool, Dialog) {
+        let lag = dialog.lag;
+        let cell = RefCell::new(&mut dialog);
+        let read = || {
+            let mut t = cell.borrow_mut();
+            if let Some((k, n)) = t.pending {
+                if n == 0 {
+                    t.pending = None;
+                    t.cursor = if k == Key::Down { (t.cursor + 1).min(1) } else { t.cursor.saturating_sub(1) };
+                } else {
+                    t.pending = Some((k, n - 1));
+                }
+            }
+            t.picked.is_none().then(|| Choices { yes: 1, no: Some(0), cursor: Some(t.cursor) })
+        };
+        let send = |k: Key| {
+            let mut t = cell.borrow_mut();
+            t.sent.push(k);
+            if t.drop > 0 {
+                t.drop -= 1;
+            } else if k == Key::Enter {
+                t.picked = Some(t.cursor);
+            } else {
+                t.pending = Some((k, lag));
+            }
+        };
+        let ok = steer(read, send, |_| {}, approve);
+        (ok, dialog)
+    }
+
+    fn dialog() -> Dialog {
+        Dialog { cursor: 0, lag: 3, drop: 0, pending: None, picked: None, sent: vec![] }
+    }
+
+    #[test]
+    fn trust_moves_to_yes_before_enter() {
+        let (ok, t) = run(dialog(), true);
+        assert!(ok);
+        assert_eq!(t.picked, Some(1), "Yes");
+        assert_eq!(t.sent, vec![Key::Down, Key::Enter]);
+    }
+
+    #[test]
+    fn a_dropped_arrow_is_sent_again_and_enter_never_lands_on_no() {
+        let (ok, t) = run(Dialog { drop: 1, ..dialog() }, true);
+        assert!(ok);
+        assert_eq!(t.picked, Some(1), "Yes, not \"No, exit\"");
+        assert_eq!(t.sent, vec![Key::Down, Key::Down, Key::Enter]);
+    }
+
+    #[test]
+    fn an_agent_not_reading_keys_gets_no_enter() {
+        let (ok, t) = run(Dialog { drop: usize::MAX, ..dialog() }, true);
+        assert!(!ok);
+        assert!(!t.sent.contains(&Key::Enter), "the dialog stays up for the human");
+    }
+
+    #[test]
+    fn a_dialog_that_goes_meanwhile_gets_no_more_keys() {
+        // The read before the first key sees it; it's gone by the next.
+        let mut sent = vec![];
+        let gone = RefCell::new(false);
+        let read = || {
+            let seen = !*gone.borrow();
+            *gone.borrow_mut() = true;
+            seen.then_some(Choices { yes: 1, no: Some(0), cursor: Some(0) })
+        };
+        let ok = steer(read, |k| sent.push(k), |_| {}, true);
+        assert!(!ok);
+        assert_eq!(sent, vec![Key::Down]);
+    }
+
+    #[test]
+    fn deny_on_the_highlighted_no_is_enter() {
+        let (ok, t) = run(dialog(), false);
+        assert!(ok);
+        assert_eq!(t.picked, Some(0));
+        assert_eq!(t.sent, vec![Key::Enter]);
+    }
 
     fn cov(pats: &[&str], cwd: &str) -> bool {
         covered(&pats.iter().map(|p| p.to_string()).collect::<Vec<_>>(), "/Users/me", cwd)

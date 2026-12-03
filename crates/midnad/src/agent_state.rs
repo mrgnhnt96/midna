@@ -266,18 +266,6 @@ fn choices(lines: &[&str]) -> Option<Choices> {
     Some(Choices { yes: yes?, no, cursor })
 }
 
-/// Keys that pick "Yes" (`approve`) or "No" in a trust dialog: arrows from the highlighted
-/// choice, then Enter. With no "No" choice on screen, deny is Esc.
-pub fn trust_keys(t: &Choices, approve: bool) -> Vec<crate::term::Key> {
-    use crate::term::Key;
-    let Some(to) = (if approve { Some(t.yes) } else { t.no }) else { return vec![Key::Escape] };
-    let from = t.cursor.unwrap_or(0);
-    let step = if to < from { Key::Up } else { Key::Down };
-    let mut keys = vec![step; from.abs_diff(to)];
-    keys.push(Key::Enter);
-    keys
-}
-
 /// Claude's question dialog (AskUserQuestion), from its footer at the bottom of the screen, or
 /// its "Review your answers" screen (no footer; `1. Submit answers` / `2. Cancel` at the bottom).
 /// Kept apart from `screen_shows_prompt`: Enter there picks the highlighted answer, not "Yes".
@@ -385,12 +373,9 @@ mod tests {
 
     #[test]
     fn trust_dialogs() {
-        use crate::term::Key::*;
         // Claude Code 2.1.288: "No, exit" first and highlighted.
         let t = screen_shows_trust(&screen("claude-2.1.288-trust-folder.screen.txt")).expect("trust dialog");
         assert_eq!(t, Choices { yes: 1, no: Some(0), cursor: Some(0) });
-        assert_eq!(trust_keys(&t, true), vec![Down, Enter]);
-        assert_eq!(trust_keys(&t, false), vec![Enter]);
         assert!(screen_waits_on_human(&screen("claude-2.1.288-trust-folder.screen.txt")));
         // Older wording: numbered, "Yes, proceed" first.
         let old: Vec<String> = ["Do you trust the files in this folder?", "", "/tmp/x", "", "❯ 1. Yes, proceed", "  2. No, exit", "", "Enter to confirm · Esc to exit"]
@@ -398,8 +383,6 @@ mod tests {
             .to_vec();
         let t = screen_shows_trust(&old).expect("old trust dialog");
         assert_eq!(t, Choices { yes: 0, no: Some(1), cursor: Some(0) });
-        assert_eq!(trust_keys(&t, true), vec![Enter]);
-        assert_eq!(trust_keys(&t, false), vec![Down, Enter]);
         // Not a trust dialog: permission prompts, idle screens, the words without a choice list.
         assert!(screen_shows_trust(&screen("claude-2.1.288-permission.screen.txt")).is_none());
         assert!(screen_shows_trust(&screen("claude-2.1.288-interrupted.screen.txt")).is_none());

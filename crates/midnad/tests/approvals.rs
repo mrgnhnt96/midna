@@ -172,7 +172,8 @@ fn agents_may_remove_projects_their_open_created() {
 
 /// A stand-in for `claude` that draws Claude Code 2.1.288's folder-trust dialog, records every
 /// byte typed at it, and once Enter picks a choice draws an input box ("Yes": a down arrow came
-/// first) or exits ("No, exit" is highlighted), as Claude does.
+/// first) or exits ("No, exit" is highlighted), as Claude does. A down arrow moves the highlight
+/// onto "Yes" and redraws the dialog.
 struct FakeTrust {
     dir: PathBuf,
 }
@@ -195,6 +196,9 @@ impl FakeTrust {
              \x20   b = os.read(0, 64)\n\
              \x20   if not b: break\n\
              \x20   open(keys, 'ab').write(b)\n\
+             \x20   if b'\\x1b[B' in b:\n\
+             \x20       screen = [l.replace('❯ No', '  No').replace('  Yes', '❯ Yes') for l in screen]\n\
+             \x20       sys.stdout.write('\\x1b[H\\x1b[2J' + '\\r\\n'.join(screen)); sys.stdout.flush()\n\
              \x20   if b'\\r' in b and b'\\x1b[B' not in open(keys, 'rb').read(): break\n\
              \x20   if b'\\r' in b:\n\
              \x20       sys.stdout.write('\\x1b[H\\x1b[2J  welcome\\r\\n> '); sys.stdout.flush()\n",
