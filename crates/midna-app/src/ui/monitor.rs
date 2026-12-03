@@ -95,6 +95,39 @@ pub fn parse_until(word: &str, now: i64, offset: i64) -> Option<i64> {
     Some(if t <= now { t + 86_400 } else { t })
 }
 
+/// What the grant menu's "Until…" field takes, as a unix time: a length ("90m", "1h 30m",
+/// "2 hours", "in 45 min", "an hour") or a time of day ("5pm", "17:30", "noon", "tomorrow 9am"),
+/// with "until", "for", "in" or "at" in front if you like. A time that has passed today is
+/// tomorrow's.
+pub fn parse_when(text: &str, now: i64, offset: i64) -> Option<i64> {
+    let mut s = text.trim().to_ascii_lowercase();
+    for lead in ["until ", "till ", "til ", "for ", "in ", "at "] {
+        if let Some(rest) = s.strip_prefix(lead) {
+            s = rest.trim_start().to_string();
+        }
+    }
+    if let Some(rest) = s.strip_prefix("tomorrow") {
+        let rest = rest.trim();
+        let rest = rest.strip_prefix("at ").unwrap_or(rest);
+        let mins = midna_proto::keep_awake::parse_time(rest).ok()?;
+        let today = (now + offset).div_euclid(86_400) * 86_400 - offset;
+        return Some(today + 86_400 + i64::from(mins) * 60);
+    }
+    for (a, one) in [("an ", "1"), ("a ", "1")] {
+        if let Some(rest) = s.strip_prefix(a) {
+            s = format!("{one}{rest}");
+        }
+    }
+    let mut compact: String = s.split_whitespace().filter(|w| *w != "and").collect();
+    for (word, unit) in [("hours", "h"), ("hour", "h"), ("hrs", "h"), ("hr", "h"), ("minutes", "m"), ("minute", "m"), ("mins", "m"), ("min", "m"), ("days", "d"), ("day", "d")] {
+        compact = compact.replace(word, unit);
+    }
+    if compact.is_empty() {
+        return None;
+    }
+    parse_until(&compact, now, offset).or_else(|| parse_until(&s, now, offset))
+}
+
 /// "8h", "90m", "1h30m", "2d" in seconds; None for anything else (a bare number is a time).
 pub fn length(word: &str) -> Option<i64> {
     let (mut total, mut num, mut unit) = (0i64, String::new(), false);
@@ -424,22 +457,76 @@ fn submenu(m: &MainWindow, s: &Session, scope: MonitorScope, now: i64, t: &Theme
         }));
         b = b.child(item.when(none, |d| d.opacity(0.45).cursor_default().tooltip(super::header::tip("Tick a project to watch first"))));
     }
-    let (id, name) = (s.id.clone(), s.name.clone());
-    b.child(super::sidebar::menu_item(t, &format!("row-monitor-grant-at-{}", s.id), "Until a time…", "", cx.listener(move |m, _: &ClickEvent, w, cx| {
-        if m.watch.pick.as_ref().is_some_and(super::monitor_pick::Pick::none) {
-            return;
-        }
-        m.menu = Menu::None;
-        let words = match scope {
-            MonitorScope::All => String::new(),
-            s => format!("{} ", s.as_str()),
-        };
-        // Select it so "monitor <time>" aims at it even when its name doesn't parse cleanly.
-        if m.selected.as_deref() != Some(id.as_str()) {
-            m.select(id.clone(), w, cx);
-        }
-        crate::ui::command_bar::open_with(m, format!("monitor {name} {words}"), w, cx);
-    })))
+    b.child(until_field(m, s, scope, now, none, t, cx))
+}
+
+/// "Until…": type a time or a length, see when it ends, ↩ grants.
+fn until_field(m: &MainWindow, s: &Session, scope: MonitorScope, now: i64, none: bool, t: &Theme, cx: &mut Context<MainWindow>) -> Stateful<Div> {
+    let text = m.watch.until.read(cx).text().to_string();
+    let at = parse_when(&text, now, time::local_offset_secs());
+    let hint = match at {
+        Some(at) => Some((format!("{} · {}  ↩", clock(at, now), span(at - now)), false)),
+        None if !text.trim().is_empty() => Some(("Try 5pm or 90m".to_string(), true)),
+        None => None,
+    };
+    let (kid, cid) = (s.id.clone(), s.id.clone());
+    let field = div()
+        .relative()
+        .flex()
+        .items_center()
+        .h(px(30.))
+        .pl(px(10.))
+        .pr(px(if hint.is_some() { 150. } else { 10. }))
+        .rounded(px(7.))
+        .border_1()
+        .border_color(t.dim.opacity(0.75))
+        .bg(t.bg.opacity(0.6))
+        .text_size(px(12.5))
+        .text_color(t.fg)
+        .cursor_text()
+        .on_mouse_down(MouseButton::Left, cx.listener(|m, _: &MouseDownEvent, w, cx| m.watch.until_focus.focus(w, cx)))
+        .child(div().flex().flex_1().min_w_0().items_center().overflow_hidden().child(m.watch.until.clone()))
+        .children(hint.map(|(h, bad)| {
+            div()
+                .id("row-monitor-until-hint")
+                .absolute()
+                .right(px(8.))
+                .max_w(px(140.))
+                .truncate()
+                .text_size(px(11.5))
+                .text_color(if bad { t.need } else { t.dim })
+                .when(!bad, |d| d.cursor_pointer().hover(|s| s.text_color(t.fg)).on_click(cx.listener(move |m, _: &ClickEvent, w, cx| grant_typed(m, &cid, scope, w, cx))))
+                .child(h)
+        }));
+    div()
+        .id(SharedString::from(format!("row-monitor-grant-at-{}", s.id)))
+        .key_context(crate::actions::overlay_context(crate::actions::Kind::Popover, crate::actions::overlay::MONITOR))
+        .px(px(4.))
+        .pt(px(4.))
+        .pb(px(2.))
+        .on_key_down(cx.listener(move |m, ev: &KeyDownEvent, w, cx| {
+            if ev.keystroke.key == "enter" {
+                cx.stop_propagation();
+                grant_typed(m, &kid, scope, w, cx);
+            }
+        }))
+        .child(field)
+        .when(none, |d| d.opacity(0.45).tooltip(super::header::tip("Tick a project to watch first")))
+}
+
+/// Grant until what the "Until…" field says; nothing while it doesn't read as a time.
+fn grant_typed(m: &mut MainWindow, id: &str, scope: MonitorScope, w: &mut Window, cx: &mut Context<MainWindow>) {
+    if m.watch.pick.as_ref().is_some_and(super::monitor_pick::Pick::none) {
+        return;
+    }
+    let now = time::now_unix();
+    let text = m.watch.until.read(cx).text().to_string();
+    let Some(until) = parse_when(&text, now, time::local_offset_secs()) else { return };
+    let watches = m.watch.pick.as_ref().map(super::monitor_pick::Pick::watches);
+    super::monitor_pick::closed(m, w, cx);
+    m.menu = Menu::None;
+    grant(m, id, scope, Some(until), watches, cx);
+    cx.notify();
 }
 
 /// A submenu caption ("IT ANSWERS").
@@ -470,7 +557,7 @@ fn choice(t: &Theme, id: &str, label: &str, on: bool) -> Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
-    use super::{clock_at, grant_params, line_text, live, parse_until, span};
+    use super::{clock_at, grant_params, line_text, live, parse_until, parse_when, span};
     use crate::model::Session;
     use midna_proto::{MonitorGrant, MonitorScope, time};
     use serde_json::json;
@@ -531,6 +618,28 @@ mod tests {
         // 2026-11-23 is a Monday.
         assert_eq!(clock_at(NOW + 86_400, NOW, 0), "Tue 10:30 PM");
         assert_eq!(clock_at(NOW, NOW, -7 * 3600), "3:30 PM");
+    }
+
+    #[test]
+    fn the_until_field_reads_lengths_and_times() {
+        // NOW is 2026-11-23 22:30 UTC; offset 0.
+        assert_eq!(parse_when("90m", NOW, 0), Some(NOW + 5400));
+        assert_eq!(parse_when("1h 30m", NOW, 0), Some(NOW + 5400));
+        assert_eq!(parse_when("in 2 hours", NOW, 0), Some(NOW + 7200));
+        assert_eq!(parse_when("for 45 min", NOW, 0), Some(NOW + 2700));
+        assert_eq!(parse_when("an hour", NOW, 0), Some(NOW + 3600));
+        assert_eq!(parse_when("1 hour and 15 minutes", NOW, 0), Some(NOW + 4500));
+        assert_eq!(parse_when("2 days", NOW, 0), Some(NOW + 2 * 86_400));
+        assert_eq!(parse_when("11pm", NOW, 0), Some(NOW + 1800));
+        assert_eq!(parse_when("until 11:45 PM", NOW, 0), Some(NOW + 4500));
+        assert_eq!(parse_when("at 5pm", NOW, 0), Some(NOW + 18 * 3600 + 1800));
+        assert_eq!(parse_when("noon", NOW, 0), Some(NOW + 13 * 3600 + 1800));
+        assert_eq!(parse_when("midnight", NOW, 0), Some(NOW + 3600 + 1800));
+        assert_eq!(parse_when("tomorrow 9am", NOW, 0), Some(NOW + 10 * 3600 + 1800));
+        assert_eq!(parse_when("tomorrow at 11pm", NOW, 0), Some(NOW + 86_400 + 1800));
+        for bad in ["", "  ", "soon", "tomorrow", "0m", "25pm", "5 parsecs"] {
+            assert_eq!(parse_when(bad, NOW, 0), None, "{bad}");
+        }
     }
 
     #[test]
