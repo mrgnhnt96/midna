@@ -20,6 +20,9 @@
 //! - **`exec claude`** replaces the shell with the shim, which then is the terminal's own
 //!   process: adopted the same way. When the agent exits the terminal's process ends, and the
 //!   terminal is released with it (`session::on_exit`).
+//! - **A shell terminal opened to run an agent** (`kind: shell`, `command: ["claude", …]`) runs
+//!   it through the shim by its path (`agent_argv`), so it is adopted the same way, whatever
+//!   the login shell's startup files do to PATH.
 //! - **Not adopted** (the shim runs it exactly as typed): anything but an interactive session
 //!   (`agent_cli::Parsed::interactive`: subcommands, `--print`, `exec`, …), no tty, a terminal
 //!   that already runs an agent (Claude's own Bash tool calling `claude`), or anything going
@@ -103,7 +106,7 @@ pub fn shell_env(d: &Daemon, command: &[String], env: &mut Vec<(String, String)>
     env.push(("MIDNA_SHIMS".into(), shims));
     let argv = crate::rpc::session::exec_argv(command);
     let shell = argv.first().cloned().unwrap_or_default();
-    match shell.rsplit('/').next().unwrap_or("") {
+    let own = match shell.rsplit('/').next().unwrap_or("") {
         "zsh" => {
             if let Ok(z) = std::env::var("ZDOTDIR") {
                 env.push(("MIDNA_ZDOTDIR".into(), z));
@@ -129,6 +132,49 @@ pub fn shell_env(d: &Daemon, command: &[String], env: &mut Vec<(String, String)>
             None
         }
         _ => None,
+    };
+    own.or_else(|| {
+        let (argv, real) = agent_argv(&shims_dir(home), &crate::rpc::session::login_shell(), command)?;
+        if let Some(r) = real {
+            env.push(("MIDNA_SHIM_REAL".into(), r));
+        }
+        Some(argv)
+    })
+}
+
+/// A shell terminal opened to run an agent (`command: ["claude", …]`, `["/path/to/codex", …]`
+/// or `["claude --model opus"]`): the argv that runs it through midna's shim by its path, so
+/// it is adopted like one typed at the prompt (`kind: agent` with hooks and status while it
+/// runs). Its login shell's startup files may put the shims dir behind the real binary on
+/// PATH, and nothing moves it back before a `-c` command. The second value is the binary an
+/// absolute path named, for `MIDNA_SHIM_REAL`. Nothing for any other command.
+fn agent_argv(shims: &Path, shell: &str, command: &[String]) -> Option<(Vec<String>, Option<String>)> {
+    // `claude`, or an absolute path to a `claude` that is there.
+    let known = |word: &str| -> Option<(AgentKind, Option<String>)> {
+        let name = if word.starts_with('/') { word.rsplit('/').next()? } else { word };
+        let agent = AGENTS.into_iter().find(|a| a.as_str() == name)?;
+        if word.starts_with('/') && !Path::new(word).is_file() {
+            return None;
+        }
+        Some((agent, word.starts_with('/').then(|| word.to_string())))
+    };
+    let shim = |a: AgentKind| shims.join(a.as_str()).to_string_lossy().into_owned();
+    match command {
+        // One string for the shell: only its first word changes.
+        [one] if one.contains(char::is_whitespace) => {
+            let line = one.trim_start();
+            let (word, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            let (agent, real) = known(word)?;
+            Some((vec![shell.into(), "-l".into(), "-c".into(), format!("{} {rest}", crate::hooks::sh_quote(&shim(agent)))], real))
+        }
+        [prog, args @ ..] => {
+            let (agent, real) = known(prog)?;
+            // Absolute programs run directly; a bare name keeps the login shell's PATH.
+            let mut v = if real.is_some() { vec![shim(agent)] } else { vec![shell.into(), "-l".into(), "-c".into(), "exec \"$0\" \"$@\"".into(), shim(agent)] };
+            v.extend(args.iter().cloned());
+            Some((v, real))
+        }
+        [] => None,
     }
 }
 
@@ -349,4 +395,52 @@ pub fn restart(d: &Arc<Daemon>, s: &Session, resume: bool, reason: &str, actor: 
     }
     crate::rpc::session::stop_orphans(&procs);
     crate::rpc::session::after_restart(d, s, &info, resume, reason, actor)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(v: &[&str]) -> Vec<String> {
+        v.iter().map(|x| x.to_string()).collect()
+    }
+
+    #[test]
+    fn an_agent_command_runs_through_the_shim() {
+        let shims = Path::new("/h/shims");
+        let (argv, real) = agent_argv(shims, "/bin/zsh", &s(&["claude", "--model", "opus"])).unwrap();
+        assert_eq!(argv, s(&["/bin/zsh", "-l", "-c", "exec \"$0\" \"$@\"", "/h/shims/claude", "--model", "opus"]));
+        assert_eq!(real, None);
+
+        let (argv, _) = agent_argv(shims, "/bin/zsh", &s(&["codex"])).unwrap();
+        assert_eq!(argv[4], "/h/shims/codex");
+
+        // One string for the shell: only the first word changes.
+        let (argv, real) = agent_argv(shims, "/bin/zsh", &s(&["  claude --resume x && echo done"])).unwrap();
+        assert_eq!(argv, s(&["/bin/zsh", "-l", "-c", "'/h/shims/claude' --resume x && echo done"]));
+        assert_eq!(real, None);
+    }
+
+    #[test]
+    fn an_absolute_agent_runs_the_shim_directly_with_that_binary() {
+        let dir = std::env::temp_dir().join(format!("midna-adopt-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("claude");
+        std::fs::write(&bin, "").unwrap();
+        let bin = bin.to_string_lossy().into_owned();
+        let (argv, real) = agent_argv(Path::new("/h/shims"), "/bin/zsh", &[bin.clone(), "hi".into()]).unwrap();
+        assert_eq!(argv, s(&["/h/shims/claude", "hi"]));
+        assert_eq!(real.as_deref(), Some(bin.as_str()));
+        // Not there: run as given.
+        assert!(agent_argv(Path::new("/h/shims"), "/bin/zsh", &s(&["/nowhere/claude"])).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn anything_else_is_left_alone() {
+        let shims = Path::new("/h/shims");
+        for c in [s(&["/bin/zsh", "-l"]), s(&["npm", "run", "dev"]), s(&["claude-foo"]), s(&["./claude"]), s(&["echo claude"]), vec![]] {
+            assert!(agent_argv(shims, "/bin/zsh", &c).is_none(), "{c:?}");
+        }
+    }
 }

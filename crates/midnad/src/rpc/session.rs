@@ -42,7 +42,7 @@ pub fn get(d: &Daemon, p: IdParams) -> R {
     ok(live(d, &s))
 }
 
-fn login_shell() -> String {
+pub(crate) fn login_shell() -> String {
     std::env::var("SHELL").ok().filter(|s| s.starts_with('/')).unwrap_or_else(|| "/bin/zsh".into())
 }
 
