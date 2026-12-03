@@ -1,0 +1,91 @@
+--- rounds/3/reviewed.html	2026-12-03 10:26:34
++++ screen.html	2026-12-03 10:27:52
+@@ -121,6 +121,10 @@
+ .addb { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; min-height: max(26px, 0.9rem + 8px); padding: 3px 10px; border-radius: 13px; border: 1px solid var(--dim); color: var(--fg); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+ .addb:hover { background: var(--accent-soft); }
+ .mcap .wc { text-transform: none; letter-spacing: 0; font-weight: 600; }
++.pill[data-all][aria-pressed="false"] .here { display: none; }
++/* All is a scope switch, not a project: a thin rule sets it apart from the project pills */
++.pill[data-all] { margin-right: 7px; position: relative; }
++.pill[data-all]::after { content: ""; position: absolute; right: -7px; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
+ .psum.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+ .pill[aria-pressed="true"] .pc { color: light-dark(var(--dim), #B4BAC8); }
+ /* The submenu is a dialog; GRANT, the step that finishes it, stays pinned to its bottom edge */
+@@ -365,7 +369,7 @@
+     }
+ 
+     function order() {
+-      // ticked first (home first, then a–z), then the rest a–z; Root always last
++      // All always first, then ticked (home first, then a–z), then the rest a–z
+       return m.list.map(function (x) { return x[0]; }).sort(function (a, b) {
+         if (a === 'Root' || b === 'Root') return (b === 'Root') - (a === 'Root');
+         var wa = m.ticks[a] ? 0 : 1, wb = m.ticks[b] ? 0 : 1;
+@@ -381,14 +385,16 @@
+       current = null;
+       box.innerHTML = order().map(function (k) {
+         var c = k === 'Root' ? total : counts[k], here = k === m.home, L = label(m, k);
+-        var what = k === 'Root' ? ', every project and the root’s own tabs, including new ones' : '';
+-        return '<button class="pill" tabindex="-1" data-k="' + esc(k) + '" data-l="' + esc(L) + '" aria-pressed="false" title="' + esc(k === 'Root' ? L + ': every project, including new ones' : L) + '" aria-label="' + esc(L) + ', ' + c + ' other ' + (c === 1 ? 'tab' : 'tabs') + what + (here ? ', this tab’s project' : '') + '">' +
++        var what = k === 'Root' ? ', every project and the root’s own tabs, including new ones' + (here ? ', where this tab runs' : '') : '';
++        return '<button class="pill" tabindex="-1" data-k="' + esc(k) + '" data-l="' + esc(L) + '" aria-pressed="false" title="' + esc(k === 'Root' ? L + ': every project, including new ones' : L) + '" aria-label="' + esc(L) + ', ' + c + ' other ' + (c === 1 ? 'tab' : 'tabs') + what + (here && k !== 'Root' ? ', this tab’s project' : '') + '" ' + (k === 'Root' ? 'data-all="1"' : '') + '>' +
+           TICK + '<span class="pn">' + esc(L) + '</span><span class="pc">' + c + '</span>' + (here ? '<span class="here" aria-hidden="true">here</span>' : '') + '</button>';
+       }).join('');
+       filter();
+     }
+     function pills() { return arr(box.querySelectorAll('.pill')); }
+     function visible() { return pills().filter(function (p) { return !p.hidden; }); }
++    // what Enter acts on: the first project match; the All pill only when it's the only match
++    function enterTarget() { var v = visible(), pr = v.filter(function (p) { return p.getAttribute('data-k') !== 'Root'; }); return pr[0] || v[0]; }
+     function setCurrent(p) {
+       pills().forEach(function (x) { x.tabIndex = -1; });
+       current = p || null;
+@@ -396,14 +402,17 @@
+     }
+     function updateHint() {
+       var q = input.value.trim(), v = visible();
+-      var show = !!(q && v[0]);
++      var t = enterTarget(), show = !!(q && t);
+       hint.hidden = !show;
+       srch.classList.toggle('hinted', show);
+-      if (show) { var k = v[0].getAttribute('data-k'); hint.textContent = '↵ ' + (m.ticks[k] ? 'unwatch ' : 'watch ') + label(m, k); }
++      if (show) { var k = t.getAttribute('data-k'); hint.textContent = '↵ ' + (m.ticks[k] ? 'unwatch ' : 'watch ') + label(m, k); }
+     }
+     function filter() {
+       var q = input.value.trim().toLowerCase();
+-      pills().forEach(function (p) { p.hidden = !!q && p.getAttribute('data-l').toLowerCase().indexOf(q) === -1; });
++      pills().forEach(function (p) {
++        var hit = p.getAttribute('data-k') === 'Root' ? (q.length >= 2 && ('all'.indexOf(q) === 0 || 'root'.indexOf(q) === 0)) : p.getAttribute('data-l').toLowerCase().indexOf(q) !== -1;
++        p.hidden = !!q && !hit;
++      });
+       var v = visible();
+       empty.hidden = v.length > 0;
+       empty.textContent = 'No project matches “' + input.value.trim() + '”';
+@@ -429,11 +438,16 @@
+     function toggle(k) {
+       var v = !m.ticks[k];
+       if (k === 'Root') {
+-        // All on ticks every project; All off goes back to just this tab's project (nothing at the root)
+-        m.list.forEach(function (x) { m.ticks[x[0]] = v ? true : (m.home !== 'Root' && x[0] === m.home); });
++        // All on ticks every project; All off puts back what was picked before it (or just this tab's project)
++        if (v) { m.prev = Object.assign({}, m.ticks); m.list.forEach(function (x) { m.ticks[x[0]] = true; }); }
++        else if (m.prev && !m.prev.Root) { m.ticks = Object.assign({}, m.prev); }
++        else m.list.forEach(function (x) { m.ticks[x[0]] = m.home !== 'Root' && x[0] === m.home; });
++        if (!v) m.prev = null;
+       } else {
+         m.ticks[k] = v;
+         if (!v) m.ticks.Root = false;
++        // every project ticked by hand is All again
++        if (v && m.list.every(function (x) { return x[0] === 'Root' || m.ticks[x[0]]; })) m.ticks.Root = true;
+       }
+       render();
+     }
+@@ -473,7 +487,8 @@
+         e.preventDefault();
+         var v = visible();
+         // Enter only acts on a typed query; empty, it never changes a tick
+-        if (input.value.trim() && v[0]) { setCurrent(v[0]); toggle(v[0].getAttribute('data-k')); }
++        var t = enterTarget();
++        if (input.value.trim() && t) { setCurrent(t); toggle(t.getAttribute('data-k')); }
+         else if (!input.value.trim() && opts.emptyEnterToPills && current) current.focus();
+       } else if (e.key === 'ArrowDown') {
+         e.preventDefault();

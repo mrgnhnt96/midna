@@ -1,0 +1,25 @@
+--- rounds/3-final/screen.html	2026-12-03 10:34:52
++++ screen.html	2026-12-03 10:34:52
+@@ -99,10 +99,11 @@
+ .pill:focus-visible { border-radius: 13px; }
+ .pill .pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+ .pill .pc { flex: none; font-size: 0.6875rem; font-weight: 400; color: var(--dim); }
+-.pill .pt { display: none; width: 0.625rem; height: 0.625rem; color: var(--accent); margin-left: -2px; }
++.pill .pt { display: block; visibility: hidden; flex: none; width: 0.625rem; height: 0.625rem; color: var(--accent); margin-left: -2px; }
+ .pill[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+ .pill[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+-.pill[aria-pressed="true"] .pt { display: block; }
++.pill[aria-pressed="true"] .pt { visibility: visible; }
++/* the tick keeps its space when off, so ticking never changes a pill's width or moves the pills after it */
+ .pill .here { flex: none; font-size: 0.625rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); padding-left: 5px; border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+ .pill[hidden] { display: none; }
+ .pempty { margin: 0; padding: 4px 2px; font-size: 0.71875rem; color: var(--dim); }
+@@ -121,7 +122,7 @@
+ .addb { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; min-height: max(26px, 0.9rem + 8px); padding: 3px 10px; border-radius: 13px; border: 1px solid var(--dim); color: var(--fg); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+ .addb:hover { background: var(--accent-soft); }
+ .mcap .wc { text-transform: none; letter-spacing: 0; font-weight: 600; }
+-.pill[data-all][aria-pressed="false"] .here { display: none; }
++.pill[data-all][aria-pressed="false"] .here { visibility: hidden; }
+ /* All is a scope switch, not a project: a thin rule sets it apart from the project pills */
+ .pill[data-all] { margin-right: 7px; position: relative; }
+ .pill[data-all]::after { content: ""; position: absolute; right: -7px; top: 4px; bottom: 4px; width: 1px; background: var(--line); }

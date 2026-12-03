@@ -1,0 +1,328 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.app { position: relative; height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 220px minmax(0, 1fr); } }
+.sb { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.hd { display: flex; align-items: center; height: 30px; padding: 0 14px; margin-top: 8px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+/* A terminal row, as ui/sidebar.rs draws it: 12px dot column, name, agent icon; second line under the name. */
+.row { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 14px; }
+.row:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.l1 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.l1 .dc { width: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+.l1 .nm { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l1 .ag { flex: none; width: 14px; text-align: center; color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.l2 { padding-left: 21px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2.work { color: var(--work); } .l2.need { color: var(--need); } .l2.dim { color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); } .dot.need { background: var(--need); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.top .tools { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+.tool { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.tool:hover, .tool.open { background: var(--raised); }
+.term { flex: 1; min-height: 0; overflow: hidden; padding: 14px 18px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
+.term .d { color: var(--dim); } .term .a { color: var(--accent); }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+/* menus, as ui/sidebar.rs menu_box / menu_item draw them */
+.menu { min-width: 220px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 12px 32px rgba(0,0,0,.35); display: flex; flex-direction: column; z-index: 5; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 7px; }
+.mi:hover, .mi.hi { background: var(--accent-soft); }
+.mi .k { margin-left: auto; font-size: 0.71875rem; color: var(--dim); }
+.msep { height: 1px; margin: 4px 0; background: var(--line); }
+.mcap { padding: 6px 10px 2px; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.note { position: absolute; right: 16px; bottom: 40px; max-width: 320px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); font-size: 0.75rem; background: var(--bg); }
+.eye { width: 12px; height: 12px; }
+.mi .chev { margin-left: auto; color: var(--dim); }
+.mi .ck { width: 12px; color: var(--accent); }
+.rowwrap { position: relative; }
+
+/* Grant menu: placed under the right-clicked row, submenu beside "Monitor other tabs" */
+.ctx { position: absolute; left: 30px; top: calc(100% - 6px); width: 210px; }
+.ctx .sub { position: absolute; left: calc(100% - 6px); top: 62px; min-width: 240px; }
+/* the one quiet line that names the default */
+.mfoot { display: flex; align-items: flex-start; gap: 8px; padding: 6px 10px 4px; font-size: 0.71875rem; color: var(--dim); max-width: 17rem; }
+.mfoot .eye { margin-top: 2px; }
+
+/* The live grant's third line: [watches ▾] time · mode, Revoke */
+.l3 { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 6px; padding-left: 21px; font-size: 0.75rem; color: var(--accent); min-width: 0; }
+.l3 .t { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the time never truncates; the mode gives way first */
+.l3 .tm { flex: none; white-space: nowrap; }
+.l3 .rv { flex: none; height: 24px; padding: 0 8px; margin: -4px -6px -4px 0; border-radius: 6px; color: var(--dim); font-weight: 600; }
+.l3 .rv:hover, .l3 .rv:focus-visible { background: var(--accent-soft); color: var(--fg); }
+.watch { flex: 1 1 4.5em; min-width: 0; max-width: max-content; display: inline-flex; align-items: center; gap: 3px; height: 24px; margin: -4px 0; padding: 0 5px 0 6px; border-radius: 6px; color: var(--accent); font-weight: 600; }
+.watch .wl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch .cv { flex: none; width: 9px; height: 9px; opacity: .8; }
+.watch:hover, .watch[aria-expanded="true"] { background: var(--accent-soft); }
+.watch.none { color: var(--need); }
+
+/* Checklist popover, anchored under the row */
+.pop { position: absolute; left: 30px; top: calc(100% - 2px); width: 248px; padding: 6px; z-index: 8; }
+.pop[hidden] { display: none; }
+.ci { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 30px; padding: 5px 10px; border-radius: 7px; }
+.ci:hover, .ci:focus-visible { background: var(--accent-soft); }
+.ci:focus-visible { outline-offset: -2px; }
+.ci .nm { flex: 1; min-width: 0; }
+.ci .nm small { display: block; font-size: 0.6875rem; color: var(--dim); }
+.ci .n { flex: none; font-size: 0.71875rem; color: var(--dim); }
+.box { flex: none; box-sizing: border-box; position: relative; width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--dim); }
+.ci[aria-checked="true"] .box { background: var(--accent); border-color: var(--accent); }
+.ci[aria-checked="true"] .box::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 3px; height: 7px; border: solid var(--accent-fg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ci[aria-checked="mixed"] .box { border-color: var(--accent); }
+.ci[aria-checked="mixed"] .box::after { content: ""; position: absolute; left: 2px; top: 4.25px; width: 7px; height: 2px; border-radius: 1px; background: var(--accent); }
+.here { margin-left: 6px; font-size: 0.6875rem; color: var(--dim); font-weight: 400; }
+.pfoot { padding: 6px 10px 4px; font-size: 0.71875rem; color: var(--dim); }
+</style>
+
+<!-- ============ 1 · Granting ============ -->
+<section data-screen="grant" data-title="1 · Granting a monitor tab" data-uh="grant">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="grant.sidebar">
+      <!-- root rows: no heading -->
+      <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">scratch</span><span class="ag">&gt;_</span></span></button>
+      <div class="rowwrap">
+        <button class="row" data-show-state="project"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">ops monitor</span><span class="ag">✳</span></span></button>
+        <div data-show-state="root">
+          <button class="row on" aria-current="true" aria-haspopup="menu" aria-expanded="true"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">ops monitor</span><span class="ag">✳</span></span></button>
+          <div data-slot="grant-menu" data-who="root"></div>
+        </div>
+      </div>
+
+      <div class="hd"><span class="gcap">midna</span></div>
+      <div class="rowwrap">
+        <button class="row" data-show-state="root"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">monitor</span><span class="ag">✳</span></span></button>
+        <div data-show-state="project">
+          <button class="row on" aria-current="true" aria-haspopup="menu" aria-expanded="true"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">monitor</span><span class="ag">✳</span></span></button>
+          <div data-slot="grant-menu" data-who="project"></div>
+        </div>
+      </div>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">fix login redirect</span><span class="ag">✳</span></span><span class="l2 work">working · 12m</span></button>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot need"></span></span><span class="nm">migrate sessions table</span><span class="ag">✳</span></span><span class="l2 need">Allow `cargo test -p midnad`? · 3m</span></button>
+
+      <div class="hd"><span class="gcap">api</span></div>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">server</span><span class="ag">&gt;_</span></span></button>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">auth tokens</span><span class="ag">✳</span></span></button>
+
+      <div class="hd"><span class="gcap">taskboard</span></div>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">sync worker</span><span class="ag">✳</span></span><span class="l2 work">working · 4m</span></button>
+    </nav>
+    <div class="main">
+      <div class="top"><span class="dot idle"></span><b><span data-show-state="project">monitor</span><span data-show-state="root">ops monitor</span></b><span class="ag">✳</span>
+        <span class="tools"><span class="tool" title="Split">◫</span><span class="tool" title="Pop out">⧉</span><span class="tool" title="Restart">↻</span><span class="tool" title="More">⋯</span></span></div>
+      <div class="term"><span class="a">❯</span> keep an eye on the other tabs tonight. approve test runs and
+  builds, deny anything that deletes files or pushes.
+
+<span class="d">⏺ I can't answer other tabs' permission prompts yet: midna
+  says this tab needs a monitor grant from you.</span>
+</div>
+    </div>
+    <div class="status"><span>● midnad · 7 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <p class="note" data-show-state="project">The grant menu is unchanged. Its last line only says what a monitor in a project watches by default; you change it on the row once the grant is live.</p>
+    <p class="note" data-show-state="root">At the root, the default is every tab. The same quiet line says so, and points to the row for narrowing it.</p>
+  </div>
+</section>
+
+<!-- ============ 2 · Live grant ============ -->
+<section data-screen="live" data-title="2 · A live grant: tick projects" data-uh="live">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="live.sidebar">
+      <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">scratch</span><span class="ag">&gt;_</span></span></button>
+      <div class="rowwrap">
+        <button class="row" data-show-state="project"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">ops monitor</span><span class="ag">✳</span></span></button>
+        <div data-show-state="root" data-slot="live-row" data-who="root"></div>
+      </div>
+
+      <div class="hd"><span class="gcap">midna</span></div>
+      <div class="rowwrap">
+        <button class="row" data-show-state="root"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">monitor</span><span class="ag">✳</span></span></button>
+        <div data-show-state="project" data-slot="live-row" data-who="project"></div>
+      </div>
+      <button class="row on" aria-current="true"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">fix login redirect</span><span class="ag">✳</span></span><span class="l2 work">working · 12m</span></button>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">migrate sessions table</span><span class="ag">✳</span></span><span class="l2 work">working · 1m</span></button>
+
+      <div class="hd"><span class="gcap">api</span></div>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">server</span><span class="ag">&gt;_</span></span></button>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">auth tokens</span><span class="ag">✳</span></span></button>
+
+      <div class="hd"><span class="gcap">taskboard</span></div>
+      <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">sync worker</span><span class="ag">✳</span></span><span class="l2 work">working · 4m</span></button>
+    </nav>
+    <div class="main">
+      <div class="top"><span class="dot work"></span><b>fix login redirect</b><span class="ag">✳</span>
+        <span class="tools"><span class="tool">◫</span><span class="tool">⧉</span><span class="tool">↻</span><span class="tool">⋯</span></span></div>
+      <div class="term"><span class="d">⏺ Bash(cargo test -p midnad)</span>
+<span class="d">  ⎿  Approved by <b><span data-show-state="project">monitor</span><span data-show-state="root">ops monitor</span></b> (monitor grant) · 9:41 PM</span>
+<span class="d">     running 14 tests … ok</span>
+</div>
+    </div>
+    <div class="status"><span>● midnad · 7 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <p class="note">The grant line leads with what it watches. Click it (or Tab to it and press Space) for the checklist; each tick changes the live grant at once. Esc or a click outside closes it.</p>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  var root = canvas.root;
+  var EYE = '<svg class="eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
+  var CHEV = '<svg class="cv" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>';
+
+  // Real counts of the OTHER tabs each monitor could watch.
+  var MODEL = {
+    project: { name: 'monitor', home: 'midna', projects: [['midna', 2], ['api', 2], ['taskboard', 1]], rootN: 2,
+               ticks: { midna: true, api: false, taskboard: false, root: false } },
+    root:    { name: 'ops monitor', home: null, projects: [['midna', 3], ['api', 2], ['taskboard', 1]], rootN: 1,
+               ticks: { midna: true, api: true, taskboard: true, root: true } }
+  };
+  var FOOT = {
+    project: 'Watches only midna · tick more on the row once granted',
+    root: 'Watches every tab · narrow it on the row once granted'
+  };
+
+  // ---- Screen 1: the shipped grant menu, plus one quiet line ----
+  root.querySelectorAll('[data-slot="grant-menu"]').forEach(function (el) {
+    var who = el.getAttribute('data-who');
+    var id = 'gfoot-' + who;
+    el.outerHTML =
+      '<div class="menu ctx" role="menu" aria-label="' + MODEL[who].name + '" data-uh="grant.sidebar.context-menu">' +
+        '<button class="mi" role="menuitem">Rename</button><button class="mi" role="menuitem">Move to background</button>' +
+        '<button class="mi hi" role="menuitem" aria-haspopup="menu" aria-expanded="true">Monitor other tabs<span class="chev">›</span></button>' +
+        '<div class="msep"></div><button class="mi" role="menuitem">Close terminal</button>' +
+        '<div class="menu sub" role="menu" aria-label="Monitor other tabs" aria-describedby="' + id + '" data-uh="grant.sidebar.monitor-submenu">' +
+          '<div class="mcap">It answers</div>' +
+          '<button class="mi" role="menuitemradio" aria-checked="true"><span class="ck">✓</span>Prompts and approvals</button>' +
+          '<button class="mi" role="menuitemradio" aria-checked="false"><span class="ck"></span>Prompts only</button>' +
+          '<button class="mi" role="menuitemradio" aria-checked="false"><span class="ck"></span>Approvals only</button>' +
+          '<div class="msep"></div><div class="mcap">Grant</div>' +
+          '<button class="mi" role="menuitem">For 1 hour<span class="k">until 10:08 PM</span></button>' +
+          '<button class="mi hi" role="menuitem">For 4 hours<span class="k">until 1:08 AM</span></button>' +
+          '<button class="mi" role="menuitem">Until 8 AM<span class="k">11h</span></button>' +
+          '<button class="mi" role="menuitem">Until I revoke it</button>' +
+          '<button class="mi" role="menuitem">Until a time…</button>' +
+          '<div class="msep"></div>' +
+          '<div class="mfoot" id="' + id + '" data-uh="grant.sidebar.watches-default">' + EYE + '<span>' + FOOT[who] + '</span></div>' +
+        '</div>' +
+      '</div>';
+  });
+
+  // ---- Screen 2: the live row with a watches button and its checklist ----
+  function label(m) {
+    var t = m.ticks, on = m.projects.filter(function (p) { return t[p[0]]; }).map(function (p) { return p[0]; });
+    var all = on.length === m.projects.length;
+    if (all && t.root) return 'all tabs';
+    if (all) return 'all projects';
+    if (t.root) on.push('root tabs');
+    return on.length ? on.join(', ') : 'no tabs';
+  }
+
+  root.querySelectorAll('[data-slot="live-row"]').forEach(function (slot) {
+    var who = slot.getAttribute('data-who'), m = MODEL[who], pid = 'pop-' + who;
+    var items = '<button class="ci" role="checkbox" data-k="*" aria-checked="false"><span class="box"></span><span class="nm">All projects<small>and projects added later</small></span></button>' +
+      '<div class="msep" role="none"></div>' +
+      m.projects.map(function (p) {
+        return '<button class="ci" role="checkbox" data-k="' + p[0] + '" aria-checked="false"><span class="box"></span>' +
+          '<span class="nm">' + p[0] + (p[0] === m.home ? '<span class="here">this tab’s project</span>' : '') + '</span>' +
+          '<span class="n">' + p[1] + (p[1] === 1 ? ' tab' : ' tabs') + '</span></button>';
+      }).join('') +
+      '<div class="msep" role="none"></div>' +
+      '<button class="ci" role="checkbox" data-k="root" aria-checked="false"><span class="box"></span><span class="nm">Root tabs<small>outside any project</small></span>' +
+        '<span class="n">' + m.rootN + (m.rootN === 1 ? ' tab' : ' tabs') + '</span></button>';
+
+    var wrap = document.createElement('div');
+    wrap.setAttribute('data-show-state', who);
+    wrap.innerHTML =
+      '<div class="row"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">' + m.name + '</span><span class="ag">✳</span></span>' +
+        '<span class="l3">' + EYE +
+          '<button class="watch" aria-haspopup="dialog" aria-expanded="true" aria-controls="' + pid + '" data-uh="live.sidebar.grant-line.watches" title="What this monitor watches"><span class="wl"></span>' + CHEV + '</button>' +
+          '<span class="tm">4h 52m</span><span class="t" title="4h 52m left · prompts + approvals">· prompts + approvals</span>' +
+          '<button class="rv" aria-label="Revoke monitor grant">Revoke</button>' +
+        '</span></div>' +
+      '<div class="menu pop" id="' + pid + '" role="dialog" aria-label="Tabs ' + m.name + ' watches" data-uh="live.sidebar.watches-popover">' +
+        '<div class="mcap">Watches</div>' + items +
+        '<div class="pfoot" role="status" aria-live="polite">Each tick applies to the live grant now.</div>' +
+      '</div>';
+    slot.replaceWith(wrap);
+
+    var btn = wrap.querySelector('.watch'), pop = wrap.querySelector('.pop'), foot = wrap.querySelector('.pfoot');
+    var boxes = Array.prototype.slice.call(wrap.querySelectorAll('.ci'));
+
+    function render(announce) {
+      var names = m.projects.map(function (p) { return p[0]; });
+      var n = names.filter(function (k) { return m.ticks[k]; }).length;
+      boxes.forEach(function (b) {
+        var k = b.getAttribute('data-k');
+        var v = k === '*' ? (n === names.length ? 'true' : n ? 'mixed' : 'false') : String(!!m.ticks[k]);
+        b.setAttribute('aria-checked', v);
+      });
+      var l = label(m);
+      btn.querySelector('.wl').textContent = l;
+      btn.classList.toggle('none', l === 'no tabs');
+      btn.setAttribute('aria-label', 'Watches ' + l + ', change');
+      if (announce) foot.textContent = l === 'no tabs' ? 'Watching nothing: it answers no prompts until you tick one.' : 'Now watching ' + l + '.';
+      canvas.refresh && canvas.refresh();
+    }
+    function setOpen(open, focusBack) {
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (!open && focusBack) btn.focus();
+      canvas.refresh && canvas.refresh();
+    }
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = pop.hidden;
+      setOpen(open);
+      if (open) boxes[0].focus();
+    });
+    boxes.forEach(function (b, i) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var k = b.getAttribute('data-k');
+        if (k === '*') {
+          var to = b.getAttribute('aria-checked') !== 'true';
+          m.projects.forEach(function (p) { m.ticks[p[0]] = to; });
+        } else m.ticks[k] = !m.ticks[k];
+        render(true);
+      });
+      b.addEventListener('keydown', function (e) {
+        var j = e.key === 'ArrowDown' ? i + 1 : e.key === 'ArrowUp' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? boxes.length - 1 : null;
+        if (j != null) { e.preventDefault(); boxes[(j + boxes.length) % boxes.length].focus(); }
+      });
+    });
+    pop.addEventListener('click', function (e) { e.stopPropagation(); });
+    wrap.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); setOpen(false, true); }
+    });
+    root.addEventListener('click', function () { if (!pop.hidden) setOpen(false); });
+    render(false);
+  });
+};
+</script>

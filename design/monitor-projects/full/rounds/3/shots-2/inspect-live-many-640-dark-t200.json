@@ -1,0 +1,4997 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "counts": {
+  "text": 190,
+  "controls": 65,
+  "tabStops": 61,
+  "issues": 202,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "cut",
+   "el": "span.nm \"fix login redirect\"",
+   "by": "itself",
+   "px": 42
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"migrate sessions table\"",
+   "by": "itself",
+   "px": 118
+  },
+  {
+   "kind": "covered",
+   "el": "span.l2.work \"working · 1m\"",
+   "by": "span \"● midnad · 58 terminals\""
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"api\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 38
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"server\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 81
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 80
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"auth tokens\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 132
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 131
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"taskboard\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 178
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"sync worker\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 221
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 220
+  },
+  {
+   "kind": "cut",
+   "el": "span.l2.work \"working · 4m\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 256
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"infra\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 301
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"terraform\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 344
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 344
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"kass\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 391
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"kass\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 433
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 433
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"dictation engine\"",
+   "by": "itself",
+   "px": 43
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+   "px": 484
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"menu bar polish\"",
+   "by": "itself",
+   "px": 41
+  },
+  {
+   "kind": "covered",
+   "el": "b \"fix login redirect\"",
+   "by": "div#pop-many.menu.pop[role=dialog] \"Projects monitor watches\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \"✳\"",
+   "by": "div#pop-many.menu.pop[role=dialog] \"Projects monitor watches\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.tool \"◫\"",
+   "by": "div#pop-many.menu.pop[role=dialog] \"Projects monitor watches\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.d \"⏺ Bash(cargo test -p midnad)\"",
+   "by": "input \"Find a project\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.d \"⎿ Approved by monitor ops monitor (monitor grant) · 9:41 PM\"",
+   "by": "div#pk6-pills.pills[role=group] \"Projects\""
+  },
+  {
+   "kind": "covered",
+   "el": "span \"monitor\"",
+   "by": "span.pn \"kafka-bridge\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.d \"running 14 tests … ok\"",
+   "by": "span \"Watches midna, api and 4 more · prompts + approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"kayak-tracker\"",
+   "by": "span \"Watches midna, api and 4 more · prompts + approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "span \"Watches midna, api and 4 more · prompts + approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"fix login redirect\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"migrate sessions table\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"migrate sessions table\"",
+   "with": "div.pfoot \"Each tick applies to the live grant now.\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.l2.work \"working · 1m\"",
+   "with": "span \"● midnad · 58 terminals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.l2.work \"working · 1m\"",
+   "with": "span.tcount \"58\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"dictation engine\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"menu bar polish\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"canvas toolbar\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"auth-gateway\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"cli-tools\"",
+   "with": "span.gcap \"customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.gcap \"customer-onboarding-analytics-pipeline-2\"",
+   "with": "span.nm \"customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"customer-onboarding-analytics-pipeline-2\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"design-system\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"email-templates\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"karabiner-config\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"kayak-tracker\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"terraform-modules\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"zig-playground\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "b \"fix login redirect\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "b \"fix login redirect\"",
+   "with": "div.mcap \"Watches\""
+  },
+  {
+   "kind": "focus-up",
+   "from": "button.row \"zig-playground >_\"",
+   "to": "input \"Find a project\""
+  },
+  {
+   "kind": "cut",
+   "more": 132
+  },
+  {
+   "kind": "overlap",
+   "more": 19
+  }
+ ],
+ "focusOrder": [
+  "1 button.row \"scratch >_\" @480,356",
+  "2 button.row \"ops monitor ✳\" @480,407",
+  "3 button.watch \"Watches midna, api and 4 more · prompts + approvals · 4h 52m\" @545,541",
+  "4 button.rv \"Revoke monitor grant\" @521,605",
+  "5 button.row.on \"fix login redirect ✳ working · 12m\" @480,633",
+  "6 button.row \"migrate sessions table ✳ working · 1m\" @480,719",
+  "7 button.row \"server >_\" @480,842",
+  "8 button.row \"auth tokens ✳\" @480,893",
+  "9 button.row \"sync worker ✳ working · 4m\" @480,982",
+  "10 button.row \"terraform >_\" @480,1106",
+  "11 button.row \"kass >_\" @480,1195",
+  "12 button.row \"dictation engine ✳\" @480,1246",
+  "13 button.row \"menu bar polish ✳\" @480,1297",
+  "14 button.row \"deck starter ✳\" @480,1386",
+  "15 button.row \"slate >_\" @480,1475",
+  "16 button.row \"ultrahand >_\" @480,1564",
+  "17 button.row \"canvas toolbar ✳\" @480,1615",
+  "18 button.row \"review cli ✳\" @480,1667",
+  "19 button.row \"drive tests ✳\" @480,1718",
+  "20 button.row \"dev server >_\" @480,1807",
+  "21 button.row \"pricing copy ✳\" @480,1858",
+  "22 button.row \"auth-gateway >_\" @480,1947",
+  "23 button.row \"billing >_\" @480,2036",
+  "24 button.row \"agent ✳\" @480,2087",
+  "25 button.row \"blog >_\" @480,2176",
+  "26 button.row \"cli-tools >_\" @480,2265",
+  "27 button.row \"customer-onboarding-analytics-pipeline-2 >_\" @480,2354",
+  "28 button.row \"design-system >_\" @480,2444",
+  "29 button.row \"agent ✳\" @480,2495",
+  "30 button.row \"docs >_\" @480,2584",
+  "31 button.row \"dotfiles >_\" @480,2673",
+  "32 button.row \"email-templates >_\" @480,2762",
+  "33 button.row \"feature-flags >_\" @480,2851",
+  "34 button.row \"game-jam >_\" @480,2940",
+  "35 button.row \"homelab >_\" @480,3029",
+  "36 button.row \"agent ✳\" @480,3080",
+  "37 button.row \"ios-app >_\" @480,3169",
+  "38 button.row \"agent ✳\" @480,3220",
+  "39 button.row \"review ✳\" @480,3272",
+  "40 button.row \"kafka-bridge >_\" @480,3361",
+  "41 button.row \"kanban-sync >_\" @480,3450",
+  "42 button.row \"karabiner-config >_\" @480,3539",
+  "43 button.row \"kayak-tracker >_\" @480,3628",
+  "44 button.row \"landing >_\" @480,3717",
+  "45 button.row \"metrics >_\" @480,3806",
+  "46 button.row \"agent ✳\" @480,3857",
+  "47 button.row \"mobile-shell >_\" @480,3946",
+  "48 button.row \"notes >_\" @480,4035",
+  "49 button.row \"payments >_\" @480,4124",
+  "50 button.row \"agent ✳\" @480,4176",
+  "51 button.row \"photo-sorter >_\" @480,4265",
+  "52 button.row \"recipes >_\" @480,4354",
+  "53 button.row \"scheduler >_\" @480,4443",
+  "54 button.row \"search-index >_\" @480,4532",
+  "55 button.row \"agent ✳\" @480,4583",
+  "56 button.row \"sketchbook >_\" @480,4672",
+  "57 button.row \"support-bot >_\" @480,4761",
+  "58 button.row \"terraform-modules >_\" @480,4850",
+  "59 button.row \"zig-playground >_\" @480,4939",
+  "60 input \"Find a project\" @715,388",
+  "61 button.pill \"kass, 3 other tabs\" @721,445"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/monitor-projects/full/rounds/3/shots-2/inspect-live-many-640-dark-t200.json",
+ "elements": [
+  {
+   "el": "span.nm \"scratch\"",
+   "uh": "live.sidebar",
+   "text": "scratch",
+   "font": "26/600",
+   "box": [
+    515,
+    366,
+    89,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    367,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.nm \"ops monitor\"",
+   "uh": "live.sidebar",
+   "text": "ops monitor",
+   "font": "26/600",
+   "box": [
+    515,
+    417,
+    141,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    418,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "uh": "live.sidebar",
+   "text": "midna",
+   "font": "22/700",
+   "box": [
+    494,
+    467,
+    78,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.nm \"monitor\"",
+   "uh": "live.sidebar",
+   "text": "monitor",
+   "font": "26/600",
+   "box": [
+    515,
+    506,
+    91,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    507,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.wl \"midna\"",
+   "uh": "live.sidebar.grant-line.watches",
+   "text": "midna",
+   "font": "24/600",
+   "box": [
+    551,
+    539,
+    67,
+    28
+   ],
+   "fg": "#b79ae8",
+   "bg": "#2a2738",
+   "ratio": 6.08,
+   "need": 3
+  },
+  {
+   "el": "span.wn \"+5\"",
+   "uh": "live.sidebar.grant-line.watches",
+   "text": "+5",
+   "font": "24/600",
+   "box": [
+    621,
+    539,
+    30,
+    28
+   ],
+   "fg": "#b79ae8",
+   "bg": "#2a2738",
+   "ratio": 6.08,
+   "need": 3
+  },
+  {
+   "el": "span.tm \"4h 52m\"",
+   "uh": "live.sidebar",
+   "text": "4h 52m",
+   "font": "24/400",
+   "box": [
+    515,
+    573,
+    81,
+    28
+   ],
+   "fg": "#b79ae8",
+   "bg": "#0f1117",
+   "ratio": 7.91,
+   "need": 3
+  },
+  {
+   "el": "button.rv \"Revoke monitor grant\"",
+   "uh": "live.sidebar",
+   "text": "Revoke",
+   "font": "24/600",
+   "box": [
+    604,
+    607,
+    79,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.nm \"fix login redirect\"",
+   "uh": "live.sidebar",
+   "text": "fix login redirect",
+   "font": "26/600",
+   "box": [
+    515,
+    643,
+    189,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 42
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    645,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "span.l2.work \"working · 12m\"",
+   "uh": "live.sidebar",
+   "text": "working · 12m",
+   "font": "24/400",
+   "box": [
+    515,
+    680,
+    142,
+    28
+   ],
+   "fg": "#6ea2ff",
+   "bg": "#1d2130",
+   "ratio": 6.31,
+   "need": 3
+  },
+  {
+   "el": "span.nm \"migrate sessions table\"",
+   "uh": "live.sidebar",
+   "text": "migrate sessions table",
+   "font": "26/600",
+   "box": [
+    515,
+    729,
+    265,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 118
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    730,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.l2.work \"working · 1m\"",
+   "uh": "live.sidebar",
+   "text": "working · 1m",
+   "font": "24/400",
+   "box": [
+    515,
+    766,
+    129,
+    28
+   ],
+   "fg": "#6ea2ff",
+   "bg": "#0f1117",
+   "ratio": 7.44,
+   "need": 3,
+   "covered": "span \"● midnad · 58 terminals\""
+  },
+  {
+   "el": "span.gcap \"api\"",
+   "uh": "live.sidebar",
+   "text": "api",
+   "font": "22/700",
+   "box": [
+    494,
+    813,
+    39,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 38
+   }
+  },
+  {
+   "el": "span.nm \"server\"",
+   "uh": "live.sidebar",
+   "text": "server",
+   "font": "26/600",
+   "box": [
+    515,
+    852,
+    74,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 81
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    854,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 80
+   }
+  },
+  {
+   "el": "span.nm \"auth tokens\"",
+   "uh": "live.sidebar",
+   "text": "auth tokens",
+   "font": "26/600",
+   "box": [
+    515,
+    903,
+    138,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 132
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    905,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 131
+   }
+  },
+  {
+   "el": "span.gcap \"taskboard\"",
+   "uh": "live.sidebar",
+   "text": "taskboard",
+   "font": "22/700",
+   "box": [
+    494,
+    953,
+    141,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 178
+   }
+  },
+  {
+   "el": "span.nm \"sync worker\"",
+   "uh": "live.sidebar",
+   "text": "sync worker",
+   "font": "26/600",
+   "box": [
+    515,
+    992,
+    143,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 221
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    994,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 220
+   }
+  },
+  {
+   "el": "span.l2.work \"working · 4m\"",
+   "uh": "live.sidebar",
+   "text": "working · 4m",
+   "font": "24/400",
+   "box": [
+    515,
+    1029,
+    133,
+    28
+   ],
+   "fg": "#6ea2ff",
+   "bg": "#0f1117",
+   "ratio": 7.44,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 256
+   }
+  },
+  {
+   "el": "span.gcap \"infra\"",
+   "uh": "live.sidebar",
+   "text": "infra",
+   "font": "22/700",
+   "box": [
+    494,
+    1077,
+    70,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 301
+   }
+  },
+  {
+   "el": "span.nm \"terraform\"",
+   "uh": "live.sidebar",
+   "text": "terraform",
+   "font": "26/600",
+   "box": [
+    515,
+    1116,
+    111,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 344
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    1117,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 344
+   }
+  },
+  {
+   "el": "span.gcap \"kass\"",
+   "uh": "live.sidebar",
+   "text": "kass",
+   "font": "22/700",
+   "box": [
+    494,
+    1166,
+    62,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 391
+   }
+  },
+  {
+   "el": "span.nm \"kass\"",
+   "uh": "live.sidebar",
+   "text": "kass",
+   "font": "26/600",
+   "box": [
+    515,
+    1205,
+    55,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 433
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    1206,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 433
+   }
+  },
+  {
+   "el": "span.nm \"dictation engine\"",
+   "uh": "live.sidebar",
+   "text": "dictation engine",
+   "font": "26/600",
+   "box": [
+    515,
+    1256,
+    190,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 43
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1258,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 484
+   }
+  },
+  {
+   "el": "span.nm \"menu bar polish\"",
+   "uh": "live.sidebar",
+   "text": "menu bar polish",
+   "font": "26/600",
+   "box": [
+    515,
+    1307,
+    188,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 41
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1309,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 535
+   }
+  },
+  {
+   "el": "span.gcap \"mudora\"",
+   "uh": "live.sidebar",
+   "text": "mudora",
+   "font": "22/700",
+   "box": [
+    494,
+    1357,
+    104,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 582
+   }
+  },
+  {
+   "el": "span.nm \"deck starter\"",
+   "uh": "live.sidebar",
+   "text": "deck starter",
+   "font": "26/600",
+   "box": [
+    515,
+    1396,
+    142,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 625
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1398,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 624
+   }
+  },
+  {
+   "el": "span.gcap \"slate\"",
+   "uh": "live.sidebar",
+   "text": "slate",
+   "font": "22/700",
+   "box": [
+    494,
+    1446,
+    72,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 671
+   }
+  },
+  {
+   "el": "span.nm \"slate\"",
+   "uh": "live.sidebar",
+   "text": "slate",
+   "font": "26/600",
+   "box": [
+    515,
+    1485,
+    57,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 714
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    1487,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 713
+   }
+  },
+  {
+   "el": "span.gcap \"ultrahand\"",
+   "uh": "live.sidebar",
+   "text": "ultrahand",
+   "font": "22/700",
+   "box": [
+    494,
+    1536,
+    143,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 760
+   }
+  },
+  {
+   "el": "span.nm \"ultrahand\"",
+   "uh": "live.sidebar",
+   "text": "ultrahand",
+   "font": "26/600",
+   "box": [
+    515,
+    1574,
+    113,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 803
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    1576,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 802
+   }
+  },
+  {
+   "el": "span.nm \"canvas toolbar\"",
+   "uh": "live.sidebar",
+   "text": "canvas toolbar",
+   "font": "26/600",
+   "box": [
+    515,
+    1625,
+    173,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 26
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1627,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 854
+   }
+  },
+  {
+   "el": "span.nm \"review cli\"",
+   "uh": "live.sidebar",
+   "text": "review cli",
+   "font": "26/600",
+   "box": [
+    515,
+    1677,
+    110,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 905
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1678,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 905
+   }
+  },
+  {
+   "el": "span.nm \"drive tests\"",
+   "uh": "live.sidebar",
+   "text": "drive tests",
+   "font": "26/600",
+   "box": [
+    515,
+    1728,
+    123,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 956
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1729,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 956
+   }
+  },
+  {
+   "el": "span.gcap \"website\"",
+   "uh": "live.sidebar",
+   "text": "website",
+   "font": "22/700",
+   "box": [
+    494,
+    1778,
+    103,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1002
+   }
+  },
+  {
+   "el": "span.nm \"dev server\"",
+   "uh": "live.sidebar",
+   "text": "dev server",
+   "font": "26/600",
+   "box": [
+    515,
+    1817,
+    123,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1045
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    1818,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1045
+   }
+  },
+  {
+   "el": "span.nm \"pricing copy\"",
+   "uh": "live.sidebar",
+   "text": "pricing copy",
+   "font": "26/600",
+   "box": [
+    515,
+    1868,
+    145,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1096
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    1869,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1096
+   }
+  },
+  {
+   "el": "span.gcap \"auth-gateway\"",
+   "uh": "live.sidebar",
+   "text": "auth-gateway",
+   "font": "22/700",
+   "box": [
+    494,
+    1918,
+    188,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1143
+   }
+  },
+  {
+   "el": "span.nm \"auth-gateway\"",
+   "uh": "live.sidebar",
+   "text": "auth-gateway",
+   "font": "26/600",
+   "box": [
+    515,
+    1957,
+    166,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 19
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    1958,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1185
+   }
+  },
+  {
+   "el": "span.gcap \"billing\"",
+   "uh": "live.sidebar",
+   "text": "billing",
+   "font": "22/700",
+   "box": [
+    494,
+    2007,
+    91,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1232
+   }
+  },
+  {
+   "el": "span.nm \"billing\"",
+   "uh": "live.sidebar",
+   "text": "billing",
+   "font": "26/600",
+   "box": [
+    515,
+    2046,
+    71,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1275
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2048,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1274
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    2097,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1326
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    2099,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1325
+   }
+  },
+  {
+   "el": "span.gcap \"blog\"",
+   "uh": "live.sidebar",
+   "text": "blog",
+   "font": "22/700",
+   "box": [
+    494,
+    2147,
+    63,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1372
+   }
+  },
+  {
+   "el": "span.nm \"blog\"",
+   "uh": "live.sidebar",
+   "text": "blog",
+   "font": "26/600",
+   "box": [
+    515,
+    2186,
+    52,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1415
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2188,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1414
+   }
+  },
+  {
+   "el": "span.gcap \"cli-tools\"",
+   "uh": "live.sidebar",
+   "text": "cli-tools",
+   "font": "22/700",
+   "box": [
+    494,
+    2236,
+    125,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1461
+   }
+  },
+  {
+   "el": "span.nm \"cli-tools\"",
+   "uh": "live.sidebar",
+   "text": "cli-tools",
+   "font": "26/600",
+   "box": [
+    515,
+    2275,
+    97,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1504
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2277,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1503
+   }
+  },
+  {
+   "el": "span.gcap \"customer-onboarding-analytics-pipeline-2\"",
+   "uh": "live.sidebar",
+   "text": "customer-onboarding-analytics-pipeline-2",
+   "font": "22/700",
+   "box": [
+    494,
+    2281,
+    169,
+    115
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1595
+   }
+  },
+  {
+   "el": "span.nm \"customer-onboarding-analytics-pipeline-2\"",
+   "uh": "live.sidebar",
+   "text": "customer-onboarding-analytics-pipeline-2",
+   "font": "26/600",
+   "box": [
+    515,
+    2364,
+    509,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 362
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2366,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1592
+   }
+  },
+  {
+   "el": "span.gcap \"design-system\"",
+   "uh": "live.sidebar",
+   "text": "design-system",
+   "font": "22/700",
+   "box": [
+    494,
+    2400,
+    98,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1654
+   }
+  },
+  {
+   "el": "span.nm \"design-system\"",
+   "uh": "live.sidebar",
+   "text": "design-system",
+   "font": "26/600",
+   "box": [
+    515,
+    2454,
+    177,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 30
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2455,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1682
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    2505,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1733
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    2506,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1733
+   }
+  },
+  {
+   "el": "span.gcap \"docs\"",
+   "uh": "live.sidebar",
+   "text": "docs",
+   "font": "22/700",
+   "box": [
+    494,
+    2555,
+    66,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1779
+   }
+  },
+  {
+   "el": "span.nm \"docs\"",
+   "uh": "live.sidebar",
+   "text": "docs",
+   "font": "26/600",
+   "box": [
+    515,
+    2594,
+    58,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1822
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2595,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1822
+   }
+  },
+  {
+   "el": "span.gcap \"dotfiles\"",
+   "uh": "live.sidebar",
+   "text": "dotfiles",
+   "font": "22/700",
+   "box": [
+    494,
+    2644,
+    112,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1868
+   }
+  },
+  {
+   "el": "span.nm \"dotfiles\"",
+   "uh": "live.sidebar",
+   "text": "dotfiles",
+   "font": "26/600",
+   "box": [
+    515,
+    2683,
+    89,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1911
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2684,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1911
+   }
+  },
+  {
+   "el": "span.gcap \"email-templates\"",
+   "uh": "live.sidebar",
+   "text": "email-templates",
+   "font": "22/700",
+   "box": [
+    494,
+    2718,
+    136,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 1972
+   }
+  },
+  {
+   "el": "span.nm \"email-templates\"",
+   "uh": "live.sidebar",
+   "text": "email-templates",
+   "font": "26/600",
+   "box": [
+    515,
+    2772,
+    193,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 46
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2773,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2000
+   }
+  },
+  {
+   "el": "span.gcap \"feature-flags\"",
+   "uh": "live.sidebar",
+   "text": "feature-flags",
+   "font": "22/700",
+   "box": [
+    494,
+    2822,
+    189,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2047
+   }
+  },
+  {
+   "el": "span.nm \"feature-flags\"",
+   "uh": "live.sidebar",
+   "text": "feature-flags",
+   "font": "26/600",
+   "box": [
+    515,
+    2861,
+    154,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 7
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2863,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2089
+   }
+  },
+  {
+   "el": "span.gcap \"game-jam\"",
+   "uh": "live.sidebar",
+   "text": "game-jam",
+   "font": "22/700",
+   "box": [
+    494,
+    2911,
+    128,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2136
+   }
+  },
+  {
+   "el": "span.nm \"game-jam\"",
+   "uh": "live.sidebar",
+   "text": "game-jam",
+   "font": "26/600",
+   "box": [
+    515,
+    2950,
+    121,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2179
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    2952,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2178
+   }
+  },
+  {
+   "el": "span.gcap \"homelab\"",
+   "uh": "live.sidebar",
+   "text": "homelab",
+   "font": "22/700",
+   "box": [
+    494,
+    3000,
+    115,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2225
+   }
+  },
+  {
+   "el": "span.nm \"homelab\"",
+   "uh": "live.sidebar",
+   "text": "homelab",
+   "font": "26/600",
+   "box": [
+    515,
+    3039,
+    103,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2268
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3041,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2267
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    3090,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2319
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    3092,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2318
+   }
+  },
+  {
+   "el": "span.gcap \"ios-app\"",
+   "uh": "live.sidebar",
+   "text": "ios-app",
+   "font": "22/700",
+   "box": [
+    494,
+    3141,
+    97,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2365
+   }
+  },
+  {
+   "el": "span.nm \"ios-app\"",
+   "uh": "live.sidebar",
+   "text": "ios-app",
+   "font": "26/600",
+   "box": [
+    515,
+    3179,
+    91,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2408
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3181,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2407
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    3230,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2459
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    3232,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2458
+   }
+  },
+  {
+   "el": "span.nm \"review\"",
+   "uh": "live.sidebar",
+   "text": "review",
+   "font": "26/600",
+   "box": [
+    515,
+    3282,
+    77,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2510
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    3283,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2510
+   }
+  },
+  {
+   "el": "span.gcap \"kafka-bridge\"",
+   "uh": "live.sidebar",
+   "text": "kafka-bridge",
+   "font": "22/700",
+   "box": [
+    494,
+    3332,
+    174,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2556
+   }
+  },
+  {
+   "el": "span.nm \"kafka-bridge\"",
+   "uh": "live.sidebar",
+   "text": "kafka-bridge",
+   "font": "26/600",
+   "box": [
+    515,
+    3371,
+    153,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 6
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3372,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2599
+   }
+  },
+  {
+   "el": "span.gcap \"kanban-sync\"",
+   "uh": "live.sidebar",
+   "text": "kanban-sync",
+   "font": "22/700",
+   "box": [
+    494,
+    3421,
+    174,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2645
+   }
+  },
+  {
+   "el": "span.nm \"kanban-sync\"",
+   "uh": "live.sidebar",
+   "text": "kanban-sync",
+   "font": "26/600",
+   "box": [
+    515,
+    3460,
+    155,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 8
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3461,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2688
+   }
+  },
+  {
+   "el": "span.gcap \"karabiner-config\"",
+   "uh": "live.sidebar",
+   "text": "karabiner-config",
+   "font": "22/700",
+   "box": [
+    494,
+    3495,
+    144,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2749
+   }
+  },
+  {
+   "el": "span.nm \"karabiner-config\"",
+   "uh": "live.sidebar",
+   "text": "karabiner-config",
+   "font": "26/600",
+   "box": [
+    515,
+    3549,
+    198,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 51
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3550,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2777
+   }
+  },
+  {
+   "el": "span.gcap \"kayak-tracker\"",
+   "uh": "live.sidebar",
+   "text": "kayak-tracker",
+   "font": "22/700",
+   "box": [
+    494,
+    3584,
+    108,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2838
+   }
+  },
+  {
+   "el": "span.nm \"kayak-tracker\"",
+   "uh": "live.sidebar",
+   "text": "kayak-tracker",
+   "font": "26/600",
+   "box": [
+    515,
+    3638,
+    164,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 17
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3639,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2866
+   }
+  },
+  {
+   "el": "span.gcap \"landing\"",
+   "uh": "live.sidebar",
+   "text": "landing",
+   "font": "22/700",
+   "box": [
+    494,
+    3688,
+    105,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2913
+   }
+  },
+  {
+   "el": "span.nm \"landing\"",
+   "uh": "live.sidebar",
+   "text": "landing",
+   "font": "26/600",
+   "box": [
+    515,
+    3727,
+    87,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2956
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3729,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 2955
+   }
+  },
+  {
+   "el": "span.gcap \"metrics\"",
+   "uh": "live.sidebar",
+   "text": "metrics",
+   "font": "22/700",
+   "box": [
+    494,
+    3777,
+    104,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3002
+   }
+  },
+  {
+   "el": "span.nm \"metrics\"",
+   "uh": "live.sidebar",
+   "text": "metrics",
+   "font": "26/600",
+   "box": [
+    515,
+    3816,
+    89,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3045
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3818,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3044
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    3867,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3096
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    3869,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3095
+   }
+  },
+  {
+   "el": "span.gcap \"mobile-shell\"",
+   "uh": "live.sidebar",
+   "text": "mobile-shell",
+   "font": "22/700",
+   "box": [
+    494,
+    3917,
+    172,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3142
+   }
+  },
+  {
+   "el": "span.nm \"mobile-shell\"",
+   "uh": "live.sidebar",
+   "text": "mobile-shell",
+   "font": "26/600",
+   "box": [
+    515,
+    3956,
+    147,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3185
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    3958,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3184
+   }
+  },
+  {
+   "el": "span.gcap \"notes\"",
+   "uh": "live.sidebar",
+   "text": "notes",
+   "font": "22/700",
+   "box": [
+    494,
+    4007,
+    78,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3231
+   }
+  },
+  {
+   "el": "span.nm \"notes\"",
+   "uh": "live.sidebar",
+   "text": "notes",
+   "font": "26/600",
+   "box": [
+    515,
+    4045,
+    66,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3274
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4047,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3273
+   }
+  },
+  {
+   "el": "span.gcap \"payments\"",
+   "uh": "live.sidebar",
+   "text": "payments",
+   "font": "22/700",
+   "box": [
+    494,
+    4096,
+    125,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3320
+   }
+  },
+  {
+   "el": "span.nm \"payments\"",
+   "uh": "live.sidebar",
+   "text": "payments",
+   "font": "26/600",
+   "box": [
+    515,
+    4134,
+    117,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3363
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4136,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3363
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    4186,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3414
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    4187,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3414
+   }
+  },
+  {
+   "el": "span.gcap \"photo-sorter\"",
+   "uh": "live.sidebar",
+   "text": "photo-sorter",
+   "font": "22/700",
+   "box": [
+    494,
+    4236,
+    185,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3460
+   }
+  },
+  {
+   "el": "span.nm \"photo-sorter\"",
+   "uh": "live.sidebar",
+   "text": "photo-sorter",
+   "font": "26/600",
+   "box": [
+    515,
+    4275,
+    152,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 5
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4276,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3503
+   }
+  },
+  {
+   "el": "span.gcap \"recipes\"",
+   "uh": "live.sidebar",
+   "text": "recipes",
+   "font": "22/700",
+   "box": [
+    494,
+    4325,
+    98,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3549
+   }
+  },
+  {
+   "el": "span.nm \"recipes\"",
+   "uh": "live.sidebar",
+   "text": "recipes",
+   "font": "26/600",
+   "box": [
+    515,
+    4364,
+    87,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3592
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4365,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3592
+   }
+  },
+  {
+   "el": "span.gcap \"scheduler\"",
+   "uh": "live.sidebar",
+   "text": "scheduler",
+   "font": "22/700",
+   "box": [
+    494,
+    4414,
+    140,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3639
+   }
+  },
+  {
+   "el": "span.nm \"scheduler\"",
+   "uh": "live.sidebar",
+   "text": "scheduler",
+   "font": "26/600",
+   "box": [
+    515,
+    4453,
+    117,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3681
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4454,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3681
+   }
+  },
+  {
+   "el": "span.gcap \"search-index\"",
+   "uh": "live.sidebar",
+   "text": "search-index",
+   "font": "22/700",
+   "box": [
+    494,
+    4503,
+    178,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3728
+   }
+  },
+  {
+   "el": "span.nm \"search-index\"",
+   "uh": "live.sidebar",
+   "text": "search-index",
+   "font": "26/600",
+   "box": [
+    515,
+    4542,
+    156,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 9
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4543,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3770
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "live.sidebar",
+   "text": "agent",
+   "font": "26/600",
+   "box": [
+    515,
+    4593,
+    68,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3822
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live.sidebar",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    671,
+    4595,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3821
+   }
+  },
+  {
+   "el": "span.gcap \"sketchbook\"",
+   "uh": "live.sidebar",
+   "text": "sketchbook",
+   "font": "22/700",
+   "box": [
+    494,
+    4643,
+    160,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3868
+   }
+  },
+  {
+   "el": "span.nm \"sketchbook\"",
+   "uh": "live.sidebar",
+   "text": "sketchbook",
+   "font": "26/600",
+   "box": [
+    515,
+    4682,
+    138,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3911
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4684,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3910
+   }
+  },
+  {
+   "el": "span.gcap \"support-bot\"",
+   "uh": "live.sidebar",
+   "text": "support-bot",
+   "font": "22/700",
+   "box": [
+    494,
+    4732,
+    167,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3957
+   }
+  },
+  {
+   "el": "span.nm \"support-bot\"",
+   "uh": "live.sidebar",
+   "text": "support-bot",
+   "font": "26/600",
+   "box": [
+    515,
+    4771,
+    144,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 4000
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4773,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 3999
+   }
+  },
+  {
+   "el": "span.gcap \"terraform-modules\"",
+   "uh": "live.sidebar",
+   "text": "terraform-modules",
+   "font": "22/700",
+   "box": [
+    494,
+    4807,
+    154,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 4061
+   }
+  },
+  {
+   "el": "span.nm \"terraform-modules\"",
+   "uh": "live.sidebar",
+   "text": "terraform-modules",
+   "font": "26/600",
+   "box": [
+    515,
+    4860,
+    224,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 77
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4862,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 4088
+   }
+  },
+  {
+   "el": "span.gcap \"zig-playground\"",
+   "uh": "live.sidebar",
+   "text": "zig-playground",
+   "font": "22/700",
+   "box": [
+    494,
+    4896,
+    159,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 4150
+   }
+  },
+  {
+   "el": "span.nm \"zig-playground\"",
+   "uh": "live.sidebar",
+   "text": "zig-playground",
+   "font": "26/600",
+   "box": [
+    515,
+    4949,
+    180,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 33
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "live.sidebar",
+   "text": ">_",
+   "font": "24/600",
+   "box": [
+    671,
+    4951,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ all 4h 52m Revoke mid\"",
+    "px": 4177
+   }
+  },
+  {
+   "el": "b \"fix login redirect\"",
+   "uh": "live",
+   "text": "fix login redirect",
+   "font": "30/700",
+   "box": [
+    733,
+    325,
+    226,
+    35
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 20
+   },
+   "covered": "div#pop-many.menu.pop[role=dialog] \"Projects monitor watches\""
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "live",
+   "text": "✳",
+   "font": "24/600",
+   "box": [
+    950,
+    329,
+    14,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "covered": "div#pop-many.menu.pop[role=dialog] \"Projects monitor watches\""
+  },
+  {
+   "el": "span.tool \"◫\"",
+   "uh": "live",
+   "text": "◫",
+   "font": "26/400",
+   "box": [
+    982,
+    329,
+    16,
+    30
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "covered": "div#pop-many.menu.pop[role=dialog] \"Projects monitor watches\""
+  },
+  {
+   "el": "span.tool \"⧉\"",
+   "uh": "live",
+   "text": "⧉",
+   "font": "26/400",
+   "box": [
+    1014,
+    329,
+    21,
+    30
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.tool \"↻\"",
+   "uh": "live",
+   "text": "↻",
+   "font": "26/400",
+   "box": [
+    1047,
+    329,
+    22,
+    30
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.tool \"⋯\"",
+   "uh": "live",
+   "text": "⋯",
+   "font": "26/400",
+   "box": [
+    1080,
+    329,
+    25,
+    30
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3
+  },
+  {
+   "el": "span.d \"⏺ Bash(cargo test -p midnad)\"",
+   "uh": "live",
+   "text": "⏺ Bash(cargo test -p midnad)",
+   "font": "26/400",
+   "box": [
+    718,
+    385,
+    329,
+    70
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 3,
+   "covered": "input \"Find a project\""
+  },
+  {
+   "el": "span.d \"⎿ Approved by monitor ops monitor (monitor grant) · 9:41 PM\"",
+   "uh": "live",
+   "text": "⎿ Approved by monitor ops monitor (monitor grant) ",
+   "font": "26/400",
+   "box": [
+    718,
+    465,
+    376,
+    111
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 3,
+   "covered": "div#pk6-pills.pills[role=group] \"Projects\""
+  },
+  {
+   "el": "span \"monitor\"",
+   "uh": "live",
+   "text": "monitor",
+   "font": "26/700",
+   "box": [
+    718,
+    505,
+    110,
+    30
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 3,
+   "covered": "span.pn \"kafka-bridge\""
+  },
+  {
+   "el": "span.d \"running 14 tests … ok\"",
+   "uh": "live",
+   "text": "running 14 tests … ok",
+   "font": "26/400",
+   "box": [
+    718,
+    586,
+    376,
+    70
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 3,
+   "covered": "span \"Watches midna, api and 4 more · prompts + approvals\""
+  },
+  {
+   "el": "span \"● midnad · 58 terminals\"",
+   "uh": "live",
+   "text": "● midnad · 58 terminals",
+   "font": "24/400",
+   "box": [
+    492,
+    775,
+    250,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\"",
+    "px": 1
+   }
+  },
+  {
+   "el": "span.tcount \"58\"",
+   "uh": "live",
+   "text": "58",
+   "font": "24/400",
+   "box": [
+    613,
+    775,
+    29,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\"",
+    "px": 1
+   }
+  },
+  {
+   "el": "span \"Policy auto\"",
+   "uh": "live",
+   "text": "Policy auto",
+   "font": "24/400",
+   "box": [
+    758,
+    775,
+    112,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 3,
+   "cut": {
+    "by": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\"",
+    "px": 1
+   }
+  },
+  {
+   "el": "div.mcap \"Watches\"",
+   "uh": "live.sidebar.watches-popover",
+   "text": "Watches",
+   "font": "22/700",
+   "box": [
+    721,
+    354,
+    113,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "live.sidebar.watches-popover.picker.find-a-project",
+   "text": "ka",
+   "font": "24/400",
+   "box": [
+    715,
+    388,
+    278,
+    42
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151721",
+   "ratio": 14.42,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 20
+   }
+  },
+  {
+   "el": "span#pk6-hint.hint \"↵ unwatch kass\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "↵ unwatch kass",
+   "font": "22/400",
+   "box": [
+    829,
+    396,
+    156,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kass\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "kass",
+   "font": "24/600",
+   "box": [
+    755,
+    449,
+    50,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "3",
+   "font": "22/400",
+   "box": [
+    810,
+    450,
+    13,
+    26
+   ],
+   "fg": "#b4bac8",
+   "bg": "#3c3b53",
+   "ratio": 5.55,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kafka-bridge\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "kafka-bridge",
+   "font": "24/600",
+   "box": [
+    732,
+    491,
+    141,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#252937",
+   "ratio": 11.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    878,
+    493,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#252937",
+   "ratio": 5.66,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kanban-sync\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "kanban-sync",
+   "font": "24/600",
+   "box": [
+    732,
+    534,
+    143,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#252937",
+   "ratio": 11.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    880,
+    535,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#252937",
+   "ratio": 5.66,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"karabiner-config\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "karabiner-config",
+   "font": "24/600",
+   "box": [
+    732,
+    577,
+    182,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#252937",
+   "ratio": 11.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    919,
+    578,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#252937",
+   "ratio": 5.66,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kayak-tracker\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "kayak-tracker",
+   "font": "24/600",
+   "box": [
+    732,
+    620,
+    151,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#252937",
+   "ratio": 11.72,
+   "need": 3,
+   "covered": "span \"Watches midna, api and 4 more · prompts + approvals\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    888,
+    621,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#252937",
+   "ratio": 5.66,
+   "need": 4.5,
+   "covered": "span \"Watches midna, api and 4 more · prompts + approvals\""
+  },
+  {
+   "el": "span \"Watches midna, api and 4 more · prompts + approvals\"",
+   "uh": "live.sidebar.watches-popover.picker.summary",
+   "text": "Watches midna, api and 4 more · prompts + approval",
+   "font": "23/400",
+   "box": [
+    749,
+    598,
+    235,
+    89
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "div.pfoot \"Each tick applies to the live grant now.\"",
+   "uh": "live.sidebar.watches-popover",
+   "text": "Each tick applies to the live grant now.",
+   "font": "22/400",
+   "box": [
+    717,
+    701,
+    256,
+    56
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button.row \"scratch >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    356,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"ops monitor ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    407,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.watch \"Watches midna, api and 4 more · prompts + approvals · 4h 52m\"",
+   "uh": "live.sidebar.grant-line.watches",
+   "control": true,
+   "size": [
+    124,
+    24
+   ],
+   "box": [
+    545,
+    541,
+    124,
+    24
+   ]
+  },
+  {
+   "el": "button.rv \"Revoke monitor grant\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    170,
+    24
+   ],
+   "box": [
+    521,
+    605,
+    170,
+    24
+   ]
+  },
+  {
+   "el": "button.row.on \"fix login redirect ✳ working · 12m\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    85
+   ],
+   "box": [
+    480,
+    633,
+    219,
+    85
+   ]
+  },
+  {
+   "el": "button.row \"migrate sessions table ✳ working · 1m\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    85
+   ],
+   "box": [
+    480,
+    719,
+    219,
+    85
+   ]
+  },
+  {
+   "el": "button.row \"server >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    842,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"auth tokens ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    893,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"sync worker ✳ working · 4m\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    85
+   ],
+   "box": [
+    480,
+    982,
+    219,
+    85
+   ]
+  },
+  {
+   "el": "button.row \"terraform >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1106,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"kass >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1195,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"dictation engine ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1246,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"menu bar polish ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1297,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"deck starter ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1386,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"slate >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1475,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"ultrahand >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1564,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"canvas toolbar ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1615,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"review cli ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1667,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"drive tests ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1718,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"dev server >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1807,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"pricing copy ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1858,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"auth-gateway >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    1947,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"billing >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2036,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2087,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"blog >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2176,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"cli-tools >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2265,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"customer-onboarding-analytics-pipeline-2 >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2354,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"design-system >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2444,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2495,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"docs >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2584,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"dotfiles >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2673,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"email-templates >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2762,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"feature-flags >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2851,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"game-jam >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    2940,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"homelab >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3029,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3080,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"ios-app >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3169,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3220,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"review ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3272,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"kafka-bridge >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3361,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"kanban-sync >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3450,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"karabiner-config >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3539,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"kayak-tracker >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3628,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"landing >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3717,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"metrics >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3806,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3857,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"mobile-shell >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    3946,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"notes >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4035,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"payments >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4124,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4176,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"photo-sorter >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4265,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"recipes >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4354,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"scheduler >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4443,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"search-index >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4532,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4583,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"sketchbook >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4672,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"support-bot >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4761,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"terraform-modules >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4850,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "button.row \"zig-playground >_\"",
+   "uh": "live.sidebar",
+   "control": true,
+   "size": [
+    219,
+    51
+   ],
+   "box": [
+    480,
+    4939,
+    219,
+    51
+   ]
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "live.sidebar.watches-popover.picker.find-a-project",
+   "control": true,
+   "size": [
+    278,
+    42
+   ],
+   "box": [
+    715,
+    388,
+    278,
+    42
+   ]
+  },
+  {
+   "el": "button.pill \"kass, 3 other tabs\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "control": true,
+   "size": [
+    113,
+    37
+   ],
+   "box": [
+    721,
+    445,
+    113,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kafka-bridge, 1 other tab\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "control": true,
+   "size": [
+    178,
+    37
+   ],
+   "box": [
+    721,
+    487,
+    178,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kanban-sync, 1 other tab\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "control": true,
+   "size": [
+    180,
+    37
+   ],
+   "box": [
+    721,
+    530,
+    180,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"karabiner-config, 1 other tab\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "control": true,
+   "size": [
+    219,
+    37
+   ],
+   "box": [
+    721,
+    573,
+    219,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kayak-tracker, 1 other tab\"",
+   "uh": "live.sidebar.watches-popover.picker",
+   "control": true,
+   "size": [
+    188,
+    37
+   ],
+   "box": [
+    721,
+    616,
+    188,
+    37
+   ]
+  }
+ ]
+}

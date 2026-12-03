@@ -1,0 +1,24 @@
+{
+  "title": "Monitor: which projects it watches",
+  "initialPreset": "macbook",
+  "limits": {
+    "minWidth": 640,
+    "minHeight": 480,
+    "maxWidth": 2560,
+    "maxHeight": 1440
+  },
+  "states": [
+    {
+      "id": "project",
+      "label": "Monitor in a project (midna)"
+    },
+    {
+      "id": "root",
+      "label": "Monitor at the root"
+    },
+    {
+      "id": "many",
+      "label": "Many projects (40)"
+    }
+  ]
+}

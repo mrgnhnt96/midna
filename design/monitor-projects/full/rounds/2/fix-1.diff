@@ -1,0 +1,77 @@
+--- rounds/2/reviewed.html	2026-12-03 10:11:58
++++ screen.html	2026-12-03 10:11:30
+@@ -119,10 +119,10 @@
+ /* collapsed: a project monitor on its default shows just its project and a + */
+ .pcol { display: flex; align-items: center; gap: 6px; }
+ .pcol[hidden], .pk.collapsed .pks, .pk.collapsed .pills, .pk.collapsed .pempty { display: none; }
+-.pcol .pill { cursor: default; }
+-.pcol .pill:hover { background: var(--accent-soft); }
+-.addb { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 13px; border: 1px dashed var(--line); color: var(--dim); font-size: 0.9375rem; line-height: 1; }
+-.addb:hover { background: var(--accent-soft); color: var(--fg); border-style: solid; }
++.pcol .pill { cursor: pointer; }
++.addb { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; min-height: max(26px, 0.9rem + 8px); padding: 3px 10px; border-radius: 13px; border: 1px solid var(--dim); color: var(--fg); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
++.addb:hover { background: var(--accent-soft); }
++.mcap .wc { text-transform: none; letter-spacing: 0; font-weight: 600; }
+ .psum[hidden] { display: none; }
+ /* The submenu is a dialog; GRANT, the step that finishes it, stays pinned to its bottom edge */
+ .sub { padding-bottom: 0; }
+@@ -347,10 +347,18 @@
+       pcol.hidden = !c;
+       if (!c) return;
+       var cnt = (m.list.filter(function (x) { return x[0] === m.home; })[0] || [0, 0])[1];
+-      pcol.innerHTML = '<span class="pill" aria-pressed="true" role="img" aria-label="Watches ' + esc(m.home) + ', this tab’s project">' + TICK + '<span class="pn">' + esc(m.home) + '</span><span class="pc">' + cnt + '</span><span class="here" aria-hidden="true">here</span></span>' +
+-        '<button class="addb" title="Add projects" aria-label="Add projects" data-uh="' + opts.uh + '.add">+</button>';
+-      pcol.querySelector('.addb').addEventListener('click', function (e) {
+-        e.stopPropagation(); expanded = true; drawCollapsed(); filter(); input.focus();
++      pcol.innerHTML = '<button class="pill" aria-pressed="true" aria-expanded="false" title="Change projects" aria-label="' + esc(m.home) + ', this tab’s project. Change projects">' + TICK + '<span class="pn">' + esc(m.home) + '</span><span class="pc">' + cnt + '</span><span class="here" aria-hidden="true">here</span></button>' +
++        '<button class="addb" aria-expanded="false" title="Add projects" aria-label="Add projects" data-uh="' + opts.uh + '.add">+ Add</button>';
++      arr(pcol.querySelectorAll('button')).forEach(function (b) {
++        b.addEventListener('click', function (e) { e.stopPropagation(); expanded = true; drawCollapsed(); filter(); input.focus(); });
++        // R4: arrows leave the folded row like any other menu stop
++        b.addEventListener('keydown', function (e) {
++          if (e.key === 'ArrowRight' && b.classList.contains('pill')) { e.preventDefault(); pcol.querySelector('.addb').focus(); }
++          else if (e.key === 'ArrowLeft' && b.classList.contains('addb')) { e.preventDefault(); pcol.querySelector('.pill').focus(); }
++          else if (e.key === 'ArrowLeft' && opts.onLeft) { e.preventDefault(); opts.onLeft(); }
++          else if (e.key === 'ArrowDown' && opts.onDown) { e.preventDefault(); opts.onDown(); }
++          else if (e.key === 'ArrowUp' && opts.onUp) { e.preventDefault(); opts.onUp(); }
++        });
+       });
+     }
+ 
+@@ -410,6 +418,7 @@
+       sum.classList.toggle('none', none);
+       // The grant menu drops the summary line; it shows only to warn that nothing is ticked
+       sum.hidden = !!opts.noSummary && !none;
++      if (opts.onCount) { var k = on(m).length; opts.onCount(collapsed() || !k ? '' : allOn(m) ? 'all, incl. new' : k + ' of ' + m.list.length); }
+       drawCollapsed();
+       updateHint();
+       if (opts.onChange) opts.onChange();
+@@ -477,7 +486,7 @@
+     build(); render();
+     return {
+       el: el,
+-      reopen: function (q) { expanded = false; input.value = q || ''; build(); render(); },
++      reopen: function (q) { expanded = false; input.value = q || ''; build(); box.scrollTop = 0; render(); },
+       sync: render,
+       focus: function () { var b = collapsed() && pcol.querySelector('.addb'); (b || input).focus(); }
+     };
+@@ -529,7 +538,7 @@
+         '<div class="msep" role="none"></div><button class="mi" role="menuitem" tabindex="-1">Close terminal</button>' +
+       '</div>' +
+       '<div class="menu sub" role="dialog" aria-label="Monitor other tabs" data-uh="grant.sidebar.monitor-submenu">' +
+-        '<div class="mcap" aria-hidden="true">Watches</div><div data-slot="pk"></div>' +
++        '<div class="mcap" aria-hidden="true">Watches<span class="wc"></span></div><div data-slot="pk"></div>' +
+         '<div class="msep"></div><div class="mcap" id="' + u + '-ia">It answers</div>' +
+         '<div class="rg" role="radiogroup" aria-labelledby="' + u + '-ia" data-uh="grant.sidebar.monitor-submenu.it-answers">' +
+           MODES.map(function (t, i) { return '<button class="mi" role="radio" data-i="' + i + '" aria-checked="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '"><span class="ck">' + (i === 0 ? '✓' : '') + '</span>' + t + '</button>'; }).join('') +
+@@ -551,6 +560,10 @@
+       emptyEnterToPills: true,
+       collapsible: true,
+       noSummary: true,
++      onCount: function (t) { var w = sub.querySelector('.wc'); if (w) w.textContent = t ? ' · ' + t : ''; },
++      onDown: function () { (radios.filter(function (r) { return r.getAttribute('aria-checked') === 'true'; })[0] || radios[0]).focus(); },
++      onUp: function () { grants[grants.length - 1].focus(); },
++      onLeft: function () { item.focus(); },
+       onChange: function () {
+         var none = !on(m).length;
+         grants.forEach(function (g) { if (none) g.setAttribute('aria-disabled', 'true'); else g.removeAttribute('aria-disabled'); });
