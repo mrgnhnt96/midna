@@ -829,7 +829,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("needs_you.clear_notes_on_open", SettingKind::Bool, B(true), "notifications", false,
         "Opening a terminal marks its notes (FYI needs-you items) done: you've seen them."),
     s!("needs_you.withdraw_orphans", SettingKind::Bool, B(true), "notifications", false,
-        "Take back approvals nobody can act on any more: no caller is waiting on the answer (say midnad restarted under it), or an agent's human-only request whose target changed since it asked (approving it would be turned down)."),
+        "Take back approvals nobody can act on any more: no caller is waiting on the answer (say midnad restarted under it), an agent's human-only request whose target changed since it asked, or a monitor grant asked for until a time that has passed (approving either would be turned down)."),
     s!("needs_you.clear_failed_on_run", SettingKind::Bool, B(true), "notifications", false,
         "A terminal starting work again clears its failures: failed needs-you items, and failure notifications held in the floating badge."),
     s!("notify.badge.clear_on_open", SettingKind::Bool, B(true), "notifications", false,

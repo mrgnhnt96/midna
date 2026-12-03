@@ -245,8 +245,8 @@ pub fn sweep(d: &Daemon) {
 }
 
 /// Approvals nobody can act on any more: a policy request with no caller waiting on it (midnad
-/// restarted under it), or an agent's human-only call whose target changed since it asked (the
-/// approval would be turned down).
+/// restarted under it), an agent's human-only call whose target changed since it asked, or a
+/// monitor grant asked for until a time that has passed (either approval would be turned down).
 fn orphans(d: &Daemon) -> Vec<(Id, &'static str)> {
     let (approvals, deferred) = {
         let core = d.core();
@@ -258,6 +258,7 @@ fn orphans(d: &Daemon) -> Vec<(Id, &'static str)> {
         (approvals, deferred)
     };
     let waiting: HashSet<Id> = d.waiters.lock().unwrap_or_else(|e| e.into_inner()).keys().cloned().collect();
+    let now = time::now_unix();
     let mut out = vec![];
     for id in approvals {
         match deferred.iter().find(|(d, _)| *d == id) {
@@ -266,13 +267,21 @@ fn orphans(d: &Daemon) -> Vec<(Id, &'static str)> {
             None if !waiting.contains(&id) => out.push((id, "nobody is waiting on the answer any more")),
             None => {}
             Some((_, def)) => {
-                if def.guard.is_some() && super::deferred_guard(d, &def.method, &def.params).0 != def.guard {
+                if lapsed_grant_ask(def, now) {
+                    out.push((id, "the time it would grant until has already passed"));
+                } else if def.guard.is_some() && super::deferred_guard(d, &def.method, &def.params).0 != def.guard {
                     out.push((id, "what it would act on changed since it was asked"));
                 }
             }
         }
     }
     out
+}
+
+/// An asked-for `session.monitor_grant` whose `until` has passed: approving it is refused
+/// (`until … has already passed`), so it only keeps the human waiting on a dead ask.
+fn lapsed_grant_ask(def: &crate::state::Deferred, now: i64) -> bool {
+    def.method == "session.monitor_grant" && def.params.get("until").and_then(Value::as_str).and_then(time::parse_rfc3339).is_some_and(|t| t <= now)
 }
 
 /// May this caller apply this resolution to this item? `Some` is the monitor grant it does so

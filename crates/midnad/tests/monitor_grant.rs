@@ -94,6 +94,40 @@ fn an_agent_asking_for_a_grant_asks_the_human() {
 }
 
 #[test]
+fn an_ask_for_a_grant_whose_until_passed_is_taken_back() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let id = open_sh(&mut h);
+    // Asked from outside any terminal, the way the board's CLI asks: nobody but the human can
+    // clear it.
+    let mut board = d.agent(None);
+    let later = time::format_unix(time::now_unix() + 3600);
+    let ask = |c: &mut Client, params: Value| {
+        let e = call_err(c, "session.monitor_grant", params);
+        assert_eq!(e.code, HUMAN_ONLY, "{}", e.message);
+        e.data.unwrap()["needs_you_id"].as_str().unwrap().to_string()
+    };
+    let lapsing = ask(&mut board, json!({ "id": id, "until": later }));
+    let lasting = ask(&mut board, json!({ "id": id, "until": later }));
+    let open_ended = ask(&mut board, json!({ "id": id }));
+    midnad::rpc::needs_you::sweep(&d.daemon());
+    assert!([&lapsing, &lasting, &open_ended].iter().all(|n| is_open(&mut h, n)));
+
+    // The first one's until passes while it waits.
+    {
+        let dm = d.daemon();
+        let mut core = dm.core();
+        core.state.deferred.get_mut(&lapsing).unwrap().params["until"] = json!(time::format_unix(time::now_unix() - 1));
+    }
+    midnad::rpc::needs_you::sweep(&d.daemon());
+    assert!(!is_open(&mut h, &lapsing));
+    let res = resolution(&mut h, &lapsing);
+    assert_eq!((res["kind"].as_str(), res["reason"].as_str()), (Some("withdrawn"), Some("the time it would grant until has already passed")));
+    assert!(is_open(&mut h, &lasting) && is_open(&mut h, &open_ended));
+    assert!(call(&mut h, "session.get", json!({ "id": id })).get("monitor_grant").is_none());
+}
+
+#[test]
 fn a_grant_ends_by_itself_at_its_until() {
     let d = TestDaemon::start();
     let mut h = d.human();
