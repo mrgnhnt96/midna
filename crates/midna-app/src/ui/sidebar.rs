@@ -9,6 +9,7 @@ use crate::icons::Icon;
 use crate::model::*;
 use crate::theme::Theme;
 use crate::ui::project_drag::{DraggedProject, Move};
+use crate::ui::row_drag::{DraggedRow, Lifted};
 use crate::ui::sidebar_anim::Frame;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -22,16 +23,10 @@ pub const RAIL_WIDTH: f32 = 76.;
 /// Group fold/unfold duration (skipped under the system's Reduce motion).
 const FOLD_MS: f32 = 180.;
 
-/// A terminal row being dragged to a new place in its group.
-struct DraggedRow {
-    id: String,
-    group: String,
-}
-
 /// The sidebar's right edge being dragged to resize it.
 struct ResizeDrag;
 
-/// Nothing follows the cursor: the row itself moves as the drag crosses its neighbours.
+/// Nothing follows the cursor: the row itself lifts and moves (`ui::row_drag`).
 pub struct NoGhost;
 
 impl Render for NoGhost {
@@ -40,8 +35,9 @@ impl Render for NoGhost {
     }
 }
 
-/// The sidebar, which also tracks a row dragged out of the window (to move it to another
-/// main window, or a new one) and lights up while another window's row is over it.
+/// The sidebar, which also follows a row dragged within its project or out of the window, to
+/// another main window or a new one (`ui::row_drag`), and lights up while another window's row
+/// is over it.
 /// `anim`: ⌘B collapsing or expanding it (`ui::sidebar_anim`); while its width moves, the
 /// panel draws over a rail-wide slot.
 pub fn render(m: &MainWindow, t: &Theme, anim: Option<Frame>, window: &mut Window, cx: &mut Context<MainWindow>) -> AnyElement {
@@ -63,7 +59,7 @@ pub fn render(m: &MainWindow, t: &Theme, anim: Option<Frame>, window: &mut Windo
         .flex_none()
         .h_full()
         .when(overlay.is_some(), |d| d.w(px(RAIL_WIDTH)))
-        .on_drag_move(cx.listener(drag_out_move))
+        .on_drag_move(cx.listener(crate::ui::row_drag::moved))
         .on_drag_move(cx.listener(|m, ev: &DragMoveEvent<ResizeDrag>, _, cx| {
             m.sidebar_width = clamp_width(f32::from(ev.event.position.x - ev.bounds.left()));
             m.sidebar_resizing = true;
@@ -72,12 +68,12 @@ pub fn render(m: &MainWindow, t: &Theme, anim: Option<Frame>, window: &mut Windo
         .on_mouse_up(MouseButton::Left, cx.listener(|m, ev: &MouseUpEvent, w, cx| {
             resize_end(m);
             crate::ui::project_drag::end(m, cx);
-            drag_out_end(m, ev.position, w, cx)
+            crate::ui::row_drag::release(m, ev.position, w, cx)
         }))
         .on_mouse_up_out(MouseButton::Left, cx.listener(|m, ev: &MouseUpEvent, w, cx| {
             resize_end(m);
             crate::ui::project_drag::end(m, cx);
-            drag_out_end(m, ev.position, w, cx)
+            crate::ui::row_drag::release(m, ev.position, w, cx)
         }))
         .child(inner)
         .when(!m.sidebar_collapsed && anim.is_none(), |d| d.child(resize_handle(m, t, cx)))
@@ -182,52 +178,6 @@ fn resize_end(m: &mut MainWindow) {
     }
 }
 
-/// The rows a drag moves: the dragged one, or its group's selected rows when it's selected.
-fn drag_ids(m: &MainWindow, dragged: &str) -> Vec<String> {
-    if m.marked.len() > 1 && m.is_marked(dragged) { m.marked_ids() } else { vec![dragged.to_string()] }
-}
-
-fn drag_out_move(m: &mut MainWindow, ev: &DragMoveEvent<DraggedRow>, window: &mut Window, cx: &mut Context<MainWindow>) {
-    let dragged = ev.drag(cx).id.clone();
-    let pos = ev.event.position;
-    m.drag_out = Some((drag_ids(m, &dragged), pos));
-    let bounds = window.bounds();
-    // Another Mac's window isn't a place to drop: a terminal stays on its Mac.
-    let over = crate::windows::window_at(bounds.origin + pos, m.id, bounds, cx).filter(|w| *w != m.id && crate::windows::same_mac(m.id, *w, cx));
-    crate::windows::set_drop_hint(over, cx);
-}
-
-/// Released: over another main window of the same Mac, the rows move there; outside every
-/// window, they get a new one under the cursor (the same Mac's). Over another Mac's window the
-/// drop is refused. Inside this window the drag was a reorder (already done).
-fn drag_out_end(m: &mut MainWindow, pos: Point<Pixels>, window: &mut Window, cx: &mut Context<MainWindow>) {
-    let Some((ids, _)) = m.drag_out.take() else { return };
-    crate::windows::set_drop_hint(None, cx);
-    let bounds = window.bounds();
-    let screen = bounds.origin + pos;
-    if bounds.contains(&screen) {
-        return;
-    }
-    let target = crate::windows::window_at(screen, m.id, bounds, cx);
-    if target == Some(m.id) {
-        return;
-    }
-    if target.is_some_and(|t| !crate::windows::same_mac(m.id, t, cx)) {
-        return m.toast(REFUSE_OTHER_MAC.to_string(), cx);
-    }
-    m.hand_off(&ids, window, cx);
-    let (backend, from) = (m.backend.clone(), m.id);
-    cx.defer(move |cx| {
-        let target = target.or_else(|| {
-            let at = Bounds::new(screen - point(px(80.), px(20.)), bounds.size);
-            crate::windows::open(backend, Some(at), cx).and_then(|h| crate::windows::id_of(h, cx))
-        });
-        if let Some(t) = target {
-            crate::windows::give(ids, from, t, cx);
-        }
-    });
-}
-
 /// A row dropped on another Mac's window: it stays where it is.
 pub const REFUSE_OTHER_MAC: &str = "A terminal stays on its Mac: it can't move to another Mac's window";
 
@@ -251,7 +201,8 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
     let top = titlebar_strip().flex().items_center().justify_end().gap(px(4.)).pl(px(78.)).pr(px(8.));
     let top = wipe(0, 0., top.children(m.shown_name().map(|n| super::mac_switcher::plate(m, n, t, cx))).child(collapse_button(t, false)).into_any_element());
 
-    if m.need_anim.moving() || m.close_anim.moving() || m.row_close.moving() {
+    crate::ui::row_drag::debug(m, window, cx);
+    if m.need_anim.moving() || m.close_anim.moving() || m.row_close.moving() || m.row_drag.animating() {
         window.request_animation_frame();
     }
     let btn_look = m.need_anim.button(need_n > 0);
@@ -312,7 +263,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
     }
     let split_focused = crate::ui::split::focused(m, window, cx);
     let gap = if compact { 2. } else { 8. };
-    let mut far = Far::new(m, gap, sb_anim.is_some() || cx.has_active_drag());
+    let mut far = Far::new(m, gap, sb_anim.is_some() || cx.has_active_drag() || m.row_drag.animating());
     for (gi, g) in m.groups().into_iter().enumerate() {
         if holding && g.project.is_some() {
             continue;
@@ -465,7 +416,17 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
             None => new_row,
         };
         // Root terminals belong to no project: no heading, just rows.
-        let mut group = div().flex().flex_col().mb(px(gap)).when(holding, |d| d.opacity(0.4)).when(g.project.is_some(), |d| d.child(header)).children(fold_bar).children(top).when(g.project.is_none(), |d| d.pt(px(4.)));
+        let mut group = div()
+            .relative()
+            .flex()
+            .flex_col()
+            .mb(px(gap))
+            .when(holding, |d| d.opacity(0.4))
+            .map(|d| drag_look(m, t, &key, d))
+            .when(g.project.is_some(), |d| d.child(header))
+            .children(fold_bar)
+            .children(top)
+            .when(g.project.is_none(), |d| d.pt(px(4.)));
         // A folded group keeps only the selected terminal, so the open one never disappears:
         // the rows around it fold as separate runs.
         let (mut run, mut ri, mut k) = (vec![], 0, 0);
@@ -473,25 +434,34 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         let ghosts = |next: Option<&str>, cx: &mut Context<MainWindow>| -> Vec<AnyElement> {
             if fold > 0. { vec![] } else { m.close_anim.ghosts(&key, next).map(|gh| ghost(m, gh, t, compact, cx)).collect() }
         };
-        // A terminal just opened unfolds where it lands. Its split's row comes with it.
-        let row_el = |s: &Session, cx: &mut Context<MainWindow>| -> AnyElement {
-            let host = row(m, s, &key, t, compact, cx).into_any_element();
-            let host = match split_row(m, s, split_focused, t, compact, cx) {
+        // A terminal's row, its split's row with it.
+        let host = |s: &Session, cx: &mut Context<MainWindow>| -> AnyElement {
+            let host = row(m, s, t, compact, cx).into_any_element();
+            match split_row(m, s, split_focused, t, compact, cx) {
                 Some(child) => div().flex().flex_col().child(host).child(child).into_any_element(),
                 None => host,
-            };
-            let el = measured(m, &s.id, host);
-            match (m.close_anim.opening(&s.id), m.close_anim.arrival(&s.id)) {
+            }
+        };
+        // A terminal just opened unfolds where it lands. One lifted by a drag leaves its room
+        // here and draws over the group (below); its neighbours glide aside (`ui::row_drag`).
+        let row_el = |s: &Session, cx: &mut Context<MainWindow>| -> AnyElement {
+            if let Some(l) = m.row_drag.lifted(&s.id) {
+                return measured(m, &s.id, div().flex_none().h(px(l.h)).into_any_element());
+            }
+            let el = measured(m, &s.id, host(s, cx));
+            let el = match (m.close_anim.opening(&s.id), m.close_anim.arrival(&s.id)) {
                 (Some(o), _) => unfold(o, el, t),
                 (None, Some(a)) => arrive(a, el),
                 _ => el,
-            }
+            };
+            shifted(m, &s.id, el)
         };
+        let lifted: Vec<(&Session, Lifted)> = g.sessions.iter().filter_map(|s| m.row_drag.lifted(&s.id).map(|l| (*s, l))).collect();
         let leaving = leaving(m, &key, collapsed, &g.sessions, window, cx);
         for s in g.sessions {
             run.extend(ghosts(Some(&s.id), cx));
             if let Some((_, e, h)) = leaving.as_ref().filter(|l| l.0 == s.id && fold >= 1.) {
-                let el = row(m, s, &key, t, compact, cx).into_any_element();
+                let el = row(m, s, t, compact, cx).into_any_element();
                 let el = div().flex_none().overflow_hidden().h(px(h * (1. - e))).child(div().flex_none().relative().top(px(-h * e)).opacity(1. - e).child(el));
                 group = group.children(fold_run(std::mem::take(&mut run), format!("{key}/{ri}"), fold, m)).child(wipe(line, 26., el.into_any_element()));
                 ri += 1;
@@ -508,6 +478,10 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         }
         run.extend(ghosts(None, cx));
         group = group.children(fold_run(run, format!("{key}/{ri}"), fold, m));
+        // Drawn last, so they ride over their neighbours.
+        for (s, l) in lifted {
+            group = group.child(lifted_el(&l, host(s, cx)));
+        }
         // A project that just turned up (an agent opened its first terminal) unfolds whole, and
         // one whose last terminal closed folds away whole.
         let group = measured(m, &crate::ui::close_anim::group_key(&key), group.into_any_element());
@@ -606,7 +580,7 @@ impl Far {
 }
 
 /// Key of the Background group in `fold_anim` / `fold_heights` (project ids start with `p_`).
-const BACKGROUND: &str = "@background";
+pub(crate) const BACKGROUND: &str = "@background";
 /// Unfolded Background rows scroll past this height, so the project list keeps the room.
 const BACKGROUND_MAX_H: f32 = 220.;
 
@@ -661,19 +635,34 @@ fn background_group(m: &MainWindow, t: &Theme, compact: bool, window: &mut Windo
         .when(need > 0, |d| d.child(div().size(px(7.)).rounded_full().bg(t.need)))
         .child(div().text_size(px(11.)).text_color(t.dim).child(n.to_string()))
         .when(menu_open, |d| d.child(background_menu(t, cx)));
-    let mut group = div().id("background-rows").flex().flex_col().max_h(px(BACKGROUND_MAX_H)).overflow_y_scroll();
+    // The rows sit in their own box inside the scroll, so a lifted row places itself against
+    // where they've scrolled to.
+    let mut group = div().relative().flex().flex_col().map(|d| drag_look(m, t, BACKGROUND, d));
     let (mut run, mut ri) = (vec![], 0);
     let dim = |el: AnyElement, selected: bool| div().when(!selected, |d| d.opacity(0.55)).child(el).into_any_element();
+    // Measured like the project list's rows, for a drag (`ui::row_drag`).
+    let row_el = |s: &Session, cx: &mut Context<MainWindow>| -> AnyElement {
+        match m.row_drag.lifted(&s.id) {
+            Some(l) => measured(m, &s.id, div().flex_none().h(px(l.h)).into_any_element()),
+            None => shifted(m, &s.id, measured(m, &s.id, row(m, s, t, compact, cx).into_any_element())),
+        }
+    };
+    let lifted: Vec<(&Session, Lifted)> = sessions.iter().filter_map(|s| m.row_drag.lifted(&s.id).map(|l| (*s, l))).collect();
     for s in sessions {
         if m.selected.as_deref() == Some(&s.id) {
-            group = group.children(fold_run(std::mem::take(&mut run), format!("{BACKGROUND}/{ri}"), fold, m)).child(dim(row(m, s, BACKGROUND, t, compact, cx).into_any_element(), true));
+            group = group.children(fold_run(std::mem::take(&mut run), format!("{BACKGROUND}/{ri}"), fold, m)).child(dim(row_el(s, cx), true));
             ri += 1;
         } else if fold < 1. {
-            run.push(dim(row(m, s, BACKGROUND, t, compact, cx).into_any_element(), false));
+            run.push(dim(row_el(s, cx), false));
         }
     }
     group = group.children(fold_run(run, format!("{BACKGROUND}/{ri}"), fold, m));
-    Some(div().flex_none().flex().flex_col().pb(px(if compact { 2. } else { 6. })).border_t_1().border_color(t.line).child(header).child(group))
+    for (s, l) in lifted {
+        group = group.child(lifted_el(&l, row(m, s, t, compact, cx).into_any_element()));
+    }
+    let group = measured(m, &crate::ui::close_anim::group_key(BACKGROUND), group.into_any_element());
+    let rows = div().id("background-rows").flex().flex_col().max_h(px(BACKGROUND_MAX_H)).overflow_y_scroll().child(group);
+    Some(div().flex_none().flex().flex_col().pb(px(if compact { 2. } else { 6. })).border_t_1().border_color(t.line).child(header).child(rows))
 }
 
 /// The Background heading's right-click menu. Opens upward: the heading sits above the footer.
@@ -929,34 +918,6 @@ pub(crate) fn fold_run(rows: Vec<AnyElement>, key: String, fold: f32, m: &MainWi
     )
 }
 
-/// Moves the dragged terminal to `target`'s place once the cursor passes `target`'s middle
-/// (from above or below), so rows of different heights don't swap back and forth. Dragging
-/// a selected row (⌘-click / ⇧-click) moves its group's selected rows with it, as one block.
-fn drag_over(m: &mut MainWindow, dragged: &str, target: &str, y: Pixels, bounds: Bounds<Pixels>, cx: &mut Context<MainWindow>) {
-    let ids: Vec<String> = m.ordered_sessions().iter().map(|s| s.id.clone()).collect();
-    let moving: Vec<String> = if m.marked.len() > 1 && m.is_marked(dragged) {
-        let group = m.groups().into_iter().find(|g| g.sessions.iter().any(|s| s.id == dragged)).map(|g| g.sessions.iter().map(|s| s.id.clone()).collect::<Vec<_>>()).unwrap_or_default();
-        group.into_iter().filter(|id| m.is_marked(id)).collect()
-    } else {
-        vec![dragged.to_string()]
-    };
-    if moving.iter().any(|i| i == target) {
-        return;
-    }
-    let (Some(from), Some(to)) = (ids.iter().position(|i| i == dragged), ids.iter().position(|i| i == target)) else { return };
-    let mid = bounds.origin.y + bounds.size.height / 2.;
-    if (from < to && y < mid) || (from > to && y > mid) {
-        return;
-    }
-    let mut ids: Vec<String> = ids.into_iter().filter(|i| !moving.contains(i)).collect();
-    let Some(at) = ids.iter().position(|i| i == target) else { return };
-    let at = if from < to { at + 1 } else { at };
-    ids.splice(at..at, moving);
-    m.order = ids;
-    crate::ui::statusbar::save_state(m);
-    cx.notify();
-}
-
 /// Each terminal row's hover group: its ✕ shows while the pointer is on the row.
 const ROW_GROUP: &str = "sidebar-row";
 
@@ -974,12 +935,17 @@ fn attention_text(status: &Status, state: StatusState, need_title: Option<&str>)
         .unwrap_or_else(|| if status.state == StatusState::Failed { "failed".into() } else { "needs you".into() })
 }
 
-fn row(m: &MainWindow, s: &Session, group: &str, t: &Theme, compact: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let selected = m.selected.as_deref() == Some(&s.id);
     // Part of a multi-selection but not the terminal on screen.
     let marked = !selected && m.marked.len() > 1 && m.is_marked(&s.id);
     let id = s.id.clone();
-    let (drag, group, target) = (DraggedRow { id: s.id.clone(), group: group.to_string() }, group.to_string(), s.id.clone());
+    let (drag, press_id) = (DraggedRow { id: s.id.clone() }, s.id.clone());
+    // Lifted by a drag (this is the copy that follows the pointer), or pressed and about to be.
+    let lift = m.row_drag.lifted(&s.id);
+    let pressed = m.row_drag.pressed(&s.id);
+    let dragging = m.row_drag.dragging();
+    let out_label = m.row_drag.out_label(&s.id);
     let state = m.effective_state(s);
     let attention = matches!(state, StatusState::NeedsYou | StatusState::Failed);
     let custom = super::status_label(m, s);
@@ -1008,7 +974,9 @@ fn row(m: &MainWindow, s: &Session, group: &str, t: &Theme, compact: bool, cx: &
     // Handled: the reason line says what you did while it folds away.
     let line2 = line2.or_else(|| look.leaving.as_ref().filter(|_| !compact).map(|l| (l.text.clone(), crate::ui::need_anim::outcome_color(t, l.tone))));
     let segs = m.row_segments.get(&s.id).cloned().unwrap_or_default();
-    let pad_y = if compact { 5. } else { 8. };
+    // The lifted outline takes 1px of the padding, so the row keeps its size.
+    let inset = if lift.is_some() { 1. } else { 0. };
+    let pad_y = if compact { 5. } else { 8. } - inset;
     // Just closed or opened the terminal beside it: the highlight is moving (`ui::close_anim`).
     let lit = selected && m.screen != Screen::Summary;
     let hl = m.close_anim.highlight(&s.id, lit);
@@ -1022,28 +990,25 @@ fn row(m: &MainWindow, s: &Session, group: &str, t: &Theme, compact: bool, cx: &
         .flex_col()
         .gap(px(2.))
         .w_full()
-        .px(px(14.))
+        .px(px(14. - inset))
         .py(px(pad_y))
         .cursor_pointer()
         .when(own, |d| d.bg(t.raised))
+        .when(pressed, |d| d.bg(t.raised))
         .map(|d| match hl {
             crate::ui::close_anim::Highlight::Shifted(v) => d.child(highlight(t).top(relative(v)).h_full()),
             crate::ui::close_anim::Highlight::At { top, h } => d.child(highlight(t).top(px(top)).h(px(h))),
             _ => d,
         })
         .when(marked, |d| d.bg(t.accent_soft))
-        .when(!selected && !marked, |d| d.hover(|st| st.bg(t.raised.opacity(0.5))))
+        .when(!selected && !marked && !dragging, |d| d.hover(|st| st.bg(t.raised.opacity(0.5))))
         .when(armed && !selected && !marked, |d| d.bg(t.raised.opacity(0.5)))
+        .when_some(lift.as_ref(), |d, l| crate::ui::row_drag::lift_style(d, t, l))
+        .when(m.row_drag.ring(&s.id), |d| d.child(super::border_w(div().absolute().inset_0(), 1.5).border_color(t.accent_soft)))
         .map(|d| crate::annotate::row_drop_target(d, m, &s.id, t, cx))
+        // Pressed, the row may become a drag (`ui::row_drag`): it lifts 4px from here.
+        .on_mouse_down(MouseButton::Left, cx.listener(move |m, ev: &MouseDownEvent, _, cx| crate::ui::row_drag::press(m, &press_id, ev.position, cx)))
         .on_drag(drag, |_, _, _, cx| cx.new(|_| NoGhost))
-        .on_drag_move(cx.listener(move |m, ev: &DragMoveEvent<DraggedRow>, _, cx| {
-            let d = ev.drag(cx);
-            let y = ev.event.position.y;
-            if d.group == group && d.id != target && ev.bounds.top() <= y && y < ev.bounds.bottom() {
-                let dragged = d.id.clone();
-                drag_over(m, &dragged, &target, y, ev.bounds, cx);
-            }
-        }))
         .on_click(cx.listener(move |m, ev: &ClickEvent, w, cx| {
             // A click on a row with its close line open backs out of closing it.
             let armed = m.row_close.armed.as_ref().map(|a| a.id.clone());
@@ -1091,14 +1056,16 @@ fn row(m: &MainWindow, s: &Session, group: &str, t: &Theme, compact: bool, cx: &
                         .when(!segs.is_empty(), |d| d.child(div().ml_auto().flex_none().child(segments(&segs, t, 10.5, cx)))),
                 )
                 .when(crate::ui::popout::is_popped(&s.id, cx), |d| d.child(Icon::PopOut.el(12., t.dim)))
-                .child(
+                // Pulled out the side: where letting go takes it, in place of the agent's icon.
+                .when_some(out_label, |d, l| d.child(div().flex_none().text_size(px(11.)).font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child(l)))
+                .when(out_label.is_none(), |d| d.child(
                     div()
                         .relative()
                         .flex_none()
                         .size(px(14.))
                         .child(div().when(!armed, |d| d.group_hover(ROW_GROUP, |s| s.opacity(0.))).when(armed, |d| d.opacity(0.)).child(super::terminal_icon(m, t, s, 14., t.dim)))
                         .child(crate::ui::row_close::x_button(m, s, ROW_GROUP, t, cx)),
-                ),
+                )),
         )
         .when_some(line2, |d, (text, color)| {
             let unfold = look.line;
@@ -1185,7 +1152,7 @@ fn ghost(m: &MainWindow, g: &crate::ui::close_anim::Ghost, t: &Theme, compact: b
                 measure.set(f32::from(b.size.height));
             }
         })
-        .child(div().flex_none().relative().top(px(-crate::ui::close_anim::LIFT * lift)).opacity(1. - lift).child(row(m, &g.session, &g.group, t, compact, cx)));
+        .child(div().flex_none().relative().top(px(-crate::ui::close_anim::LIFT * lift)).opacity(1. - lift).child(row(m, &g.session, t, compact, cx)));
     div()
         .relative()
         .when_some(full.filter(|_| g.slot), |d, h| d.child(highlight(t).top_0().h(px(h))))
@@ -1238,6 +1205,32 @@ pub(crate) fn measured(m: &MainWindow, id: &str, el: AnyElement) -> AnyElement {
         })
         .child(el)
         .into_any_element()
+}
+
+/// `el`, a row, moved `ui::row_drag`'s offset from its place: gliding aside for a dragged row,
+/// or settling after a drop or a move.
+fn shifted(m: &MainWindow, id: &str, el: AnyElement) -> AnyElement {
+    match m.row_drag.offset(id) {
+        off if off.abs() < 0.01 => el,
+        off => div().relative().top(px(off)).child(el).into_any_element(),
+    }
+}
+
+/// A lifted row (`host`) where the drag holds it, over its group.
+fn lifted_el(l: &Lifted, host: AnyElement) -> AnyElement {
+    div().absolute().left(px(4.)).right(px(4.)).top(px(l.top)).child(host).into_any_element()
+}
+
+/// A group while a row is dragged: the other projects dim; the one dragged in is tinted, with
+/// a bar down its left edge.
+fn drag_look(m: &MainWindow, t: &Theme, key: &str, d: Div) -> Div {
+    if m.row_drag.away(key) {
+        d.opacity(0.4)
+    } else if m.row_drag.home(key) {
+        d.bg(t.raised.opacity(0.35)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(t.line))
+    } else {
+        d
+    }
 }
 
 /// A row just opened unfolding (`ui::close_anim`), a ghost in reverse: its room opens while

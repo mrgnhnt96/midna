@@ -67,6 +67,8 @@ actions!(
         /// Select the next / previous terminal in sidebar order.
         NextTerminal,
         PrevTerminal,
+        MoveTerminalUp,
+        MoveTerminalDown,
         /// Back / forward through the terminals you've shown, like a browser (`tab_history`).
         TerminalBack,
         TerminalForward,
@@ -363,6 +365,8 @@ pub const SHORTCUTS: &[Shortcut] = &[
     shortcut!("keys.prompts", OpenPrompts, WINDOW),
     shortcut!("keys.next_terminal", NextTerminal, WINDOW),
     shortcut!("keys.prev_terminal", PrevTerminal, WINDOW),
+    shortcut!("keys.move_terminal_up", MoveTerminalUp, WINDOW),
+    shortcut!("keys.move_terminal_down", MoveTerminalDown, WINDOW),
     shortcut!("keys.terminal_back", TerminalBack, WINDOW),
     shortcut!("keys.terminal_forward", TerminalForward, WINDOW),
     shortcut!("keys.project_menu", ToggleProjectMenu, WINDOW),

@@ -208,9 +208,9 @@ pub struct MainWindow {
     /// This window's id in `windows` (which terminals it shows).
     pub id: EntityId,
     pub windows: crate::windows::Shared,
-    /// A sidebar row drag in progress: the rows moving and where the cursor is (window coords),
-    /// to move them to another window when released outside this one.
-    pub drag_out: Option<(Vec<String>, Point<Pixels>)>,
+    /// A sidebar row pressed or dragged: lifted within its project, or pulled out the side to
+    /// another window (`ui::row_drag`).
+    pub row_drag: crate::ui::row_drag::RowDrag,
     /// A project heading being dragged to a new place (`ui::project_drag`).
     pub project_drag: Option<crate::ui::project_drag::ProjectDrag>,
     /// Closing this window with terminals in it: close them or move them? (`ui::close_window`)
@@ -519,7 +519,7 @@ impl MainWindow {
             navigating: false,
             id,
             windows,
-            drag_out: None,
+            row_drag: Default::default(),
             project_drag: None,
             close_ask: None,
             marked: vec![],
@@ -2864,6 +2864,8 @@ impl MainWindow {
             }))
             .on_action(cx.listener(|m, _: &NextTerminal, w, cx| m.select_step(1, w, cx)))
             .on_action(cx.listener(|m, _: &PrevTerminal, w, cx| m.select_step(-1, w, cx)))
+            .on_action(cx.listener(|m, _: &MoveTerminalUp, _, cx| crate::ui::row_drag::step_selected(m, crate::ui::row_drag::Step::Up, cx)))
+            .on_action(cx.listener(|m, _: &MoveTerminalDown, _, cx| crate::ui::row_drag::step_selected(m, crate::ui::row_drag::Step::Down, cx)))
             .on_action(cx.listener(|m, _: &TerminalBack, w, cx| m.history_step(false, w, cx)))
             .on_action(cx.listener(|m, _: &TerminalForward, w, cx| m.history_step(true, w, cx)))
             .on_action(cx.listener(|m, _: &RenameSession, w, cx| {

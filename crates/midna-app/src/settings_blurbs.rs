@@ -183,6 +183,8 @@ pub(super) fn shortcut_title(setting: &str) -> String {
         "keys.approve_options" => "Show the approve options",
         "keys.next_terminal" => "Next terminal",
         "keys.prev_terminal" => "Previous terminal",
+        "keys.move_terminal_up" => "Move terminal up",
+        "keys.move_terminal_down" => "Move terminal down",
         "keys.terminal_back" => "Back to the last terminal",
         "keys.terminal_forward" => "Forward again",
         "keys.project_menu" => "Open the project's … menu",
