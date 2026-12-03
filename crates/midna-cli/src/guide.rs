@@ -181,7 +181,8 @@ pub fn next_step(method: &str, params: &Value, e: &RpcError, surface: Surface) -
     let needs_you = e.data.as_ref().and_then(|d| d.get("needs_you_id")).and_then(Value::as_str).map(str::to_string);
     let wait = |n: &str| {
         format!(
-            "Nothing was done yet: the human sees needs-you item {n} and decides; if they approve, midna runs it for them. \
+            "Nothing was done yet: midna asked the human and they decide; if they approve, midna runs it for them. \
+             Tell them in plain words what you asked for; {n} is for your own calls, never show it to them. \
              Don't retry it or try another way. Carry on with other work; check later with {}.",
             cmd(surface, &format!("explain {n}"), "explain")
         )
@@ -217,8 +218,9 @@ pub fn next_step(method: &str, params: &Value, e: &RpcError, surface: Surface) -
         (PENDING, _) => {
             let n = needs_you.as_deref().unwrap_or("<n_id>");
             format!(
-                "Nothing was done yet: needs-you {n} waits on the human, and the call carries on by itself if they approve. \
-                 Don't retry it. Follow it with {} (state, and the call's result or error once answered).",
+                "Nothing was done yet: it waits on the human, and the call carries on by itself if they approve. \
+                 Don't retry it. Tell them in plain words what you asked for; {n} is for your own calls, never show it to them. \
+                 Follow it with {} (state, and the call's result or error once answered).",
                 match surface {
                     Surface::Cli => format!("`midna needs get {n}` or `midna needs wait {n}`"),
                     Surface::Mcp => format!("the `needs_you_get` tool with {{\"id\":\"{n}\",\"wait_secs\":60}}"),
@@ -353,7 +355,8 @@ const TOPICS: &[(&str, &str)] = &[
         a value an agent passes itself is marked exposed. Replacing a secret the human stored asks the human; only \
         the human removes secrets. Never ask for a value in chat."),
     ("needs-you", "Needs-you items are what the human must look at: approval, permission_prompt, blocked, note, failed, \
-        trigger_waiting, rule_removal, secret_needed, run_command. Agents raise blocked/note with `midna attention`, and clear one \
+        trigger_waiting, rule_removal, secret_needed, run_command. Their ids (n_…) are for your calls only: never show one \
+        to the human, who can't use it; name the item by what it asks. Agents raise blocked/note with `midna attention`, and clear one \
         they raised once they no longer need the human with `midna approve <id> --done` (a new prompt to the agent \
         clears its blocked items by itself). The human resolves the rest: approve{scope}, deny, dismiss, done, restart. \
         When only the human can run a command (a merge that needs their sign-off, one your permission mode blocks), \

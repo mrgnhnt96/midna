@@ -57,8 +57,9 @@ drive it: list/read/open terminals (session_*), get the human's attention (needs
 (window_command). Start with the `capabilities` tool; `explain` answers \"why\" about any id; `guide` has the core rules \
 and lists its topics. \
 Human-only actions (removing rules, secrets, enabling webhook triggers, human-only settings, project_remove, daemon_stop) are \
-never done for you: calling them asks the human and returns an error with the needs-you id and the next step. Never \
-route around a refusal.";
+never done for you: calling them asks the human and returns an error with the needs-you id and the next step. The id \
+(n_…) is for your own calls: never show it to the human; tell them in plain words what you asked for. Never route around \
+a refusal.";
 
 /// Which tool listing the server offers: one tool per method, or the compact discovery set.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +87,8 @@ tools: `search_methods` finds one by words or group, `describe_method` shows its
 read-only method and `call` runs one that changes state. Groups: {}. Start with the `capabilities` tool; `explain` \
 answers \"why\" about any id; `guide` has the core rules and lists its topics. Human-only actions (removing rules, secrets, enabling webhook \
 triggers, human-only settings, project.remove, daemon.stop) are never done for you: calling them asks the human and \
-returns an error with the needs-you id and the next step. Never route around a refusal.",
+returns an error with the needs-you id and the next step. The id (n_…) is for your own calls: never show it to the \
+human; tell them in plain words what you asked for. Never route around a refusal.",
         groups.join(", ")
     )
 }
@@ -210,7 +212,8 @@ fn push_flags(m: &MethodSpec, d: &mut String) {
     if m.human_only && !["rule.remove", "trigger.set_secret", "secret.replace"].contains(&m.name) {
         d.push_str(
             " HUMAN ONLY: calling this does not do it. midna asks the human (a needs-you approval) and returns an error with \
-             the needs-you id; if they approve, midna runs it for them. Tell the user, don't retry or work around it.",
+             the needs-you id; if they approve, midna runs it for them. Tell the user what you asked for in plain words (never the \
+             id), don't retry or work around it.",
         );
     }
     if m.stub {
