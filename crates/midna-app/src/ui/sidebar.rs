@@ -8,6 +8,7 @@ use crate::app::{MainWindow, Menu, Screen};
 use crate::icons::Icon;
 use crate::model::*;
 use crate::theme::Theme;
+use crate::ui::project_drag::{DraggedProject, Move};
 use crate::ui::sidebar_anim::Frame;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -70,10 +71,12 @@ pub fn render(m: &MainWindow, t: &Theme, anim: Option<Frame>, window: &mut Windo
         }))
         .on_mouse_up(MouseButton::Left, cx.listener(|m, ev: &MouseUpEvent, w, cx| {
             resize_end(m);
+            crate::ui::project_drag::end(m, cx);
             drag_out_end(m, ev.position, w, cx)
         }))
         .on_mouse_up_out(MouseButton::Left, cx.listener(|m, ev: &MouseUpEvent, w, cx| {
             resize_end(m);
+            crate::ui::project_drag::end(m, cx);
             drag_out_end(m, ev.position, w, cx)
         }))
         .child(inner)
@@ -294,7 +297,13 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         .py(px(LIST_PAD))
         .overflow_y_scroll()
         .track_scroll(&m.sidebar_scroll)
-        .on_scroll_wheel(cx.listener(|m, _, _, cx| crate::ui::fold_peek::close(m, cx)));
+        .on_scroll_wheel(cx.listener(|m, _, _, cx| crate::ui::fold_peek::close(m, cx)))
+        .on_drag_move(cx.listener(|m, ev: &DragMoveEvent<DraggedProject>, _, cx| {
+            let id = ev.drag(cx).0.clone();
+            crate::ui::project_drag::moved(m, &id, ev.event.position.y, cx);
+        }));
+    // A project held by its heading: every project shows as its heading (`ui::project_drag`).
+    let holding = m.project_drag.is_some();
     // Another Mac's link down: its rows stay, greyed, as of when it dropped (`link_down`).
     let stale = m.remote_down();
     if let Some(down) = stale {
@@ -305,6 +314,9 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
     let gap = if compact { 2. } else { 8. };
     let mut far = Far::new(m, gap, sb_anim.is_some() || cx.has_active_drag());
     for (gi, g) in m.groups().into_iter().enumerate() {
+        if holding && g.project.is_some() {
+            continue;
+        }
         let pid = g.project.map(|p| p.id.clone());
         let n = m.needs_in_project(pid.as_deref());
         let menu_key = pid.clone().unwrap_or_else(|| "root".into());
@@ -368,6 +380,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
                     toggle_fold(m, p, cx);
                 }
             }))
+            .when_some(pid.clone().filter(|_| stale.is_none()), |d, p| d.on_drag(DraggedProject(p), |_, _, _, cx| cx.new(|_| NoGhost)))
             .child(chevron)
             .child(caps_label(t, &g.name).min_w_0().truncate())
             .when(pinned, |d| d.child(Icon::PushPin.el(11., t.dim)))
@@ -417,7 +430,8 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
                         // Ask an agent on a nearby Mac: from the selected terminal here, else the newest running one.
                         let running = g.sessions.iter().filter(|s| s.status.state != crate::model::StatusState::Exited);
                         let ask = running.clone().find(|s| m.selected.as_deref() == Some(&s.id)).or_else(|| running.max_by(|a, b| a.created_at.cmp(&b.created_at))).map(|s| s.id.clone());
-                        d.child(project_menu(t, pid.clone(), pinned, keys, summary, ask, cx))
+                        let moves = pid.as_deref().map(|p| crate::ui::project_drag::moves(m, p)).unwrap_or_default();
+                        d.child(project_menu(t, pid.clone(), pinned, keys, summary, ask, moves, cx))
                     }),
             );
         let header = wipe(line, 0., header.into_any_element());
@@ -451,7 +465,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
             None => new_row,
         };
         // Root terminals belong to no project: no heading, just rows.
-        let mut group = div().flex().flex_col().mb(px(gap)).when(g.project.is_some(), |d| d.child(header)).children(fold_bar).children(top).when(g.project.is_none(), |d| d.pt(px(4.)));
+        let mut group = div().flex().flex_col().mb(px(gap)).when(holding, |d| d.opacity(0.4)).when(g.project.is_some(), |d| d.child(header)).children(fold_bar).children(top).when(g.project.is_none(), |d| d.pt(px(4.)));
         // A folded group keeps only the selected terminal, so the open one never disappears:
         // the rows around it fold as separate runs.
         let (mut run, mut ri, mut k) = (vec![], 0, 0);
@@ -502,6 +516,9 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
             (None, Some(l)) => fold_away(m, l, t, group),
             _ => group,
         });
+    }
+    if let Some(deck) = crate::ui::project_drag::deck(m, t, gap, window) {
+        list = list.child(deck);
     }
     // Projects with no terminals that keep their Summary: one section at the end (`ui::shelf`).
     if let Some(shelf) = crate::ui::shelf::section(m, t, compact, window, cx) {
@@ -1437,8 +1454,10 @@ fn project_menu(
     terminal_keys: Option<String>,
     summary: Option<(bool, String)>,
     ask: Option<String>,
+    moves: Vec<Move>,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
+    let p6 = pid.clone();
     let p1 = pid.clone();
     let p2 = pid.clone();
     let p3 = pid.clone();
@@ -1514,6 +1533,30 @@ fn project_menu(
                         }))
                         .child(Icon::PushPin.el(13., t.dim)),
                     )
+                })
+                // Moves within its own run: pinned projects always stay above the rest.
+                .when_some(p6.filter(|_| !moves.is_empty()), |d, p| {
+                    let label = |mv: Move| match (mv, pinned) {
+                        (Move::Up, _) => "Move up",
+                        (Move::Down, _) => "Move down",
+                        (Move::Top, true) => "Move to top",
+                        (Move::Top, false) => "Move to top of unpinned",
+                        (Move::Bottom, true) => "Move to bottom of pinned",
+                        (Move::Bottom, false) => "Move to bottom",
+                    };
+                    let id = |mv: Move| match mv {
+                        Move::Up => "move-up",
+                        Move::Down => "move-down",
+                        Move::Top => "move-top",
+                        Move::Bottom => "move-bottom",
+                    };
+                    d.child(div().h(px(1.)).mx(px(6.)).my(px(4.)).bg(t.line)).children(moves.into_iter().map(|mv| {
+                        let p = p.clone();
+                        menu_item(t, id(mv), label(mv), "", cx.listener(move |m, _, _, cx| {
+                            m.menu = Menu::None;
+                            crate::ui::project_drag::move_project(m, &p, mv, cx);
+                        }))
+                    }))
                 }),
         ),
     )
