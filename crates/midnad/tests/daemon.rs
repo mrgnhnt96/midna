@@ -892,6 +892,16 @@ fn each_tab_records_who_opened_it_and_keeps_it_across_a_restart() {
     assert_eq!(by["client"].as_str().map(str::len), Some(64));
     let (_, by) = opened_by(&mut named(None, " \t "));
     assert_eq!(by, json!({ "kind": "agent" }));
+    // The midna CLI typed in a plain shell tab is the human at that tab, named or not.
+    let shell = open_sh(&mut d.human());
+    assert_eq!(opened_by(&mut d.agent(Some(&shell))).1, json!({ "kind": "human" }));
+    assert_eq!(opened_by(&mut named(Some(&shell), "tb")).1, json!({ "kind": "human" }));
+    // From a tab whose agent is running, it's that agent.
+    let agent_tab = open_sh(&mut d.human());
+    if let Some(s) = d.daemon().core().state.sessions.iter_mut().find(|s| s.id == agent_tab) {
+        (s.kind, s.agent) = (midna_proto::SessionKind::Agent, Some(midna_proto::AgentKind::Claude));
+    }
+    assert_eq!(opened_by(&mut d.agent(Some(&agent_tab))).1, json!({ "kind": "agent", "session": agent_tab }));
     // The human can't be named either.
     let mut h = d.human();
     h.set_caller(Some(midna_proto::Caller { client: Some("tb".into()), ..Default::default() }));

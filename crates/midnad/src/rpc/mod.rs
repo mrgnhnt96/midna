@@ -202,15 +202,26 @@ impl Ctx {
         }
     }
 
-    /// Who a terminal this call opens is recorded as opened by (`Session.opened_by`): the
-    /// actor, plus the name an outside caller gave itself. A caller in a midna terminal (even
-    /// one that dropped `MIDNA_SESSION`), a trigger or the human gets no name, whatever it sent.
+    /// Who a terminal this call opens is recorded as opened by (`Session.opened_by`). A call
+    /// from a plain shell tab (`kind: shell`, no agent running in it) is the human typing
+    /// there, though the connection is an agent's: recorded as `human`. A call from a tab whose
+    /// agent runs is that agent and its tab, also when the caller dropped `MIDNA_SESSION`. An
+    /// outside caller gets the name it gave itself; nobody else does, whatever it sent.
     pub fn opener(&self, d: &Daemon) -> Actor {
         let mut a = self.actor();
-        let in_terminal = || self.pid.is_some_and(|pid| crate::peer::terminal_of(pid, &d.terminal_pids()).is_some());
-        if a.is_outside() && self.client_name.is_some() && !in_terminal() {
-            a.client = self.client_name.clone();
+        if self.as_actor.is_some() || a.kind != ActorKind::Agent {
+            return a;
         }
+        let tab = self.session.clone().or_else(|| self.pid.and_then(|pid| crate::peer::terminal_of(pid, &d.terminal_pids())));
+        let Some(tab) = tab else {
+            a.client = self.client_name.clone();
+            return a;
+        };
+        let plain_shell = d.core().state.session(&tab).is_some_and(|s| s.kind == SessionKind::Shell && s.agent.is_none());
+        if plain_shell {
+            return Actor::human();
+        }
+        a.session = Some(tab);
         a
     }
 }
