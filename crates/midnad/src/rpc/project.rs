@@ -168,6 +168,32 @@ pub fn update(d: &Daemon, ctx: &Ctx, p: ProjectUpdateParams) -> R {
     ok(out)
 }
 
+pub fn reorder(d: &Daemon, ctx: &Ctx, p: ProjectReorderParams) -> R {
+    let ids = p.ids.iter().map(|x| resolve(d, x).map(|p| p.id)).collect::<Result<Vec<_>, _>>()?;
+    if (1..ids.len()).any(|i| ids[..i].contains(&ids[i])) {
+        return Err(RpcError::bad_params("a project is listed twice"));
+    }
+    let mut core = d.core();
+    let projects = &mut core.state.projects;
+    // The current order; the listed projects' places, taken in turn by the listed order.
+    let mut seq: Vec<usize> = (0..projects.len()).collect();
+    seq.sort_by_key(|&i| projects[i].order);
+    let mut next = ids.iter().map(|id| projects.iter().position(|x| &x.id == id).unwrap_or_default());
+    for slot in seq.iter_mut() {
+        if ids.contains(&projects[*slot].id) {
+            *slot = next.next().unwrap_or(*slot);
+        }
+    }
+    for (n, &i) in seq.iter().enumerate() {
+        projects[i].order = n as u32;
+    }
+    let out: Vec<Project> = seq.iter().map(|&i| projects[i].clone()).collect();
+    drop(core);
+    d.mark_dirty();
+    d.emit(kinds::PROJECT_REORDERED, ctx.actor(), None, None, json!({ "ids": out.iter().map(|p| &p.id).collect::<Vec<_>>() }));
+    ok(out)
+}
+
 /// Agents may call the human-only `project.remove` on a project midna created for an agent's
 /// `session.open` (`auto_created`) while none of its terminals is running. Anything else
 /// takes the usual human-only path (a needs-you approval).

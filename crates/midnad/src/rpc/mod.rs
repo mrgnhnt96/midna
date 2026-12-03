@@ -300,6 +300,7 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "project.add" => project::add(d, ctx, parse(p)?),
         "project.discover" => project::discover(d),
         "project.update" => project::update(d, ctx, parse(p)?),
+        "project.reorder" => project::reorder(d, ctx, parse(p)?),
         "project.remove" => project::remove(d, ctx, parse(p)?),
         "session.list" => session::list(d, parse(p)?),
         "session.get" => session::get(d, parse(p)?),

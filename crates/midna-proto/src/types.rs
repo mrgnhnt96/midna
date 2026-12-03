@@ -1746,6 +1746,8 @@ pub mod kinds {
     pub const PROJECT_ADDED: &str = "project.added";
     pub const PROJECT_UPDATED: &str = "project.updated";
     pub const PROJECT_REMOVED: &str = "project.removed";
+    /// Projects took a new sidebar order (`project.reorder`); `{ids}` in the new order.
+    pub const PROJECT_REORDERED: &str = "project.reordered";
     pub const SESSION_OPENED: &str = "session.opened";
     pub const SESSION_RENAMED: &str = "session.renamed";
     pub const SESSION_BACKGROUND: &str = "session.background";

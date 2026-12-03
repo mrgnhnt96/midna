@@ -154,7 +154,7 @@ Each method has a name, a description written for agents, params/result types, `
 |---|---|
 | `rpc` | `rpc.discover` |
 | `daemon` | `daemon.info` (version, pid, uptime, home, socket), `daemon.upgrade{binary_path}` (human_only), `daemon.restart`, `daemon.stop` (human_only), `daemon.reset{keep_rules?}` (human_only) |
-| `project` | `project.list`, `project.add{path,name?}`, `project.update{id,name?,icon?,commands?}`, `project.remove{id}` (human_only, except an `auto_created` project with no running terminal) |
+| `project` | `project.list`, `project.add{path,name?}`, `project.update{id,name?,icon?,commands?,pinned?}`, `project.reorder{ids}` (the listed projects take the places they held, in that order), `project.remove{id}` (human_only, except an `auto_created` project with no running terminal) |
 | `session` | `session.list{project_id?}`, `session.get{id}`, `session.open{project_id, kind, agent?, name?, cwd?, command?, prompt?, agent_args?, resume?}`, `session.close{id, force?}`, `session.rename{id,name}`, `session.input{id, text, enter?: bool}`, `session.read{id, lines?: u32, screen?: bool}` (plain text), `session.resize`, `session.restart{id}`, `session.focus{id}` (emits `window.command`), `session.prompts{id}`, `session.jump_prompt{id, n | to}` (prompt fast travel) |
 | `stream` | `stream.attach` (see wire protocol) |
 | `events` | `events.list{since_seq?, limit?, filter?}`, `events.subscribe{since_seq?}` (connection then receives `event` notifications) |

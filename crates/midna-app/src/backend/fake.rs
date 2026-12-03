@@ -1019,6 +1019,17 @@ impl Backend for FakeBackend {
                 }
                 serde_json::to_value(&*proj)?
             }
+            "project.reorder" => {
+                let ids: Vec<String> = params.get("ids").and_then(|v| serde_json::from_value(v.clone()).ok()).unwrap_or_default();
+                st.projects.sort_by_key(|p| p.order);
+                let mut next = ids.iter().filter_map(|id| st.projects.iter().find(|p| &p.id == id).cloned()).collect::<Vec<_>>().into_iter();
+                let moved: Vec<_> = st.projects.iter().map(|p| if ids.contains(&p.id) { next.next().unwrap_or_else(|| p.clone()) } else { p.clone() }).collect();
+                st.projects = moved;
+                for (n, p) in st.projects.iter_mut().enumerate() {
+                    p.order = n as u32;
+                }
+                serde_json::to_value(&st.projects)?
+            }
             "project.discover" => json!([
                 {"name": "kass", "path": "~/Development/kass", "root": "~/Development", "git": true},
                 {"name": "midna", "path": "~/Development/rust/midna", "root": "~/Development", "git": true},
