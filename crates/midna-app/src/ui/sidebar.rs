@@ -382,7 +382,8 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
                         let running = g.sessions.iter().filter(|s| s.status.state != crate::model::StatusState::Exited);
                         let ask = running.clone().find(|s| m.selected.as_deref() == Some(&s.id)).or_else(|| running.max_by(|a, b| a.created_at.cmp(&b.created_at))).map(|s| s.id.clone());
                         let moves = pid.as_deref().map(|p| crate::ui::project_drag::moves(m, p)).unwrap_or_default();
-                        d.child(project_menu(t, pid.clone(), pinned, keys, summary, ask, moves, cx))
+                        let tabs: Vec<String> = g.sessions.iter().map(|s| s.id.clone()).collect();
+                        d.child(project_menu(t, pid.clone(), pinned, keys, summary, ask, moves, tabs, cx))
                     }),
             );
         let header = wipe(line, 0., header.into_any_element());
@@ -1439,6 +1440,7 @@ fn new_menu(t: &Theme, pid: Option<String>, cx: &mut Context<MainWindow>) -> imp
 
 /// `summary`: whether the project's Summary has records, and its shortcut's keys (root has none).
 /// `ask`: a terminal of the project to start an agent on a nearby Mac from.
+/// `tabs`: the group's terminals, for "Close all tabs".
 #[allow(clippy::too_many_arguments)]
 fn project_menu(
     t: &Theme,
@@ -1448,6 +1450,7 @@ fn project_menu(
     summary: Option<(bool, String)>,
     ask: Option<String>,
     moves: Vec<Move>,
+    tabs: Vec<String>,
     cx: &mut Context<MainWindow>,
 ) -> impl IntoElement + use<> {
     let p6 = pid.clone();
@@ -1516,6 +1519,15 @@ fn project_menu(
                             cx.notify();
                         })))
                     })
+                })
+                .when(!tabs.is_empty(), |d| {
+                    d.child(div().h(px(1.)).mx(px(6.)).my(px(4.)).bg(t.line)).child(menu_item(t, "close-all", "Close all tabs", "", cx.listener(move |m, _, w, cx| {
+                        // A busy one asks for a second click first; the menu stays open for it.
+                        if m.close_group(tabs.clone(), w, cx) {
+                            m.menu = Menu::None;
+                        }
+                        cx.notify();
+                    })))
                 })
                 // Root has no project to pin.
                 .when_some(p3, |d, p| {
