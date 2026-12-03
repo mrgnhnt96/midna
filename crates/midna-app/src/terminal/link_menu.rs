@@ -1023,7 +1023,7 @@ impl TerminalView {
             return;
         }
         if let Some(url) = item.open {
-            return cx.open_url(&url);
+            return if item.background { open_in_background(&url) } else { cx.open_url(&url) };
         }
         if item.run.is_some() && self.backend.mac().is_some() {
             return; // left out of another Mac's menu (`Apps::there`): it would run on this Mac
@@ -1160,6 +1160,18 @@ impl TerminalView {
         }
         Some(deferred(anchored().position(m.pos).snap_to_window_with_margin(px(8.)).child(menu)).with_priority(2).into_any_element())
     }
+}
+
+/// Opens `url` with its app without bringing that app forward (`open -g`): an item marked
+/// `background`, such as an app's Mark done that it does where it is.
+pub(super) fn open_in_background(url: &str) {
+    let url = url.to_string();
+    std::thread::spawn(move || {
+        let out = std::process::Command::new("/usr/bin/open").arg("-g").arg(&url).stdin(std::process::Stdio::null()).output();
+        if let Err(e) = out {
+            eprintln!("midna-app: link menu: couldn't open {url}: {e}");
+        }
+    });
 }
 
 #[cfg(test)]

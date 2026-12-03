@@ -271,7 +271,8 @@ pub static VERBS: &[Verb] = &[
                   \"<label>\" adds a labelled group to midna's own menu instead. An item is {label, keys?, detail?,\n\
                   style?: \"danger\", confirm?} with one of open (URL), copy (text), run (argv, no shell), terminal\n\
                   (argv in a new terminal in the link's project) or prompt (text for a new agent terminal), or\n\
-                  {\"divider\": true}. Open and copy items work at once; run, terminal and prompt items stay hidden\n\
+                  {\"divider\": true}. An open item with \"background\": true opens without bringing its app\n\
+                  forward. Open and copy items work at once; run, terminal and prompt items stay hidden\n\
                   until the human approves them, and again whenever those commands change. `register` replaces the\n\
                   owner's menus; `clear` removes them and forgets the approval.",
         methods: &["links.list", "links.pin", "links.remove", "links.add", "links.refresh", "links.patterns.list", "links.patterns.register", "links.actions.list", "links.actions.register"],

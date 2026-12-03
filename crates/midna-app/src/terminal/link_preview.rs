@@ -617,10 +617,13 @@ impl TerminalView {
         self.preview_close(cx);
     }
 
-    /// The app's main button (`primary`): opens its URL, which the app acts on.
-    fn preview_primary(&mut self, url: &str, cx: &mut Context<Self>) {
+    /// The app's main button (`primary`): opens its URL, which the app acts on; a `background`
+    /// one without bringing the app forward.
+    fn preview_primary(&mut self, url: &str, background: bool, cx: &mut Context<Self>) {
         if crate::dev::var_os("MIDNA_DEBUG_TERM").is_some() {
             eprintln!("midna-app debug-term: link {url}");
+        } else if background {
+            super::link_menu::open_in_background(url);
         } else {
             cx.open_url(url);
         }
@@ -832,10 +835,10 @@ impl TerminalView {
         let chevron = |d: Stateful<Div>| d.child(Icon::Chevron.el(10., t.accent_fg));
 
         let mut row = div().flex().items_center().gap(px(6.)).px(px(10.)).py(px(8.)).border_t_1().border_color(t.line);
-        if let (true, Body::App(AppPreview { primary: Some((label, url)), .. })) = (c.link.url, &c.body) {
-            let url = url.clone();
+        if let (true, Body::App(AppPreview { primary: Some((label, url, background)), .. })) = (c.link.url, &c.body) {
+            let (url, background) = (url.clone(), *background);
             row = row
-                .child(primary("lp-primary").on_click(cx.listener(move |t, _, _, cx| t.preview_primary(&url, cx))).child(label.clone()))
+                .child(primary("lp-primary").on_click(cx.listener(move |t, _, _, cx| t.preview_primary(&url, background, cx))).child(label.clone()))
                 .child(secondary("lp-copy", "Copy URL").on_click(cx.listener(|t, _, _, cx| t.preview_copy(cx))))
                 .when(!c.listed, |r| r.child(secondary("lp-add", "Add to links").on_click(cx.listener(|t, _, _, cx| t.preview_add_link(cx)))));
         } else if c.link.url {
@@ -1390,7 +1393,7 @@ fn ttl(b: &Body) -> Duration {
 //
 //   {"title": "…", "subtitle": "…", "status": {"label": "Working", "tone": "ok|warn|err|busy|idle"},
 //    "fields": [["Goal", "G6"], …], "lines": ["…", …], "progress": {"done": 1, "total": 2},
-//    "open_label": "Open task", "primary": {"label": "Start", "open": "myapp://task/T42?do=start"},
+//    "open_label": "Open task", "primary": {"label": "Start", "open": "myapp://task/T42?do=start", "background": true},
 //    "actions": [{"label": "Mark done", "run": ["tb", "done", "T42"]}, …]}
 //
 // `primary` takes the main button's place, so the card's one-click step is the app's (Start,
@@ -1427,8 +1430,8 @@ pub(super) struct AppPreview {
     /// (done, total), total > 0.
     progress: Option<(u64, u64)>,
     open_label: Option<String>,
-    /// (label, URL): the app's main button in place of Open.
-    primary: Option<(String, String)>,
+    /// (label, URL, background): the app's main button in place of Open.
+    primary: Option<(String, String, bool)>,
     /// The valid ones of `actions`, at most `link_actions::MAX_ITEMS`.
     pub(super) actions: Vec<midna_proto::LinkMenuItem>,
 }
@@ -1473,7 +1476,7 @@ fn parse_app_value(v: &Value) -> Option<AppPreview> {
         .get("primary")
         .and_then(|a| serde_json::from_value::<midna_proto::LinkMenuItem>(a.clone()).ok())
         .filter(|i| i.confirm.is_none() && midna_proto::link_actions::validate_item(i).is_ok())
-        .and_then(|i| Some((app_text(Some(&json!(i.label)), 40)?, i.open?)));
+        .and_then(|i| Some((app_text(Some(&json!(i.label)), 40)?, i.open?, i.background)));
     Some(AppPreview { title, subtitle: app_text(v.get("subtitle"), 300), status, fields, lines, progress, open_label: app_text(v.get("open_label"), 40), primary, actions })
 }
 
@@ -2153,7 +2156,9 @@ mod tests {
         );
         // `primary`: an open item with no confirm becomes the main button; anything else is dropped.
         let p = parse_app_preview(br#"{"title": "T", "primary": {"label": "Start", "open": "app://task/T1?do=start"}}"#).unwrap();
-        assert_eq!(p.primary, Some(("Start".into(), "app://task/T1?do=start".into())));
+        assert_eq!(p.primary, Some(("Start".into(), "app://task/T1?do=start".into(), false)));
+        let p = parse_app_preview(br#"{"title": "T", "primary": {"label": "Start", "open": "app://task/T1?do=start", "background": true}}"#).unwrap();
+        assert_eq!(p.primary.map(|p| p.2), Some(true), "a background primary opens without bringing the app forward");
         for bad in [
             &br#"{"title": "T", "primary": {"label": "Start", "run": ["tb", "start", "T1"]}}"#[..],
             br#"{"title": "T", "primary": {"label": "Stop", "open": "app://x", "confirm": "Sure?"}}"#,
