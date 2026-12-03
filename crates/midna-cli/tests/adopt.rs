@@ -264,3 +264,23 @@ fn a_typed_settings_file_is_merged_with_midnas() {
     assert_eq!(l.matches("--settings ").count(), 1, "{l}");
     assert!(l.contains("hooks/merged/claude-settings-") && l.ends_with(" hi"), "{l}");
 }
+
+#[test]
+fn a_shell_terminal_opened_to_run_claude_is_adopted() {
+    let d = D::start();
+    let mut h = d.human();
+    // `midna open --kind shell -- claude …`: no shell prompt, the agent is the command.
+    let bin = d.fake.join("claude").to_string_lossy().into_owned();
+    let s = call(&mut h, "session.open", json!({ "kind": "shell", "command": [bin, "--model", "opus"], "cwd": "/tmp" }));
+    let sid = s["id"].as_str().unwrap().to_string();
+    wait_for(10, "fake claude started", || (d.launches().len() == 1).then_some(()));
+    assert!(d.launches()[0].contains("--settings ") && d.launches()[0].ends_with("--model opus"), "{:?}", d.launches());
+    let s = wait_for(5, "adopted", || Some(call(&mut h, "session.get", json!({ "id": sid }))).filter(|s| !s["adopted"].is_null()));
+    assert_eq!((s["kind"].as_str(), s["agent"].as_str()), (Some("agent"), Some("claude")), "{s}");
+    assert!(s["adopted"]["bin"].as_str().unwrap().ends_with("-bin/claude"), "the binary it was opened with: {s}");
+
+    // Claude exits: the terminal's process ends with it, a shell terminal again.
+    std::fs::write(d.fake.join("quit"), "").unwrap();
+    let s = wait_for(10, "terminal exited", || Some(call(&mut h, "session.get", json!({ "id": sid }))).filter(|s| s["pid"].is_null()));
+    assert!(s["adopted"].is_null() && s["agent"].is_null() && s["kind"] == "shell", "{s}");
+}
