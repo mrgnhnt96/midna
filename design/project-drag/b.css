@@ -1,0 +1,10 @@
+/* B · Fold to headings: every project folds to its heading for the drag, so the list is short */
+.foldall .grp, .foldall .fbar { display: none; }
+.foldall .proj { margin-top: 2px; }
+.foldall .proj .hd { padding-top: 6px; padding-bottom: 6px; }
+.foldall .hd .chev { transform: rotate(-90deg); }
+.foldall .hd .cnt { display: inline; }
+.foldall .hd .plus, .foldall .hd .more { visibility: hidden; }
+.proj.lifted.edge { outline-color: var(--dim); }
+.proj.lifted { padding-bottom: 0; }
+.proj.settle { box-shadow: 0 0 0 1.5px var(--accent-soft); border-radius: 8px; }

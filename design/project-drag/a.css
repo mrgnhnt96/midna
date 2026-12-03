@@ -1,0 +1,5 @@
+/* A · Lift the whole project: heading and rows ride together; pinned and unpinned are two runs */
+.proj { transition: background-color .12s; }
+.proj.lifted .hd { cursor: grabbing; }
+.proj.lifted.edge { outline-color: var(--dim); }
+.proj.settle { box-shadow: 0 0 0 1.5px var(--accent-soft); border-radius: 8px; }
