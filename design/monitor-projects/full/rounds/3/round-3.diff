@@ -1,0 +1,135 @@
+--- rounds/2-final/screen.html	2026-12-03 10:23:35
++++ screen.html	2026-12-03 10:24:03
+@@ -90,8 +90,6 @@
+ .srch .hint { position: absolute; right: 8px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.6875rem; color: var(--dim); pointer-events: none; }
+ .srch .hint[hidden] { display: none; }
+ .srch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; border-radius: 7px; }
+-.allb { flex: none; min-height: 28px; padding: 0 8px; border-radius: 6px; color: var(--dim); font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
+-.allb:hover { background: var(--accent-soft); color: var(--fg); }
+ /* pills wrap; about four rows at most (a half row peeks out to show it scrolls), then this area scrolls vertically only */
+ .pills { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 3px; margin: -3px;
+   max-height: calc(3.5 * max(26px, 0.9rem + 8px) + 3 * 6px + 3px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+@@ -186,7 +184,7 @@
+     <div class="status"><span>● midnad · <span class="tcount">20</span> terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+     <p class="note" data-show-state="project">WATCHES sits above the shipped menu. A monitor in a project starts on its own project ("here"), folded to that one pill; + opens the search and the other projects. Ticks don't close the menu and grant nothing until you pick a GRANT item. Pills keep their places while you tick; they re-sort the next time the menu opens.</p>
+     <p class="note" data-show-state="many">With 40 projects the pill area caps at about three rows and scrolls on its own, a half row peeking out; GRANT stays pinned to the bottom of the submenu. Type to narrow the pills; Enter ticks the first match.</p>
+-    <p class="note" data-show-state="root">At the root every pill starts ticked, which means every project, including ones added later. "Only Root" narrows it to the root's own tabs in one click.</p>
++    <p class="note" data-show-state="root">At the root the "Root (All)" pill starts ticked: every project and the root's own tabs, including ones added later. Unticking any project turns it into a fixed list. Inside a project the same pill reads "All".</p>
+     <div data-slot="grant-menu" data-who="project" data-show-state="project"></div>
+     <div data-slot="grant-menu" data-who="root" data-show-state="root"></div>
+     <div data-slot="grant-menu" data-who="many" data-show-state="many"></div>
+@@ -286,6 +284,8 @@
+   }
+   var MODELS = { project: model('project'), root: model('root'), many: model('many') };
+ 
++  // The Root pill means everything (every project and the root's own tabs, including ones added later)
++  function label(m, k) { return k !== 'Root' ? k : m.home === 'Root' ? 'Root (All)' : 'All'; }
+   function on(m) { return m.list.filter(function (x) { return m.ticks[x[0]]; }).map(function (x) { return x[0]; }); }
+   function allOn(m) { return on(m).length === m.list.length; }
+   function homeFirst(m, names) {
+@@ -330,14 +330,13 @@
+       '<div class="pks">' +
+         '<span class="srch">' + MAG + '<input type="text" placeholder="Find a project" aria-label="Find a project" aria-controls="' + id + '-pills" aria-describedby="' + id + '-hint" autocomplete="off" spellcheck="false" data-uh="' + opts.uh + '.find-a-project">' +
+           '<span class="hint" id="' + id + '-hint" hidden></span></span>' +
+-        '<button class="allb" data-uh="' + opts.uh + '.all"></button>' +
+       '</div>' +
+       '<div class="pills" id="' + id + '-pills" role="group" aria-label="Projects"></div>' +
+       '<p class="pempty" hidden></p>' +
+       '<div class="pcol" hidden></div>' +
+       '<div class="psum" role="status" aria-live="polite" data-uh="' + opts.uh + '.summary">' + EYE + '<span></span></div>';
+     var input = el.querySelector('input'), srch = el.querySelector('.srch'), hint = el.querySelector('.hint');
+-    var allb = el.querySelector('.allb'), box = el.querySelector('.pills');
++    var box = el.querySelector('.pills');
+     var empty = el.querySelector('.pempty'), sum = el.querySelector('.psum'), current = null;
+     var pcol = el.querySelector('.pcol'), expanded = false;
+     // Collapsed while a project monitor watches only its own project (grant menu only)
+@@ -368,7 +367,7 @@
+     function order() {
+       // ticked first (home first, then a–z), then the rest a–z; Root always last
+       return m.list.map(function (x) { return x[0]; }).sort(function (a, b) {
+-        if (a === 'Root' || b === 'Root') return (a === 'Root') - (b === 'Root');
++        if (a === 'Root' || b === 'Root') return (b === 'Root') - (a === 'Root');
+         var wa = m.ticks[a] ? 0 : 1, wb = m.ticks[b] ? 0 : 1;
+         if (wa !== wb) return wa - wb;
+         if (wa === 0 && (a === m.home || b === m.home)) return a === m.home ? -1 : 1;
+@@ -378,11 +377,13 @@
+     function build() {
+       var counts = {};
+       m.list.forEach(function (x) { counts[x[0]] = x[1]; });
++      var total = m.list.reduce(function (n, x) { return n + x[1]; }, 0);
+       current = null;
+       box.innerHTML = order().map(function (k) {
+-        var c = counts[k], here = k === m.home;
+-        return '<button class="pill" tabindex="-1" data-k="' + esc(k) + '" aria-pressed="false" title="' + esc(k) + '" aria-label="' + esc(k) + ', ' + c + ' other ' + (c === 1 ? 'tab' : 'tabs') + (here ? ', this tab’s project' : '') + '">' +
+-          TICK + '<span class="pn">' + esc(k) + '</span><span class="pc">' + c + '</span>' + (here ? '<span class="here" aria-hidden="true">here</span>' : '') + '</button>';
++        var c = k === 'Root' ? total : counts[k], here = k === m.home, L = label(m, k);
++        var what = k === 'Root' ? ', every project and the root’s own tabs, including new ones' : '';
++        return '<button class="pill" tabindex="-1" data-k="' + esc(k) + '" data-l="' + esc(L) + '" aria-pressed="false" title="' + esc(k === 'Root' ? L + ': every project, including new ones' : L) + '" aria-label="' + esc(L) + ', ' + c + ' other ' + (c === 1 ? 'tab' : 'tabs') + what + (here ? ', this tab’s project' : '') + '">' +
++          TICK + '<span class="pn">' + esc(L) + '</span><span class="pc">' + c + '</span>' + (here ? '<span class="here" aria-hidden="true">here</span>' : '') + '</button>';
+       }).join('');
+       filter();
+     }
+@@ -398,11 +399,11 @@
+       var show = !!(q && v[0]);
+       hint.hidden = !show;
+       srch.classList.toggle('hinted', show);
+-      if (show) { var k = v[0].getAttribute('data-k'); hint.textContent = '↵ ' + (m.ticks[k] ? 'unwatch ' : 'watch ') + k; }
++      if (show) { var k = v[0].getAttribute('data-k'); hint.textContent = '↵ ' + (m.ticks[k] ? 'unwatch ' : 'watch ') + label(m, k); }
+     }
+     function filter() {
+       var q = input.value.trim().toLowerCase();
+-      pills().forEach(function (p) { p.hidden = !!q && p.getAttribute('data-k').toLowerCase().indexOf(q) === -1; });
++      pills().forEach(function (p) { p.hidden = !!q && p.getAttribute('data-l').toLowerCase().indexOf(q) === -1; });
+       var v = visible();
+       empty.hidden = v.length > 0;
+       empty.textContent = 'No project matches “' + input.value.trim() + '”';
+@@ -412,23 +413,30 @@
+     }
+     function render() {
+       pills().forEach(function (p) { p.setAttribute('aria-pressed', String(!!m.ticks[p.getAttribute('data-k')])); });
+-      var all = allOn(m);
+-      allb.textContent = all ? 'Only ' + m.home : 'All';
+-      allb.title = all ? 'Go back to watching only ' + m.home : 'Watch every project, including ones added later';
+-      allb.setAttribute('aria-label', allb.title);
+       var none = !on(m).length;
+       sum.lastChild.textContent = summary(m) + (opts.modeInSummary && !none ? ' · ' + m.mode : '');
+       sum.classList.toggle('none', none);
+       // The grant menu drops the summary line; it shows only to warn that nothing is ticked
+       // the grant menu shows it only as a warning; otherwise it stays as a screen-reader status
+       sum.classList.toggle('sr', !!opts.noSummary && !none);
+-      if (opts.onCount) { var k = on(m).length; opts.onCount(collapsed() || !k ? '' : allOn(m) ? 'all, incl. new' : k + ' of ' + m.list.length); }
++      // the All pill isn't a project, so the count leaves it out
++      if (opts.onCount) { var k = on(m).filter(function (x) { return x !== 'Root'; }).length; opts.onCount(collapsed() || !k ? '' : allOn(m) ? 'all, incl. new' : k + ' of ' + (m.list.length - 1)); }
+       drawCollapsed();
+       updateHint();
+       if (opts.onChange) opts.onChange();
+       canvas.refresh && canvas.refresh();
+     }
+-    function toggle(k) { m.ticks[k] = !m.ticks[k]; render(); }
++    function toggle(k) {
++      var v = !m.ticks[k];
++      if (k === 'Root') {
++        // All on ticks every project; All off goes back to just this tab's project (nothing at the root)
++        m.list.forEach(function (x) { m.ticks[x[0]] = v ? true : (m.home !== 'Root' && x[0] === m.home); });
++      } else {
++        m.ticks[k] = v;
++        if (!v) m.ticks.Root = false;
++      }
++      render();
++    }
+     // Up/Down go to the pill in the row above or below whose centre is nearest
+     function vertical(p, dir) {
+       var v = visible(), rows = [];
+@@ -472,12 +480,6 @@
+         if (current) current.focus();
+       }
+     });
+-    allb.addEventListener('click', function (e) {
+-      e.stopPropagation();
+-      var all = allOn(m);
+-      m.list.forEach(function (x) { m.ticks[x[0]] = all ? x[0] === m.home : true; });
+-      render();
+-    });
+     // Esc clears the search first, then lets the owner close
+     el.addEventListener('keydown', function (e) {
+       if (e.key !== 'Escape') return;

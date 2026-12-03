@@ -1,0 +1,285 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.app { position: relative; height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 220px minmax(0, 1fr); } }
+.sb { position: relative; display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.hd { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px 0 14px; margin-top: 8px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+/* A terminal row, as ui/sidebar.rs draws it: 12px dot column, name, agent icon; second line under the name. */
+.row { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 14px; }
+.row:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.l1 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.l1 .dc { width: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+.l1 .nm { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l1 .ag { flex: none; width: 14px; text-align: center; color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.l2 { padding-left: 21px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2.work { color: var(--work); } .l2.need { color: var(--need); } .l2.dim { color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); } .dot.need { background: var(--need); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { position: relative; flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); z-index: 4; }
+.top b { font-size: 0.9375rem; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.top .tools { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+.tool { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.tool:hover, .tool.open { background: var(--raised); }
+.term { flex: 1; min-height: 0; overflow: hidden; padding: 14px 18px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
+.term .d { color: var(--dim); } .term .a { color: var(--accent); }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+/* menus, as ui/sidebar.rs menu_box / menu_item draw them */
+.menu { min-width: 220px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 12px 32px rgba(0,0,0,.35); display: flex; flex-direction: column; z-index: 5; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 7px; }
+.mi:hover, .mi.hi { background: var(--accent-soft); }
+.mi .k { margin-left: auto; font-size: 0.71875rem; color: var(--dim); }
+.msep { height: 1px; margin: 4px 0; background: var(--line); }
+.mcap { padding: 6px 10px 2px; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.eye { width: 12px; height: 12px; }
+.sub { position: absolute; z-index: 6; }
+.mi .chev { margin-left: auto; color: var(--dim); }
+.mi .ck { width: 12px; color: var(--accent); }
+.l3 { display: flex; align-items: center; gap: 6px; padding-left: 21px; font-size: 0.75rem; color: var(--accent); min-width: 0; }
+.l3 .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l3 .rv { flex: none; height: 24px; padding: 0 8px; margin: -4px -6px -4px 0; border-radius: 6px; color: var(--dim); font-weight: 600; }
+.l3 .rv:hover, .l3 .rv:focus-visible { background: var(--accent-soft); color: var(--fg); }
+
+/* concept c: watch toggles on the project headings, while a live monitor is selected */
+.badge { min-width: 16px; height: 16px; padding: 0 5px; border-radius: 8px; display: inline-grid; place-items: center; font-size: 0.6875rem; font-weight: 700; color: var(--need); background: color-mix(in srgb, var(--need) 18%, transparent); }
+.hd .acts { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+.hb { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.hb:hover { background: var(--raised); }
+.weye { width: 14px; height: 14px; }
+.hb.w[aria-pressed="true"] { color: var(--accent); }
+.hb.w[aria-pressed="false"] { color: var(--dim); }
+.hb.pv { cursor: default; }
+.hb.pv:hover { background: none; }
+.grp.unw > .row:not(.self) { opacity: .5; }
+.grp.unw > .hd .gcap { opacity: .75; }
+.pill { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 8px; margin-left: 4px; border: 1px solid var(--line); border-radius: 12px; font-size: 0.75rem; }
+.pill .eye { color: var(--accent); }
+.pill.none .eye, .pill.none { color: var(--dim); }
+.pill .cv { color: var(--dim); font-size: 0.625rem; }
+.pill:hover, .pill[aria-expanded="true"] { background: var(--raised); }
+.pillwrap { position: relative; display: inline-flex; }
+.wmenu { position: absolute; top: 32px; left: 0; min-width: 250px; }
+.wmenu .mi[aria-checked="false"] .nmx { color: var(--dim); }
+.wnote { padding: 4px 10px 4px; font-size: 0.71875rem; color: var(--dim); max-width: 240px; }
+.wfoot { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px 6px; font-size: 0.75rem; color: var(--dim); max-width: 240px; }
+.wfoot .eye { color: var(--accent); margin-top: 2px; }
+.wfoot b { color: var(--fg); font-weight: 600; }
+</style>
+
+<section data-screen="grant" data-uh="grant" data-title="1 · Granting: the defaults preview on the headings">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="grant.sidebar" id="g-sb"></nav>
+    <div class="main" data-section="Terminal" data-uh="grant.terminal">
+      <div class="top" id="g-top"></div>
+      <div class="term" id="g-term"></div>
+    </div>
+    <div class="status"><span>● midnad · 8 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <div id="g-over" data-section="Grant menu" data-uh="grant.grant-menu"></div>
+  </div>
+</section>
+
+<section data-screen="live" data-uh="live" data-title="2 · Live: tick projects on their headings or from the pill">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="live.sidebar" id="l-sb"></nav>
+    <div class="main" data-section="Terminal" data-uh="live.terminal">
+      <div class="top" id="l-top"></div>
+      <div class="term" id="l-term"></div>
+    </div>
+    <div class="status"><span>● midnad · 8 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  var root = canvas.root || document;
+  var $ = function (s) { return root.querySelector(s); };
+  var EYE = '<svg class="eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
+  var WEYE = '<svg class="weye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
+  var WEYE_OFF = '<svg class="weye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/><path d="M2.5 13.5l11-11"/></svg>';
+  var ORDER = ['root', 'midna', 'api', 'taskboard'];
+  var PROJECTS = ['midna', 'api', 'taskboard'];
+  var GROUPS = {
+    root: { rows: [['scratch', 'ok', '&gt;_', ''], ['ops monitor', 'idle', '✳', '']] },
+    midna: { badge: 1, rows: [['monitor', 'idle', '✳', ''], ['fix login redirect', 'work', '✳', 'working · 12m'], ['migrate sessions table', 'need', '✳', 'Allow `cargo test -p midnad`? · 3m']] },
+    api: { rows: [['server', 'ok', '&gt;_', ''], ['auth tokens', 'idle', '✳', '']] },
+    taskboard: { rows: [['sync worker', 'work', '✳', 'working · 4m']] }
+  };
+  var DEFAULTS = { project: ['midna'], root: ['root', 'midna', 'api', 'taskboard'] };
+  var ticks = { project: new Set(DEFAULTS.project), root: new Set(DEFAULTS.root) };
+  var menuOpen = true;
+
+  function st() { return canvas.state === 'root' ? 'root' : 'project'; }
+  function self() { return st() === 'root' ? 'ops monitor' : 'monitor'; }
+  function selfGroup() { return st() === 'root' ? 'root' : 'midna'; }
+  function others(g) { return GROUPS[g].rows.filter(function (r) { return r[0] !== self(); }).length; }
+
+  function label(set) {
+    var projs = PROJECTS.filter(function (p) { return set.has(p); });
+    if (!projs.length && !set.has('root')) return 'Watching no tabs';
+    var allP = projs.length === PROJECTS.length, rootOn = set.has('root');
+    if (allP) return rootOn ? 'Watching all projects' : 'Watching all projects but root tabs';
+    var parts = projs.slice();
+    if (rootOn) parts.push('root tabs');
+    return 'Watching ' + parts.join(' + ');
+  }
+
+  function row(r, screen, isSelf) {
+    var nm = r[0], dot = r[1], ag = r[2], l2 = r[3];
+    if (isSelf) {
+      var h = '<div class="row on self" role="button" tabindex="0" aria-current="true" data-member="row" data-uh="' + screen + '.sidebar.list.row-monitor"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">' + nm + '</span><span class="ag">✳</span></span>';
+      if (screen === 'live') h += '<span class="l3">' + EYE + '<span class="t">4h 52m · prompts + approvals</span><button class="rv" aria-label="Revoke monitor grant">Revoke</button></span>';
+      return h + '</div>';
+    }
+    if (screen === 'live' && nm === 'migrate sessions table') { dot = 'work'; l2 = 'working · 1m'; }
+    return '<button class="row"><span class="l1"><span class="dc"><span class="dot ' + dot + '"></span></span><span class="nm">' + nm + '</span><span class="ag">' + ag + '</span></span>' + (l2 ? '<span class="l2 ' + dot + '">' + l2 + '</span>' : '') + '</button>';
+  }
+
+  function eyeCtl(g, on, preview) {
+    var name = g;
+    if (preview) return '<span class="hb w pv" aria-pressed="' + on + '" title="' + (on ? 'Will watch ' : 'Won’t watch ') + name + '">' + (on ? WEYE : WEYE_OFF) + '</span>';
+    return '<button class="hb w" data-w="' + g + '" aria-pressed="' + on + '" aria-label="' + self() + ' watches ' + name + '" title="' + (on ? 'Watching ' + name + ' · click to stop' : 'Not watching ' + name + ' · click to watch') + '">' + (on ? WEYE : WEYE_OFF) + '</button>';
+  }
+
+  function sidebar(screen, set) {
+    var preview = screen === 'grant';
+    return ORDER.map(function (g) {
+      var G = GROUPS[g], on = set.has(g);
+      var h = '<div class="grp' + (on ? '' : ' unw') + '" data-g="' + g + '">';
+      if (g !== 'root') {
+        h += '<div class="hd"><span class="gcap">' + g + '</span>' + (G.badge ? '<span class="badge" aria-label="' + G.badge + ' needs you">' + G.badge + '</span>' : '') +
+          '<span class="acts">' + eyeCtl(g, on, preview) + '<button class="hb" aria-label="' + g + ' project actions">…</button></span></div>';
+      }
+      h += G.rows.map(function (r) { return row(r, screen, r[0] === self()); }).join('');
+      return h + '</div>';
+    }).join('');
+  }
+
+  function top(screen) {
+    var h = '<span class="dot idle"></span><b>' + self() + '</b><span class="ag">✳</span>';
+    if (screen === 'live') {
+      var set = ticks[st()], none = set.size === 0;
+      h += '<span class="pillwrap" data-section="Watch pill" data-uh="live.watch-pill"><button class="pill' + (none ? ' none' : '') + '" id="pill" aria-haspopup="menu" aria-expanded="' + menuOpen + '" aria-controls="wmenu" data-member="button" data-uh="live.watch-pill.watching">' + EYE + '<span>' + label(set) + '</span><span class="cv">▾</span></button>' +
+        (menuOpen ? wmenu(set) : '') + '</span>';
+    }
+    h += '<span class="tools"><button class="tool" aria-label="Split" title="Split">◫</button><button class="tool" aria-label="Pop out" title="Pop out">⧉</button><button class="tool" aria-label="Restart" title="Restart">↻</button><button class="tool" aria-label="More" title="More">⋯</button></span>';
+    return h;
+  }
+
+  function wmenu(set) {
+    var items = PROJECTS.map(function (p) {
+      var on = set.has(p), n = others(p);
+      return '<button class="mi" role="menuitemcheckbox" data-w="' + p + '" aria-checked="' + on + '"><span class="ck">' + (on ? '✓' : '') + '</span><span class="nmx">' + p + '</span><span class="k">' + (p === selfGroup() ? 'its project · ' : '') + n + (n === 1 ? ' tab' : ' tabs') + '</span></button>';
+    }).join('');
+    var ro = set.has('root'), rn = others('root');
+    return '<div class="menu wmenu" id="wmenu" role="menu" aria-label="Projects ' + self() + ' watches">' +
+      '<div class="mcap">Watches</div>' + items + '<div class="msep"></div>' +
+      '<button class="mi" role="menuitemcheckbox" data-w="root" aria-checked="' + ro + '"><span class="ck">' + (ro ? '✓' : '') + '</span><span class="nmx">Root tabs</span><span class="k">' + (st() === 'root' ? 'its own · ' : 'no project · ') + rn + (rn === 1 ? ' tab' : ' tabs') + '</span></button>' +
+      '<div class="msep"></div><div class="wnote">Each tick applies now. The eyes on the project headings are the same switches.</div></div>';
+  }
+
+  function grantMenu() {
+    var p = st() === 'project';
+    var mTop = p ? 170 : 98, sTop = mTop + 67;
+    var foot = p
+      ? '<b>Watches midna</b>, its own project. Tick other projects on their headings once it’s live.'
+      : '<b>Watches all projects</b> and the other root tabs. Untick projects on their headings once it’s live.';
+    return '<div class="menu" role="menu" aria-label="' + self() + '" style="position:absolute;left:24px;top:' + mTop + 'px;min-width:210px"><button class="mi" role="menuitem">Rename</button><button class="mi" role="menuitem">Move to background</button><button class="mi hi" role="menuitem" aria-haspopup="menu" aria-expanded="true">Monitor other tabs<span class="chev">›</span></button><div class="msep"></div><button class="mi" role="menuitem">Close terminal</button></div>' +
+      '<div class="menu sub" style="left:238px;top:' + sTop + 'px;min-width:230px" role="menu" aria-label="Monitor other tabs">' +
+      '<div class="mcap">It answers</div>' +
+      '<button class="mi" role="menuitemradio" aria-checked="true"><span class="ck">✓</span>Prompts and approvals</button>' +
+      '<button class="mi" role="menuitemradio" aria-checked="false"><span class="ck"></span>Prompts only</button>' +
+      '<button class="mi" role="menuitemradio" aria-checked="false"><span class="ck"></span>Approvals only</button>' +
+      '<div class="msep"></div><div class="mcap">Grant</div>' +
+      '<button class="mi" role="menuitem">For 1 hour<span class="k">until 10:08 PM</span></button>' +
+      '<button class="mi hi" role="menuitem">For 4 hours<span class="k">until 1:08 AM</span></button>' +
+      '<button class="mi" role="menuitem">Until 8 AM<span class="k">11h</span></button>' +
+      '<button class="mi" role="menuitem">Until I revoke it</button>' +
+      '<button class="mi" role="menuitem">Until a time…</button>' +
+      '<div class="msep"></div><div class="wfoot">' + EYE + '<span>' + foot + '</span></div></div>';
+  }
+
+  function term(screen) {
+    var p = st() === 'project';
+    if (screen === 'grant') return p
+      ? '<span class="a">❯</span> keep an eye on the other midna tabs tonight. approve test runs and\n  builds, deny anything that deletes files or pushes.\n\n<span class="d">⏺ I can’t answer their permission prompts yet: midna says this\n  tab needs a monitor grant from you.</span>'
+      : '<span class="a">❯</span> watch everything overnight. approve builds and tests in any\n  project, deny pushes and deletes.\n\n<span class="d">⏺ I can’t answer other tabs’ permission prompts yet: midna says\n  this tab needs a monitor grant from you.</span>';
+    return p
+      ? '<span class="d">⏺ Allowed `cargo test -p midnad` in migrate sessions table · 9:41 PM</span>\n<span class="d">⏺ Nothing waiting in midna. Watching for the next prompt.</span>'
+      : '<span class="d">⏺ Allowed `cargo test -p midnad` in migrate sessions table · 9:41 PM</span>\n<span class="d">⏺ Allowed `npm run build` in sync worker · 9:44 PM</span>\n<span class="d">⏺ Nothing waiting. Watching for the next prompt.</span>';
+  }
+
+  function render(focusSel) {
+    $('#g-sb').innerHTML = sidebar('grant', new Set(DEFAULTS[st()]));
+    $('#g-top').innerHTML = top('grant');
+    $('#g-term').innerHTML = term('grant');
+    $('#g-over').innerHTML = grantMenu();
+    $('#l-sb').innerHTML = sidebar('live', ticks[st()]);
+    $('#l-top').innerHTML = top('live');
+    $('#l-term').innerHTML = term('live');
+    if (focusSel) { var f = $(focusSel); if (f) f.focus(); }
+    if (canvas.refresh) canvas.refresh();
+  }
+
+  function toggle(g) {
+    var set = ticks[st()];
+    if (set.has(g)) set.delete(g); else set.add(g);
+  }
+
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-w]');
+    if (t && t.closest('[data-screen="live"]')) {
+      var g = t.getAttribute('data-w'), inMenu = !!t.closest('#wmenu');
+      toggle(g);
+      render(inMenu ? '#wmenu [data-w="' + g + '"]' : '#l-sb [data-w="' + g + '"]');
+      return;
+    }
+    if (e.target.closest('#pill')) { menuOpen = !menuOpen; render('#pill'); }
+  });
+  root.addEventListener('keydown', function (e) {
+    var m = e.target.closest && e.target.closest('#wmenu');
+    if (e.key === 'Escape' && (m || e.target.id === 'pill') && menuOpen) { menuOpen = false; render('#pill'); e.preventDefault(); return; }
+    if (e.target.id === 'pill' && e.key === 'ArrowDown') {
+      menuOpen = true; render('#wmenu .mi'); e.preventDefault(); return;
+    }
+    if (m && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      var items = Array.prototype.slice.call(m.querySelectorAll('.mi'));
+      var i = items.indexOf(e.target.closest('.mi'));
+      var n = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+      if (n) n.focus();
+      e.preventDefault();
+    }
+  });
+
+  if (canvas.onState) canvas.onState(function () { menuOpen = true; render(); });
+  else render();
+};
+</script>

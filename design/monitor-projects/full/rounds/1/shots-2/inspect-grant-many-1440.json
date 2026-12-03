@@ -1,0 +1,7078 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "scale": 0.78,
+ "counts": {
+  "text": 276,
+  "controls": 112,
+  "tabStops": 64,
+  "issues": 218,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "covered",
+   "el": "span.nm \"fix login redirect\"",
+   "by": "button.mi[role=menuitem] \"Rename\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \"✳\"",
+   "by": "button.mi[role=menuitem] \"Rename\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.l2.work \"working · 12m\"",
+   "by": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.nm \"migrate sessions table\"",
+   "by": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \"✳\"",
+   "by": "div.menu.ctx[role=menu] \"monitor\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.l2.need \"Allow `cargo test -p midnad`? · 3m\"",
+   "by": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.nm \"ultrahand\"",
+   "by": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \">_\"",
+   "by": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"canvas toolbar\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 15
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 15
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"review cli\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 41
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 41
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"drive tests\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 67
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 67
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"website\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 97
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"dev server\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 123
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 123
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"pricing copy\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 149
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 149
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"auth-gateway\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 179
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"auth-gateway\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 205
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 204
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"billing\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 234
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"billing\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 260
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 260
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"agent\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 286
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 286
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"blog\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 316
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"game-jam\"",
+   "by": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"homelab\"",
+   "by": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"2\"",
+   "by": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"infra\"",
+   "by": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"ios-app\"",
+   "by": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"3\"",
+   "by": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"kafka-bridge\"",
+   "by": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"kanban-sync\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"fix login redirect\"",
+   "with": "button.mi[role=menuitem] \"Rename\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.l2.need \"Allow `cargo test -p midnad`? · 3m\"",
+   "with": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.l2.need \"Allow `cargo test -p midnad`? · 3m\"",
+   "with": "span.chev \"›\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"ultrahand\"",
+   "with": "span \"● midnad · 58 terminals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"ultrahand\"",
+   "with": "span.tcount \"58\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"customer-onboarding-analytics-pipeline-2\"",
+   "with": "span.ag \">_\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"customer-onboarding-analytics-pipeline-2\"",
+   "with": "span.pc \"1\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"game-jam\"",
+   "with": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"ios-app\"",
+   "with": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"3\"",
+   "with": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"kanban-sync\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"kanban-sync\"",
+   "with": "span.ck \"✓\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"1\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"karabiner-config\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"kass\"",
+   "with": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"3\"",
+   "with": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"kayak-tracker\"",
+   "with": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"metrics\"",
+   "with": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"2\"",
+   "with": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"midna\"",
+   "with": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "focus-up",
+   "from": "button.row \"zig-playground >_\"",
+   "to": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "covered",
+   "more": 47
+  },
+  {
+   "kind": "cut",
+   "more": 98
+  },
+  {
+   "kind": "overlap",
+   "more": 9
+  }
+ ],
+ "focusOrder": [
+  "1 button.row \"scratch >_\" @241,263",
+  "2 button.row \"ops monitor ✳\" @241,289",
+  "3 button.row.on \"monitor ✳\" @241,344",
+  "4 button.row \"fix login redirect ✳ working · 12m\" @241,370",
+  "5 button.row \"migrate sessions table ✳ Allow `cargo test -p midnad`? · 3m\" @241,411",
+  "6 button.row \"server >_\" @241,480",
+  "7 button.row \"auth tokens ✳\" @241,506",
+  "8 button.row \"sync worker ✳ working · 4m\" @241,562",
+  "9 button.row \"terraform >_\" @241,631",
+  "10 button.row \"kass >_\" @241,687",
+  "11 button.row \"dictation engine ✳\" @241,713",
+  "12 button.row \"menu bar polish ✳\" @241,739",
+  "13 button.row \"deck starter ✳\" @241,795",
+  "14 button.row \"slate >_\" @241,850",
+  "15 button.row \"ultrahand >_\" @241,906",
+  "16 button.row \"canvas toolbar ✳\" @241,932",
+  "17 button.row \"review cli ✳\" @241,958",
+  "18 button.row \"drive tests ✳\" @241,984",
+  "19 button.row \"dev server >_\" @241,1039",
+  "20 button.row \"pricing copy ✳\" @241,1065",
+  "21 button.row \"auth-gateway >_\" @241,1121",
+  "22 button.row \"billing >_\" @241,1176",
+  "23 button.row \"agent ✳\" @241,1202",
+  "24 button.row \"blog >_\" @241,1258",
+  "25 button.row \"cli-tools >_\" @241,1313",
+  "26 button.row \"customer-onboarding-analytics-pipeline-2 >_\" @241,1369",
+  "27 button.row \"design-system >_\" @241,1424",
+  "28 button.row \"agent ✳\" @241,1451",
+  "29 button.row \"docs >_\" @241,1506",
+  "30 button.row \"dotfiles >_\" @241,1562",
+  "31 button.row \"email-templates >_\" @241,1617",
+  "32 button.row \"feature-flags >_\" @241,1673",
+  "33 button.row \"game-jam >_\" @241,1728",
+  "34 button.row \"homelab >_\" @241,1784",
+  "35 button.row \"agent ✳\" @241,1810",
+  "36 button.row \"ios-app >_\" @241,1865",
+  "37 button.row \"agent ✳\" @241,1891",
+  "38 button.row \"review ✳\" @241,1917",
+  "39 button.row \"kafka-bridge >_\" @241,1973",
+  "40 button.row \"kanban-sync >_\" @241,2028",
+  "41 button.row \"karabiner-config >_\" @241,2084",
+  "42 button.row \"kayak-tracker >_\" @241,2139",
+  "43 button.row \"landing >_\" @241,2195",
+  "44 button.row \"metrics >_\" @241,2250",
+  "45 button.row \"agent ✳\" @241,2277",
+  "46 button.row \"mobile-shell >_\" @241,2332",
+  "47 button.row \"notes >_\" @241,2388",
+  "48 button.row \"payments >_\" @241,2443",
+  "49 button.row \"agent ✳\" @241,2469",
+  "50 button.row \"photo-sorter >_\" @241,2525",
+  "51 button.row \"recipes >_\" @241,2580",
+  "52 button.row \"scheduler >_\" @241,2636",
+  "53 button.row \"search-index >_\" @241,2691",
+  "54 button.row \"agent ✳\" @241,2717",
+  "55 button.row \"sketchbook >_\" @241,2773",
+  "56 button.row \"support-bot >_\" @241,2828",
+  "57 button.row \"terraform-modules >_\" @241,2884",
+  "58 button.row \"zig-playground >_\" @241,2939",
+  "59 button.mi.hi[role=menuitem] \"Monitor other tabs ›\" @269,424",
+  "60 input \"Find a project\" @439,444",
+  "61 button.allb \"Watch every project, including ones added later\" @630,444",
+  "62 button.pill \"customer-onboarding-analytics-pipeline-2, 1 other tab\" @439,472",
+  "63 button.mi[role=radio] \"✓ Prompts and approvals\" @436,637",
+  "64 button.mi.g \"For 1 hour until 10:08 PM\" @436,740"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/monitor-projects/full/rounds/1/shots-2/inspect-grant-many-1440.json",
+ "elements": [
+  {
+   "el": "span.nm \"scratch\"",
+   "uh": "grant.sidebar",
+   "text": "scratch",
+   "font": "13/600",
+   "box": [
+    268,
+    269,
+    37,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    270,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"ops monitor\"",
+   "uh": "grant.sidebar",
+   "text": "ops monitor",
+   "font": "13/600",
+   "box": [
+    268,
+    295,
+    59,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    296,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "uh": "grant.sidebar",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    252,
+    327,
+    32,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"monitor\"",
+   "uh": "grant.sidebar",
+   "text": "monitor",
+   "font": "13/600",
+   "box": [
+    268,
+    351,
+    38,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    352,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"fix login redirect\"",
+   "uh": "grant.sidebar",
+   "text": "fix login redirect",
+   "font": "13/600",
+   "box": [
+    268,
+    377,
+    80,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Rename\""
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    378,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Rename\""
+  },
+  {
+   "el": "span.l2.work \"working · 12m\"",
+   "uh": "grant.sidebar",
+   "text": "working · 12m",
+   "font": "12/400",
+   "box": [
+    268,
+    392,
+    61,
+    12
+   ],
+   "fg": "#2758b8",
+   "bg": "#e6e9ef",
+   "ratio": 5.44,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "el": "span.nm \"migrate sessions table\"",
+   "uh": "grant.sidebar",
+   "text": "migrate sessions table",
+   "font": "13/600",
+   "box": [
+    268,
+    417,
+    111,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    418,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "div.menu.ctx[role=menu] \"monitor\""
+  },
+  {
+   "el": "span.l2.need \"Allow `cargo test -p midnad`? · 3m\"",
+   "uh": "grant.sidebar",
+   "text": "Allow `cargo test -p midnad`? · 3m",
+   "font": "12/400",
+   "box": [
+    268,
+    432,
+    154,
+    12
+   ],
+   "fg": "#9a5300",
+   "bg": "#e6e9ef",
+   "ratio": 4.78,
+   "need": 4.5,
+   "covered": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "el": "span.gcap \"api\"",
+   "uh": "grant.sidebar",
+   "text": "api",
+   "font": "11/700",
+   "box": [
+    252,
+    463,
+    16,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"server\"",
+   "uh": "grant.sidebar",
+   "text": "server",
+   "font": "13/600",
+   "box": [
+    268,
+    486,
+    31,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    488,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"auth tokens\"",
+   "uh": "grant.sidebar",
+   "text": "auth tokens",
+   "font": "13/600",
+   "box": [
+    268,
+    512,
+    58,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    514,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"taskboard\"",
+   "uh": "grant.sidebar",
+   "text": "taskboard",
+   "font": "11/700",
+   "box": [
+    252,
+    544,
+    58,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"sync worker\"",
+   "uh": "grant.sidebar",
+   "text": "sync worker",
+   "font": "13/600",
+   "box": [
+    268,
+    568,
+    60,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    569,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.work \"working · 4m\"",
+   "uh": "grant.sidebar",
+   "text": "working · 4m",
+   "font": "12/400",
+   "box": [
+    268,
+    583,
+    57,
+    12
+   ],
+   "fg": "#2758b8",
+   "bg": "#e6e9ef",
+   "ratio": 5.44,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"infra\"",
+   "uh": "grant.sidebar",
+   "text": "infra",
+   "font": "11/700",
+   "box": [
+    252,
+    614,
+    29,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"terraform\"",
+   "uh": "grant.sidebar",
+   "text": "terraform",
+   "font": "13/600",
+   "box": [
+    268,
+    638,
+    47,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    639,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"kass\"",
+   "uh": "grant.sidebar",
+   "text": "kass",
+   "font": "11/700",
+   "box": [
+    252,
+    670,
+    26,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"kass\"",
+   "uh": "grant.sidebar",
+   "text": "kass",
+   "font": "13/600",
+   "box": [
+    268,
+    693,
+    22,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    695,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"dictation engine\"",
+   "uh": "grant.sidebar",
+   "text": "dictation engine",
+   "font": "13/600",
+   "box": [
+    268,
+    719,
+    79,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    721,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"menu bar polish\"",
+   "uh": "grant.sidebar",
+   "text": "menu bar polish",
+   "font": "13/600",
+   "box": [
+    268,
+    745,
+    78,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    747,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"mudora\"",
+   "uh": "grant.sidebar",
+   "text": "mudora",
+   "font": "11/700",
+   "box": [
+    252,
+    777,
+    42,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"deck starter\"",
+   "uh": "grant.sidebar",
+   "text": "deck starter",
+   "font": "13/600",
+   "box": [
+    268,
+    801,
+    60,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    802,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"slate\"",
+   "uh": "grant.sidebar",
+   "text": "slate",
+   "font": "11/700",
+   "box": [
+    252,
+    833,
+    30,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"slate\"",
+   "uh": "grant.sidebar",
+   "text": "slate",
+   "font": "13/600",
+   "box": [
+    268,
+    856,
+    24,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    858,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"ultrahand\"",
+   "uh": "grant.sidebar",
+   "text": "ultrahand",
+   "font": "11/700",
+   "box": [
+    252,
+    888,
+    59,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"ultrahand\"",
+   "uh": "grant.sidebar",
+   "text": "ultrahand",
+   "font": "13/600",
+   "box": [
+    268,
+    912,
+    47,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    913,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "div.status \"● midnad · 58 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "el": "span.nm \"canvas toolbar\"",
+   "uh": "grant.sidebar",
+   "text": "canvas toolbar",
+   "font": "13/600",
+   "box": [
+    268,
+    938,
+    72,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 15
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    939,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 15
+   }
+  },
+  {
+   "el": "span.nm \"review cli\"",
+   "uh": "grant.sidebar",
+   "text": "review cli",
+   "font": "13/600",
+   "box": [
+    268,
+    964,
+    46,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 41
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    965,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 41
+   }
+  },
+  {
+   "el": "span.nm \"drive tests\"",
+   "uh": "grant.sidebar",
+   "text": "drive tests",
+   "font": "13/600",
+   "box": [
+    268,
+    990,
+    52,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 67
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    991,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 67
+   }
+  },
+  {
+   "el": "span.gcap \"website\"",
+   "uh": "grant.sidebar",
+   "text": "website",
+   "font": "11/700",
+   "box": [
+    252,
+    1022,
+    43,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 97
+   }
+  },
+  {
+   "el": "span.nm \"dev server\"",
+   "uh": "grant.sidebar",
+   "text": "dev server",
+   "font": "13/600",
+   "box": [
+    268,
+    1045,
+    52,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 123
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1047,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 123
+   }
+  },
+  {
+   "el": "span.nm \"pricing copy\"",
+   "uh": "grant.sidebar",
+   "text": "pricing copy",
+   "font": "13/600",
+   "box": [
+    268,
+    1071,
+    61,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 149
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    1073,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 149
+   }
+  },
+  {
+   "el": "span.gcap \"auth-gateway\"",
+   "uh": "grant.sidebar",
+   "text": "auth-gateway",
+   "font": "11/700",
+   "box": [
+    252,
+    1103,
+    77,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 179
+   }
+  },
+  {
+   "el": "span.nm \"auth-gateway\"",
+   "uh": "grant.sidebar",
+   "text": "auth-gateway",
+   "font": "13/600",
+   "box": [
+    268,
+    1127,
+    68,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 205
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1128,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 204
+   }
+  },
+  {
+   "el": "span.gcap \"billing\"",
+   "uh": "grant.sidebar",
+   "text": "billing",
+   "font": "11/700",
+   "box": [
+    252,
+    1159,
+    38,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 234
+   }
+  },
+  {
+   "el": "span.nm \"billing\"",
+   "uh": "grant.sidebar",
+   "text": "billing",
+   "font": "13/600",
+   "box": [
+    268,
+    1183,
+    30,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 260
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1184,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 260
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    1209,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 286
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    1210,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 286
+   }
+  },
+  {
+   "el": "span.gcap \"blog\"",
+   "uh": "grant.sidebar",
+   "text": "blog",
+   "font": "11/700",
+   "box": [
+    252,
+    1240,
+    26,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 316
+   }
+  },
+  {
+   "el": "span.nm \"blog\"",
+   "uh": "grant.sidebar",
+   "text": "blog",
+   "font": "13/600",
+   "box": [
+    268,
+    1264,
+    22,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 342
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1265,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 341
+   }
+  },
+  {
+   "el": "span.gcap \"cli-tools\"",
+   "uh": "grant.sidebar",
+   "text": "cli-tools",
+   "font": "11/700",
+   "box": [
+    252,
+    1296,
+    52,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 371
+   }
+  },
+  {
+   "el": "span.nm \"cli-tools\"",
+   "uh": "grant.sidebar",
+   "text": "cli-tools",
+   "font": "13/600",
+   "box": [
+    268,
+    1320,
+    40,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 397
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1321,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 397
+   }
+  },
+  {
+   "el": "span.gcap \"customer-onboarding-analytics-pipeline-2\"",
+   "uh": "grant.sidebar",
+   "text": "customer-onboarding-analytics-pipeline-2",
+   "font": "11/700",
+   "box": [
+    252,
+    1346,
+    127,
+    22
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 432
+   }
+  },
+  {
+   "el": "span.nm \"customer-onboarding-analytics-pipeline-2\"",
+   "uh": "grant.sidebar",
+   "text": "customer-onboarding-analytics-pipeline-2",
+   "font": "13/600",
+   "box": [
+    268,
+    1375,
+    211,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 80
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1377,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 452
+   }
+  },
+  {
+   "el": "span.gcap \"design-system\"",
+   "uh": "grant.sidebar",
+   "text": "design-system",
+   "font": "11/700",
+   "box": [
+    252,
+    1407,
+    79,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 482
+   }
+  },
+  {
+   "el": "span.nm \"design-system\"",
+   "uh": "grant.sidebar",
+   "text": "design-system",
+   "font": "13/600",
+   "box": [
+    268,
+    1431,
+    73,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 508
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1432,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 508
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    1457,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 534
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    1458,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 534
+   }
+  },
+  {
+   "el": "span.gcap \"docs\"",
+   "uh": "grant.sidebar",
+   "text": "docs",
+   "font": "11/700",
+   "box": [
+    252,
+    1489,
+    27,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 564
+   }
+  },
+  {
+   "el": "span.nm \"docs\"",
+   "uh": "grant.sidebar",
+   "text": "docs",
+   "font": "13/600",
+   "box": [
+    268,
+    1512,
+    24,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 590
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1514,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 590
+   }
+  },
+  {
+   "el": "span.gcap \"dotfiles\"",
+   "uh": "grant.sidebar",
+   "text": "dotfiles",
+   "font": "11/700",
+   "box": [
+    252,
+    1544,
+    46,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 619
+   }
+  },
+  {
+   "el": "span.nm \"dotfiles\"",
+   "uh": "grant.sidebar",
+   "text": "dotfiles",
+   "font": "13/600",
+   "box": [
+    268,
+    1568,
+    37,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 645
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1569,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 645
+   }
+  },
+  {
+   "el": "span.gcap \"email-templates\"",
+   "uh": "grant.sidebar",
+   "text": "email-templates",
+   "font": "11/700",
+   "box": [
+    252,
+    1600,
+    89,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 675
+   }
+  },
+  {
+   "el": "span.nm \"email-templates\"",
+   "uh": "grant.sidebar",
+   "text": "email-templates",
+   "font": "13/600",
+   "box": [
+    268,
+    1623,
+    80,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 701
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1625,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 701
+   }
+  },
+  {
+   "el": "span.gcap \"feature-flags\"",
+   "uh": "grant.sidebar",
+   "text": "feature-flags",
+   "font": "11/700",
+   "box": [
+    252,
+    1655,
+    78,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 730
+   }
+  },
+  {
+   "el": "span.nm \"feature-flags\"",
+   "uh": "grant.sidebar",
+   "text": "feature-flags",
+   "font": "13/600",
+   "box": [
+    268,
+    1679,
+    64,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 756
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1680,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 756
+   }
+  },
+  {
+   "el": "span.gcap \"game-jam\"",
+   "uh": "grant.sidebar",
+   "text": "game-jam",
+   "font": "11/700",
+   "box": [
+    252,
+    1711,
+    53,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 786
+   }
+  },
+  {
+   "el": "span.nm \"game-jam\"",
+   "uh": "grant.sidebar",
+   "text": "game-jam",
+   "font": "13/600",
+   "box": [
+    268,
+    1734,
+    50,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 812
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1736,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 812
+   }
+  },
+  {
+   "el": "span.gcap \"homelab\"",
+   "uh": "grant.sidebar",
+   "text": "homelab",
+   "font": "11/700",
+   "box": [
+    252,
+    1766,
+    47,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 841
+   }
+  },
+  {
+   "el": "span.nm \"homelab\"",
+   "uh": "grant.sidebar",
+   "text": "homelab",
+   "font": "13/600",
+   "box": [
+    268,
+    1790,
+    42,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 867
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1791,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 867
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    1816,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 893
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    1817,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 893
+   }
+  },
+  {
+   "el": "span.gcap \"ios-app\"",
+   "uh": "grant.sidebar",
+   "text": "ios-app",
+   "font": "11/700",
+   "box": [
+    252,
+    1848,
+    40,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 923
+   }
+  },
+  {
+   "el": "span.nm \"ios-app\"",
+   "uh": "grant.sidebar",
+   "text": "ios-app",
+   "font": "13/600",
+   "box": [
+    268,
+    1871,
+    38,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 949
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1873,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 949
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    1897,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 975
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    1899,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 975
+   }
+  },
+  {
+   "el": "span.nm \"review\"",
+   "uh": "grant.sidebar",
+   "text": "review",
+   "font": "13/600",
+   "box": [
+    268,
+    1924,
+    32,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1001
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    1925,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1001
+   }
+  },
+  {
+   "el": "span.gcap \"kafka-bridge\"",
+   "uh": "grant.sidebar",
+   "text": "kafka-bridge",
+   "font": "11/700",
+   "box": [
+    252,
+    1955,
+    72,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1031
+   }
+  },
+  {
+   "el": "span.nm \"kafka-bridge\"",
+   "uh": "grant.sidebar",
+   "text": "kafka-bridge",
+   "font": "13/600",
+   "box": [
+    268,
+    1979,
+    63,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1057
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    1980,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1056
+   }
+  },
+  {
+   "el": "span.gcap \"kanban-sync\"",
+   "uh": "grant.sidebar",
+   "text": "kanban-sync",
+   "font": "11/700",
+   "box": [
+    252,
+    2011,
+    71,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1086
+   }
+  },
+  {
+   "el": "span.nm \"kanban-sync\"",
+   "uh": "grant.sidebar",
+   "text": "kanban-sync",
+   "font": "13/600",
+   "box": [
+    268,
+    2035,
+    64,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1112
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2036,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1112
+   }
+  },
+  {
+   "el": "span.gcap \"karabiner-config\"",
+   "uh": "grant.sidebar",
+   "text": "karabiner-config",
+   "font": "11/700",
+   "box": [
+    252,
+    2067,
+    97,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1142
+   }
+  },
+  {
+   "el": "span.nm \"karabiner-config\"",
+   "uh": "grant.sidebar",
+   "text": "karabiner-config",
+   "font": "13/600",
+   "box": [
+    268,
+    2090,
+    82,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1168
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2091,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1167
+   }
+  },
+  {
+   "el": "span.gcap \"kayak-tracker\"",
+   "uh": "grant.sidebar",
+   "text": "kayak-tracker",
+   "font": "11/700",
+   "box": [
+    252,
+    2122,
+    80,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1197
+   }
+  },
+  {
+   "el": "span.nm \"kayak-tracker\"",
+   "uh": "grant.sidebar",
+   "text": "kayak-tracker",
+   "font": "13/600",
+   "box": [
+    268,
+    2146,
+    68,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1223
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2147,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1223
+   }
+  },
+  {
+   "el": "span.gcap \"landing\"",
+   "uh": "grant.sidebar",
+   "text": "landing",
+   "font": "11/700",
+   "box": [
+    252,
+    2178,
+    43,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1253
+   }
+  },
+  {
+   "el": "span.nm \"landing\"",
+   "uh": "grant.sidebar",
+   "text": "landing",
+   "font": "13/600",
+   "box": [
+    268,
+    2201,
+    36,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1279
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2203,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1278
+   }
+  },
+  {
+   "el": "span.gcap \"metrics\"",
+   "uh": "grant.sidebar",
+   "text": "metrics",
+   "font": "11/700",
+   "box": [
+    252,
+    2233,
+    43,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1308
+   }
+  },
+  {
+   "el": "span.nm \"metrics\"",
+   "uh": "grant.sidebar",
+   "text": "metrics",
+   "font": "13/600",
+   "box": [
+    268,
+    2257,
+    37,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1334
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2258,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1334
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    2283,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1360
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    2284,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1360
+   }
+  },
+  {
+   "el": "span.gcap \"mobile-shell\"",
+   "uh": "grant.sidebar",
+   "text": "mobile-shell",
+   "font": "11/700",
+   "box": [
+    252,
+    2315,
+    71,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1390
+   }
+  },
+  {
+   "el": "span.nm \"mobile-shell\"",
+   "uh": "grant.sidebar",
+   "text": "mobile-shell",
+   "font": "13/600",
+   "box": [
+    268,
+    2338,
+    61,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1416
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2340,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1416
+   }
+  },
+  {
+   "el": "span.gcap \"notes\"",
+   "uh": "grant.sidebar",
+   "text": "notes",
+   "font": "11/700",
+   "box": [
+    252,
+    2370,
+    32,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1445
+   }
+  },
+  {
+   "el": "span.nm \"notes\"",
+   "uh": "grant.sidebar",
+   "text": "notes",
+   "font": "13/600",
+   "box": [
+    268,
+    2394,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1471
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2395,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1471
+   }
+  },
+  {
+   "el": "span.gcap \"payments\"",
+   "uh": "grant.sidebar",
+   "text": "payments",
+   "font": "11/700",
+   "box": [
+    252,
+    2426,
+    52,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1501
+   }
+  },
+  {
+   "el": "span.nm \"payments\"",
+   "uh": "grant.sidebar",
+   "text": "payments",
+   "font": "13/600",
+   "box": [
+    268,
+    2449,
+    48,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1527
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2451,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1527
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    2475,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1553
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    2477,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1553
+   }
+  },
+  {
+   "el": "span.gcap \"photo-sorter\"",
+   "uh": "grant.sidebar",
+   "text": "photo-sorter",
+   "font": "11/700",
+   "box": [
+    252,
+    2507,
+    76,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1582
+   }
+  },
+  {
+   "el": "span.nm \"photo-sorter\"",
+   "uh": "grant.sidebar",
+   "text": "photo-sorter",
+   "font": "13/600",
+   "box": [
+    268,
+    2531,
+    63,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1608
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2532,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1608
+   }
+  },
+  {
+   "el": "span.gcap \"recipes\"",
+   "uh": "grant.sidebar",
+   "text": "recipes",
+   "font": "11/700",
+   "box": [
+    252,
+    2563,
+    40,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1638
+   }
+  },
+  {
+   "el": "span.nm \"recipes\"",
+   "uh": "grant.sidebar",
+   "text": "recipes",
+   "font": "13/600",
+   "box": [
+    268,
+    2586,
+    36,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1664
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2588,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1664
+   }
+  },
+  {
+   "el": "span.gcap \"scheduler\"",
+   "uh": "grant.sidebar",
+   "text": "scheduler",
+   "font": "11/700",
+   "box": [
+    252,
+    2618,
+    58,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1694
+   }
+  },
+  {
+   "el": "span.nm \"scheduler\"",
+   "uh": "grant.sidebar",
+   "text": "scheduler",
+   "font": "13/600",
+   "box": [
+    268,
+    2642,
+    49,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1719
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2643,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1719
+   }
+  },
+  {
+   "el": "span.gcap \"search-index\"",
+   "uh": "grant.sidebar",
+   "text": "search-index",
+   "font": "11/700",
+   "box": [
+    252,
+    2674,
+    73,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1749
+   }
+  },
+  {
+   "el": "span.nm \"search-index\"",
+   "uh": "grant.sidebar",
+   "text": "search-index",
+   "font": "13/600",
+   "box": [
+    268,
+    2697,
+    64,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1775
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2699,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1775
+   }
+  },
+  {
+   "el": "span.nm \"agent\"",
+   "uh": "grant.sidebar",
+   "text": "agent",
+   "font": "13/600",
+   "box": [
+    268,
+    2724,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1801
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    426,
+    2725,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1801
+   }
+  },
+  {
+   "el": "span.gcap \"sketchbook\"",
+   "uh": "grant.sidebar",
+   "text": "sketchbook",
+   "font": "11/700",
+   "box": [
+    252,
+    2755,
+    66,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1831
+   }
+  },
+  {
+   "el": "span.nm \"sketchbook\"",
+   "uh": "grant.sidebar",
+   "text": "sketchbook",
+   "font": "13/600",
+   "box": [
+    268,
+    2779,
+    57,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1857
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2780,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1856
+   }
+  },
+  {
+   "el": "span.gcap \"support-bot\"",
+   "uh": "grant.sidebar",
+   "text": "support-bot",
+   "font": "11/700",
+   "box": [
+    252,
+    2811,
+    69,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1886
+   }
+  },
+  {
+   "el": "span.nm \"support-bot\"",
+   "uh": "grant.sidebar",
+   "text": "support-bot",
+   "font": "13/600",
+   "box": [
+    268,
+    2835,
+    60,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1912
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2836,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1912
+   }
+  },
+  {
+   "el": "span.gcap \"terraform-modules\"",
+   "uh": "grant.sidebar",
+   "text": "terraform-modules",
+   "font": "11/700",
+   "box": [
+    252,
+    2866,
+    110,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1942
+   }
+  },
+  {
+   "el": "span.nm \"terraform-modules\"",
+   "uh": "grant.sidebar",
+   "text": "terraform-modules",
+   "font": "13/600",
+   "box": [
+    268,
+    2890,
+    94,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1968
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2891,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1967
+   }
+  },
+  {
+   "el": "span.gcap \"zig-playground\"",
+   "uh": "grant.sidebar",
+   "text": "zig-playground",
+   "font": "11/700",
+   "box": [
+    252,
+    2922,
+    86,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 1997
+   }
+  },
+  {
+   "el": "span.nm \"zig-playground\"",
+   "uh": "grant.sidebar",
+   "text": "zig-playground",
+   "font": "13/600",
+   "box": [
+    268,
+    2946,
+    75,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 2023
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    423,
+    2947,
+    11,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 2023
+   }
+  },
+  {
+   "el": "span \"monitor\"",
+   "uh": "grant",
+   "text": "monitor",
+   "font": "15/700",
+   "box": [
+    472,
+    246,
+    44,
+    14
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    524,
+    248,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"◫\"",
+   "uh": "grant",
+   "text": "◫",
+   "font": "13/400",
+   "box": [
+    1254,
+    246,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"⧉\"",
+   "uh": "grant",
+   "text": "⧉",
+   "font": "13/400",
+   "box": [
+    1280,
+    246,
+    8,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"↻\"",
+   "uh": "grant",
+   "text": "↻",
+   "font": "13/400",
+   "box": [
+    1306,
+    246,
+    8,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"⋯\"",
+   "uh": "grant",
+   "text": "⋯",
+   "font": "13/400",
+   "box": [
+    1332,
+    246,
+    10,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\"",
+   "uh": "grant",
+   "text": "❯ keep an eye on the other tabs tonight. approve t",
+   "font": "13/400",
+   "box": [
+    460,
+    283,
+    377,
+    27
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.a \"❯\"",
+   "uh": "grant",
+   "text": "❯",
+   "font": "13/400",
+   "box": [
+    460,
+    283,
+    6,
+    12
+   ],
+   "fg": "#6237a0",
+   "bg": "#fcfcfd",
+   "ratio": 7.96,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"⏺ I can't answer other tabs' permission prompts yet: midna s\"",
+   "uh": "grant",
+   "text": "⏺ I can't answer other tabs' permission prompts ye",
+   "font": "13/400",
+   "box": [
+    460,
+    330,
+    353,
+    27
+   ],
+   "fg": "#535d6e",
+   "bg": "#fcfcfd",
+   "ratio": 6.48,
+   "need": 4.5
+  },
+  {
+   "el": "span \"● midnad · 58 terminals\"",
+   "uh": "grant",
+   "text": "● midnad · 58 terminals",
+   "font": "12/400",
+   "box": [
+    250,
+    919,
+    106,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tcount \"58\"",
+   "uh": "grant",
+   "text": "58",
+   "font": "12/400",
+   "box": [
+    302,
+    919,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Policy auto\"",
+   "uh": "grant",
+   "text": "Policy auto",
+   "font": "12/400",
+   "box": [
+    369,
+    919,
+    48,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "uh": "grant",
+   "text": "⌘K commands · ⌘J next",
+   "font": "12/400",
+   "box": [
+    1241,
+    919,
+    108,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "p.note \"With 40 projects the pill area caps at about four rows and s\"",
+   "uh": "grant",
+   "text": "With 40 projects the pill area caps at about four ",
+   "font": "12/400",
+   "box": [
+    1106,
+    837,
+    227,
+    49
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Rename\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Rename",
+   "font": "13/400",
+   "box": [
+    277,
+    378,
+    38,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Move to background\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Move to background",
+   "font": "13/400",
+   "box": [
+    277,
+    404,
+    96,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Monitor other tabs ›",
+   "font": "13/400",
+   "box": [
+    277,
+    430,
+    87,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6dff0",
+   "ratio": 13.55,
+   "need": 4.5
+  },
+  {
+   "el": "span.chev \"›\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "›",
+   "font": "13/400",
+   "box": [
+    417,
+    430,
+    4,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6dff0",
+   "ratio": 5.12,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Close terminal\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Close terminal",
+   "font": "13/400",
+   "box": [
+    277,
+    463,
+    67,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "div.mcap \"Watches\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "Watches",
+   "font": "11/700",
+   "box": [
+    443,
+    428,
+    47,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "text": "Find a project",
+   "font": "12/400",
+   "box": [
+    439,
+    444,
+    188,
+    22
+   ],
+   "fg": "#535d6e",
+   "bg": "#f0f2f5",
+   "ratio": 5.93,
+   "need": 4.5
+  },
+  {
+   "el": "button.allb \"Watch every project, including ones added later\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.all",
+   "text": "All",
+   "font": "12/600",
+   "box": [
+    636,
+    449,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"customer-onboarding-analytics-pipeline-2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "customer-onboarding-analytics-pipeline-2",
+   "font": "12/600",
+   "box": [
+    457,
+    476,
+    197,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6dff0",
+   "ratio": 13.55,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 20
+   }
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    642,
+    477,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6dff0",
+   "ratio": 5.12,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"api\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "api",
+   "font": "12/600",
+   "box": [
+    447,
+    501,
+    14,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    465,
+    502,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"auth-gateway\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "auth-gateway",
+   "font": "12/600",
+   "box": [
+    492,
+    501,
+    63,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    559,
+    502,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"billing\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "billing",
+   "font": "12/600",
+   "box": [
+    585,
+    501,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    617,
+    502,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"blog\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "blog",
+   "font": "12/600",
+   "box": [
+    447,
+    526,
+    20,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    471,
+    527,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"cli-tools\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "cli-tools",
+   "font": "12/600",
+   "box": [
+    497,
+    526,
+    38,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    539,
+    527,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"design-system\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "design-system",
+   "font": "12/600",
+   "box": [
+    564,
+    526,
+    68,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    636,
+    527,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"docs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "docs",
+   "font": "12/600",
+   "box": [
+    447,
+    550,
+    22,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    473,
+    552,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"dotfiles\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "dotfiles",
+   "font": "12/600",
+   "box": [
+    499,
+    550,
+    35,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    538,
+    552,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"email-templates\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "email-templates",
+   "font": "12/600",
+   "box": [
+    447,
+    575,
+    75,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    526,
+    577,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"feature-flags\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "feature-flags",
+   "font": "12/600",
+   "box": [
+    552,
+    575,
+    60,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    615,
+    577,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"game-jam\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "game-jam",
+   "font": "12/600",
+   "box": [
+    447,
+    600,
+    46,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    497,
+    601,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "el": "span.pn \"homelab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "homelab",
+   "font": "12/600",
+   "box": [
+    523,
+    600,
+    39,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    566,
+    601,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "el": "span.pn \"infra\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "infra",
+   "font": "12/600",
+   "box": [
+    593,
+    600,
+    21,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    618,
+    601,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "span \"Watches only customer-onboarding-analytics-pipeline-2\""
+  },
+  {
+   "el": "span.pn \"ios-app\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "ios-app",
+   "font": "12/600",
+   "box": [
+    447,
+    625,
+    35,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "11/400",
+   "box": [
+    486,
+    626,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pn \"kafka-bridge\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kafka-bridge",
+   "font": "12/600",
+   "box": [
+    513,
+    625,
+    59,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    576,
+    626,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pn \"kanban-sync\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kanban-sync",
+   "font": "12/600",
+   "box": [
+    447,
+    650,
+    59,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    510,
+    651,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pn \"karabiner-config\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "karabiner-config",
+   "font": "12/600",
+   "box": [
+    536,
+    650,
+    76,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    617,
+    651,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pn \"kass\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kass",
+   "font": "12/600",
+   "box": [
+    447,
+    675,
+    21,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "11/400",
+   "box": [
+    472,
+    676,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pn \"kayak-tracker\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kayak-tracker",
+   "font": "12/600",
+   "box": [
+    499,
+    675,
+    63,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    566,
+    676,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pn \"landing\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "landing",
+   "font": "12/600",
+   "box": [
+    592,
+    675,
+    34,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    630,
+    676,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pn \"metrics\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "metrics",
+   "font": "12/600",
+   "box": [
+    447,
+    699,
+    35,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    486,
+    701,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "el": "span.pn \"midna\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "midna",
+   "font": "12/600",
+   "box": [
+    513,
+    699,
+    28,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    545,
+    701,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "el": "span.here \"here\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "here",
+   "font": "10/600",
+   "box": [
+    558,
+    701,
+    22,
+    9
+   ],
+   "fg": "#6237a0",
+   "bg": "#ffffff",
+   "ratio": 8.16,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "el": "span.pn \"mobile-shell\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "mobile-shell",
+   "font": "12/600",
+   "box": [
+    447,
+    724,
+    57,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    508,
+    726,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "el": "span.pn \"mudora\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "mudora",
+   "font": "12/600",
+   "box": [
+    534,
+    724,
+    35,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    573,
+    726,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "el": "span.pn \"notes\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "notes",
+   "font": "12/600",
+   "box": [
+    598,
+    724,
+    26,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    628,
+    726,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "el": "span.pn \"payments\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "payments",
+   "font": "12/600",
+   "box": [
+    447,
+    749,
+    45,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    496,
+    750,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "el": "span.pn \"photo-sorter\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "photo-sorter",
+   "font": "12/600",
+   "box": [
+    523,
+    749,
+    59,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    586,
+    750,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "el": "span.pn \"recipes\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "recipes",
+   "font": "12/600",
+   "box": [
+    447,
+    774,
+    34,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 4 hours until 1:08 AM\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    485,
+    775,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 4 hours until 1:08 AM\""
+  },
+  {
+   "el": "span.pn \"scheduler\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "scheduler",
+   "font": "12/600",
+   "box": [
+    511,
+    774,
+    45,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 4 hours until 1:08 AM\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    560,
+    775,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"For 4 hours until 1:08 AM\""
+  },
+  {
+   "el": "span.pn \"search-index\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "search-index",
+   "font": "12/600",
+   "box": [
+    447,
+    799,
+    60,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until 8 AM 11h\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    511,
+    800,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until 8 AM 11h\""
+  },
+  {
+   "el": "span.pn \"sketchbook\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "sketchbook",
+   "font": "12/600",
+   "box": [
+    538,
+    799,
+    53,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until 8 AM 11h\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    595,
+    800,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until 8 AM 11h\""
+  },
+  {
+   "el": "span.pn \"slate\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "slate",
+   "font": "12/600",
+   "box": [
+    447,
+    824,
+    22,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until I revoke it\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    473,
+    825,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until I revoke it\""
+  },
+  {
+   "el": "span.pn \"support-bot\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "support-bot",
+   "font": "12/600",
+   "box": [
+    499,
+    824,
+    56,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until I revoke it\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    559,
+    825,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until I revoke it\""
+  },
+  {
+   "el": "span.pn \"taskboard\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "taskboard",
+   "font": "12/600",
+   "box": [
+    584,
+    824,
+    46,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until I revoke it\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    635,
+    825,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until I revoke it\""
+  },
+  {
+   "el": "span.pn \"terraform-modules\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "terraform-modules",
+   "font": "12/600",
+   "box": [
+    447,
+    848,
+    87,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until a time…\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    539,
+    850,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until a time…\""
+  },
+  {
+   "el": "span.pn \"ultrahand\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "ultrahand",
+   "font": "12/600",
+   "box": [
+    564,
+    848,
+    44,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until a time…\""
+  },
+  {
+   "el": "span.pc \"4\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "4",
+   "font": "11/400",
+   "box": [
+    612,
+    850,
+    6,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "button.mi.g \"Until a time…\""
+  },
+  {
+   "el": "span.pn \"website\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "website",
+   "font": "12/600",
+   "box": [
+    447,
+    873,
+    36,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    487,
+    875,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\""
+  },
+  {
+   "el": "span.pn \"zig-playground\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "zig-playground",
+   "font": "12/600",
+   "box": [
+    514,
+    873,
+    70,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    587,
+    875,
+    4,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\""
+  },
+  {
+   "el": "span.pn \"Root\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "Root",
+   "font": "12/600",
+   "box": [
+    613,
+    873,
+    21,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5,
+   "covered": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    638,
+    875,
+    5,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5,
+   "covered": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\""
+  },
+  {
+   "el": "span \"Watches only customer-onboarding-analytics-pipeline-2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.summary",
+   "text": "Watches only customer-onboarding-analytics-pipelin",
+   "font": "11.5/400",
+   "box": [
+    456,
+    586,
+    197,
+    22
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "div#g-many-ia.mcap \"It answers\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "It answers",
+   "font": "11/700",
+   "box": [
+    443,
+    624,
+    59,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓ Prompts and approvals",
+   "font": "13/400",
+   "box": [
+    460,
+    644,
+    108,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.ck \"✓\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓",
+   "font": "13/400",
+   "box": [
+    443,
+    644,
+    9,
+    12
+   ],
+   "fg": "#6237a0",
+   "bg": "#ffffff",
+   "ratio": 8.16,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Prompts only",
+   "font": "13/400",
+   "box": [
+    460,
+    670,
+    62,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Approvals only",
+   "font": "13/400",
+   "box": [
+    460,
+    696,
+    69,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "div#g-many-gr.mcap \"Grant\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Grant",
+   "font": "11/700",
+   "box": [
+    443,
+    727,
+    33,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 1 hour until 10:08 PM",
+   "font": "13/400",
+   "box": [
+    443,
+    746,
+    47,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 10:08 PM",
+   "font": "11.5/400",
+   "box": [
+    589,
+    748,
+    61,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 4 hours until 1:08 AM",
+   "font": "13/400",
+   "box": [
+    443,
+    773,
+    54,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#e6dff0",
+   "ratio": 13.55,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 1:08 AM",
+   "font": "11.5/400",
+   "box": [
+    594,
+    774,
+    55,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6dff0",
+   "ratio": 5.12,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until 8 AM 11h",
+   "font": "13/400",
+   "box": [
+    443,
+    799,
+    49,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "11h",
+   "font": "11.5/400",
+   "box": [
+    636,
+    800,
+    14,
+    10
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until I revoke it",
+   "font": "13/400",
+   "box": [
+    443,
+    825,
+    70,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until a time…",
+   "font": "13/400",
+   "box": [
+    443,
+    851,
+    61,
+    12
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.row \"scratch >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    263,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"ops monitor ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    289,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row.on \"monitor ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    344,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"fix login redirect ✳ working · 12m\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    52
+   ],
+   "box": [
+    241,
+    370,
+    204,
+    40
+   ]
+  },
+  {
+   "el": "button.row \"migrate sessions table ✳ Allow `cargo test -p midnad`? · 3m\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    52
+   ],
+   "box": [
+    241,
+    411,
+    204,
+    40
+   ]
+  },
+  {
+   "el": "button.row \"server >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    480,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"auth tokens ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    506,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"sync worker ✳ working · 4m\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    52
+   ],
+   "box": [
+    241,
+    562,
+    204,
+    40
+   ]
+  },
+  {
+   "el": "button.row \"terraform >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    631,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"kass >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    687,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"dictation engine ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    713,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"menu bar polish ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    739,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"deck starter ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    795,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"slate >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    850,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"ultrahand >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    906,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"canvas toolbar ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    932,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"review cli ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    958,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"drive tests ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    984,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"dev server >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1039,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"pricing copy ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1065,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"auth-gateway >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1121,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"billing >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1176,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1202,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"blog >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1258,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"cli-tools >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1313,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"customer-onboarding-analytics-pipeline-2 >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1369,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"design-system >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1424,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1451,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"docs >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1506,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"dotfiles >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1562,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"email-templates >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1617,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"feature-flags >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1673,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"game-jam >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1728,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"homelab >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1784,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1810,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"ios-app >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1865,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1891,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"review ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1917,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"kafka-bridge >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    1973,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"kanban-sync >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2028,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"karabiner-config >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2084,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"kayak-tracker >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2139,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"landing >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2195,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"metrics >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2250,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2277,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"mobile-shell >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2332,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"notes >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2388,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"payments >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2443,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2469,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"photo-sorter >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2525,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"recipes >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2580,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"scheduler >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2636,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"search-index >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2691,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"agent ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2717,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"sketchbook >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2773,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"support-bot >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2828,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"terraform-modules >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2884,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.row \"zig-playground >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    241,
+    2939,
+    204,
+    26
+   ]
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Rename\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    269,
+    371,
+    160,
+    26
+   ]
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Move to background\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    269,
+    397,
+    160,
+    26
+   ]
+  },
+  {
+   "el": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    269,
+    424,
+    160,
+    26
+   ]
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Close terminal\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    269,
+    457,
+    160,
+    26
+   ]
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "control": true,
+   "size": [
+    243,
+    28
+   ],
+   "box": [
+    439,
+    444,
+    188,
+    22
+   ]
+  },
+  {
+   "el": "button.allb \"Watch every project, including ones added later\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.all",
+   "control": true,
+   "size": [
+    31,
+    28
+   ],
+   "box": [
+    630,
+    444,
+    24,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"customer-onboarding-analytics-pipeline-2, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    278,
+    26
+   ],
+   "box": [
+    439,
+    472,
+    216,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"api, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    52,
+    26
+   ],
+   "box": [
+    439,
+    497,
+    40,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"auth-gateway, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    114,
+    26
+   ],
+   "box": [
+    483,
+    497,
+    88,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"billing, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    70,
+    26
+   ],
+   "box": [
+    576,
+    497,
+    54,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"blog, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    58,
+    26
+   ],
+   "box": [
+    439,
+    522,
+    45,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"cli-tools, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    81,
+    26
+   ],
+   "box": [
+    488,
+    522,
+    63,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"design-system, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    122,
+    26
+   ],
+   "box": [
+    556,
+    522,
+    94,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"docs, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    61,
+    26
+   ],
+   "box": [
+    439,
+    547,
+    47,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"dotfiles, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    77,
+    26
+   ],
+   "box": [
+    490,
+    547,
+    60,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"email-templates, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    128,
+    26
+   ],
+   "box": [
+    439,
+    572,
+    100,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"feature-flags, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    110,
+    26
+   ],
+   "box": [
+    543,
+    572,
+    85,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"game-jam, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    92,
+    26
+   ],
+   "box": [
+    439,
+    596,
+    71,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"homelab, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    84,
+    26
+   ],
+   "box": [
+    514,
+    596,
+    66,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"infra, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    59,
+    26
+   ],
+   "box": [
+    585,
+    596,
+    46,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"ios-app, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    79,
+    26
+   ],
+   "box": [
+    439,
+    621,
+    61,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"kafka-bridge, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    108,
+    26
+   ],
+   "box": [
+    505,
+    621,
+    84,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"kanban-sync, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    109,
+    26
+   ],
+   "box": [
+    439,
+    646,
+    84,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"karabiner-config, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    131,
+    26
+   ],
+   "box": [
+    528,
+    646,
+    101,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"kass, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    61,
+    26
+   ],
+   "box": [
+    439,
+    671,
+    47,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"kayak-tracker, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    114,
+    26
+   ],
+   "box": [
+    491,
+    671,
+    88,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"landing, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    76,
+    26
+   ],
+   "box": [
+    583,
+    671,
+    59,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"metrics, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    78,
+    26
+   ],
+   "box": [
+    439,
+    696,
+    61,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"midna, 2 other tabs, this tab’s project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    110,
+    26
+   ],
+   "box": [
+    504,
+    696,
+    85,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"mobile-shell, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    105,
+    26
+   ],
+   "box": [
+    439,
+    721,
+    82,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"mudora, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    77,
+    26
+   ],
+   "box": [
+    525,
+    721,
+    60,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"notes, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    65,
+    26
+   ],
+   "box": [
+    590,
+    721,
+    51,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"payments, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    92,
+    26
+   ],
+   "box": [
+    439,
+    745,
+    71,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"photo-sorter, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    108,
+    26
+   ],
+   "box": [
+    515,
+    745,
+    84,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"recipes, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    76,
+    26
+   ],
+   "box": [
+    439,
+    770,
+    59,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"scheduler, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    91,
+    26
+   ],
+   "box": [
+    502,
+    770,
+    70,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"search-index, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    111,
+    26
+   ],
+   "box": [
+    439,
+    795,
+    86,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"sketchbook, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    101,
+    26
+   ],
+   "box": [
+    530,
+    795,
+    78,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"slate, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    61,
+    26
+   ],
+   "box": [
+    439,
+    820,
+    47,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"support-bot, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    104,
+    26
+   ],
+   "box": [
+    491,
+    820,
+    81,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"taskboard, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    92,
+    26
+   ],
+   "box": [
+    576,
+    820,
+    71,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"terraform-modules, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    145,
+    26
+   ],
+   "box": [
+    439,
+    845,
+    112,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"ultrahand, 4 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    91,
+    26
+   ],
+   "box": [
+    556,
+    845,
+    71,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"website, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    80,
+    26
+   ],
+   "box": [
+    439,
+    870,
+    62,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"zig-playground, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    122,
+    26
+   ],
+   "box": [
+    505,
+    870,
+    95,
+    20
+   ]
+  },
+  {
+   "el": "button.pill \"Root, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    61,
+    26
+   ],
+   "box": [
+    605,
+    870,
+    47,
+    20
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    637,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    663,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    690,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    740,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    766,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    792,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    818,
+    222,
+    26
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    436,
+    844,
+    222,
+    26
+   ]
+  }
+ ]
+}

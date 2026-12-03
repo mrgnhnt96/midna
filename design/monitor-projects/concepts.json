@@ -1,0 +1,8 @@
+{
+  "section": "which projects a monitor watches (defaults, ticking on and off)",
+  "concepts": [
+    { "id": "a", "label": "In the grant menu", "position": "Project ticks live in the row's 'Monitor other tabs ›' submenu as a WATCHES section; the row's grant line names what it watches; to change a live grant, reopen the same submenu, where each tick applies at once", "screen": "a/screen.html" },
+    { "id": "b", "label": "Grant line opens a picker", "position": "The grant menu stays as it is; the row's grant line leads with what it watches ('midna', 'all projects') as a button that opens a small checklist popover under the row, each tick applying at once", "screen": "b/screen.html" },
+    { "id": "c", "label": "Tick in the sidebar", "position": "While a monitor is live and selected, each project heading in the sidebar shows an eye toggle for it, so you tick the projects where they are; a pill in the monitor tab's header sums it up and opens the same list for the keyboard", "screen": "c/screen.html" }
+  ]
+}

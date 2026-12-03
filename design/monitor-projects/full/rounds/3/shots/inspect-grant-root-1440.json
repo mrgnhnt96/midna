@@ -1,0 +1,2586 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "scale": 0.83,
+ "counts": {
+  "text": 109,
+  "controls": 38,
+  "tabStops": 25,
+  "issues": 31,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "covered",
+   "el": "span.gcap \"midna\"",
+   "by": "div.menu.ctx[role=menu] \"ops monitor\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.nm \"monitor\"",
+   "by": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \"✳\"",
+   "by": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.nm \"fix login redirect\"",
+   "by": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \"✳\"",
+   "by": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.l2.work \"working · 12m\"",
+   "by": "div.msep[role=none]"
+  },
+  {
+   "kind": "covered",
+   "el": "span.nm \"migrate sessions table\"",
+   "by": "button.mi[role=menuitem] \"Close terminal\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \"✳\"",
+   "by": "button.mi[role=menuitem] \"Close terminal\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.nm \"ultrahand\"",
+   "by": "div.status \"● midnad · 20 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ag \">_\"",
+   "by": "div.status \"● midnad · 20 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"canvas toolbar\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 16
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 16
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"review cli\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 45
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 44
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"drive tests\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 73
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 72
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"website\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 104
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"dev server\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 132
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \">_\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 132
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"pricing copy\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 160
+  },
+  {
+   "kind": "cut",
+   "el": "span.ag \"✳\"",
+   "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+   "px": 160
+  },
+  {
+   "kind": "overlap",
+   "el": "span.gcap \"midna\"",
+   "with": "button.mi[role=menuitem] \"Rename\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"monitor\"",
+   "with": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"fix login redirect\"",
+   "with": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"migrate sessions table\"",
+   "with": "button.mi[role=menuitem] \"Close terminal\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"ultrahand\"",
+   "with": "span \"● midnad · 20 terminals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"ultrahand\"",
+   "with": "span.tcount \"20\""
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "focus-up",
+   "from": "button.row \"pricing copy ✳\"",
+   "to": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  }
+ ],
+ "focusOrder": [
+  "1 button.row \"scratch >_\" @199,212",
+  "2 button.row.on \"ops monitor ✳\" @199,240",
+  "3 button.row \"monitor ✳\" @199,299",
+  "4 button.row \"fix login redirect ✳ working · 12m\" @199,327",
+  "5 button.row \"migrate sessions table ✳ Allow `cargo test -p midnad`? · 3m\" @199,371",
+  "6 button.row \"server >_\" @199,446",
+  "7 button.row \"auth tokens ✳\" @199,474",
+  "8 button.row \"sync worker ✳ working · 4m\" @199,533",
+  "9 button.row \"terraform >_\" @199,608",
+  "10 button.row \"kass >_\" @199,668",
+  "11 button.row \"dictation engine ✳\" @199,696",
+  "12 button.row \"menu bar polish ✳\" @199,724",
+  "13 button.row \"deck starter ✳\" @199,784",
+  "14 button.row \"slate >_\" @199,843",
+  "15 button.row \"ultrahand >_\" @199,903",
+  "16 button.row \"canvas toolbar ✳\" @199,931",
+  "17 button.row \"review cli ✳\" @199,959",
+  "18 button.row \"drive tests ✳\" @199,987",
+  "19 button.row \"dev server >_\" @199,1047",
+  "20 button.row \"pricing copy ✳\" @199,1075",
+  "21 button.mi.hi[role=menuitem] \"Monitor other tabs ›\" @230,325",
+  "22 input \"Find a project\" @412,348",
+  "23 button.pill \"Root (All), 19 other tabs, every project and the root’s own \" @417,383",
+  "24 button.mi[role=radio] \"✓ Prompts and approvals\" @408,521",
+  "25 button.mi.g \"For 1 hour until 10:08 PM\" @408,631"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/monitor-projects/full/rounds/3/shots/inspect-grant-root-1440.json",
+ "elements": [
+  {
+   "el": "span.nm \"scratch\"",
+   "uh": "grant.sidebar",
+   "text": "scratch",
+   "font": "13/600",
+   "box": [
+    228,
+    218,
+    40,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    220,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"ops monitor\"",
+   "uh": "grant.sidebar",
+   "text": "ops monitor",
+   "font": "13/600",
+   "box": [
+    228,
+    246,
+    63,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    248,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "uh": "grant.sidebar",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    211,
+    281,
+    34,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "div.menu.ctx[role=menu] \"ops monitor\""
+  },
+  {
+   "el": "span.nm \"monitor\"",
+   "uh": "grant.sidebar",
+   "text": "monitor",
+   "font": "13/600",
+   "box": [
+    228,
+    306,
+    41,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    308,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Move to background\""
+  },
+  {
+   "el": "span.nm \"fix login redirect\"",
+   "uh": "grant.sidebar",
+   "text": "fix login redirect",
+   "font": "13/600",
+   "box": [
+    228,
+    334,
+    86,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    336,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\""
+  },
+  {
+   "el": "span.l2.work \"working · 12m\"",
+   "uh": "grant.sidebar",
+   "text": "working · 12m",
+   "font": "12/400",
+   "box": [
+    228,
+    350,
+    65,
+    13
+   ],
+   "fg": "#2758b8",
+   "bg": "#e6e9ef",
+   "ratio": 5.44,
+   "need": 4.5,
+   "covered": "div.msep[role=none]"
+  },
+  {
+   "el": "span.nm \"migrate sessions table\"",
+   "uh": "grant.sidebar",
+   "text": "migrate sessions table",
+   "font": "13/600",
+   "box": [
+    228,
+    377,
+    119,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Close terminal\""
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    379,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "button.mi[role=menuitem] \"Close terminal\""
+  },
+  {
+   "el": "span.l2.need \"Allow `cargo test -p midnad`? · 3m\"",
+   "uh": "grant.sidebar",
+   "text": "Allow `cargo test -p midnad`? · 3m",
+   "font": "12/400",
+   "box": [
+    228,
+    394,
+    166,
+    13
+   ],
+   "fg": "#9a5300",
+   "bg": "#e6e9ef",
+   "ratio": 4.78,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"api\"",
+   "uh": "grant.sidebar",
+   "text": "api",
+   "font": "11/700",
+   "box": [
+    211,
+    427,
+    17,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"server\"",
+   "uh": "grant.sidebar",
+   "text": "server",
+   "font": "13/600",
+   "box": [
+    228,
+    452,
+    34,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    454,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"auth tokens\"",
+   "uh": "grant.sidebar",
+   "text": "auth tokens",
+   "font": "13/600",
+   "box": [
+    228,
+    480,
+    62,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    482,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"taskboard\"",
+   "uh": "grant.sidebar",
+   "text": "taskboard",
+   "font": "11/700",
+   "box": [
+    211,
+    515,
+    63,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"sync worker\"",
+   "uh": "grant.sidebar",
+   "text": "sync worker",
+   "font": "13/600",
+   "box": [
+    228,
+    540,
+    64,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    541,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.work \"working · 4m\"",
+   "uh": "grant.sidebar",
+   "text": "working · 4m",
+   "font": "12/400",
+   "box": [
+    228,
+    556,
+    61,
+    13
+   ],
+   "fg": "#2758b8",
+   "bg": "#e6e9ef",
+   "ratio": 5.44,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"infra\"",
+   "uh": "grant.sidebar",
+   "text": "infra",
+   "font": "11/700",
+   "box": [
+    211,
+    590,
+    31,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"terraform\"",
+   "uh": "grant.sidebar",
+   "text": "terraform",
+   "font": "13/600",
+   "box": [
+    228,
+    615,
+    51,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    616,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"kass\"",
+   "uh": "grant.sidebar",
+   "text": "kass",
+   "font": "11/700",
+   "box": [
+    211,
+    649,
+    28,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"kass\"",
+   "uh": "grant.sidebar",
+   "text": "kass",
+   "font": "13/600",
+   "box": [
+    228,
+    675,
+    24,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    676,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"dictation engine\"",
+   "uh": "grant.sidebar",
+   "text": "dictation engine",
+   "font": "13/600",
+   "box": [
+    228,
+    703,
+    85,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    704,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"menu bar polish\"",
+   "uh": "grant.sidebar",
+   "text": "menu bar polish",
+   "font": "13/600",
+   "box": [
+    228,
+    731,
+    84,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    732,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"mudora\"",
+   "uh": "grant.sidebar",
+   "text": "mudora",
+   "font": "11/700",
+   "box": [
+    211,
+    765,
+    46,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"deck starter\"",
+   "uh": "grant.sidebar",
+   "text": "deck starter",
+   "font": "13/600",
+   "box": [
+    228,
+    790,
+    64,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    792,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"slate\"",
+   "uh": "grant.sidebar",
+   "text": "slate",
+   "font": "11/700",
+   "box": [
+    211,
+    825,
+    32,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"slate\"",
+   "uh": "grant.sidebar",
+   "text": "slate",
+   "font": "13/600",
+   "box": [
+    228,
+    850,
+    26,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    852,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"ultrahand\"",
+   "uh": "grant.sidebar",
+   "text": "ultrahand",
+   "font": "11/700",
+   "box": [
+    211,
+    884,
+    63,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"ultrahand\"",
+   "uh": "grant.sidebar",
+   "text": "ultrahand",
+   "font": "13/600",
+   "box": [
+    228,
+    910,
+    51,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "covered": "div.status \"● midnad · 20 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    911,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "covered": "div.status \"● midnad · 20 terminals Policy auto ⌘K commands · ⌘J next\""
+  },
+  {
+   "el": "span.nm \"canvas toolbar\"",
+   "uh": "grant.sidebar",
+   "text": "canvas toolbar",
+   "font": "13/600",
+   "box": [
+    228,
+    938,
+    78,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 16
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    939,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 16
+   }
+  },
+  {
+   "el": "span.nm \"review cli\"",
+   "uh": "grant.sidebar",
+   "text": "review cli",
+   "font": "13/600",
+   "box": [
+    228,
+    966,
+    50,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 45
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    967,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 44
+   }
+  },
+  {
+   "el": "span.nm \"drive tests\"",
+   "uh": "grant.sidebar",
+   "text": "drive tests",
+   "font": "13/600",
+   "box": [
+    228,
+    994,
+    56,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 73
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    995,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 72
+   }
+  },
+  {
+   "el": "span.gcap \"website\"",
+   "uh": "grant.sidebar",
+   "text": "website",
+   "font": "11/700",
+   "box": [
+    211,
+    1028,
+    46,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 104
+   }
+  },
+  {
+   "el": "span.nm \"dev server\"",
+   "uh": "grant.sidebar",
+   "text": "dev server",
+   "font": "13/600",
+   "box": [
+    228,
+    1054,
+    56,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 132
+   }
+  },
+  {
+   "el": "span.ag \">_\"",
+   "uh": "grant.sidebar",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    395,
+    1055,
+    12,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 132
+   }
+  },
+  {
+   "el": "span.nm \"pricing copy\"",
+   "uh": "grant.sidebar",
+   "text": "pricing copy",
+   "font": "13/600",
+   "box": [
+    228,
+    1082,
+    65,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 160
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    398,
+    1083,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5,
+   "cut": {
+    "by": "section \"scratch >_ ops monitor ✳ ops monitor ✳ midna monitor ✳ monit\"",
+    "px": 160
+   }
+  },
+  {
+   "el": "span \"ops monitor\"",
+   "uh": "grant",
+   "text": "ops monitor",
+   "font": "15/700",
+   "box": [
+    448,
+    194,
+    73,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "grant",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    529,
+    195,
+    6,
+    12
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"◫\"",
+   "uh": "grant",
+   "text": "◫",
+   "font": "13/400",
+   "box": [
+    1289,
+    194,
+    7,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"⧉\"",
+   "uh": "grant",
+   "text": "⧉",
+   "font": "13/400",
+   "box": [
+    1316,
+    194,
+    9,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"↻\"",
+   "uh": "grant",
+   "text": "↻",
+   "font": "13/400",
+   "box": [
+    1345,
+    194,
+    9,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tool \"⋯\"",
+   "uh": "grant",
+   "text": "⋯",
+   "font": "13/400",
+   "box": [
+    1372,
+    194,
+    11,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "div.term \"❯ keep an eye on the other tabs tonight. approve test runs a\"",
+   "uh": "grant",
+   "text": "❯ keep an eye on the other tabs tonight. approve t",
+   "font": "13/400",
+   "box": [
+    434,
+    233,
+    405,
+    29
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.a \"❯\"",
+   "uh": "grant",
+   "text": "❯",
+   "font": "13/400",
+   "box": [
+    434,
+    233,
+    7,
+    13
+   ],
+   "fg": "#6237a0",
+   "bg": "#fcfcfd",
+   "ratio": 7.96,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"⏺ I can't answer other tabs' permission prompts yet: midna s\"",
+   "uh": "grant",
+   "text": "⏺ I can't answer other tabs' permission prompts ye",
+   "font": "13/400",
+   "box": [
+    434,
+    284,
+    379,
+    29
+   ],
+   "fg": "#535d6e",
+   "bg": "#fcfcfd",
+   "ratio": 6.48,
+   "need": 4.5
+  },
+  {
+   "el": "span \"● midnad · 20 terminals\"",
+   "uh": "grant",
+   "text": "● midnad · 20 terminals",
+   "font": "12/400",
+   "box": [
+    209,
+    917,
+    114,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tcount \"20\"",
+   "uh": "grant",
+   "text": "20",
+   "font": "12/400",
+   "box": [
+    264,
+    917,
+    12,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Policy auto\"",
+   "uh": "grant",
+   "text": "Policy auto",
+   "font": "12/400",
+   "box": [
+    337,
+    917,
+    52,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "uh": "grant",
+   "text": "⌘K commands · ⌘J next",
+   "font": "12/400",
+   "box": [
+    1274,
+    917,
+    117,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "p.note \"At the root the \"Root (All)\" pill starts ticked: every proje\"",
+   "uh": "grant",
+   "text": "At the root the \"Root (All)\" pill starts ticked: e",
+   "font": "12/400",
+   "box": [
+    1130,
+    830,
+    235,
+    53
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Rename\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Rename",
+   "font": "13/400",
+   "box": [
+    238,
+    276,
+    41,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Move to background\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Move to background",
+   "font": "13/400",
+   "box": [
+    238,
+    304,
+    103,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Monitor other tabs ›",
+   "font": "13/400",
+   "box": [
+    238,
+    332,
+    94,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e6dff0",
+   "ratio": 13.55,
+   "need": 4.5
+  },
+  {
+   "el": "span.chev \"›\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "›",
+   "font": "13/400",
+   "box": [
+    389,
+    332,
+    5,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6dff0",
+   "ratio": 5.12,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Close terminal\"",
+   "uh": "grant.sidebar.context-menu",
+   "text": "Close terminal",
+   "font": "13/400",
+   "box": [
+    238,
+    368,
+    72,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "div.mcap \"Watches\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "Watches",
+   "font": "11/700",
+   "box": [
+    417,
+    330,
+    50,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "text": "Find a project",
+   "font": "12/400",
+   "box": [
+    412,
+    348,
+    232,
+    23
+   ],
+   "fg": "#535d6e",
+   "bg": "#f0f2f5",
+   "ratio": 5.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"Root (All)\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "Root (All)",
+   "font": "12/600",
+   "box": [
+    426,
+    387,
+    47,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#e9e9ea",
+   "ratio": 14.44,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"19\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "19",
+   "font": "11/400",
+   "box": [
+    477,
+    388,
+    10,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#e9e9ea",
+   "ratio": 5.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.here \"here\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "here",
+   "font": "10/600",
+   "box": [
+    496,
+    389,
+    24,
+    10
+   ],
+   "fg": "#6237a0",
+   "bg": "#e9e9ea",
+   "ratio": 6.7,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"api\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "api",
+   "font": "12/600",
+   "box": [
+    543,
+    387,
+    15,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    563,
+    388,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"infra\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "infra",
+   "font": "12/600",
+   "box": [
+    592,
+    387,
+    23,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    618,
+    388,
+    4,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kass\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kass",
+   "font": "12/600",
+   "box": [
+    426,
+    413,
+    22,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "11/400",
+   "box": [
+    452,
+    415,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"midna\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "midna",
+   "font": "12/600",
+   "box": [
+    482,
+    413,
+    30,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "11/400",
+   "box": [
+    516,
+    415,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"mudora\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "mudora",
+   "font": "12/600",
+   "box": [
+    545,
+    413,
+    38,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    587,
+    415,
+    4,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"slate\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "slate",
+   "font": "12/600",
+   "box": [
+    426,
+    440,
+    24,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    454,
+    442,
+    4,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"taskboard\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "taskboard",
+   "font": "12/600",
+   "box": [
+    482,
+    440,
+    50,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    536,
+    442,
+    4,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"ultrahand\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "ultrahand",
+   "font": "12/600",
+   "box": [
+    563,
+    440,
+    47,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"4\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "4",
+   "font": "11/400",
+   "box": [
+    615,
+    442,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"website\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "website",
+   "font": "12/600",
+   "box": [
+    426,
+    467,
+    38,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 4.5
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    469,
+    468,
+    6,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Watches nothing yet\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.summary",
+   "text": "Watches nothing yet",
+   "font": "11.5/400",
+   "box": [
+    430,
+    479,
+    93,
+    11
+   ],
+   "fg": "#9a5300",
+   "bg": "#ffffff",
+   "ratio": 5.82,
+   "need": 4.5
+  },
+  {
+   "el": "div#g-root-ia.mcap \"It answers\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "It answers",
+   "font": "11/700",
+   "box": [
+    417,
+    507,
+    64,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓ Prompts and approvals",
+   "font": "13/400",
+   "box": [
+    435,
+    527,
+    116,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.ck \"✓\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓",
+   "font": "13/400",
+   "box": [
+    417,
+    527,
+    9,
+    13
+   ],
+   "fg": "#6237a0",
+   "bg": "#ffffff",
+   "ratio": 8.16,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Prompts only",
+   "font": "13/400",
+   "box": [
+    435,
+    555,
+    67,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Approvals only",
+   "font": "13/400",
+   "box": [
+    435,
+    583,
+    74,
+    13
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "div#g-root-gr.mcap \"Grant\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Grant",
+   "font": "11/700",
+   "box": [
+    417,
+    617,
+    36,
+    11
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 1 hour until 10:08 PM",
+   "font": "13/400",
+   "box": [
+    417,
+    638,
+    51,
+    13
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 10:08 PM",
+   "font": "11.5/400",
+   "box": [
+    573,
+    640,
+    65,
+    11
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 4 hours until 1:08 AM",
+   "font": "13/400",
+   "box": [
+    417,
+    666,
+    58,
+    13
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 1:08 AM",
+   "font": "11.5/400",
+   "box": [
+    579,
+    668,
+    60,
+    11
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until 8 AM 11h",
+   "font": "13/400",
+   "box": [
+    417,
+    694,
+    53,
+    13
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "11h",
+   "font": "11.5/400",
+   "box": [
+    624,
+    696,
+    15,
+    11
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until I revoke it",
+   "font": "13/400",
+   "box": [
+    417,
+    722,
+    75,
+    13
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until a time…",
+   "font": "13/400",
+   "box": [
+    417,
+    750,
+    66,
+    13
+   ],
+   "fg": "#a0a6af",
+   "bg": "#ffffff",
+   "ratio": 2.45,
+   "need": 4.5
+  },
+  {
+   "el": "button.row \"scratch >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    212,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row.on \"ops monitor ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    240,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"monitor ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    299,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"fix login redirect ✳ working · 12m\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    52
+   ],
+   "box": [
+    199,
+    327,
+    220,
+    43
+   ]
+  },
+  {
+   "el": "button.row \"migrate sessions table ✳ Allow `cargo test -p midnad`? · 3m\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    52
+   ],
+   "box": [
+    199,
+    371,
+    220,
+    43
+   ]
+  },
+  {
+   "el": "button.row \"server >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    446,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"auth tokens ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    474,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"sync worker ✳ working · 4m\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    52
+   ],
+   "box": [
+    199,
+    533,
+    220,
+    43
+   ]
+  },
+  {
+   "el": "button.row \"terraform >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    608,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"kass >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    668,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"dictation engine ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    696,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"menu bar polish ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    724,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"deck starter ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    784,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"slate >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    843,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"ultrahand >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    903,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"canvas toolbar ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    931,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"review cli ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    959,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"drive tests ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    987,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"dev server >_\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    1047,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.row \"pricing copy ✳\"",
+   "uh": "grant.sidebar",
+   "control": true,
+   "size": [
+    263,
+    34
+   ],
+   "box": [
+    199,
+    1075,
+    220,
+    28
+   ]
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Rename\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    230,
+    269,
+    172,
+    28
+   ]
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Move to background\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    230,
+    297,
+    172,
+    28
+   ]
+  },
+  {
+   "el": "button.mi.hi[role=menuitem] \"Monitor other tabs ›\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    230,
+    325,
+    172,
+    28
+   ]
+  },
+  {
+   "el": "button.mi[role=menuitem] \"Close terminal\"",
+   "uh": "grant.sidebar.context-menu",
+   "control": true,
+   "size": [
+    206,
+    34
+   ],
+   "box": [
+    230,
+    361,
+    172,
+    28
+   ]
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "control": true,
+   "size": [
+    278,
+    28
+   ],
+   "box": [
+    412,
+    348,
+    232,
+    23
+   ]
+  },
+  {
+   "el": "button.pill \"Root (All), 19 other tabs, every project and the root’s own \"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    135,
+    26
+   ],
+   "box": [
+    417,
+    383,
+    113,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"api, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    52,
+    26
+   ],
+   "box": [
+    534,
+    383,
+    43,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"infra, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    59,
+    26
+   ],
+   "box": [
+    582,
+    383,
+    50,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"kass, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    61,
+    26
+   ],
+   "box": [
+    417,
+    409,
+    51,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"midna, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    70,
+    26
+   ],
+   "box": [
+    472,
+    409,
+    59,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"mudora, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    77,
+    26
+   ],
+   "box": [
+    536,
+    409,
+    65,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"slate, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    61,
+    26
+   ],
+   "box": [
+    417,
+    436,
+    51,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"taskboard, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    92,
+    26
+   ],
+   "box": [
+    473,
+    436,
+    77,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"ultrahand, 4 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    91,
+    26
+   ],
+   "box": [
+    554,
+    436,
+    76,
+    22
+   ]
+  },
+  {
+   "el": "button.pill \"website, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    80,
+    26
+   ],
+   "box": [
+    417,
+    463,
+    67,
+    22
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    408,
+    521,
+    239,
+    28
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    408,
+    549,
+    239,
+    28
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    34
+   ],
+   "box": [
+    408,
+    577,
+    239,
+    28
+   ]
+  }
+ ]
+}

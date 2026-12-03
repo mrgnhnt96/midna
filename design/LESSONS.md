@@ -17,3 +17,21 @@ it starts. Format: ultrahand `shared/learning/README.md`.
 - **Why:** The owner picked the always-there play button "but remove the 'Run' word, on hover I still want to see the cmd and click to run". The review flagged plain click as unsafe; the owner's call stands.
 - **Applies to:** desktop
 - **From:** the owner's pick on the Run a ! command canvas
+
+## L3 · naming · 2026-12-03
+- **Rule:** Terminals outside any project are "Root", never "Root tabs" or "root terminals", wherever a list names them beside projects. In a project picker the Root entry means everything: it reads "All" inside a project and "Root (All)" at the root, and there's no separate All button.
+- **Why:** On the monitor project picker the owner said "Don't include 'tabs' in the name", then "Rename this to "All" if we aren't in the root. When in the root, append "(All)"".
+- **Applies to:** all
+- **From:** the owner's note on the Monitor: which projects it watches canvas
+
+## L4 · pickers · 2026-12-03
+- **Rule:** A list of the owner's projects can grow long: give it a search field at the top and show the projects as toggle pills ("<name> <count>"), not one checkbox row each.
+- **Why:** "This list could be large, based on the number of projects, can we have a search bar at the top? and can we represent these as pills?"
+- **Applies to:** desktop
+- **From:** the owner's note on the Monitor: which projects it watches canvas
+
+## L5 · layout · 2026-12-03
+- **Rule:** Ticking or unticking a pill, chip or row never changes its size or moves anything around it: reserve the tick's space (an empty ring when off), and put warnings in a line that's already there instead of adding one.
+- **Why:** On the monitor project picker the owner said "This adjusts positioning when I select, which makes the UX a bit jarring".
+- **Applies to:** desktop
+- **From:** the owner's note on the Monitor: which projects it watches canvas

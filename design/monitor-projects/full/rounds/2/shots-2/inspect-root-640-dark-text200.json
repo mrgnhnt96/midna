@@ -1,0 +1,1055 @@
+{
+ "viewport": [
+  1440,
+  900
+ ],
+ "counts": {
+  "text": 39,
+  "controls": 20,
+  "tabStops": 5,
+  "issues": 17,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "contrast",
+   "ratio": 4.21,
+   "need": 4.5,
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "n": 10,
+   "eg": [
+    "span.pc \"2\"",
+    "span.pc \"1\"",
+    "span.pc \"3\""
+   ]
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"ultrahand\"",
+   "by": "div#g-root-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"4\"",
+   "by": "div#g-root-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"website\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"2\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"Root\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.here \"here\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"ultrahand\"",
+   "with": "div#g-root-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"website\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"2\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"Root\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"1\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.here \"here\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#1d2130"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#1d2130"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#1d2130"
+  }
+ ],
+ "focusOrder": [
+  "1 input \"Find a project\" @655,328",
+  "2 button.allb \"Go back to watching only Root\" @810,333",
+  "3 button.pill \"api, 2 other tabs\" @661,385",
+  "4 button.mi[role=radio] \"✓ Prompts and approvals\" @651,577",
+  "5 button.mi.g \"For 1 hour until 10:08 PM\" @651,812"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/monitor-projects/full/rounds/2/shots-2/inspect-root-640-dark-text200.json",
+ "elements": [
+  {
+   "el": "div.mcap \"Watches · all, incl. new\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "Watches · all, incl. new",
+   "font": "22/700",
+   "box": [
+    661,
+    294,
+    113,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "span.wc \"· all, incl. new\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "· all, incl. new",
+   "font": "22/600",
+   "box": [
+    774,
+    294,
+    135,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "text": "Find a project",
+   "font": "24/400",
+   "box": [
+    655,
+    328,
+    151,
+    42
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151721",
+   "ratio": 6.96,
+   "need": 3
+  },
+  {
+   "el": "button.allb \"Go back to watching only Root\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.all",
+   "text": "Only Root",
+   "font": "24/600",
+   "box": [
+    818,
+    335,
+    107,
+    28
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "span.pn \"api\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "api",
+   "font": "24/600",
+   "box": [
+    695,
+    389,
+    33,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    733,
+    390,
+    13,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"infra\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "infra",
+   "font": "24/600",
+   "box": [
+    797,
+    389,
+    49,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    851,
+    390,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kass\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kass",
+   "font": "24/600",
+   "box": [
+    695,
+    431,
+    50,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "22/400",
+   "box": [
+    750,
+    433,
+    13,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"midna\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "midna",
+   "font": "24/600",
+   "box": [
+    814,
+    431,
+    67,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "22/400",
+   "box": [
+    887,
+    433,
+    13,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"mudora\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "mudora",
+   "font": "24/600",
+   "box": [
+    695,
+    474,
+    84,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    784,
+    475,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"slate\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "slate",
+   "font": "24/600",
+   "box": [
+    844,
+    474,
+    53,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    902,
+    475,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"taskboard\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "taskboard",
+   "font": "24/600",
+   "box": [
+    695,
+    517,
+    110,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    810,
+    518,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"ultrahand\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "ultrahand",
+   "font": "24/600",
+   "box": [
+    695,
+    560,
+    104,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3,
+   "covered": "div#g-root-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pc \"4\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "4",
+   "font": "22/400",
+   "box": [
+    804,
+    561,
+    13,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5,
+   "covered": "div#g-root-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pn \"website\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "website",
+   "font": "24/600",
+   "box": [
+    695,
+    603,
+    86,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    786,
+    604,
+    13,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pn \"Root\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "Root",
+   "font": "24/600",
+   "box": [
+    695,
+    645,
+    51,
+    28
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#3c3b53",
+   "ratio": 8.72,
+   "need": 3,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    751,
+    647,
+    10,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#3c3b53",
+   "ratio": 4.21,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.here \"here\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "here",
+   "font": "20/600",
+   "box": [
+    772,
+    648,
+    54,
+    23
+   ],
+   "fg": "#b79ae8",
+   "bg": "#3c3b53",
+   "ratio": 4.53,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "div#g-root-ia.mcap \"It answers\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "It answers",
+   "font": "22/700",
+   "box": [
+    661,
+    546,
+    143,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓ Prompts and approvals",
+   "font": "26/400",
+   "box": [
+    683,
+    587,
+    142,
+    65
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "span.ck \"✓\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓",
+   "font": "26/400",
+   "box": [
+    661,
+    605,
+    23,
+    30
+   ],
+   "fg": "#b79ae8",
+   "bg": "#1d2130",
+   "ratio": 6.71,
+   "need": 3
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Prompts only",
+   "font": "26/400",
+   "box": [
+    683,
+    673,
+    146,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Approvals only",
+   "font": "26/400",
+   "box": [
+    683,
+    724,
+    164,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "div#g-root-gr.mcap \"Grant\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Grant",
+   "font": "22/700",
+   "box": [
+    661,
+    781,
+    81,
+    26
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 3
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 1 hour until 10:08 PM",
+   "font": "26/400",
+   "box": [
+    661,
+    822,
+    110,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "span.k \"until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 10:08 PM",
+   "font": "23/400",
+   "box": [
+    784,
+    824,
+    143,
+    27
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 4 hours until 1:08 AM",
+   "font": "26/400",
+   "box": [
+    661,
+    873,
+    63,
+    65
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#35354d",
+   "ratio": 9.62,
+   "need": 3
+  },
+  {
+   "el": "span.k \"until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 1:08 AM",
+   "font": "23/400",
+   "box": [
+    797,
+    893,
+    130,
+    27
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#35354d",
+   "ratio": 4.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until 8 AM 11h",
+   "font": "26/400",
+   "box": [
+    661,
+    959,
+    118,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "span.k \"11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "11h",
+   "font": "23/400",
+   "box": [
+    894,
+    961,
+    33,
+    27
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until I revoke it",
+   "font": "26/400",
+   "box": [
+    661,
+    1011,
+    163,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until a time…",
+   "font": "26/400",
+   "box": [
+    661,
+    1062,
+    142,
+    30
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 3
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "control": true,
+   "size": [
+    151,
+    42
+   ],
+   "box": [
+    655,
+    328,
+    151,
+    42
+   ]
+  },
+  {
+   "el": "button.allb \"Go back to watching only Root\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.all",
+   "control": true,
+   "size": [
+    123,
+    32
+   ],
+   "box": [
+    810,
+    333,
+    123,
+    32
+   ]
+  },
+  {
+   "el": "button.pill \"api, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    96,
+    37
+   ],
+   "box": [
+    661,
+    385,
+    96,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"infra, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    109,
+    37
+   ],
+   "box": [
+    763,
+    385,
+    109,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kass, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    113,
+    37
+   ],
+   "box": [
+    661,
+    427,
+    113,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"midna, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    131,
+    37
+   ],
+   "box": [
+    780,
+    427,
+    131,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"mudora, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    143,
+    37
+   ],
+   "box": [
+    661,
+    470,
+    143,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"slate, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    112,
+    37
+   ],
+   "box": [
+    810,
+    470,
+    112,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"taskboard, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    170,
+    37
+   ],
+   "box": [
+    661,
+    513,
+    170,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"ultrahand, 4 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    168,
+    37
+   ],
+   "box": [
+    661,
+    556,
+    168,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"website, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    148,
+    37
+   ],
+   "box": [
+    661,
+    599,
+    148,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"Root, 1 other tab, this tab’s project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    176,
+    37
+   ],
+   "box": [
+    661,
+    641,
+    176,
+    37
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    86
+   ],
+   "box": [
+    651,
+    577,
+    286,
+    86
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    663,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    714,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    812,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    86
+   ],
+   "box": [
+    651,
+    863,
+    286,
+    86
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    949,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    1001,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    1052,
+    286,
+    51
+   ]
+  }
+ ]
+}

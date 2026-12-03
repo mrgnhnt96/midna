@@ -1,0 +1,758 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.app { position: relative; height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 220px minmax(0, 1fr); } }
+.sb { display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+/* the row list scrolls; menus and popovers live in the .app layer so the scroller never clips them */
+.sbl { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: 8px; }
+.hd { display: flex; align-items: center; height: 30px; padding: 0 14px; margin-top: 8px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+/* A terminal row, as ui/sidebar.rs draws it: 12px dot column, name, agent icon; second line under the name. */
+.row { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px 14px; }
+.row:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.l1 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.l1 .dc { width: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+.l1 .nm { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l1 .ag { flex: none; width: 14px; text-align: center; color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.l2 { padding-left: 21px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2.work { color: var(--work); } .l2.need { color: var(--need); } .l2.dim { color: var(--dim); }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); } .dot.need { background: var(--need); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.top .tools { margin-left: auto; display: flex; gap: 2px; align-items: center; }
+.tool { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.tool:hover, .tool.open { background: var(--raised); }
+.term { flex: 1; min-height: 0; overflow: hidden; padding: 14px 18px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
+.term .d { color: var(--dim); } .term .a { color: var(--accent); }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; white-space: nowrap; overflow: hidden; }
+.status .r { margin-left: auto; }
+@container screen (width < 720px) { .status .r { display: none; } }
+/* menus, as ui/sidebar.rs menu_box / menu_item draw them */
+.menu { min-width: 220px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 12px 32px rgba(0,0,0,.35); display: flex; flex-direction: column; z-index: 5; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 7px; }
+.mi:hover, .mi.hi { background: var(--accent-soft); }
+.mi:focus-visible { outline-offset: -2px; }
+.mi .k { margin-left: auto; font-size: 0.71875rem; color: var(--dim); white-space: nowrap; }
+.mi[aria-disabled="true"] { color: var(--dim); opacity: .55; cursor: default; }
+.mi[aria-disabled="true"]:hover, .mi[aria-disabled="true"].hi { background: none; }
+.msep { flex: none; height: 1px; margin: 4px 0; background: var(--line); }
+.mcap { padding: 6px 10px 2px; font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.note { position: absolute; right: 16px; bottom: 40px; max-width: 320px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); font-size: 0.75rem; background: var(--bg); }
+@container screen (width < 1100px) { .note { display: none; } }
+.eye { width: 0.75rem; height: 0.75rem; }
+.mi .chev { margin-left: auto; color: var(--dim); }
+.mi .ck { width: 12px; color: var(--accent); }
+
+/* Overlay layer in .app: placed by script under the row they belong to */
+.ctx { position: absolute; left: 30px; top: 0; width: 210px; z-index: 20; }
+.ctx[hidden], .pop[hidden] { display: none; }
+.sub { position: absolute; top: 0; width: 300px; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; z-index: 21; }
+.pop { position: absolute; left: 30px; top: 0; width: 300px; box-sizing: border-box; padding: 6px; overflow-y: auto; overscroll-behavior: contain; z-index: 20; }
+
+/* ---- The project picker (shared by the grant submenu and the live popover) ---- */
+.pk { display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 2px; }
+.pks { display: flex; align-items: center; gap: 4px; }
+.srch { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.srch svg { position: absolute; left: 8px; width: 0.8125rem; height: 0.8125rem; color: var(--dim); pointer-events: none; }
+.srch input { box-sizing: border-box; width: 100%; min-height: 28px; padding: 4px 8px 4px calc(14px + 0.8125rem); border: 1px solid color-mix(in srgb, var(--dim) 75%, var(--raised)); border-radius: 7px; background: color-mix(in srgb, var(--bg) 60%, var(--raised)); color: var(--fg); font: inherit; font-size: 0.75rem; }
+.srch input::placeholder { color: var(--dim); }
+.srch.hinted input { padding-right: calc(16px + 9em); }
+/* while typing, the field says what Enter will do */
+.srch .hint { position: absolute; right: 8px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.6875rem; color: var(--dim); pointer-events: none; }
+.srch .hint[hidden] { display: none; }
+.srch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; border-radius: 7px; }
+/* pills wrap; about four rows at most (a half row peeks out to show it scrolls), then this area scrolls vertically only */
+.pills { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 3px; margin: -3px;
+  max-height: calc(3.5 * max(26px, 0.9rem + 8px) + 3 * 6px + 3px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+.pill { box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; max-width: 100%; padding: 3px 10px; border-radius: 13px;
+  border: 1px solid var(--line); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+.pill:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+.pill:focus-visible { border-radius: 13px; }
+.pill .pn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pill .pc { flex: none; font-size: 0.6875rem; font-weight: 400; color: var(--dim); }
+.pill .pt { display: none; width: 0.625rem; height: 0.625rem; color: var(--accent); margin-left: -2px; }
+.pill[aria-pressed="true"] { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.pill[aria-pressed="true"]:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.pill[aria-pressed="true"] .pt { display: block; }
+.pill .here { flex: none; font-size: 0.625rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); padding-left: 5px; border-left: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); }
+.pill[hidden] { display: none; }
+.pempty { margin: 0; padding: 4px 2px; font-size: 0.71875rem; color: var(--dim); }
+.pempty[hidden] { display: none; }
+/* the one quiet summary line, B style */
+.psum { display: flex; align-items: flex-start; gap: 8px; padding: 0 2px 2px; font-size: 0.71875rem; color: var(--dim); }
+.psum .eye { margin-top: 2px; }
+.psum.none { color: var(--need); }
+
+/* Short windows: pills cap at three rows (plus the peek) so the submenu stays short */
+.pills { margin: 0; padding: 6px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 4%, transparent); scrollbar-width: thin; }
+/* collapsed: a project monitor on its default shows just its project and a + */
+.pcol { display: flex; align-items: center; gap: 6px; }
+.pcol[hidden], .pk.collapsed .pks, .pk.collapsed .pills, .pk.collapsed .pempty { display: none; }
+.pcol .pill { cursor: pointer; }
+.addb { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; min-height: max(26px, 0.9rem + 8px); padding: 3px 10px; border-radius: 13px; border: 1px solid var(--dim); color: var(--fg); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+.addb:hover { background: var(--accent-soft); }
+.mcap .wc { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.pill[data-all][aria-pressed="false"] .here { display: none; }
+/* All is a scope switch, not a project: a thin rule sets it apart from the project pills */
+.pill[data-all] { margin-right: 7px; position: relative; }
+.pill[data-all]::after { content: ""; position: absolute; right: -7px; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
+.psum.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.pill[aria-pressed="true"] .pc { color: light-dark(var(--dim), #B4BAC8); }
+/* The submenu is a dialog; GRANT, the step that finishes it, stays pinned to its bottom edge */
+.sub { padding-bottom: 0; }
+.ggrp { position: sticky; bottom: 0; margin: 4px -6px 0; padding: 4px 6px 6px; background: var(--raised); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+.ggrp.unstick { position: static; }
+.rg, .gg { display: flex; flex-direction: column; }
+
+/* The live grant's third line: [watches ▾] time … Revoke (the mode is in the tooltip and the popover) */
+.l3 { display: flex; flex-wrap: wrap; row-gap: 6px; align-items: center; gap: 6px; padding-left: 21px; font-size: 0.75rem; color: var(--accent); min-width: 0; }
+.l3 .tm { flex: none; white-space: nowrap; }
+.l3 .rv { flex: none; margin-left: auto !important; height: 24px; padding: 0 8px; margin: -4px -6px -4px 0; border-radius: 6px; color: var(--dim); font-weight: 600; }
+.l3 .rv:hover, .l3 .rv:focus-visible { background: var(--accent-soft); color: var(--fg); }
+.watch { flex: 1 1 4.5em; min-width: 0; max-width: max-content; display: inline-flex; align-items: center; gap: 3px; height: 24px; margin: -4px 0; padding: 0 5px 0 6px; border-radius: 6px; color: var(--accent); font-weight: 600; }
+.watch .wlab { display: inline-flex; min-width: 0; }
+.watch .wl { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch .wn { flex: none; white-space: nowrap; margin-left: 3px; }
+@container screen (width < 900px) { .l3 .rv { flex-basis: 100%; text-align: right; } }
+.watch .cv { flex: none; width: 9px; height: 9px; opacity: .8; }
+.watch:hover, .watch[aria-expanded="true"] { background: var(--accent-soft); }
+.watch.none { color: light-dark(#7A4200, var(--need)); }
+.watch.none:hover, .watch.none[aria-expanded="true"] { background: color-mix(in srgb, var(--need) 12%, transparent); }
+.pfoot { padding: 6px 6px 2px; font-size: 0.6875rem; color: var(--dim); }
+</style>
+
+<!-- ============ 1 · Granting ============ -->
+<section data-screen="grant" data-title="1 · Granting a monitor tab" data-uh="grant">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="grant.sidebar">
+      <div class="sbl">
+        <!-- root rows: no heading -->
+        <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">scratch</span><span class="ag">&gt;_</span></span></button>
+        <button class="row" data-show-state="project many"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">ops monitor</span><span class="ag">✳</span></span></button>
+        <button class="row on" data-show-state="root" data-anchor="root" aria-current="true" aria-haspopup="menu" aria-expanded="true"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">ops monitor</span><span class="ag">✳</span></span></button>
+
+        <div class="hd"><span class="gcap">midna</span></div>
+        <button class="row" data-show-state="root"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">monitor</span><span class="ag">✳</span></span></button>
+        <button class="row on" data-show-state="project many" data-anchor="project" aria-current="true" aria-haspopup="menu" aria-expanded="true"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">monitor</span><span class="ag">✳</span></span></button>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">fix login redirect</span><span class="ag">✳</span></span><span class="l2 work">working · 12m</span></button>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot need"></span></span><span class="nm">migrate sessions table</span><span class="ag">✳</span></span><span class="l2 need">Allow `cargo test -p midnad`? · 3m</span></button>
+
+        <div class="hd"><span class="gcap">api</span></div>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">server</span><span class="ag">&gt;_</span></span></button>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">auth tokens</span><span class="ag">✳</span></span></button>
+
+        <div class="hd"><span class="gcap">taskboard</span></div>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">sync worker</span><span class="ag">✳</span></span><span class="l2 work">working · 4m</span></button>
+        <div data-slot="more-groups"></div>
+      </div>
+    </nav>
+    <div class="main">
+      <div class="top"><span class="dot idle"></span><b><span data-show-state="project many">monitor</span><span data-show-state="root">ops monitor</span></b><span class="ag">✳</span>
+        <span class="tools"><span class="tool" title="Split">◫</span><span class="tool" title="Pop out">⧉</span><span class="tool" title="Restart">↻</span><span class="tool" title="More">⋯</span></span></div>
+      <div class="term"><span class="a">❯</span> keep an eye on the other tabs tonight. approve test runs and
+  builds, deny anything that deletes files or pushes.
+
+<span class="d">⏺ I can't answer other tabs' permission prompts yet: midna
+  says this tab needs a monitor grant from you.</span>
+</div>
+    </div>
+    <div class="status"><span>● midnad · <span class="tcount">20</span> terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <p class="note" data-show-state="project">WATCHES sits above the shipped menu. A monitor in a project starts on its own project ("here"), folded to that one pill; + opens the search and the other projects. Ticks don't close the menu and grant nothing until you pick a GRANT item. Pills keep their places while you tick; they re-sort the next time the menu opens.</p>
+    <p class="note" data-show-state="many">With 40 projects the pill area caps at about three rows and scrolls on its own, a half row peeking out; GRANT stays pinned to the bottom of the submenu. Type to narrow the pills; Enter ticks the first match.</p>
+    <p class="note" data-show-state="root">At the root the "Root (All)" pill starts ticked: every project and the root's own tabs, including ones added later. Unticking any project turns it into a fixed list. Inside a project the same pill reads "All".</p>
+    <div data-slot="grant-menu" data-who="project" data-show-state="project"></div>
+    <div data-slot="grant-menu" data-who="root" data-show-state="root"></div>
+    <div data-slot="grant-menu" data-who="many" data-show-state="many"></div>
+  </div>
+</section>
+
+<!-- ============ 2 · Live grant ============ -->
+<section data-screen="live" data-title="2 · A live grant: tick projects" data-uh="live">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="live.sidebar">
+      <div class="sbl">
+        <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">scratch</span><span class="ag">&gt;_</span></span></button>
+        <button class="row" data-show-state="project many"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">ops monitor</span><span class="ag">✳</span></span></button>
+        <div data-show-state="root" data-slot="live-row" data-who="root"></div>
+
+        <div class="hd"><span class="gcap">midna</span></div>
+        <button class="row" data-show-state="root"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">monitor</span><span class="ag">✳</span></span></button>
+        <div data-show-state="project" data-slot="live-row" data-who="project"></div>
+        <div data-show-state="many" data-slot="live-row" data-who="many"></div>
+        <button class="row on" aria-current="true"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">fix login redirect</span><span class="ag">✳</span></span><span class="l2 work">working · 12m</span></button>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">migrate sessions table</span><span class="ag">✳</span></span><span class="l2 work">working · 1m</span></button>
+
+        <div class="hd"><span class="gcap">api</span></div>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot ok"></span></span><span class="nm">server</span><span class="ag">&gt;_</span></span></button>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">auth tokens</span><span class="ag">✳</span></span></button>
+
+        <div class="hd"><span class="gcap">taskboard</span></div>
+        <button class="row"><span class="l1"><span class="dc"><span class="dot work"></span></span><span class="nm">sync worker</span><span class="ag">✳</span></span><span class="l2 work">working · 4m</span></button>
+        <div data-slot="more-groups"></div>
+      </div>
+    </nav>
+    <div class="main">
+      <div class="top"><span class="dot work"></span><b>fix login redirect</b><span class="ag">✳</span>
+        <span class="tools"><span class="tool">◫</span><span class="tool">⧉</span><span class="tool">↻</span><span class="tool">⋯</span></span></div>
+      <div class="term"><span class="d">⏺ Bash(cargo test -p midnad)</span>
+<span class="d">  ⎿  Approved by <b><span data-show-state="project many">monitor</span><span data-show-state="root">ops monitor</span></b> (monitor grant) · 9:41 PM</span>
+<span class="d">     running 14 tests … ok</span>
+</div>
+    </div>
+    <div class="status"><span>● midnad · <span class="tcount">20</span> terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <p class="note" data-show-state="many">The same picker with "ka" typed: five of 40 projects match, and the field's hint says what Enter does.</p>
+    <p class="note" data-show-state="project root">The grant line is [what it watches ▾] time … Revoke at every width; the mode lives in the button's tooltip and the popover's summary. Each tick changes the live grant at once and the label follows. When the popover doesn't fit below the row it opens beside the sidebar.</p>
+    <div data-slot="live-pop" data-who="project" data-show-state="project"></div>
+    <div data-slot="live-pop" data-who="root" data-show-state="root"></div>
+    <div data-slot="live-pop" data-who="many" data-show-state="many"></div>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  var root = canvas.root;
+  var EYE = '<svg class="eye" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
+  var CHEV = '<svg class="cv" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3.5l3 3 3-3"/></svg>';
+  var MAG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14" stroke-linecap="round"/></svg>';
+  var TICK = '<svg class="pt" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2 5.2l2 2 4-4.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function arr(x) { return Array.prototype.slice.call(x); }
+
+  // ---- Projects. Counts are the project's other tabs, and match the sidebar rows. ----
+  var MORE = [
+    ['infra', [['terraform', '>_', 'ok']]],
+    ['kass', [['kass', '>_', 'ok'], ['dictation engine', '✳', 'idle'], ['menu bar polish', '✳', 'idle']]],
+    ['mudora', [['deck starter', '✳', 'idle']]],
+    ['slate', [['slate', '>_', 'ok']]],
+    ['ultrahand', [['ultrahand', '>_', 'ok'], ['canvas toolbar', '✳', 'idle'], ['review cli', '✳', 'idle'], ['drive tests', '✳', 'idle']]],
+    ['website', [['dev server', '>_', 'ok'], ['pricing copy', '✳', 'idle']]]
+  ];
+  // The "many" state: 30 more projects (40 pills with Root), one with a 40-character name
+  var EXTRA = [['auth-gateway', 1], ['billing', 2], ['blog', 1], ['cli-tools', 1], ['customer-onboarding-analytics-pipeline-2', 1],
+    ['design-system', 2], ['docs', 1], ['dotfiles', 1], ['email-templates', 1], ['feature-flags', 1], ['game-jam', 1], ['homelab', 2],
+    ['ios-app', 3], ['kafka-bridge', 1], ['kanban-sync', 1], ['karabiner-config', 1], ['kayak-tracker', 1], ['landing', 1], ['metrics', 2],
+    ['mobile-shell', 1], ['notes', 1], ['payments', 2], ['photo-sorter', 1], ['recipes', 1], ['scheduler', 1], ['search-index', 2],
+    ['sketchbook', 1], ['support-bot', 1], ['terraform-modules', 1], ['zig-playground', 1]];
+  var EXTRA_ROWS = [['>_', 'ok', ''], ['✳', 'idle', 'agent'], ['✳', 'idle', 'review']];
+  function rowHtml(name, ag, dot) {
+    return '<button class="row"><span class="l1"><span class="dc"><span class="dot ' + dot + '"></span></span><span class="nm">' + esc(name) + '</span><span class="ag">' + esc(ag) + '</span></span></button>';
+  }
+  root.querySelectorAll('[data-slot="more-groups"]').forEach(function (slot) {
+    slot.outerHTML = MORE.map(function (g) {
+      return '<div class="hd"><span class="gcap">' + g[0] + '</span></div>' + g[1].map(function (r) { return rowHtml(r[0], r[1], r[2]); }).join('');
+    }).join('') + EXTRA.map(function (g) {
+      var rows = '';
+      for (var i = 0; i < g[1]; i++) rows += rowHtml(i ? EXTRA_ROWS[i][2] : g[0], EXTRA_ROWS[i][0], EXTRA_ROWS[i][1]);
+      return '<div data-show-state="many"><div class="hd"><span class="gcap">' + esc(g[0]) + '</span></div>' + rows + '</div>';
+    }).join('');
+  });
+  var EXTRA_TABS = EXTRA.reduce(function (n, g) { return n + g[1]; }, 0);
+
+  var BASE = [['api', 2], ['taskboard', 1], ['kass', 3], ['slate', 1], ['ultrahand', 4], ['mudora', 1], ['website', 2], ['infra', 1]];
+  function model(who) {
+    var atRoot = who === 'root';
+    var list = [['midna', atRoot ? 3 : 2]].concat(BASE).concat(who === 'many' ? EXTRA : []).concat([['Root', atRoot ? 1 : 2]]);
+    var start = who === 'many' ? ['midna', 'api', 'kass', 'infra', 'payments', 'ios-app'] : atRoot ? null : ['midna'];
+    var ticks = {};
+    list.forEach(function (x) { ticks[x[0]] = start ? start.indexOf(x[0]) !== -1 : true; });
+    return { who: who, name: atRoot ? 'ops monitor' : 'monitor', home: atRoot ? 'Root' : 'midna', list: list, ticks: ticks, mode: 'prompts + approvals' };
+  }
+  var MODELS = { project: model('project'), root: model('root'), many: model('many') };
+
+  // The Root pill means everything (every project and the root's own tabs, including ones added later)
+  function label(m, k) { return k !== 'Root' ? k : m.home === 'Root' ? 'Root (All)' : 'All'; }
+  function on(m) { return m.list.filter(function (x) { return m.ticks[x[0]]; }).map(function (x) { return x[0]; }); }
+  function allOn(m) { return on(m).length === m.list.length; }
+  function homeFirst(m, names) {
+    return names.slice().sort(function (a, b) { return (a === m.home ? -1 : 0) - (b === m.home ? -1 : 0) || (a === 'Root') - (b === 'Root'); });
+  }
+  function summary(m) {
+    var n = on(m);
+    if (!n.length) return 'Watches nothing yet';
+    if (n.length === m.list.length) return 'Watches every project';
+    if (n.length === 1) return 'Watches only ' + n[0];
+    n = homeFirst(m, n);
+    if (n.length <= 3) return 'Watches ' + n.join(', ');
+    return 'Watches ' + n.slice(0, 2).join(', ') + ' and ' + (n.length - 2) + ' more';
+  }
+  // The row label is always the short form, so it never truncates at any width
+  function shortLabel(m) {
+    var n = on(m);
+    if (!n.length) return 'nothing';
+    if (n.length === m.list.length) return 'all';
+    n = homeFirst(m, n);
+    return n.length === 1 ? n[0] : n[0] + ' +' + (n.length - 1);
+  }
+  // A long name keeps its start and end ("customer…line-2"); the +N count never truncates
+  function clip(name) { return name.length <= 14 ? name : name.slice(0, 8) + '…' + name.slice(-6); }
+  function labelHTML(m) {
+    var n = on(m);
+    if (!n.length || n.length === m.list.length) return '<span class="wl">' + shortLabel(m) + '</span>';
+    n = homeFirst(m, n);
+    return '<span class="wl">' + clip(n[0]) + '</span>' + (n.length > 1 ? '<span class="wn">+' + (n.length - 1) + '</span>' : '');
+  }
+
+  // ---- The shared project picker ----
+  var pid = 0;
+  function picker(m, opts) {
+    var id = 'pk' + (++pid);
+    var el = document.createElement('div');
+    el.className = 'pk';
+    el.setAttribute('role', 'group');
+    el.setAttribute('aria-label', 'Projects ' + m.name + ' watches');
+    el.setAttribute('data-uh', opts.uh);
+    el.innerHTML =
+      '<div class="pks">' +
+        '<span class="srch">' + MAG + '<input type="text" placeholder="Find a project" aria-label="Find a project" aria-controls="' + id + '-pills" aria-describedby="' + id + '-hint" autocomplete="off" spellcheck="false" data-uh="' + opts.uh + '.find-a-project">' +
+          '<span class="hint" id="' + id + '-hint" hidden></span></span>' +
+      '</div>' +
+      '<div class="pills" id="' + id + '-pills" role="group" aria-label="Projects"></div>' +
+      '<p class="pempty" hidden></p>' +
+      '<div class="pcol" hidden></div>' +
+      '<div class="psum" role="status" aria-live="polite" data-uh="' + opts.uh + '.summary">' + EYE + '<span></span></div>';
+    var input = el.querySelector('input'), srch = el.querySelector('.srch'), hint = el.querySelector('.hint');
+    var box = el.querySelector('.pills');
+    var empty = el.querySelector('.pempty'), sum = el.querySelector('.psum'), current = null;
+    var pcol = el.querySelector('.pcol'), expanded = false;
+    // Collapsed while a project monitor watches only its own project (grant menu only)
+    function collapsed() { var n = on(m); return !!opts.collapsible && !expanded && m.home !== 'Root' && n.length === 1 && n[0] === m.home; }
+    function drawCollapsed() {
+      var c = collapsed();
+      // once unfolded in this opening it stays unfolded, so a focused control never vanishes
+      if (!c) expanded = true;
+      el.classList.toggle('collapsed', c);
+      pcol.hidden = !c;
+      if (!c) return;
+      var cnt = (m.list.filter(function (x) { return x[0] === m.home; })[0] || [0, 0])[1];
+      pcol.innerHTML = '<button class="pill" aria-pressed="true" aria-expanded="false" title="Change projects" aria-label="' + esc(m.home) + ', this tab’s project. Change projects">' + TICK + '<span class="pn">' + esc(m.home) + '</span><span class="pc">' + cnt + '</span><span class="here" aria-hidden="true">here</span></button>' +
+        '<button class="addb" aria-expanded="false" title="Add projects" aria-label="Add projects" data-uh="' + opts.uh + '.add">+ Add</button>';
+      arr(pcol.querySelectorAll('button')).forEach(function (b) {
+        b.addEventListener('click', function (e) { e.stopPropagation(); expanded = true; render(); filter(); input.focus(); });
+        // R4: arrows leave the folded row like any other menu stop
+        b.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowRight' && b.classList.contains('pill')) { e.preventDefault(); pcol.querySelector('.addb').focus(); }
+          else if (e.key === 'ArrowLeft' && b.classList.contains('addb')) { e.preventDefault(); pcol.querySelector('.pill').focus(); }
+          else if (e.key === 'ArrowLeft' && opts.onLeft) { e.preventDefault(); opts.onLeft(); }
+          else if (e.key === 'ArrowDown' && opts.onDown) { e.preventDefault(); opts.onDown(); }
+          else if (e.key === 'ArrowUp' && opts.onUp) { e.preventDefault(); opts.onUp(); }
+        });
+      });
+    }
+
+    function order() {
+      // All always first, then ticked (home first, then a–z), then the rest a–z
+      return m.list.map(function (x) { return x[0]; }).sort(function (a, b) {
+        if (a === 'Root' || b === 'Root') return (b === 'Root') - (a === 'Root');
+        var wa = m.ticks[a] ? 0 : 1, wb = m.ticks[b] ? 0 : 1;
+        if (wa !== wb) return wa - wb;
+        if (wa === 0 && (a === m.home || b === m.home)) return a === m.home ? -1 : 1;
+        return a.localeCompare(b);
+      });
+    }
+    function build() {
+      var counts = {};
+      m.list.forEach(function (x) { counts[x[0]] = x[1]; });
+      var total = m.list.reduce(function (n, x) { return n + x[1]; }, 0);
+      current = null;
+      box.innerHTML = order().map(function (k) {
+        var c = k === 'Root' ? total : counts[k], here = k === m.home, L = label(m, k);
+        var what = k === 'Root' ? ', every project and the root’s own tabs, including new ones' + (here ? ', where this tab runs' : '') : '';
+        return '<button class="pill" tabindex="-1" data-k="' + esc(k) + '" data-l="' + esc(L) + '" aria-pressed="false" title="' + esc(k === 'Root' ? L + ': every project, including new ones' : L) + '" aria-label="' + esc(L) + ', ' + c + ' other ' + (c === 1 ? 'tab' : 'tabs') + what + (here && k !== 'Root' ? ', this tab’s project' : '') + '" ' + (k === 'Root' ? 'data-all="1"' : '') + '>' +
+          TICK + '<span class="pn">' + esc(L) + '</span><span class="pc">' + c + '</span>' + (here ? '<span class="here" aria-hidden="true">here</span>' : '') + '</button>';
+      }).join('');
+      filter();
+    }
+    function pills() { return arr(box.querySelectorAll('.pill')); }
+    function visible() { return pills().filter(function (p) { return !p.hidden; }); }
+    // what Enter acts on: the first project match; the All pill only when it's the only match
+    function enterTarget() { var v = visible(), pr = v.filter(function (p) { return p.getAttribute('data-k') !== 'Root'; }); return pr[0] || v[0]; }
+    function setCurrent(p) {
+      pills().forEach(function (x) { x.tabIndex = -1; });
+      current = p || null;
+      if (current) current.tabIndex = 0;
+    }
+    function updateHint() {
+      var q = input.value.trim(), v = visible();
+      var t = enterTarget(), show = !!(q && t);
+      hint.hidden = !show;
+      srch.classList.toggle('hinted', show);
+      if (show) { var k = t.getAttribute('data-k'); hint.textContent = '↵ ' + (m.ticks[k] ? 'unwatch ' : 'watch ') + label(m, k); }
+    }
+    function filter() {
+      var q = input.value.trim().toLowerCase();
+      pills().forEach(function (p) {
+        var hit = p.getAttribute('data-k') === 'Root' ? (q.length >= 2 && ('all'.indexOf(q) === 0 || 'root'.indexOf(q) === 0)) : p.getAttribute('data-l').toLowerCase().indexOf(q) !== -1;
+        p.hidden = !!q && !hit;
+      });
+      var v = visible();
+      empty.hidden = v.length > 0;
+      empty.textContent = 'No project matches “' + input.value.trim() + '”';
+      if (!current || current.hidden) setCurrent(v[0]);
+      updateHint();
+      if (opts.onLayout) opts.onLayout();
+    }
+    function render() {
+      pills().forEach(function (p) { p.setAttribute('aria-pressed', String(!!m.ticks[p.getAttribute('data-k')])); });
+      var none = !on(m).length;
+      sum.lastChild.textContent = summary(m) + (opts.modeInSummary && !none ? ' · ' + m.mode : '');
+      sum.classList.toggle('none', none);
+      // The grant menu drops the summary line; it shows only to warn that nothing is ticked
+      // the grant menu shows it only as a warning; otherwise it stays as a screen-reader status
+      sum.classList.toggle('sr', !!opts.noSummary && !none);
+      // the All pill isn't a project, so the count leaves it out
+      if (opts.onCount) { var k = on(m).filter(function (x) { return x !== 'Root'; }).length; opts.onCount(collapsed() || !k ? '' : allOn(m) ? 'all, incl. new' : k + ' of ' + (m.list.length - 1)); }
+      drawCollapsed();
+      updateHint();
+      if (opts.onChange) opts.onChange();
+      canvas.refresh && canvas.refresh();
+    }
+    function toggle(k) {
+      var v = !m.ticks[k];
+      if (k === 'Root') {
+        // All on ticks every project; All off puts back what was picked before it (or just this tab's project)
+        if (v) { m.prev = Object.assign({}, m.ticks); m.list.forEach(function (x) { m.ticks[x[0]] = true; }); }
+        else if (m.prev && !m.prev.Root) { m.ticks = Object.assign({}, m.prev); }
+        else m.list.forEach(function (x) { m.ticks[x[0]] = m.home !== 'Root' && x[0] === m.home; });
+        if (!v) m.prev = null;
+      } else {
+        var before = Object.assign({}, m.ticks);
+        m.ticks[k] = v;
+        if (!v) { m.ticks.Root = false; m.prev = null; }
+        // every project ticked by hand is All again; unticking All then returns to the set just before
+        if (v && m.list.every(function (x) { return x[0] === 'Root' || m.ticks[x[0]]; })) { m.ticks.Root = true; m.prev = before; }
+      }
+      render();
+    }
+    // Up/Down go to the pill in the row above or below whose centre is nearest
+    function vertical(p, dir) {
+      var v = visible(), rows = [];
+      v.forEach(function (x) { var r = rows[rows.length - 1]; if (!r || r.top !== x.offsetTop) rows.push(r = { top: x.offsetTop, items: [] }); r.items.push(x); });
+      var ri = rows.findIndex(function (r) { return r.items.indexOf(p) !== -1; }), t = rows[ri + dir];
+      if (!t) return null;
+      var cx = p.offsetLeft + p.offsetWidth / 2;
+      return t.items.reduce(function (best, x) {
+        return Math.abs(x.offsetLeft + x.offsetWidth / 2 - cx) < Math.abs(best.offsetLeft + best.offsetWidth / 2 - cx) ? x : best;
+      });
+    }
+
+    box.addEventListener('click', function (e) {
+      var p = e.target.closest('.pill');
+      if (!p) return;
+      e.stopPropagation();
+      setCurrent(p);
+      toggle(p.getAttribute('data-k'));
+    });
+    box.addEventListener('keydown', function (e) {
+      var p = e.target.closest('.pill'); if (!p) return;
+      var v = visible(), i = v.indexOf(p), t = null;
+      if (e.key === 'ArrowRight') t = v[Math.min(i + 1, v.length - 1)];
+      else if (e.key === 'ArrowLeft') t = v[Math.max(i - 1, 0)];
+      else if (e.key === 'ArrowDown') t = vertical(p, 1) || p;
+      else if (e.key === 'ArrowUp') { t = vertical(p, -1); if (!t) { e.preventDefault(); input.focus(); return; } }
+      else if (e.key === 'Home') t = v[0];
+      else if (e.key === 'End') t = v[v.length - 1];
+      if (t) { e.preventDefault(); setCurrent(t); t.focus(); }
+    });
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        var v = visible();
+        // Enter only acts on a typed query; empty, it never changes a tick
+        var t = enterTarget();
+        if (input.value.trim() && t) { setCurrent(t); toggle(t.getAttribute('data-k')); }
+        else if (!input.value.trim() && opts.emptyEnterToPills && current) current.focus();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (current) current.focus();
+      }
+    });
+    // Esc clears the search first, then lets the owner close
+    el.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      if (input.value) { input.value = ''; filter(); input.focus(); }
+      else if (opts.onClose) opts.onClose();
+    });
+
+    input.value = opts.query || '';
+    build(); render();
+    return {
+      el: el,
+      reopen: function (q) { expanded = false; input.value = q || ''; build(); box.scrollTop = 0; render(); },
+      sync: render,
+      focus: function () { var b = collapsed() && pcol.querySelector('.addb'); (b || input).focus(); }
+    };
+  }
+
+  // ---- Placement: menus live in .app, anchored to a row inside the scrolling list ----
+  function topIn(el, anc) {
+    var y = 0;
+    while (el && el !== anc) {
+      y += el.offsetTop;
+      var p = el.offsetParent;
+      for (var q = el.parentElement; q && q !== anc; q = q.parentElement) { y -= q.scrollTop; if (q === p) break; }
+      el = p;
+    }
+    return y;
+  }
+  function stopsIn(c) {
+    return arr(c.querySelectorAll('input, button')).filter(function (x) { return x.tabIndex >= 0 && !x.hidden && x.offsetParent; });
+  }
+  // a roving group: one tab stop, Up/Down (and Home/End) move within it
+  function roving(items, onMove) {
+    items.forEach(function (it, i) {
+      it.addEventListener('keydown', function (e) {
+        var j = e.key === 'ArrowDown' ? (i + 1) % items.length : e.key === 'ArrowUp' ? (i - 1 + items.length) % items.length
+          : e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : null;
+        if (j == null) return;
+        e.preventDefault();
+        items.forEach(function (x) { x.tabIndex = -1; });
+        items[j].tabIndex = 0; items[j].focus();
+        if (onMove) onMove(items[j]);
+      });
+    });
+  }
+  var hooks = [];
+  function syncAll(reopen) { hooks.forEach(function (f) { f(reopen); }); }
+
+  // ---- Screen 1: the grant menu, with WATCHES at the top of its submenu ----
+  root.querySelectorAll('[data-slot="grant-menu"]').forEach(function (slot) {
+    var who = slot.getAttribute('data-who'), m = MODELS[who], u = 'g-' + who;
+    var app = slot.closest('.app');
+    var row = app.querySelector('[data-anchor="' + (who === 'root' ? 'root' : 'project') + '"]');
+    var wrap = document.createElement('div');
+    wrap.setAttribute('data-show-state', who);
+    var MODES = ['Prompts and approvals', 'Prompts only', 'Approvals only'], MODE_SHORT = ['prompts + approvals', 'prompts only', 'approvals only'];
+    wrap.innerHTML =
+      '<div class="menu ctx" role="menu" aria-label="' + m.name + '" data-uh="grant.sidebar.context-menu">' +
+        '<button class="mi" role="menuitem" tabindex="-1">Rename</button><button class="mi" role="menuitem" tabindex="-1">Move to background</button>' +
+        '<button class="mi hi" role="menuitem" tabindex="0" aria-haspopup="dialog" aria-expanded="true">Monitor other tabs<span class="chev">›</span></button>' +
+        '<div class="msep" role="none"></div><button class="mi" role="menuitem" tabindex="-1">Close terminal</button>' +
+      '</div>' +
+      '<div class="menu sub" role="dialog" aria-label="Monitor other tabs" data-uh="grant.sidebar.monitor-submenu">' +
+        '<div class="mcap">Watches<span class="wc"></span></div><div data-slot="pk"></div>' +
+        '<div class="msep"></div><div class="mcap" id="' + u + '-ia">It answers</div>' +
+        '<div class="rg" role="radiogroup" aria-labelledby="' + u + '-ia" data-uh="grant.sidebar.monitor-submenu.it-answers">' +
+          MODES.map(function (t, i) { return '<button class="mi" role="radio" data-i="' + i + '" aria-checked="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '"><span class="ck">' + (i === 0 ? '✓' : '') + '</span>' + t + '</button>'; }).join('') +
+        '</div>' +
+        '<div class="ggrp" data-uh="grant.sidebar.monitor-submenu.grant"><div class="mcap" id="' + u + '-gr">Grant</div>' +
+          '<div class="gg" role="group" aria-labelledby="' + u + '-gr">' +
+            '<button class="mi g" tabindex="0" data-g="for 1 hour">For 1 hour<span class="k">until 10:08 PM</span></button>' +
+            '<button class="mi g hi" tabindex="-1" data-g="for 4 hours">For 4 hours<span class="k">until 1:08 AM</span></button>' +
+            '<button class="mi g" tabindex="-1" data-g="until 8 AM">Until 8 AM<span class="k">11h</span></button>' +
+            '<button class="mi g" tabindex="-1" data-g="until you revoke it">Until I revoke it</button>' +
+            '<button class="mi g" tabindex="-1" data-g="until a time">Until a time…</button>' +
+          '</div></div>' +
+      '</div>';
+    slot.replaceWith(wrap);
+    var ctx = wrap.querySelector('.ctx'), sub = wrap.querySelector('.sub'), item = ctx.querySelector('.hi');
+    var ggrp = sub.querySelector('.ggrp'), grants = arr(sub.querySelectorAll('.g')), radios = arr(sub.querySelectorAll('[role="radio"]'));
+    var pk = picker(m, {
+      uh: 'grant.sidebar.monitor-submenu.watches',
+      emptyEnterToPills: true,
+      collapsible: true,
+      noSummary: true,
+      onCount: function (t) { var w = sub.querySelector('.wc'); if (w) w.textContent = t ? ' · ' + t : ''; },
+      onDown: function () { (radios.filter(function (r) { return r.getAttribute('aria-checked') === 'true'; })[0] || radios[0]).focus(); },
+      onUp: function () { grants[grants.length - 1].focus(); },
+      onLeft: function () { item.focus(); },
+      onChange: function () {
+        var none = !on(m).length;
+        grants.forEach(function (g) { if (none) g.setAttribute('aria-disabled', 'true'); else g.removeAttribute('aria-disabled'); });
+      },
+      onLayout: function () { place(); },
+      onClose: function () { setOpen(false); row.focus(); }
+    });
+    sub.querySelector('[data-slot="pk"]').replaceWith(pk.el);
+
+    function place() {
+      if (ctx.hidden || !row.offsetParent) return;
+      var H = app.clientHeight - 26, pad = 8;
+      var top = topIn(row, app) + row.offsetHeight - 6;
+      top = Math.max(pad, Math.min(top, H - ctx.offsetHeight - pad));
+      ctx.style.top = top + 'px';
+      sub.style.left = (ctx.offsetLeft + ctx.offsetWidth - 6) + 'px';
+      sub.style.maxHeight = (H - 2 * pad) + 'px';
+      // pinned GRANT only while it leaves most of the submenu for the rest
+      ggrp.classList.toggle('unstick', ggrp.offsetHeight > 0.55 * (H - 2 * pad));
+      sub.style.scrollPaddingBottom = ggrp.classList.contains('unstick') ? '0px' : ggrp.offsetHeight + 'px';
+      var st = top + item.offsetTop - 6;
+      st = Math.max(pad, Math.min(st, H - sub.offsetHeight - pad));
+      sub.style.top = st + 'px';
+    }
+    function setOpen(open) {
+      ctx.hidden = sub.hidden = !open;
+      row.setAttribute('aria-expanded', String(open));
+      if (open) { pk.reopen(); place(); }
+      canvas.refresh && canvas.refresh();
+    }
+    hooks.push(function (reopen) { if (reopen && !ctx.hidden) pk.reopen(); else pk.sync(); place(); });
+    row.addEventListener('click', function () { setOpen(ctx.hidden); if (!ctx.hidden) pk.focus(); });
+    row.addEventListener('contextmenu', function (e) { e.preventDefault(); setOpen(true); pk.focus(); });
+    row.addEventListener('keydown', function (e) { if (e.key === 'F10' && e.shiftKey) { e.preventDefault(); setOpen(true); pk.focus(); } });
+
+    // context menu: arrows move, Right/Enter on "Monitor other tabs" goes into the submenu
+    var citems = arr(ctx.querySelectorAll('.mi'));
+    roving(citems);
+    item.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight') { e.preventDefault(); pk.focus(); } });
+    item.addEventListener('click', function () { pk.focus(); });
+    ctx.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); row.focus(); } });
+
+    // IT ANSWERS: a radio group, arrows move and select
+    function pickMode(r) {
+      radios.forEach(function (x) { var onx = x === r; x.setAttribute('aria-checked', String(onx)); x.tabIndex = onx ? 0 : -1; x.querySelector('.ck').textContent = onx ? '✓' : ''; });
+      m.mode = MODE_SHORT[+r.getAttribute('data-i')];
+      syncAll(false);
+    }
+    radios.forEach(function (r) { r.addEventListener('click', function () { pickMode(r); }); });
+    roving(radios, pickMode);
+    // GRANT: a group of buttons, arrows move
+    roving(grants);
+    grants.forEach(function (g) { g.addEventListener('focus', function () { grants.forEach(function (x) { x.classList.toggle('hi', x === g); }); }); });
+
+    // the submenu is a dialog: Tab wraps inside it, Esc closes it
+    sub.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setOpen(false); row.focus(); return; }
+      if (e.key !== 'Tab') return;
+      var f = stopsIn(sub), a = root.activeElement;
+      if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      else if (e.shiftKey && a === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    });
+    sub.addEventListener('click', function (e) {
+      var g = e.target.closest('.g');
+      if (!g || g.getAttribute('aria-disabled') === 'true') return;
+      canvas.toast('Granted ' + g.getAttribute('data-g') + ' · ' + summary(m).replace(/^W/, 'w'));
+      canvas.navigate('live');
+    });
+    app.querySelector('.sbl').addEventListener('scroll', place);
+  });
+
+  // ---- Screen 2: the live row, its watches button, and the same picker in a popover ----
+  root.querySelectorAll('[data-slot="live-row"]').forEach(function (slot) {
+    var who = slot.getAttribute('data-who'), m = MODELS[who], popId = 'pop-' + who;
+    var app = slot.closest('.app'), sb = app.querySelector('.sb');
+    var query = who === 'many' ? 'ka' : '';
+    var wrap = document.createElement('div');
+    wrap.setAttribute('data-show-state', who);
+    wrap.innerHTML =
+      '<div class="row"><span class="l1"><span class="dc"><span class="dot idle"></span></span><span class="nm">' + m.name + '</span><span class="ag">✳</span></span>' +
+        '<span class="l3">' + EYE +
+          '<button class="watch" aria-haspopup="dialog" aria-expanded="true" aria-controls="' + popId + '" data-uh="live.sidebar.grant-line.watches"><span class="wlab"></span>' + CHEV + '</button>' +
+          '<span class="tm">4h 52m</span>' +
+          '<button class="rv" aria-label="Revoke monitor grant">Revoke</button>' +
+        '</span></div>';
+    slot.replaceWith(wrap);
+    var row = wrap.querySelector('.row'), btn = wrap.querySelector('.watch'), rv = wrap.querySelector('.rv');
+
+    var popSlot = app.querySelector('[data-slot="live-pop"][data-who="' + who + '"]');
+    var popWrap = document.createElement('div');
+    popWrap.setAttribute('data-show-state', who);
+    popWrap.innerHTML = '<div class="menu pop" id="' + popId + '" role="dialog" aria-label="Projects ' + m.name + ' watches" data-uh="live.sidebar.watches-popover">' +
+      '<div class="mcap" aria-hidden="true">Watches</div><div data-slot="pk"></div><div class="pfoot">Each tick applies to the live grant now.</div></div>';
+    popSlot.replaceWith(popWrap);
+    var pop = popWrap.querySelector('.pop');
+
+    var pk = picker(m, {
+      uh: 'live.sidebar.watches-popover.picker',
+      query: query,
+      modeInSummary: true,
+      onChange: function () {
+        var l = shortLabel(m), none = l === 'nothing';
+        var lab = btn.querySelector('.wlab'); lab.innerHTML = labelHTML(m);
+        btn.classList.toggle('none', none);
+        var t = summary(m) + ' · ' + m.mode + ' · 4h 52m left';
+        btn.title = t;
+        btn.setAttribute('aria-label', t + ', change');
+        place();
+      },
+      onLayout: function () { place(); },
+      onClose: function () { setOpen(false, true); }
+    });
+    pop.querySelector('[data-slot="pk"]').replaceWith(pk.el);
+
+    function place() {
+      if (pop.hidden || !row.offsetParent) return;
+      var H = app.clientHeight - 26, pad = 8;
+      pop.style.maxHeight = (H - 2 * pad) + 'px';
+      var rowTop = topIn(row, app), below = rowTop + row.offsetHeight - 2;
+      var natural = pop.scrollHeight + 2, top;
+      if (below + natural <= H - pad) { pop.style.left = '30px'; top = below; }
+      else {
+        // no room below: open beside the sidebar, level with the row, never over it
+        pop.style.left = (sb.offsetWidth + 4) + 'px';
+        top = Math.max(pad, Math.min(rowTop, H - pop.offsetHeight - pad));
+      }
+      pop.style.top = top + 'px';
+    }
+    function setOpen(open, focusBack) {
+      pop.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      if (open) { pk.reopen(); place(); }
+      if (!open && focusBack) btn.focus();
+      canvas.refresh && canvas.refresh();
+    }
+    hooks.push(function (reopen) { if (reopen && !pop.hidden) pk.reopen(query); else pk.sync(); place(); });
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = pop.hidden;
+      setOpen(open);
+      if (open) pk.focus();
+    });
+    pop.addEventListener('click', function (e) { e.stopPropagation(); });
+    // The popover sits in the .app layer, so keep Tab in reading order: button → picker → Revoke
+    btn.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab' && !e.shiftKey && !pop.hidden) { e.preventDefault(); pk.focus(); }
+    });
+    rv.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab' && e.shiftKey && !pop.hidden) { e.preventDefault(); var f = stopsIn(pop); f[f.length - 1].focus(); }
+    });
+    pop.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); setOpen(false, true); return; }
+      if (e.key !== 'Tab') return;
+      var f = stopsIn(pop), a = root.activeElement;
+      if (e.shiftKey && a === f[0]) { e.preventDefault(); btn.focus(); }
+      else if (!e.shiftKey && a === f[f.length - 1]) { e.preventDefault(); rv.focus(); }
+    });
+    app.addEventListener('click', function () { if (!pop.hidden) setOpen(false); });
+    app.querySelector('.sbl').addEventListener('scroll', place);
+  });
+
+  function later(reopen) {
+    root.querySelectorAll('.tcount').forEach(function (t) { t.textContent = 20 + (canvas.state === 'many' ? EXTRA_TABS : 0); });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { syncAll(reopen); }); });
+  }
+  canvas.onResize(function () { later(false); });
+  canvas.onState(function () { later(true); });
+  canvas.onNavigate(function () { later(true); });
+};
+</script>

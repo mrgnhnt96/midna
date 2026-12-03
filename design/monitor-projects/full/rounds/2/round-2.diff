@@ -1,0 +1,97 @@
+--- rounds/1-final/screen.html	2026-12-03 10:02:39
++++ screen.html	2026-12-03 10:07:57
+@@ -94,7 +94,7 @@
+ .allb:hover { background: var(--accent-soft); color: var(--fg); }
+ /* pills wrap; about four rows at most (a half row peeks out to show it scrolls), then this area scrolls vertically only */
+ .pills { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; padding: 3px; margin: -3px;
+-  max-height: calc(4.5 * max(26px, 0.9rem + 8px) + 4 * 6px + 3px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
++  max-height: calc(3.5 * max(26px, 0.9rem + 8px) + 3 * 6px + 3px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+ .pill { box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; min-height: 26px; max-width: 100%; padding: 3px 10px; border-radius: 13px;
+   border: 1px solid var(--line); font-size: 0.75rem; font-weight: 600; line-height: 1.2; }
+ .pill:hover { background: color-mix(in srgb, var(--fg) 6%, transparent); }
+@@ -115,7 +115,15 @@
+ .psum.none { color: var(--need); }
+ 
+ /* Short windows: pills cap at three rows (plus the peek) so the submenu stays short */
+-@container screen (height < 640px) { .sub .pills, .pop .pills { max-height: calc(3.5 * max(26px, 0.9rem + 8px) + 3 * 6px + 3px); } }
++.pills { margin: 0; padding: 6px; border-radius: 8px; background: color-mix(in srgb, var(--fg) 4%, transparent); scrollbar-width: thin; }
++/* collapsed: a project monitor on its default shows just its project and a + */
++.pcol { display: flex; align-items: center; gap: 6px; }
++.pcol[hidden], .pk.collapsed .pks, .pk.collapsed .pills, .pk.collapsed .pempty { display: none; }
++.pcol .pill { cursor: default; }
++.pcol .pill:hover { background: var(--accent-soft); }
++.addb { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 13px; border: 1px dashed var(--line); color: var(--dim); font-size: 0.9375rem; line-height: 1; }
++.addb:hover { background: var(--accent-soft); color: var(--fg); border-style: solid; }
++.psum[hidden] { display: none; }
+ /* The submenu is a dialog; GRANT, the step that finishes it, stays pinned to its bottom edge */
+ .sub { padding-bottom: 0; }
+ .ggrp { position: sticky; bottom: 0; margin: 4px -6px 0; padding: 4px 6px 6px; background: var(--raised); border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+@@ -175,8 +183,8 @@
+ </div>
+     </div>
+     <div class="status"><span>● midnad · <span class="tcount">20</span> terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+-    <p class="note" data-show-state="project">WATCHES sits above the shipped menu. A monitor in a project starts on its own project ("here"). Ticks don't close the menu and grant nothing until you pick a GRANT item. Pills keep their places while you tick; they re-sort the next time the menu opens.</p>
+-    <p class="note" data-show-state="many">With 40 projects the pill area caps at about four rows and scrolls on its own, a half row peeking out; GRANT stays pinned to the bottom of the submenu. Type to narrow the pills; Enter ticks the first match.</p>
++    <p class="note" data-show-state="project">WATCHES sits above the shipped menu. A monitor in a project starts on its own project ("here"), folded to that one pill; + opens the search and the other projects. Ticks don't close the menu and grant nothing until you pick a GRANT item. Pills keep their places while you tick; they re-sort the next time the menu opens.</p>
++    <p class="note" data-show-state="many">With 40 projects the pill area caps at about three rows and scrolls on its own, a half row peeking out; GRANT stays pinned to the bottom of the submenu. Type to narrow the pills; Enter ticks the first match.</p>
+     <p class="note" data-show-state="root">At the root every pill starts ticked, which means every project, including ones added later. "Only Root" narrows it to the root's own tabs in one click.</p>
+     <div data-slot="grant-menu" data-who="project" data-show-state="project"></div>
+     <div data-slot="grant-menu" data-who="root" data-show-state="root"></div>
+@@ -325,10 +333,26 @@
+       '</div>' +
+       '<div class="pills" id="' + id + '-pills" role="group" aria-label="Projects"></div>' +
+       '<p class="pempty" hidden></p>' +
++      '<div class="pcol" hidden></div>' +
+       '<div class="psum" role="status" aria-live="polite" data-uh="' + opts.uh + '.summary">' + EYE + '<span></span></div>';
+     var input = el.querySelector('input'), srch = el.querySelector('.srch'), hint = el.querySelector('.hint');
+     var allb = el.querySelector('.allb'), box = el.querySelector('.pills');
+     var empty = el.querySelector('.pempty'), sum = el.querySelector('.psum'), current = null;
++    var pcol = el.querySelector('.pcol'), expanded = false;
++    // Collapsed while a project monitor watches only its own project (grant menu only)
++    function collapsed() { var n = on(m); return !!opts.collapsible && !expanded && m.home !== 'Root' && n.length === 1 && n[0] === m.home; }
++    function drawCollapsed() {
++      var c = collapsed();
++      el.classList.toggle('collapsed', c);
++      pcol.hidden = !c;
++      if (!c) return;
++      var cnt = (m.list.filter(function (x) { return x[0] === m.home; })[0] || [0, 0])[1];
++      pcol.innerHTML = '<span class="pill" aria-pressed="true" role="img" aria-label="Watches ' + esc(m.home) + ', this tab’s project">' + TICK + '<span class="pn">' + esc(m.home) + '</span><span class="pc">' + cnt + '</span><span class="here" aria-hidden="true">here</span></span>' +
++        '<button class="addb" title="Add projects" aria-label="Add projects" data-uh="' + opts.uh + '.add">+</button>';
++      pcol.querySelector('.addb').addEventListener('click', function (e) {
++        e.stopPropagation(); expanded = true; drawCollapsed(); filter(); input.focus();
++      });
++    }
+ 
+     function order() {
+       // ticked first (home first, then a–z), then the rest a–z; Root always last
+@@ -384,6 +408,9 @@
+       var none = !on(m).length;
+       sum.lastChild.textContent = summary(m) + (opts.modeInSummary && !none ? ' · ' + m.mode : '');
+       sum.classList.toggle('none', none);
++      // The grant menu drops the summary line; it shows only to warn that nothing is ticked
++      sum.hidden = !!opts.noSummary && !none;
++      drawCollapsed();
+       updateHint();
+       if (opts.onChange) opts.onChange();
+       canvas.refresh && canvas.refresh();
+@@ -450,9 +477,9 @@
+     build(); render();
+     return {
+       el: el,
+-      reopen: function (q) { input.value = q || ''; build(); render(); },
++      reopen: function (q) { expanded = false; input.value = q || ''; build(); render(); },
+       sync: render,
+-      focus: function () { input.focus(); }
++      focus: function () { var b = collapsed() && pcol.querySelector('.addb'); (b || input).focus(); }
+     };
+   }
+ 
+@@ -522,6 +549,8 @@
+     var pk = picker(m, {
+       uh: 'grant.sidebar.monitor-submenu.watches',
+       emptyEnterToPills: true,
++      collapsible: true,
++      noSummary: true,
+       onChange: function () {
+         var none = !on(m).length;
+         grants.forEach(function (g) { if (none) g.setAttribute('aria-disabled', 'true'); else g.removeAttribute('aria-disabled'); });

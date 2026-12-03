@@ -1,0 +1,2554 @@
+{
+ "viewport": [
+  1440,
+  900
+ ],
+ "counts": {
+  "text": 99,
+  "controls": 50,
+  "tabStops": 5,
+  "issues": 40,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "covered",
+   "el": "span.pn \"payments\"",
+   "by": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"2\"",
+   "by": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"auth-gateway\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"billing\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"2\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"blog\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pn \"cli-tools\"",
+   "by": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.pc \"1\"",
+   "by": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "cut",
+   "el": "span.pn \"customer-onboarding-analytics-pipeline-2\"",
+   "by": "itself",
+   "px": 240
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"payments\"",
+   "with": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"auth-gateway\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"auth-gateway\"",
+   "with": "span.ck \"✓\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"billing\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"2\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"blog\"",
+   "with": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"cli-tools\"",
+   "with": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"1\"",
+   "with": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"customer-onboarding-analytics-pipeline-2\"",
+   "with": "span.pc \"1\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"customer-onboarding-analytics-pipeline-2\"",
+   "with": "button.mi[role=radio] \"Approvals only\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"design-system\"",
+   "with": "div#g-many-gr.mcap \"Grant\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"docs\"",
+   "with": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"1\"",
+   "with": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"dotfiles\"",
+   "with": "button.mi.g \"For 1 hour until 10:08 PM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"dotfiles\"",
+   "with": "span.k \"until 10:08 PM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"1\"",
+   "with": "span.k \"until 10:08 PM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"email-templates\"",
+   "with": "button.mi.g \"For 4 hours until 1:08 AM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"feature-flags\"",
+   "with": "button.mi.g \"For 4 hours until 1:08 AM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pn \"feature-flags\"",
+   "with": "span.k \"until 1:08 AM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.pc \"1\"",
+   "with": "span.k \"until 1:08 AM\""
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "field-edge",
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "ratio": 1,
+   "need": 3,
+   "around": "#ffffff"
+  },
+  {
+   "kind": "overlap",
+   "more": 6
+  }
+ ],
+ "focusOrder": [
+  "1 input \"Find a project\" @655,328",
+  "2 button.allb \"Watch every project, including ones added later\" @889,333",
+  "3 button.pill \"midna, 2 other tabs, this tab’s project\" @661,385",
+  "4 button.mi[role=radio] \"✓ Prompts and approvals\" @651,577",
+  "5 button.mi.g \"For 1 hour until 10:08 PM\" @651,812"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/monitor-projects/full/rounds/2/shots-2/inspect-many-640-light-text200.json",
+ "elements": [
+  {
+   "el": "div.mcap \"Watches · 6 of 40\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "Watches · 6 of 40",
+   "font": "22/700",
+   "box": [
+    661,
+    294,
+    113,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 3
+  },
+  {
+   "el": "span.wc \"· 6 of 40\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "· 6 of 40",
+   "font": "22/600",
+   "box": [
+    774,
+    294,
+    88,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "text": "Find a project",
+   "font": "24/400",
+   "box": [
+    655,
+    328,
+    230,
+    42
+   ],
+   "fg": "#535d6e",
+   "bg": "#f0f2f5",
+   "ratio": 5.93,
+   "need": 3
+  },
+  {
+   "el": "button.allb \"Watch every project, including ones added later\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.all",
+   "text": "All",
+   "font": "24/600",
+   "box": [
+    897,
+    335,
+    28,
+    28
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 3
+  },
+  {
+   "el": "span.pn \"midna\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "midna",
+   "font": "24/600",
+   "box": [
+    695,
+    389,
+    67,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#dfd7e9",
+   "ratio": 12.61,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    767,
+    390,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#dfd7e9",
+   "ratio": 4.77,
+   "need": 4.5
+  },
+  {
+   "el": "span.here \"here\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "here",
+   "font": "20/600",
+   "box": [
+    791,
+    391,
+    54,
+    23
+   ],
+   "fg": "#6237a0",
+   "bg": "#dfd7e9",
+   "ratio": 5.85,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"api\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "api",
+   "font": "24/600",
+   "box": [
+    695,
+    431,
+    33,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#dfd7e9",
+   "ratio": 12.61,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    733,
+    433,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#dfd7e9",
+   "ratio": 4.77,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"infra\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "infra",
+   "font": "24/600",
+   "box": [
+    797,
+    431,
+    49,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#dfd7e9",
+   "ratio": 12.61,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    851,
+    433,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#dfd7e9",
+   "ratio": 4.77,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"ios-app\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "ios-app",
+   "font": "24/600",
+   "box": [
+    695,
+    474,
+    84,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#dfd7e9",
+   "ratio": 12.61,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "22/400",
+   "box": [
+    784,
+    475,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#dfd7e9",
+   "ratio": 4.77,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kass\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kass",
+   "font": "24/600",
+   "box": [
+    695,
+    517,
+    50,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#dfd7e9",
+   "ratio": 12.61,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"3\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "3",
+   "font": "22/400",
+   "box": [
+    750,
+    518,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#dfd7e9",
+   "ratio": 4.77,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"payments\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "payments",
+   "font": "24/600",
+   "box": [
+    695,
+    560,
+    108,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#dfd7e9",
+   "ratio": 12.61,
+   "need": 3,
+   "covered": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    808,
+    561,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#dfd7e9",
+   "ratio": 4.77,
+   "need": 4.5,
+   "covered": "div#g-many-ia.mcap \"It answers\""
+  },
+  {
+   "el": "span.pn \"auth-gateway\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "auth-gateway",
+   "font": "24/600",
+   "box": [
+    672,
+    603,
+    153,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    830,
+    604,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pn \"billing\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "billing",
+   "font": "24/600",
+   "box": [
+    672,
+    645,
+    65,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    742,
+    647,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pn \"blog\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "blog",
+   "font": "24/600",
+   "box": [
+    783,
+    645,
+    48,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    836,
+    647,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"✓ Prompts and approvals\""
+  },
+  {
+   "el": "span.pn \"cli-tools\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "cli-tools",
+   "font": "24/600",
+   "box": [
+    672,
+    688,
+    89,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    766,
+    689,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5,
+   "covered": "button.mi[role=radio] \"Prompts only\""
+  },
+  {
+   "el": "span.pn \"customer-onboarding-analytics-pipeline-2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "customer-onboarding-analytics-pipeline-2",
+   "font": "24/600",
+   "box": [
+    672,
+    731,
+    469,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3,
+   "cut": {
+    "by": "itself",
+    "px": 240
+   }
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    906,
+    732,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"design-system\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "design-system",
+   "font": "24/600",
+   "box": [
+    672,
+    774,
+    163,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    840,
+    775,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"docs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "docs",
+   "font": "24/600",
+   "box": [
+    672,
+    817,
+    53,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    730,
+    818,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"dotfiles\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "dotfiles",
+   "font": "24/600",
+   "box": [
+    768,
+    817,
+    82,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    855,
+    818,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"email-templates\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "email-templates",
+   "font": "24/600",
+   "box": [
+    672,
+    859,
+    178,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    855,
+    861,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"feature-flags\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "feature-flags",
+   "font": "24/600",
+   "box": [
+    672,
+    902,
+    142,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    819,
+    903,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"game-jam\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "game-jam",
+   "font": "24/600",
+   "box": [
+    672,
+    945,
+    111,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    788,
+    946,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"homelab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "homelab",
+   "font": "24/600",
+   "box": [
+    672,
+    988,
+    95,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    772,
+    989,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kafka-bridge\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kafka-bridge",
+   "font": "24/600",
+   "box": [
+    672,
+    1031,
+    141,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    818,
+    1032,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kanban-sync\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kanban-sync",
+   "font": "24/600",
+   "box": [
+    672,
+    1073,
+    143,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    820,
+    1075,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"karabiner-config\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "karabiner-config",
+   "font": "24/600",
+   "box": [
+    672,
+    1116,
+    182,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    859,
+    1117,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"kayak-tracker\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "kayak-tracker",
+   "font": "24/600",
+   "box": [
+    672,
+    1159,
+    151,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    828,
+    1160,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"landing\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "landing",
+   "font": "24/600",
+   "box": [
+    672,
+    1202,
+    81,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    758,
+    1203,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"metrics\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "metrics",
+   "font": "24/600",
+   "box": [
+    795,
+    1202,
+    82,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    882,
+    1203,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"mobile-shell\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "mobile-shell",
+   "font": "24/600",
+   "box": [
+    672,
+    1245,
+    135,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    812,
+    1246,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"mudora\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "mudora",
+   "font": "24/600",
+   "box": [
+    672,
+    1287,
+    84,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    761,
+    1289,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"notes\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "notes",
+   "font": "24/600",
+   "box": [
+    798,
+    1287,
+    61,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    865,
+    1289,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"photo-sorter\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "photo-sorter",
+   "font": "24/600",
+   "box": [
+    672,
+    1330,
+    140,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    817,
+    1331,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"recipes\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "recipes",
+   "font": "24/600",
+   "box": [
+    672,
+    1373,
+    80,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    757,
+    1374,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"scheduler\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "scheduler",
+   "font": "24/600",
+   "box": [
+    672,
+    1416,
+    108,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    785,
+    1417,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"search-index\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "search-index",
+   "font": "24/600",
+   "box": [
+    672,
+    1459,
+    144,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    821,
+    1460,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"sketchbook\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "sketchbook",
+   "font": "24/600",
+   "box": [
+    672,
+    1501,
+    127,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    804,
+    1503,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"slate\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "slate",
+   "font": "24/600",
+   "box": [
+    842,
+    1501,
+    53,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    900,
+    1503,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"support-bot\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "support-bot",
+   "font": "24/600",
+   "box": [
+    672,
+    1544,
+    133,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    810,
+    1545,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"taskboard\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "taskboard",
+   "font": "24/600",
+   "box": [
+    672,
+    1587,
+    110,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    787,
+    1588,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"terraform-modules\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "terraform-modules",
+   "font": "24/600",
+   "box": [
+    672,
+    1630,
+    207,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    884,
+    1631,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"ultrahand\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "ultrahand",
+   "font": "24/600",
+   "box": [
+    672,
+    1672,
+    104,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"4\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "4",
+   "font": "22/400",
+   "box": [
+    781,
+    1674,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"website\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "website",
+   "font": "24/600",
+   "box": [
+    672,
+    1715,
+    86,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    763,
+    1716,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"zig-playground\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "zig-playground",
+   "font": "24/600",
+   "box": [
+    672,
+    1758,
+    166,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"1\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "1",
+   "font": "22/400",
+   "box": [
+    843,
+    1759,
+    10,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "span.pn \"Root\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "Root",
+   "font": "24/600",
+   "box": [
+    672,
+    1801,
+    51,
+    28
+   ],
+   "fg": "#151922",
+   "bg": "#f6f6f6",
+   "ratio": 16.28,
+   "need": 3
+  },
+  {
+   "el": "span.pc \"2\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "text": "2",
+   "font": "22/400",
+   "box": [
+    728,
+    1802,
+    13,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#f6f6f6",
+   "ratio": 6.15,
+   "need": 4.5
+  },
+  {
+   "el": "div#g-many-ia.mcap \"It answers\"",
+   "uh": "grant.sidebar.monitor-submenu",
+   "text": "It answers",
+   "font": "22/700",
+   "box": [
+    661,
+    546,
+    143,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 3
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓ Prompts and approvals",
+   "font": "26/400",
+   "box": [
+    683,
+    587,
+    142,
+    65
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "span.ck \"✓\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "✓",
+   "font": "26/400",
+   "box": [
+    661,
+    605,
+    23,
+    30
+   ],
+   "fg": "#6237a0",
+   "bg": "#ffffff",
+   "ratio": 8.16,
+   "need": 3
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Prompts only",
+   "font": "26/400",
+   "box": [
+    683,
+    673,
+    146,
+    30
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "text": "Approvals only",
+   "font": "26/400",
+   "box": [
+    683,
+    724,
+    164,
+    30
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "div#g-many-gr.mcap \"Grant\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Grant",
+   "font": "22/700",
+   "box": [
+    661,
+    781,
+    81,
+    26
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 3
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 1 hour until 10:08 PM",
+   "font": "26/400",
+   "box": [
+    661,
+    822,
+    110,
+    30
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "span.k \"until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 10:08 PM",
+   "font": "23/400",
+   "box": [
+    784,
+    824,
+    143,
+    27
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "For 4 hours until 1:08 AM",
+   "font": "26/400",
+   "box": [
+    661,
+    873,
+    63,
+    65
+   ],
+   "fg": "#151922",
+   "bg": "#e6dff0",
+   "ratio": 13.55,
+   "need": 3
+  },
+  {
+   "el": "span.k \"until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "until 1:08 AM",
+   "font": "23/400",
+   "box": [
+    797,
+    893,
+    130,
+    27
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6dff0",
+   "ratio": 5.12,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until 8 AM 11h",
+   "font": "26/400",
+   "box": [
+    661,
+    959,
+    118,
+    30
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "span.k \"11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "11h",
+   "font": "23/400",
+   "box": [
+    894,
+    961,
+    33,
+    27
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until I revoke it",
+   "font": "26/400",
+   "box": [
+    661,
+    1011,
+    163,
+    30
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "text": "Until a time…",
+   "font": "26/400",
+   "box": [
+    661,
+    1062,
+    142,
+    30
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 3
+  },
+  {
+   "el": "input \"Find a project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.find-a-project",
+   "control": true,
+   "size": [
+    230,
+    42
+   ],
+   "box": [
+    655,
+    328,
+    230,
+    42
+   ]
+  },
+  {
+   "el": "button.allb \"Watch every project, including ones added later\"",
+   "uh": "grant.sidebar.monitor-submenu.watches.all",
+   "control": true,
+   "size": [
+    44,
+    32
+   ],
+   "box": [
+    889,
+    333,
+    44,
+    32
+   ]
+  },
+  {
+   "el": "button.pill \"midna, 2 other tabs, this tab’s project\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    195,
+    37
+   ],
+   "box": [
+    661,
+    385,
+    195,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"api, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    96,
+    37
+   ],
+   "box": [
+    661,
+    427,
+    96,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"infra, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    109,
+    37
+   ],
+   "box": [
+    763,
+    427,
+    109,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"ios-app, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    147,
+    37
+   ],
+   "box": [
+    661,
+    470,
+    147,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kass, 3 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    113,
+    37
+   ],
+   "box": [
+    661,
+    513,
+    113,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"payments, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    171,
+    37
+   ],
+   "box": [
+    661,
+    556,
+    171,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"auth-gateway, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    189,
+    37
+   ],
+   "box": [
+    661,
+    599,
+    189,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"billing, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    105,
+    37
+   ],
+   "box": [
+    661,
+    641,
+    105,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"blog, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    85,
+    37
+   ],
+   "box": [
+    772,
+    641,
+    85,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"cli-tools, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    126,
+    37
+   ],
+   "box": [
+    661,
+    684,
+    126,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"customer-onboarding-analytics-pipeline-2, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    266,
+    37
+   ],
+   "box": [
+    661,
+    727,
+    266,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"design-system, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    203,
+    37
+   ],
+   "box": [
+    661,
+    770,
+    203,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"docs, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    90,
+    37
+   ],
+   "box": [
+    661,
+    813,
+    90,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"dotfiles, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    119,
+    37
+   ],
+   "box": [
+    757,
+    813,
+    119,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"email-templates, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    215,
+    37
+   ],
+   "box": [
+    661,
+    855,
+    215,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"feature-flags, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    179,
+    37
+   ],
+   "box": [
+    661,
+    898,
+    179,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"game-jam, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    148,
+    37
+   ],
+   "box": [
+    661,
+    941,
+    148,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"homelab, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    134,
+    37
+   ],
+   "box": [
+    661,
+    984,
+    134,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kafka-bridge, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    178,
+    37
+   ],
+   "box": [
+    661,
+    1027,
+    178,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kanban-sync, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    180,
+    37
+   ],
+   "box": [
+    661,
+    1069,
+    180,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"karabiner-config, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    219,
+    37
+   ],
+   "box": [
+    661,
+    1112,
+    219,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"kayak-tracker, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    188,
+    37
+   ],
+   "box": [
+    661,
+    1155,
+    188,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"landing, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    117,
+    37
+   ],
+   "box": [
+    661,
+    1198,
+    117,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"metrics, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    122,
+    37
+   ],
+   "box": [
+    784,
+    1198,
+    122,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"mobile-shell, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    172,
+    37
+   ],
+   "box": [
+    661,
+    1241,
+    172,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"mudora, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    120,
+    37
+   ],
+   "box": [
+    661,
+    1283,
+    120,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"notes, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    98,
+    37
+   ],
+   "box": [
+    787,
+    1283,
+    98,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"photo-sorter, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    176,
+    37
+   ],
+   "box": [
+    661,
+    1326,
+    176,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"recipes, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    117,
+    37
+   ],
+   "box": [
+    661,
+    1369,
+    117,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"scheduler, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    145,
+    37
+   ],
+   "box": [
+    661,
+    1412,
+    145,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"search-index, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    183,
+    37
+   ],
+   "box": [
+    661,
+    1455,
+    183,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"sketchbook, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    164,
+    37
+   ],
+   "box": [
+    661,
+    1497,
+    164,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"slate, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    89,
+    37
+   ],
+   "box": [
+    831,
+    1497,
+    89,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"support-bot, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    169,
+    37
+   ],
+   "box": [
+    661,
+    1540,
+    169,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"taskboard, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    147,
+    37
+   ],
+   "box": [
+    661,
+    1583,
+    147,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"terraform-modules, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    243,
+    37
+   ],
+   "box": [
+    661,
+    1626,
+    243,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"ultrahand, 4 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    145,
+    37
+   ],
+   "box": [
+    661,
+    1668,
+    145,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"website, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    125,
+    37
+   ],
+   "box": [
+    661,
+    1711,
+    125,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"zig-playground, 1 other tab\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    203,
+    37
+   ],
+   "box": [
+    661,
+    1754,
+    203,
+    37
+   ]
+  },
+  {
+   "el": "button.pill \"Root, 2 other tabs\"",
+   "uh": "grant.sidebar.monitor-submenu.watches",
+   "control": true,
+   "size": [
+    91,
+    37
+   ],
+   "box": [
+    661,
+    1797,
+    91,
+    37
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"✓ Prompts and approvals\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    86
+   ],
+   "box": [
+    651,
+    577,
+    286,
+    86
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Prompts only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    663,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi[role=radio] \"Approvals only\"",
+   "uh": "grant.sidebar.monitor-submenu.it-answers",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    714,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"For 1 hour until 10:08 PM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    812,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"For 4 hours until 1:08 AM\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    86
+   ],
+   "box": [
+    651,
+    863,
+    286,
+    86
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until 8 AM 11h\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    949,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until I revoke it\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    1001,
+    286,
+    51
+   ]
+  },
+  {
+   "el": "button.mi.g \"Until a time…\"",
+   "uh": "grant.sidebar.monitor-submenu.grant",
+   "control": true,
+   "size": [
+    286,
+    51
+   ],
+   "box": [
+    651,
+    1052,
+    286,
+    51
+   ]
+  }
+ ]
+}
