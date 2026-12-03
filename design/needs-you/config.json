@@ -1,0 +1,10 @@
+{
+  "title": "Needs you: redesign",
+  "initialPreset": "macbook",
+  "limits": { "minWidth": 640, "minHeight": 480, "maxWidth": 2560, "maxHeight": 1440 },
+  "states": [
+    { "id": "two", "label": "Today: 2 waiting (approval + agent question)" },
+    { "id": "many", "label": "Busy: 6 waiting, mixed kinds" },
+    { "id": "empty", "label": "All clear" }
+  ]
+}

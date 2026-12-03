@@ -1,0 +1,620 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --need-soft: color-mix(in srgb, var(--need) 14%, transparent);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --err: light-dark(#B42318, #F2716B);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono, code, kbd { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+code { font-size: 0.75rem; padding: 1px 4px; border-radius: 4px; background: var(--accent-soft); }
+.app { position: relative; height: 100%; display: grid; grid-template-columns: 264px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 220px minmax(0, 1fr); } }
+
+/* ---- Sidebar, as ui/sidebar.rs draws it ---- */
+.sb { position: relative; display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.pill { display: flex; align-items: center; gap: 8px; height: 30px; margin: 4px 10px 6px; padding: 0 10px; border-radius: 8px; color: var(--need); background: var(--need-soft); font-weight: 600; border: 1px solid transparent; }
+.pill[aria-pressed="true"] { border-color: var(--need); }
+.pill .dot { background: var(--need); }
+.pill kbd { margin-left: auto; font-size: 0.6875rem; font-weight: 600; }
+.pill.clear { color: var(--dim); background: none; border-color: var(--line); }
+.pill.clear .dot { background: var(--ok); }
+.sbl { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
+.hd { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px 0 14px; margin-top: 8px; }
+.hd.fold { margin-top: 0; }
+.hd .gcap { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.hd .bdg { min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px; display: grid; place-items: center; font-size: 0.6875rem; font-weight: 700; color: var(--need); background: var(--need-soft); }
+.hd .cnt { font-size: 0.6875rem; color: var(--dim); }
+.hd .cv { margin-left: auto; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.hd .cv:hover { background: var(--raised); }
+.row { position: relative; display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 7px 14px; }
+.row:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.l1 { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.l1 .dc { width: 12px; flex: none; display: flex; align-items: center; justify-content: center; }
+.l1 .nm { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l1 .df { flex: none; font: 500 0.6875rem ui-monospace, monospace; color: var(--dim); }
+.l1 .df .p { color: var(--ok); } .l1 .df .m { color: var(--err); }
+.l1 .ag { flex: none; width: 14px; text-align: center; color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.l2 { padding-left: 21px; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l2.work { color: var(--work); } .l2.need { color: var(--need); } .l2.dim { color: var(--dim); } .l2.err { color: var(--err); }
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); } .dot.need { background: var(--need); } .dot.err { background: var(--err); }
+.today { margin: 6px 10px 4px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); display: grid; gap: 2px; font-size: 0.75rem; }
+.today b { font-weight: 600; }
+.today .gcap { margin-bottom: 2px; }
+.sfoot { display: flex; gap: 2px; padding: 2px 6px 8px; }
+.sfoot button { flex: 1; height: 28px; border-radius: 6px; color: var(--dim); text-align: center; font-size: 0.75rem; }
+.sfoot button:hover { background: var(--raised); color: var(--fg); }
+@container screen (height < 620px) { .today { display: none; } }
+
+/* ---- Main pane: the inbox replaces the terminal ---- */
+.main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 24px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; }
+.top .n { min-width: 20px; height: 18px; padding: 0 6px; border-radius: 9px; display: grid; place-items: center; font-size: 0.71875rem; font-weight: 700; color: var(--need); background: var(--need-soft); }
+.top .n.zero { color: var(--dim); background: var(--raised); }
+.back { margin-left: auto; height: 30px; padding: 0 10px; border-radius: 7px; display: inline-flex; align-items: center; gap: 8px; color: var(--dim); }
+.back:hover { background: var(--raised); color: var(--fg); }
+.back kbd { font-size: 0.6875rem; }
+.scroller { flex: 1; min-height: 0; overflow: auto; padding: 4px 24px 40px; scroll-padding-bottom: 72px; }
+@container screen (width < 900px) { .scroller { padding-inline: 12px; } .top { padding-left: 14px; } }
+.lst { max-width: 860px; }
+@container screen (width >= 1800px) { .lst { margin-inline: auto; } }
+
+/* Group label: small uppercase dim text at the row's leading edge (the dot), on a rule (lesson L1). */
+.gh { display: flex; align-items: center; gap: 8px; padding: 18px 0 6px 18px; }
+.gh::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.gh .c { font-size: 0.6875rem; color: var(--dim); }
+.gh .why { font-size: 0.6875rem; color: var(--dim); }
+ul.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+
+.it { position: relative; border: 1px solid transparent; border-radius: 10px; }
+.it:not(.open):hover, .it.ctx { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.it.open { background: var(--raised); border-color: var(--line); }
+.it.open::before { content: ""; position: absolute; left: -1px; top: 10px; bottom: 10px; width: 2px; border-radius: 1px; background: var(--accent); }
+.hdr { display: flex; align-items: center; gap: 10px; padding: 4px 10px 4px 4px; }
+.hbtn { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: flex-start; gap: 10px; padding: 6px 8px 6px 10px; border-radius: 8px; }
+.hbtn .dc { width: 8px; height: 1.1rem; display: flex; align-items: center; flex: none; }
+.tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ti { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it.open .ti { white-space: normal; font-size: 0.9375rem; line-height: 1.3; }
+.mt { font-size: 0.75rem; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mt .k { color: var(--need); font-weight: 600; } .mt .k.err { color: var(--err); }
+.mt .hdrchip { display: inline-block; padding: 0 5px; margin-right: 4px; border-radius: 4px; border: 1px solid var(--line); color: var(--fg); font-weight: 600; }
+/* The row's main action. When the row is open its controls sit below, so this keeps its space but hides (nothing shifts). */
+.act { flex: none; min-width: 84px; height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); font-weight: 600; text-align: center; }
+.act:hover { border-color: var(--accent); }
+.it.open .act { visibility: hidden; }
+
+.body { padding: 0 16px 0 32px; }
+.body p { max-width: 72ch; margin: 0 0 10px; }
+.code { max-width: 72ch; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--term); font: 0.75rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.code .d { color: var(--dim); } .code .e { color: var(--err); }
+.req { font-size: 0.75rem; color: var(--dim); }
+.opts { display: flex; flex-direction: column; gap: 6px; max-width: 72ch; margin: 2px 0 10px; }
+.opt { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 12px 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.opt:hover { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.opt[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.opt .key { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--line); display: grid; place-items: center; font: 600 0.75rem ui-monospace, monospace; background: var(--raised); }
+.opt[aria-checked="true"] .key { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.opt .ol { display: block; font-weight: 600; padding-top: 2px; }
+.opt .od { display: block; color: var(--dim); font-size: 0.78125rem; }
+.parsed { display: flex; align-items: center; gap: 6px; margin: -4px 0 10px; font-size: 0.75rem; color: var(--dim); }
+.lnk { min-height: 24px; padding: 0 4px; border-radius: 5px; color: var(--accent); font-weight: 600; }
+.lnk:hover { text-decoration: underline; }
+.rlab { display: block; font-size: 0.75rem; color: var(--dim); margin: 0 0 4px; }
+.reply { display: block; box-sizing: border-box; width: 100%; max-width: 72ch; min-height: 34px; margin: 0 0 4px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--term); color: var(--fg); font: inherit; resize: vertical; }
+.reply:focus-visible { outline-offset: 0; }
+.terms { display: flex; flex-direction: column; gap: 2px; max-width: 72ch; margin: 0 0 8px; }
+.trow { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+.tick { width: 24px; height: 24px; display: grid; place-items: center; flex: none; }
+.tick span { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--dim); display: grid; place-items: center; font-size: 0.625rem; color: var(--accent-fg); }
+.tick[aria-checked="true"] span { background: var(--accent); border-color: var(--accent); }
+.trow .w { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trow .w i { font-style: normal; color: var(--dim); }
+.trow .a { flex: none; font-size: 0.75rem; color: var(--dim); }
+/* Actions follow the ask; when the open row is taller than the pane they stick to its bottom edge. */
+.acts { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 16px 12px 32px; border-radius: 0 0 10px 10px; background: var(--raised); }
+.acts .sp { flex: 1; }
+.btn { height: 30px; padding: 0 12px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; border: 1px solid var(--line); background: var(--panel); white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn kbd { font-size: 0.6875rem; font-weight: 500; color: var(--dim); }
+.btn.pri { min-width: 132px; background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.pri kbd { color: var(--accent-fg); }
+.btn.pri[aria-disabled="true"] { background: var(--panel); border-color: var(--line); color: var(--dim); cursor: default; }
+.btn.pri[aria-disabled="true"] kbd { color: var(--dim); }
+.btn.icon { width: 30px; padding: 0; }
+@container screen (width < 900px) { .body { padding: 0 12px 0 14px; } .acts { padding-left: 14px; padding-right: 12px; } .btn.pri { min-width: 0; } }
+
+.rcpt { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 2px 10px 2px 18px; border-radius: 8px; color: var(--dim); font-size: 0.8125rem; background: color-mix(in srgb, var(--ok) 8%, transparent); }
+.rcpt .ck { color: var(--ok); font-weight: 700; }
+.rcpt .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rcpt .t b { color: var(--fg); font-weight: 600; }
+
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 30rem; padding: 14cqh 0 0 18px; }
+.empty .big { display: flex; align-items: center; gap: 10px; font-size: 1.0625rem; font-weight: 600; }
+.empty .big .dot { width: 10px; height: 10px; background: var(--ok); }
+.empty p { margin: 0 0 8px; color: var(--dim); }
+
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; white-space: nowrap; overflow: hidden; }
+.status .r { margin-left: auto; }
+
+/* menus, as ui/sidebar.rs menu_box / menu_item draw them */
+.menu { position: absolute; min-width: 220px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 12px 32px rgba(0,0,0,.35); display: flex; flex-direction: column; z-index: 5; }
+.menu[hidden] { display: none; }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 10px; min-height: 28px; border-radius: 7px; }
+.mi:hover, .mi:focus-visible { background: var(--accent-soft); outline: none; }
+.mi .k { margin-left: auto; padding-left: 12px; font-size: 0.71875rem; color: var(--dim); white-space: nowrap; }
+.msep { height: 1px; margin: 4px 0; background: var(--line); }
+
+.note { position: absolute; right: 16px; bottom: 16px; width: 250px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 8px; color: var(--dim); font-size: 0.75rem; background: var(--bg); }
+.note b { color: var(--fg); font-weight: 600; }
+.note + .note { bottom: auto; top: 60px; }
+@container screen (width < 1380px) { .note { display: none; } }
+</style>
+
+<section data-screen="inbox" data-uh="inbox" data-title="1 · Inbox: the question opens in place">
+  <div class="app" data-app="inbox">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="inbox.sidebar" data-side="inbox"></nav>
+    <main class="main" data-section="Needs you" data-uh="inbox.needs-you">
+      <div class="top"><b id="ny-h-inbox">Needs you</b><span class="n" data-count="inbox">2</span>
+        <button class="back" data-member="button" data-uh="inbox.needs-you.back" data-back title="Back to the terminal (Esc)">Back <kbd>Esc</kbd></button></div>
+      <div class="scroller" data-scroller="inbox"><div class="lst" data-list="inbox" role="region" aria-labelledby="ny-h-inbox"></div></div>
+      <div class="note" data-show-state="two many"><b>Proposal: Reply.</b> Send types the picked letter, or your words, into the agent's terminal and presses Return (session input). Midna can do this today; the button is new. Structured questions use session.answer_question instead.</div>
+      <div class="note" data-show-state="two many">Opened from the sidebar's <b>Question · 1m</b> row, so that item is open. ⌘J or the pill opens the first one. Opening a row keeps it under the pointer; rows above it never move.</div>
+    </main>
+    <div class="status" data-section="Status bar" data-uh="inbox.status-bar"><span>● midnad · 14 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <div class="menu" role="menu" hidden data-menu="inbox" aria-label="Item actions"></div>
+  </div>
+</section>
+
+<section data-screen="answered" data-uh="answered" data-title="2 · After Send: a receipt stays, the next item opens">
+  <div class="app" data-app="answered">
+    <nav class="sb" aria-label="Sidebar" data-section="Sidebar" data-uh="answered.sidebar" data-side="answered"></nav>
+    <main class="main" data-section="Needs you" data-uh="answered.needs-you">
+      <div class="top"><b id="ny-h-answered">Needs you</b><span class="n" data-count="answered">1</span>
+        <button class="back" data-member="button" data-uh="answered.needs-you.back" data-back title="Back to the terminal (Esc)">Back <kbd>Esc</kbd></button></div>
+      <div class="scroller" data-scroller="answered"><div class="lst" data-list="answered" role="region" aria-labelledby="ny-h-answered"></div></div>
+      <div class="note" data-show-state="two many"><b>After Send:</b> the row shrinks to a one-line receipt in place (with a way to its terminal), the sidebar row turns to working, the count drops, and the next item opens with focus on its first control. Receipts clear when you leave.</div>
+    </main>
+    <div class="status" data-section="Status bar" data-uh="answered.status-bar"><span>● midnad · 14 terminals</span><span>Policy auto</span><span class="r">⌘K commands · ⌘J next</span></div>
+    <div class="menu" role="menu" hidden data-menu="answered" aria-label="Item actions"></div>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  var root = canvas.root || document;
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  // ---------- Content ----------
+  var BLOCKED_RAW = 'Which layout should the final Today-page widget design build on? A: Rail cards, full cards under the right rail\'s built-in cards, moved by dragging or the card menu (up, down, top, main column). B: Widget band, compact number and sparkline tiles in a band under the day, right-aligned, where a tile opens in place to its chart and list and tiles reorder left/right. C: Arrange mode, widgets look like built-in cards and land at the bottom of the rail, with an Arrange mode that lets any card, built-in or widget, move between columns.';
+  // Detect the "A: … B: … C: …" pattern in free text and lift it into options.
+  function parseLetters(raw) {
+    var m = raw.split(/\s(?=[A-H]:\s)/);
+    if (m.length < 3) return null;
+    var q = m.shift();
+    return { q: q, opts: m.map(function (s) {
+      var k = s.charAt(0), rest = s.slice(3), c = rest.indexOf(', ');
+      var d = rest.slice(c + 2); d = d.charAt(0).toUpperCase() + d.slice(1);
+      return { k: k, l: rest.slice(0, c), d: d };
+    }) };
+  }
+  var P = parseLetters(BLOCKED_RAW);
+
+  var ITEMS = {
+    pol: { id: 'pol', group: 'decide', kind: 'policy', label: 'Policy approval', title: 'Taskboard Dev wants to add commands to the link menu',
+      where: 'Root', age: '1h', extra: 'local only', act: 'Approve' },
+    perm: { id: 'perm', group: 'decide', kind: 'perm', label: 'Permission', title: 'Claude wants to run cargo test -p midnad --lib agent_work::',
+      where: 'midna · 2 terminals', age: '3m', cmd: 'Bash(cargo test -p midnad --lib agent_work::)',
+      terms: [{ p: 'midna', t: 'Stale generated tabs monitor', age: '3m' }, { p: 'midna', t: 'project drag', age: '2m' }] },
+    ids: { id: 'ids', group: 'answer', kind: 'ask', label: 'Question', header: 'IDs', title: 'How should needs-you items be identified in the CLI?',
+      where: 'midna › Needs-you item identifiers', term: 'Needs-you item identifiers', age: '4m', act: 'Answer',
+      opts: [{ k: '1', l: 'Short hash', d: 'n_93b4ac, as today' }, { k: '2', l: 'Per-day counter', d: 'N1, N2… reset at midnight' }, { k: '3', l: 'Slug from title', d: 'taskboard-dev-link-menu' }] },
+    t3676: { id: 't3676', group: 'answer', kind: 'blocked', label: 'Question', title: P.q,
+      where: 'taskboard › T3676 Design Today page widgets', term: 'T3676 Design Today page widgets', age: '1m', act: 'Answer', opts: P.opts },
+    exit: { id: 'exit', group: 'fix', kind: 'exit', label: 'Exited 1', title: 'npm run dev exited with code 1',
+      where: 'wholesale-command-station › LLM chat messages', term: 'LLM chat messages', age: '6m', act: 'Restart' }
+  };
+  var GROUPS = [
+    { id: 'decide', name: 'Decide', why: 'approve or deny' },
+    { id: 'answer', name: 'Answer', why: 'an agent is waiting on you' },
+    { id: 'fix', name: 'Fix', why: 'something stopped' }
+  ];
+  var ORDER = { two: ['pol', 't3676'], many: ['pol', 'perm', 'ids', 't3676', 'exit'], empty: [] };
+  function weight(id) { return id === 'perm' ? 2 : 1; } // a bundled prompt counts once per terminal
+
+  // ---------- Per-screen UI state ----------
+  var S = {};
+  function fresh(scr) {
+    var st = canvas.state || 'two';
+    var s = { open: null, done: {}, pick: {}, reply: {}, ticks: { perm: [true, true] }, raw: {}, tail: {} };
+    if (ORDER[st].length) s.open = 't3676';
+    if (scr === 'answered' && ORDER[st].length) {
+      s.done.t3676 = 'Sent <b>B · Widget band</b> to T3676 Design Today page widgets';
+      s.open = nextAfter(st, s, 't3676');
+    }
+    return s;
+  }
+  function pending(st, s) { return ORDER[st].filter(function (id) { return !s.done[id]; }); }
+  function nextAfter(st, s, id) {
+    var all = ORDER[st], i = all.indexOf(id);
+    for (var j = 1; j <= all.length; j++) { var c = all[(i + j) % all.length]; if (!s.done[c] && c !== id) return c; }
+    return null;
+  }
+  function count(st, s) { return pending(st, s).reduce(function (n, id) { return n + weight(id); }, 0); }
+
+  // ---------- Sidebar ----------
+  function row(o) {
+    return '<button class="row' + (o.on ? ' on' : '') + '"' + (o.item ? ' data-goto="' + o.item + '"' : ' data-term') + '>' +
+      '<span class="l1"><span class="dc"><span class="dot ' + (o.dot || 'idle') + '"></span></span><span class="nm">' + esc(o.name) + '</span>' +
+      (o.df ? '<span class="df"><span class="p">+' + o.df[0] + '</span> <span class="m">−' + o.df[1] + '</span></span>' : '') +
+      '<span class="ag">' + (o.ag || '✳') + '</span></span>' +
+      (o.l2 ? '<span class="l2 ' + o.l2c + '">' + esc(o.l2) + '</span>' : '') + '</button>';
+  }
+  function head(name, badge, opts) {
+    opts = opts || {};
+    return '<div class="hd' + (opts.fold ? ' fold' : '') + '"><span class="gcap">' + name + '</span>' +
+      (badge ? '<span class="bdg" aria-label="' + badge + ' need you">' + badge + '</span>' : '') +
+      (opts.cnt ? '<span class="cnt">' + opts.cnt + '</span>' : '') +
+      '<button class="cv" aria-label="' + (opts.fold ? 'Expand ' : 'Collapse ') + name + '" aria-expanded="' + !opts.fold + '">' + (opts.fold ? '›' : '⌄') + '</button></div>';
+  }
+  function sidebar(scr) {
+    var st = canvas.state || 'two', s = S[scr], live = {};
+    ORDER[st].forEach(function (id) { live[id] = s.done[id] ? 'done' : 'wait'; });
+    function needRow(name, item, l2, df, kind, idx) {
+      var stt = live[item];
+      if (!stt) return row({ name: name, df: df });
+      if (stt === 'done') return row({ name: name, df: df, dot: 'work', l2: 'working · now', l2c: 'work' });
+      if (item === 'perm' && !s.ticks.perm[idx]) return row({ name: name, df: df, dot: 'need', l2: l2, l2c: 'need', item: item });
+      return row({ name: name, df: df, dot: kind === 'err' ? 'err' : 'need', l2: l2, l2c: kind === 'err' ? 'err' : 'need', item: item });
+    }
+    function bdg(ids) { return ids.reduce(function (n, id) { return n + (live[id] === 'wait' ? weight(id) : 0); }, 0); }
+    var n = count(st, s), h = '';
+    h += n ? '<button class="pill" aria-pressed="true" data-pill title="Needs you is open (⌘J)"><span class="dot"></span>' + n + ' need' + (n === 1 ? 's' : '') + ' you<kbd>⌘J</kbd></button>'
+           : '<button class="pill clear" aria-pressed="true" data-pill title="Needs you is open (⌘J)"><span class="dot"></span>Nothing needs you<kbd>⌘J</kbd></button>';
+    h += '<div class="sbl">';
+    h += head('midna', bdg(['perm', 'ids']));
+    h += needRow('Stale generated tabs monitor', 'perm', 'Permission · 3m', [6, 0], null, 0);
+    h += needRow('project drag', 'perm', 'Permission · 2m', [6, 0], null, 1);
+    h += row({ name: 'T3682 Build lift-and-g…', df: [147, 124] });
+    h += needRow('Needs-you item identifiers', 'ids', 'Question · 4m', [6, 0]);
+    h += head('taskboard', bdg(['t3676']));
+    h += row({ name: 'Monitoring task on taskboard' });
+    h += row({ name: 'Custom widgets for Today tab' });
+    h += row({ name: 'GitHub issues search' });
+    h += needRow('T3676 Design Today page widgets', 't3676', 'Question · 1m');
+    h += row({ name: 'T3677 Widget runner, history and tb…' });
+    h += head('random', 0, { fold: true });
+    h += head('da_hunts', 0, { fold: true });
+    h += head('wholesale-command-station', bdg(['exit']));
+    h += needRow('LLM chat messages', 'exit', 'Exited 1 · 6m', [4, 0], 'err');
+    h += head('ultrahand');
+    h += row({ name: 'New release' });
+    h += head('summaries', 0, { fold: true, cnt: 21 });
+    h += head('background', 0, { fold: true, cnt: 5 });
+    h += '</div>';
+    h += '<div class="today"><span class="gcap">Today</span><span><b>417</b> agent turns</span><span><b>340</b> messages sent</span><span><b>$302.20</b> spent</span></div>';
+    h += '<div class="sfoot"><button>Triggers</button><button>Rules</button><button>Settings</button></div>';
+    return h;
+  }
+
+  // ---------- Inbox list ----------
+  function meta(it) {
+    var k = '<span class="k' + (it.kind === 'exit' ? ' err' : '') + '">' + it.label + '</span>';
+    var hc = it.header ? '<span class="hdrchip">' + esc(it.header) + '</span>' : '';
+    return hc + k + ' · ' + esc(it.where) + ' · ' + it.age + (it.extra ? ' · ' + it.extra : '');
+  }
+  function ticked(s) { return s.ticks.perm.filter(Boolean).length; }
+  function primaryLabel(it, s, open) {
+    if (it.kind === 'perm') { var n = ticked(s); return n === 2 ? 'Approve both once' : n === 1 ? 'Approve 1 once' : 'Approve once'; }
+    if (it.kind === 'blocked' || it.kind === 'ask') {
+      if (!open) return 'Answer';
+      var p = s.pick[it.id], r = (s.reply[it.id] || '').trim();
+      if (p != null && it.kind === 'blocked') return 'Send ' + it.opts[p].k + (r ? ' + note' : '');
+      if (p != null) return 'Send';
+      return r ? 'Send reply' : 'Send';
+    }
+    return it.act;
+  }
+  function canPrimary(it, s) {
+    if (it.kind === 'perm') return ticked(s) > 0;
+    if (it.kind === 'blocked' || it.kind === 'ask') return s.pick[it.id] != null || !!(s.reply[it.id] || '').trim();
+    return true;
+  }
+  function body(it, s) {
+    var h = '<div class="body" id="b-' + it.id + '">';
+    if (it.kind === 'policy') {
+      h += '<p>Approving lets Taskboard Dev\'s link menu items run these, with the clicked link\'s text in place of <code>$1</code> and the like:</p>' +
+        '<div class="code">\'/Users/mrgnhnt96/Applications/Taskboard Dev.app/Contents/MacOS/tb\' focus $1 --port 18792</div>' +
+        '<p>Until then they stay hidden; its open and copy items work already. It asks again whenever these change.</p>' +
+        '<p class="req">Request <span class="mono">links.actions.approve Taskboard Dev</span></p>';
+    } else if (it.kind === 'perm') {
+      h += '<div class="code">' + esc(it.cmd) + '</div>';
+      h += '<div class="terms" role="group" aria-label="Terminals asking">';
+      it.terms.forEach(function (t, i) {
+        var on = s.ticks.perm[i];
+        h += '<div class="trow"><button class="tick" role="checkbox" aria-checked="' + on + '" data-tick="' + i + '" aria-label="Include ' + esc(t.t) + '"><span>' + (on ? '✓' : '') + '</span></button>' +
+          '<span class="w"><i>' + t.p + ' ›</i> ' + esc(t.t) + '</span><span class="a">' + t.age + '</span>' +
+          '<button class="lnk" data-openterm="' + esc(t.t) + '">Open</button></div>';
+      });
+      h += '</div>';
+      h += '<button class="lnk" data-tail="perm" aria-expanded="' + !!s.tail.perm + '">' + (s.tail.perm ? 'Hide' : 'Show') + ' last terminal lines</button>';
+      if (s.tail.perm) h += '<div class="code" style="margin-top:6px"><span class="d">✻ Checking the stale-tab fix against agent_work…</span>\n⏺ Bash(cargo test -p midnad --lib agent_work::)\n<span class="d">  ⎿  Waiting for permission…</span></div>';
+    } else if (it.kind === 'blocked' || it.kind === 'ask') {
+      if (it.kind === 'blocked' && s.raw[it.id]) {
+        h += '<div class="code" style="font-family:inherit;font-size:0.8125rem">' + esc(BLOCKED_RAW) + '</div>';
+      } else {
+        h += '<div class="opts" role="radiogroup" aria-label="Options">';
+        it.opts.forEach(function (o, i) {
+          var on = s.pick[it.id] === i;
+          h += '<button class="opt" role="radio" aria-checked="' + on + '" data-pick="' + i + '"><span class="key" aria-hidden="true">' + o.k + '</span>' +
+            '<span><span class="ol">' + esc(o.l) + '</span><span class="od">' + esc(o.d) + '</span></span></button>';
+        });
+        h += '</div>';
+      }
+      if (it.kind === 'blocked') h += '<div class="parsed">Options read from the agent\'s message.<button class="lnk" data-raw="' + it.id + '" aria-pressed="' + !!s.raw[it.id] + '">' + (s.raw[it.id] ? 'Show as options' : 'Show as written') + '</button></div>';
+      h += '<label class="rlab" for="r-' + it.id + '">' + (it.kind === 'ask' ? 'Other: answer in your own words' : 'Add a note, or reply in your own words') + '</label>' +
+        '<textarea class="reply" id="r-' + it.id + '" rows="1" data-reply="' + it.id + '" placeholder="' + (it.kind === 'ask' ? 'Other…' : 'e.g. B, but keep tiles to one row') + '">' + esc(s.reply[it.id] || '') + '</textarea>';
+    } else if (it.kind === 'exit') {
+      h += '<div class="code"><span class="d">&gt; llm-chat@0.4.2 dev\n&gt; vite\n</span>\n<span class="e">error when starting dev server:\nError: listen EADDRINUSE: address already in use 127.0.0.1:5173</span>\n<span class="d">npm run dev exited with code 1 · 6m ago</span></div>';
+    }
+    h += '</div>';
+    // Actions, right under the ask
+    var pl = primaryLabel(it, s, true), ok = canPrimary(it, s);
+    h += '<div class="acts" role="group" aria-label="Actions">';
+    h += '<button class="btn pri" data-do="primary"' + (ok ? '' : ' aria-disabled="true"') + '>' + pl + ' <kbd>⌘↩</kbd></button>';
+    if (it.kind === 'policy') h += '<button class="btn" data-do="deny">Deny <kbd>⌘⌫</kbd></button>';
+    if (it.kind === 'perm') h += '<button class="btn" data-do="always">Always allow…</button><button class="btn" data-do="deny">Deny <kbd>⌘⌫</kbd></button>';
+    if (it.kind === 'exit') h += '<button class="btn" data-do="deny">Dismiss <kbd>⌘⌫</kbd></button>';
+    h += '<span class="sp"></span>';
+    if (it.term) h += '<button class="btn" data-do="term">Open terminal <kbd>⌘O</kbd></button>';
+    h += '<button class="btn icon" data-do="menu" aria-label="More actions" aria-haspopup="menu" title="More actions">⋯</button>';
+    h += '</div>';
+    return h;
+  }
+  function item(it, s) {
+    var open = s.open === it.id;
+    if (s.done[it.id]) {
+      return '<li class="rcpt" data-id="' + it.id + '"><span class="ck" aria-hidden="true">✓</span><span class="t">' + s.done[it.id] + '</span>' +
+        (it.term ? '<button class="lnk" data-openterm="' + esc(it.term) + '">Open terminal</button>' : '') + '</li>';
+    }
+    return '<li class="it' + (open ? ' open' : '') + '" data-id="' + it.id + '">' +
+      '<div class="hdr"><button class="hbtn" data-open="' + it.id + '" aria-expanded="' + open + '"' + (open ? ' aria-controls="b-' + it.id + '"' : '') + '>' +
+      '<span class="dc"><span class="dot ' + (it.kind === 'exit' ? 'err' : 'need') + '"></span></span>' +
+      '<span class="tx"><span class="ti">' + esc(it.title) + '</span><span class="mt">' + meta(it) + '</span></span></button>' +
+      '<button class="act" data-do="primary" tabindex="' + (open ? -1 : 0) + '"' + (open ? ' aria-hidden="true"' : '') + '>' + primaryLabel(it, s, false) + '</button></div>' +
+      (open ? body(it, s) : '') + '</li>';
+  }
+  function list(scr) {
+    var st = canvas.state || 'two', s = S[scr], ids = ORDER[st];
+    if (!ids.length || !pending(st, s).length && !Object.keys(s.done).length) {
+      return '<div class="empty"><span class="big"><span class="dot"></span>Nothing needs you</span>' +
+        '<p>When an agent asks something, it lands here and its terminal gets an orange dot in the sidebar.</p>' +
+        '<button class="btn" data-back>Back to the terminal <kbd>Esc</kbd></button></div>';
+    }
+    var h = '';
+    GROUPS.forEach(function (g) {
+      var gi = ids.filter(function (id) { return ITEMS[id].group === g.id; });
+      if (!gi.length) return;
+      var waiting = gi.filter(function (id) { return !s.done[id]; }).length;
+      h += '<div class="gh" id="g-' + scr + '-' + g.id + '"><span class="gcap">' + g.name + '</span><span class="c">' + (waiting || '') + '</span><span class="why">' + g.why + '</span></div>';
+      h += '<ul class="items" aria-labelledby="g-' + scr + '-' + g.id + '">' + gi.map(function (id) { return item(ITEMS[id], s); }).join('') + '</ul>';
+    });
+    if (!pending(st, s).length) h += '<div class="empty" style="padding-top:24px"><span class="big"><span class="dot"></span>That was the last one</span><button class="btn" data-back>Back to the terminal <kbd>Esc</kbd></button></div>';
+    return h;
+  }
+
+  // ---------- Render ----------
+  function scrOf(el) { var a = el.closest && el.closest('[data-app]'); return a ? a.getAttribute('data-app') : null; }
+  function render(scr, focusSel) {
+    var app = root.querySelector('[data-app="' + scr + '"]'); if (!app) return;
+    var st = canvas.state || 'two', s = S[scr];
+    app.querySelector('[data-side]').innerHTML = sidebar(scr);
+    app.querySelector('[data-list]').innerHTML = list(scr);
+    var c = app.querySelector('[data-count]'), n = count(st, s);
+    c.textContent = n; c.classList.toggle('zero', !n);
+    if (focusSel) { var f = app.querySelector(focusSel); if (f) f.focus({ preventScroll: false }); }
+    if (canvas.refresh) canvas.refresh();
+  }
+  function renderAll() { ['inbox', 'answered'].forEach(function (scr) { S[scr] = fresh(scr); render(scr); }); }
+
+  // Open a row, keeping it where it is under the pointer (rows above never move).
+  function openItem(scr, id, focusSel) {
+    var app = root.querySelector('[data-app="' + scr + '"]'), sc = app.querySelector('[data-scroller]');
+    var before = app.querySelector('[data-id="' + id + '"]'), top0 = before ? before.getBoundingClientRect().top : null;
+    S[scr].open = S[scr].open === id && !focusSel ? null : id;
+    render(scr, focusSel || '[data-open="' + id + '"]');
+    var after = app.querySelector('[data-id="' + id + '"]');
+    if (after && top0 != null) sc.scrollTop += after.getBoundingClientRect().top - top0;
+  }
+  function firstControl(id) {
+    var it = ITEMS[id];
+    if (it.kind === 'blocked' || it.kind === 'ask') return '[data-id="' + id + '"] .opt, [data-id="' + id + '"] .reply';
+    return '[data-id="' + id + '"] .btn.pri';
+  }
+  function resolve(scr, id, text) {
+    var st = canvas.state || 'two', s = S[scr];
+    s.done[id] = text;
+    var nx = nextAfter(st, s, id);
+    s.open = nx;
+    render(scr, nx ? firstControl(nx) : '[data-back]');
+  }
+  function doAction(scr, id, what) {
+    var it = ITEMS[id], s = S[scr];
+    if (!it || s.done[id]) return;
+    if (what === 'primary') {
+      if ((it.kind === 'blocked' || it.kind === 'ask') && s.open !== id) return openItem(scr, id, firstControl(id));
+      if (!canPrimary(it, s)) {
+        if (it.kind === 'perm') canvas.toast('Tick at least one terminal');
+        else { canvas.toast('Pick an option or write a reply'); var f = root.querySelector('[data-app="' + scr + '"] [data-id="' + id + '"] .opt'); if (f) f.focus(); }
+        return;
+      }
+      var p = s.pick[id], r = (s.reply[id] || '').trim();
+      if (it.kind === 'policy') return resolve(scr, id, 'Approved <b>Taskboard Dev\'s link menu commands</b>');
+      if (it.kind === 'perm') return resolve(scr, id, 'Approved once in ' + ticked(s) + ' terminal' + (ticked(s) === 1 ? '' : 's') + ': <b>cargo test -p midnad --lib agent_work::</b>');
+      if (it.kind === 'exit') return resolve(scr, id, 'Restarted <b>npm run dev</b> in LLM chat messages');
+      if (it.kind === 'ask') return resolve(scr, id, 'Answered <b>' + (p != null ? esc(it.opts[p].l) : esc(r)) + '</b> in ' + esc(it.term));
+      return resolve(scr, id, 'Sent <b>' + (p != null ? it.opts[p].k + ' · ' + esc(it.opts[p].l) : '“' + esc(r) + '”') + '</b>' + (p != null && r ? ' with a note' : '') + ' to ' + esc(it.term));
+    }
+    if (what === 'deny') {
+      if (it.kind === 'policy') return resolve(scr, id, 'Denied <b>Taskboard Dev\'s link menu commands</b>');
+      if (it.kind === 'perm') return resolve(scr, id, 'Denied in ' + ticked(s) + ' terminals: <b>cargo test …</b>');
+      return resolve(scr, id, 'Dismissed <b>' + esc(it.title) + '</b>');
+    }
+    if (what === 'always') return resolve(scr, id, 'Always allowed <b>Bash(cargo test -p midnad --lib agent_work::)</b> in midna (rule added)');
+    if (what === 'done') return resolve(scr, id, 'Marked done <b>' + esc(it.title) + '</b>');
+    if (what === 'term') return canvas.toast('Opens ' + (it.term || it.terms[0].t));
+    if (what === 'copy') return canvas.toast('Copied');
+  }
+
+  // ---------- Context menu ----------
+  var menuFor = null;
+  function menuItems(id, s) {
+    var it = ITEMS[id], open = s.open === id, h = '';
+    function mi(label, act, key) { return '<button class="mi" role="menuitem" data-mact="' + act + '">' + label + (key ? '<span class="k">' + key + '</span>' : '') + '</button>'; }
+    var sep = '<div class="msep" role="separator"></div>';
+    if (it.kind === 'policy') h = mi('Approve', 'primary', '⌘↩') + mi('Deny', 'deny', '⌘⌫') + sep + mi('Copy request', 'copy');
+    if (it.kind === 'perm') h = mi(primaryLabel(it, s, true), 'primary', '⌘↩') + mi('Always allow…', 'always') + mi('Deny', 'deny', '⌘⌫') + sep + mi('Open terminal', 'term', '⌘O') + mi('Copy command', 'copy');
+    if (it.kind === 'blocked' || it.kind === 'ask') {
+      h = (open && canPrimary(it, s) ? mi(primaryLabel(it, s, true), 'primary', '⌘↩') : mi('Answer', 'open')) + mi('Open terminal', 'term', '⌘O') + mi('Copy question', 'copy') + sep +
+        (it.kind === 'blocked' ? mi('Mark done', 'done') : '') + mi('Dismiss', 'deny', '⌘⌫');
+    }
+    if (it.kind === 'exit') h = mi('Restart', 'primary', '⌘↩') + mi('Open terminal', 'term', '⌘O') + mi('Copy output', 'copy') + sep + mi('Dismiss', 'deny', '⌘⌫');
+    return h;
+  }
+  function openMenu(scr, id, x, y) {
+    closeMenu();
+    var app = root.querySelector('[data-app="' + scr + '"]'), m = app.querySelector('[data-menu]');
+    m.innerHTML = menuItems(id, S[scr]); m.hidden = false; menuFor = { scr: scr, id: id };
+    var li = app.querySelector('[data-id="' + id + '"]'); if (li) li.classList.add('ctx');
+    var r = app.getBoundingClientRect();
+    var left = Math.min(x - r.left, app.clientWidth - m.offsetWidth - 8), top = Math.min(y - r.top, app.clientHeight - m.offsetHeight - 30);
+    m.style.left = Math.max(8, left) + 'px'; m.style.top = Math.max(8, top) + 'px';
+    m.querySelector('.mi').focus();
+    if (canvas.refresh) canvas.refresh();
+  }
+  function closeMenu(refocus) {
+    if (!menuFor) return;
+    var app = root.querySelector('[data-app="' + menuFor.scr + '"]'), m = app.querySelector('[data-menu]');
+    m.hidden = true; m.innerHTML = '';
+    var li = app.querySelector('.ctx'); if (li) li.classList.remove('ctx');
+    if (refocus) { var b = app.querySelector('[data-open="' + menuFor.id + '"]'); if (b) b.focus(); }
+    menuFor = null;
+  }
+
+  // ---------- Events ----------
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target : e.target.parentNode;
+    var scr = scrOf(t); if (!scr) return;
+    var s = S[scr], b;
+    if ((b = t.closest('[data-mact]'))) {
+      var f = menuFor; closeMenu(true);
+      if (b.getAttribute('data-mact') === 'open') return openItem(scr, f.id, firstControl(f.id));
+      return doAction(scr, f.id, b.getAttribute('data-mact'));
+    }
+    if (menuFor && !t.closest('.menu')) closeMenu();
+    if ((b = t.closest('[data-open]'))) return openItem(scr, b.getAttribute('data-open'));
+    var li = t.closest('[data-id]'), id = li && li.getAttribute('data-id');
+    if ((b = t.closest('[data-do]'))) {
+      var d = b.getAttribute('data-do');
+      if (d === 'menu') { var r = b.getBoundingClientRect(); return openMenu(scr, id, r.left, r.bottom + 4); }
+      return doAction(scr, id, d);
+    }
+    if ((b = t.closest('[data-pick]'))) {
+      s.pick[id] = s.pick[id] === +b.getAttribute('data-pick') ? null : +b.getAttribute('data-pick');
+      return render(scr, '[data-id="' + id + '"] [data-pick="' + b.getAttribute('data-pick') + '"]');
+    }
+    if ((b = t.closest('[data-tick]'))) {
+      var i = +b.getAttribute('data-tick'); s.ticks.perm[i] = !s.ticks.perm[i];
+      return render(scr, '[data-tick="' + i + '"]');
+    }
+    if ((b = t.closest('[data-raw]'))) { s.raw[id] = !s.raw[id]; return render(scr, '[data-raw="' + id + '"]'); }
+    if ((b = t.closest('[data-tail]'))) { s.tail.perm = !s.tail.perm; return render(scr, '[data-tail]'); }
+    if ((b = t.closest('[data-openterm]'))) return canvas.toast('Opens ' + b.getAttribute('data-openterm'));
+    if ((b = t.closest('[data-goto]'))) return openItem(scr, b.getAttribute('data-goto'), firstControl(b.getAttribute('data-goto')));
+    if (t.closest('[data-back]') || t.closest('[data-pill]')) return canvas.toast('Back to the terminal you came from');
+    if (t.closest('[data-term]')) return canvas.toast('Opens that terminal');
+  });
+  root.addEventListener('contextmenu', function (e) {
+    var li = e.target.closest && e.target.closest('.it');
+    if (!li) return;
+    e.preventDefault();
+    openMenu(scrOf(li), li.getAttribute('data-id'), e.clientX, e.clientY);
+  });
+  root.addEventListener('input', function (e) {
+    var ta = e.target.closest && e.target.closest('[data-reply]'); if (!ta) return;
+    var scr = scrOf(ta), id = ta.getAttribute('data-reply'), s = S[scr], it = ITEMS[id];
+    s.reply[id] = ta.value;
+    // Update the Send button in place; no re-render, so the caret stays put.
+    var pri = root.querySelector('[data-app="' + scr + '"] [data-id="' + id + '"] .btn.pri');
+    if (pri) { pri.innerHTML = primaryLabel(it, s, true) + ' <kbd>⌘↩</kbd>'; if (canPrimary(it, s)) pri.removeAttribute('aria-disabled'); else pri.setAttribute('aria-disabled', 'true'); }
+  });
+  root.addEventListener('keydown', function (e) {
+    var t = e.target, scr = scrOf(t); if (!scr) return;
+    var s = S[scr], st = canvas.state || 'two', mod = e.metaKey || e.ctrlKey;
+    var inField = t.tagName === 'TEXTAREA' || t.tagName === 'INPUT';
+    // menu keys
+    var menu = t.closest('.menu');
+    if (menu) {
+      var items = Array.prototype.slice.call(menu.querySelectorAll('.mi')), i = items.indexOf(t);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
+      else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(true); }
+      return;
+    }
+    var li = t.closest('[data-id]'), id = li ? li.getAttribute('data-id') : s.open;
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') {
+      if (!li || !li.classList.contains('it')) return;
+      e.preventDefault(); var r = t.getBoundingClientRect(); return openMenu(scr, id, r.left + 24, r.bottom);
+    }
+    if (mod && e.key === 'Enter') { e.preventDefault(); var pid = e.shiftKey && ORDER[st].indexOf('perm') >= 0 ? 'perm' : s.open; if (pid) doAction(scr, pid, 'primary'); return; }
+    if (mod && e.key === 'Backspace' && !inField) { e.preventDefault(); if (s.open) doAction(scr, s.open, 'deny'); return; }
+    if (mod && (e.key === 'o' || e.key === 'O')) { e.preventDefault(); if (s.open) doAction(scr, s.open, 'term'); return; }
+    if (mod && (e.key === 'j' || e.key === 'J')) { e.preventDefault(); var nx = s.open ? nextAfter(st, s, s.open) : pending(st, s)[0]; if (nx) openItem(scr, nx, firstControl(nx)); return; }
+    if (e.key === 'Escape') {
+      if (inField) { t.blur(); var hb = root.querySelector('[data-app="' + scr + '"] [data-open="' + id + '"]'); if (hb) hb.focus(); return; }
+      canvas.toast('Back to the terminal you came from'); return;
+    }
+    // Up/Down on a row header moves between rows; the row you land on opens.
+    if (t.hasAttribute('data-open') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      var p = pending(st, s), k = p.indexOf(t.getAttribute('data-open')) + (e.key === 'ArrowDown' ? 1 : -1);
+      if (k >= 0 && k < p.length) openItem(scr, p[k], '[data-open="' + p[k] + '"]');
+      return;
+    }
+    // Letter or number keys pick an option while focus is in an open question (never in the text field).
+    if (!inField && !mod && !e.altKey && li && s.open === id && ITEMS[id].opts) {
+      var key = e.key.toUpperCase(), idx = -1;
+      ITEMS[id].opts.forEach(function (o, j) { if (o.k === key) idx = j; });
+      if (idx >= 0) { e.preventDefault(); s.pick[id] = idx; render(scr, '[data-id="' + id + '"] [data-pick="' + idx + '"]'); }
+    }
+  });
+  root.addEventListener('focusout', function (e) {
+    if (menuFor && e.target.closest && e.target.closest('.menu') && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.menu'))) setTimeout(function () { if (menuFor && !root.activeElement?.closest?.('.menu')) closeMenu(); }, 0);
+  });
+
+  canvas.onState(function () { closeMenu(); renderAll(); });
+};
+</script>

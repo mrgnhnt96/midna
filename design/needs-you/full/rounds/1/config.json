@@ -1,0 +1,32 @@
+{
+  "title": "Needs you: inbox, answer in place",
+  "initialPreset": "macbook",
+  "limits": {
+    "minWidth": 640,
+    "minHeight": 480,
+    "maxWidth": 2560,
+    "maxHeight": 1440
+  },
+  "states": [
+    {
+      "id": "two",
+      "label": "Today: 2 waiting (approval + agent question)"
+    },
+    {
+      "id": "many",
+      "label": "Busy: 6 waiting, mixed kinds"
+    },
+    {
+      "id": "kinds",
+      "label": "Every other kind (setting, pairing, share, run, rule, secret, webhook, note)"
+    },
+    {
+      "id": "failed",
+      "label": "Send failed: the agent moved on"
+    },
+    {
+      "id": "empty",
+      "label": "All clear"
+    }
+  ]
+}

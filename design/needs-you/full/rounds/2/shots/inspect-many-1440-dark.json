@@ -1,0 +1,2897 @@
+{
+ "viewport": [
+  1800,
+  1100
+ ],
+ "scale": 0.99,
+ "counts": {
+  "text": 129,
+  "controls": 41,
+  "tabStops": 39,
+  "issues": 23,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "cut",
+   "el": "span.nm \"Stale generated tabs monitor\"",
+   "by": "itself",
+   "px": 35
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"T3682 Build lift-and-g…\"",
+   "by": "itself",
+   "px": 32
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"Needs-you item identifiers\"",
+   "by": "itself",
+   "px": 19
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"T3676 Design Today page widgets\"",
+   "by": "itself",
+   "px": 27
+  },
+  {
+   "kind": "cut",
+   "el": "span.nm \"T3677 Widget runner, history and tb…\"",
+   "by": "itself",
+   "px": 50
+  },
+  {
+   "kind": "cut",
+   "el": "span.gcap \"wholesale-command-station\"",
+   "by": "itself",
+   "px": 21
+  },
+  {
+   "kind": "covered",
+   "el": "span.gcap \"background\"",
+   "by": "div.today \"Today 417 agent turns 340 messages sent $302.20 spent\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.cnt \"5\"",
+   "by": "div.today \"Today 417 agent turns 340 messages sent $302.20 spent\""
+  },
+  {
+   "kind": "covered",
+   "el": "button.cv \"Expand background\"",
+   "by": "div.today \"Today 417 agent turns 340 messages sent $302.20 spent\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"Stale generated tabs monitor\"",
+   "with": "span.p \"+6\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"Stale generated tabs monitor\"",
+   "with": "span.m \"−0\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"T3682 Build lift-and-g…\"",
+   "with": "span.p \"+147\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"Needs-you item identifiers\"",
+   "with": "span.p \"+6\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"T3676 Design Today page widgets\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.nm \"T3677 Widget runner, history and tb…\"",
+   "with": "span.ag \"✳\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.gcap \"wholesale-command-station\"",
+   "with": "span.bdg \"1 need you\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.gcap \"background\"",
+   "with": "span.gcap \"Today\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.gcap \"background\"",
+   "with": "span \"417 agent turns\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.gcap \"background\"",
+   "with": "b \"417\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.cnt \"5\"",
+   "with": "span \"417 agent turns\""
+  },
+  {
+   "kind": "target",
+   "el": "button.cv \"Collapse wholesale-command-station\"",
+   "size": [
+    22,
+    24
+   ],
+   "min": 24,
+   "wcag": "pass by spacing"
+  },
+  {
+   "kind": "target",
+   "el": "label.rlab \"Add a note, or reply in your own words\"",
+   "size": [
+    810,
+    16
+   ],
+   "min": 24,
+   "wcag": "pass by spacing"
+  },
+  {
+   "kind": "focus-up",
+   "from": "button \"Settings\"",
+   "to": "button.back \"Back Esc\""
+  }
+ ],
+ "focusOrder": [
+  "1 button.pill \"5 need you ⌘J\" @199,138",
+  "2 button.cv \"Collapse midna\" @417,184",
+  "3 button.row \"Stale generated tabs monitor +6 −0 ✳ Permission · 3m\" @189,211",
+  "4 button.row \"project drag +6 −0 ✳ Permission · 2m\" @189,260",
+  "5 button.row \"T3682 Build lift-and-g… +147 −124 ✳\" @189,309",
+  "6 button.row \"Needs-you item identifiers +6 −0 ✳ Question · 4m\" @189,340",
+  "7 button.cv \"Collapse taskboard\" @417,400",
+  "8 button.row \"Monitoring task on taskboard ✳\" @189,427",
+  "9 button.row \"Custom widgets for Today tab ✳\" @189,458",
+  "10 button.row \"GitHub issues search ✳\" @189,489",
+  "11 button.row \"T3676 Design Today page widgets ✳ Question · 1m\" @189,520",
+  "12 button.row \"T3677 Widget runner, history and tb… ✳\" @189,570",
+  "13 button.cv \"Expand random\" @417,604",
+  "14 button.cv \"Expand da_hunts\" @417,633",
+  "15 button.cv \"Collapse wholesale-command-station\" @420,671",
+  "16 button.row \"LLM chat messages +4 −0 ✳ Exited 1 · 6m\" @189,697",
+  "17 button.cv \"Collapse ultrahand\" @417,757",
+  "18 button.row \"New release ✳\" @189,784",
+  "19 button.cv \"Expand summaries\" @417,818",
+  "20 button.cv \"Expand background\" @417,848",
+  "21 button \"Triggers\" @195,928",
+  "22 button \"Rules\" @278,928",
+  "23 button \"Settings\" @361,928",
+  "24 button.back \"Back Esc\" @1522,107",
+  "25 button.hbtn \"Taskboard Dev wants to add commands to the link menu Policy \" @478,191",
+  "26 button.act \"Review\" @1229,201",
+  "27 button.hbtn \"Claude wants to run cargo test -p midnad --lib agent_work:: \" @478,250",
+  "28 button.act \"Review\" @1229,260",
+  "29 button.hbtn \"How should needs-you items be identified in the CLI? IDs Que\" @478,346",
+  "30 button.act \"Answer\" @1229,356",
+  "31 button.hbtn \"Which layout should the final Today-page widget design build\" @478,406",
+  "32 button.opt[role=radio] \"A Rail cards Full cards under the right rail's built-in card\" @506,461",
+  "33 button.lnk \"Show as written\" @736,716",
+  "34 textarea#r-t3676.reply \"Add a note, or reply in your own words\" @506,770",
+  "35 button.btn.pri \"Send ⌘↩\" @506,817",
+  "36 button.btn \"Open terminal ⌘O\" @1133,817",
+  "37 button.btn.icon \"More actions\" @1276,817",
+  "38 button.hbtn \"npm run dev exited with code 1 Exited 1 · wholesale-command-\" @478,903",
+  "39 button.act \"↻ Restart\" @1226,913"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/needs-you/full/rounds/2/shots/inspect-many-1440-dark.json",
+ "elements": [
+  {
+   "el": "button.pill \"5 need you ⌘J\"",
+   "uh": "inbox.sidebar",
+   "text": "5 need you ⌘J",
+   "font": "13/600",
+   "box": [
+    226,
+    144,
+    68,
+    16
+   ],
+   "fg": "#f2a93b",
+   "bg": "#2f271c",
+   "ratio": 7.39,
+   "need": 4.5
+  },
+  {
+   "el": "kbd \"⌘J\"",
+   "uh": "inbox.sidebar",
+   "text": "⌘J",
+   "font": "11/600",
+   "box": [
+    415,
+    146,
+    13,
+    13
+   ],
+   "fg": "#f2a93b",
+   "bg": "#2f271c",
+   "ratio": 7.39,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "uh": "inbox.sidebar",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    203,
+    189,
+    41,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.bdg \"2 need you\"",
+   "uh": "inbox.sidebar",
+   "text": "2",
+   "font": "11/700",
+   "box": [
+    257,
+    189,
+    7,
+    13
+   ],
+   "fg": "#f2a93b",
+   "bg": "#2f271c",
+   "ratio": 7.39,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Collapse midna\"",
+   "uh": "inbox.sidebar",
+   "text": "⌄",
+   "font": "13/400",
+   "box": [
+    425,
+    188,
+    8,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"Stale generated tabs monitor\"",
+   "uh": "inbox.sidebar",
+   "text": "Stale generated tabs monitor",
+   "font": "13/600",
+   "box": [
+    224,
+    218,
+    182,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 35
+   }
+  },
+  {
+   "el": "span.p \"+6\"",
+   "uh": "inbox.sidebar",
+   "text": "+6",
+   "font": "11/500",
+   "box": [
+    379,
+    220,
+    13,
+    13
+   ],
+   "fg": "#4cc38a",
+   "bg": "#0f1117",
+   "ratio": 8.52,
+   "need": 4.5
+  },
+  {
+   "el": "span.m \"−0\"",
+   "uh": "inbox.sidebar",
+   "text": "−0",
+   "font": "11/500",
+   "box": [
+    399,
+    220,
+    13,
+    13
+   ],
+   "fg": "#f2716b",
+   "bg": "#0f1117",
+   "ratio": 6.6,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    220,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.need \"Permission · 3m\"",
+   "uh": "inbox.sidebar",
+   "text": "Permission · 3m",
+   "font": "12/400",
+   "box": [
+    224,
+    237,
+    89,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#0f1117",
+   "ratio": 9.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"project drag\"",
+   "uh": "inbox.sidebar",
+   "text": "project drag",
+   "font": "13/600",
+   "box": [
+    224,
+    267,
+    76,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.p \"+6\"",
+   "uh": "inbox.sidebar",
+   "text": "+6",
+   "font": "11/500",
+   "box": [
+    379,
+    269,
+    13,
+    13
+   ],
+   "fg": "#4cc38a",
+   "bg": "#0f1117",
+   "ratio": 8.52,
+   "need": 4.5
+  },
+  {
+   "el": "span.m \"−0\"",
+   "uh": "inbox.sidebar",
+   "text": "−0",
+   "font": "11/500",
+   "box": [
+    399,
+    269,
+    13,
+    13
+   ],
+   "fg": "#f2716b",
+   "bg": "#0f1117",
+   "ratio": 6.6,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    269,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.need \"Permission · 2m\"",
+   "uh": "inbox.sidebar",
+   "text": "Permission · 2m",
+   "font": "12/400",
+   "box": [
+    224,
+    286,
+    89,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#0f1117",
+   "ratio": 9.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"T3682 Build lift-and-g…\"",
+   "uh": "inbox.sidebar",
+   "text": "T3682 Build lift-and-g…",
+   "font": "13/600",
+   "box": [
+    224,
+    316,
+    152,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 32
+   }
+  },
+  {
+   "el": "span.p \"+147\"",
+   "uh": "inbox.sidebar",
+   "text": "+147",
+   "font": "11/500",
+   "box": [
+    353,
+    318,
+    26,
+    13
+   ],
+   "fg": "#4cc38a",
+   "bg": "#0f1117",
+   "ratio": 8.52,
+   "need": 4.5
+  },
+  {
+   "el": "span.m \"−124\"",
+   "uh": "inbox.sidebar",
+   "text": "−124",
+   "font": "11/500",
+   "box": [
+    386,
+    318,
+    26,
+    13
+   ],
+   "fg": "#f2716b",
+   "bg": "#0f1117",
+   "ratio": 6.6,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    318,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"Needs-you item identifiers\"",
+   "uh": "inbox.sidebar",
+   "text": "Needs-you item identifiers",
+   "font": "13/600",
+   "box": [
+    224,
+    347,
+    166,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 19
+   }
+  },
+  {
+   "el": "span.p \"+6\"",
+   "uh": "inbox.sidebar",
+   "text": "+6",
+   "font": "11/500",
+   "box": [
+    379,
+    350,
+    13,
+    13
+   ],
+   "fg": "#4cc38a",
+   "bg": "#0f1117",
+   "ratio": 8.52,
+   "need": 4.5
+  },
+  {
+   "el": "span.m \"−0\"",
+   "uh": "inbox.sidebar",
+   "text": "−0",
+   "font": "11/500",
+   "box": [
+    399,
+    350,
+    13,
+    13
+   ],
+   "fg": "#f2716b",
+   "bg": "#0f1117",
+   "ratio": 6.6,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    349,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.need \"Question · 4m\"",
+   "uh": "inbox.sidebar",
+   "text": "Question · 4m",
+   "font": "12/400",
+   "box": [
+    224,
+    367,
+    78,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#0f1117",
+   "ratio": 9.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"taskboard\"",
+   "uh": "inbox.sidebar",
+   "text": "taskboard",
+   "font": "11/700",
+   "box": [
+    203,
+    405,
+    74,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.bdg \"1 need you\"",
+   "uh": "inbox.sidebar",
+   "text": "1",
+   "font": "11/700",
+   "box": [
+    291,
+    405,
+    6,
+    13
+   ],
+   "fg": "#f2a93b",
+   "bg": "#2f271c",
+   "ratio": 7.39,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Collapse taskboard\"",
+   "uh": "inbox.sidebar",
+   "text": "⌄",
+   "font": "13/400",
+   "box": [
+    425,
+    404,
+    8,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"Monitoring task on taskboard\"",
+   "uh": "inbox.sidebar",
+   "text": "Monitoring task on taskboard",
+   "font": "13/600",
+   "box": [
+    224,
+    434,
+    183,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    436,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"Custom widgets for Today tab\"",
+   "uh": "inbox.sidebar",
+   "text": "Custom widgets for Today tab",
+   "font": "13/600",
+   "box": [
+    224,
+    465,
+    187,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    467,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"GitHub issues search\"",
+   "uh": "inbox.sidebar",
+   "text": "GitHub issues search",
+   "font": "13/600",
+   "box": [
+    224,
+    496,
+    132,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    498,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"T3676 Design Today page widgets\"",
+   "uh": "inbox.sidebar",
+   "text": "T3676 Design Today page widgets",
+   "font": "13/600",
+   "box": [
+    224,
+    527,
+    215,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 27
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    529,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.need \"Question · 1m\"",
+   "uh": "inbox.sidebar",
+   "text": "Question · 1m",
+   "font": "12/400",
+   "box": [
+    224,
+    547,
+    76,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#0f1117",
+   "ratio": 9.45,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"T3677 Widget runner, history and tb…\"",
+   "uh": "inbox.sidebar",
+   "text": "T3677 Widget runner, history and tb…",
+   "font": "13/600",
+   "box": [
+    224,
+    576,
+    238,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 50
+   }
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    578,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"random\"",
+   "uh": "inbox.sidebar",
+   "text": "random",
+   "font": "11/700",
+   "box": [
+    203,
+    608,
+    54,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Expand random\"",
+   "uh": "inbox.sidebar",
+   "text": "›",
+   "font": "13/400",
+   "box": [
+    426,
+    607,
+    6,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"da_hunts\"",
+   "uh": "inbox.sidebar",
+   "text": "da_hunts",
+   "font": "11/700",
+   "box": [
+    203,
+    638,
+    67,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Expand da_hunts\"",
+   "uh": "inbox.sidebar",
+   "text": "›",
+   "font": "13/400",
+   "box": [
+    426,
+    636,
+    6,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"wholesale-command-station\"",
+   "uh": "inbox.sidebar",
+   "text": "wholesale-command-station",
+   "font": "11/700",
+   "box": [
+    203,
+    675,
+    204,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 21
+   }
+  },
+  {
+   "el": "span.bdg \"1 need you\"",
+   "uh": "inbox.sidebar",
+   "text": "1",
+   "font": "11/700",
+   "box": [
+    400,
+    675,
+    6,
+    13
+   ],
+   "fg": "#f2a93b",
+   "bg": "#2f271c",
+   "ratio": 7.39,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Collapse wholesale-command-station\"",
+   "uh": "inbox.sidebar",
+   "text": "⌄",
+   "font": "13/400",
+   "box": [
+    426,
+    674,
+    8,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"LLM chat messages\"",
+   "uh": "inbox.sidebar",
+   "text": "LLM chat messages",
+   "font": "13/600",
+   "box": [
+    224,
+    704,
+    123,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.p \"+4\"",
+   "uh": "inbox.sidebar",
+   "text": "+4",
+   "font": "11/500",
+   "box": [
+    379,
+    707,
+    13,
+    13
+   ],
+   "fg": "#4cc38a",
+   "bg": "#0f1117",
+   "ratio": 8.52,
+   "need": 4.5
+  },
+  {
+   "el": "span.m \"−0\"",
+   "uh": "inbox.sidebar",
+   "text": "−0",
+   "font": "11/500",
+   "box": [
+    399,
+    707,
+    13,
+    13
+   ],
+   "fg": "#f2716b",
+   "bg": "#0f1117",
+   "ratio": 6.6,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    706,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.l2.err \"Exited 1 · 6m\"",
+   "uh": "inbox.sidebar",
+   "text": "Exited 1 · 6m",
+   "font": "12/400",
+   "box": [
+    224,
+    724,
+    71,
+    15
+   ],
+   "fg": "#f2716b",
+   "bg": "#0f1117",
+   "ratio": 6.6,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"ultrahand\"",
+   "uh": "inbox.sidebar",
+   "text": "ultrahand",
+   "font": "11/700",
+   "box": [
+    203,
+    762,
+    75,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Collapse ultrahand\"",
+   "uh": "inbox.sidebar",
+   "text": "⌄",
+   "font": "13/400",
+   "box": [
+    425,
+    761,
+    8,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.nm \"New release\"",
+   "uh": "inbox.sidebar",
+   "text": "New release",
+   "font": "13/600",
+   "box": [
+    224,
+    791,
+    76,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "inbox.sidebar",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    424,
+    793,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"summaries\"",
+   "uh": "inbox.sidebar",
+   "text": "summaries",
+   "font": "11/700",
+   "box": [
+    203,
+    823,
+    74,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.cnt \"21\"",
+   "uh": "inbox.sidebar",
+   "text": "21",
+   "font": "11/400",
+   "box": [
+    284,
+    823,
+    12,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.cv \"Expand summaries\"",
+   "uh": "inbox.sidebar",
+   "text": "›",
+   "font": "13/400",
+   "box": [
+    426,
+    821,
+    6,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"background\"",
+   "uh": "inbox.sidebar",
+   "text": "background",
+   "font": "11/700",
+   "box": [
+    203,
+    852,
+    86,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5,
+   "covered": "div.today \"Today 417 agent turns 340 messages sent $302.20 spent\""
+  },
+  {
+   "el": "span.cnt \"5\"",
+   "uh": "inbox.sidebar",
+   "text": "5",
+   "font": "11/400",
+   "box": [
+    296,
+    852,
+    7,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5,
+   "covered": "div.today \"Today 417 agent turns 340 messages sent $302.20 spent\""
+  },
+  {
+   "el": "button.cv \"Expand background\"",
+   "uh": "inbox.sidebar",
+   "text": "›",
+   "font": "13/400",
+   "box": [
+    426,
+    851,
+    6,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5,
+   "covered": "div.today \"Today 417 agent turns 340 messages sent $302.20 spent\""
+  },
+  {
+   "el": "span.gcap \"Today\"",
+   "uh": "inbox.sidebar",
+   "text": "Today",
+   "font": "11/700",
+   "box": [
+    212,
+    843,
+    41,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span \"417 agent turns\"",
+   "uh": "inbox.sidebar",
+   "text": "417 agent turns",
+   "font": "12/400",
+   "box": [
+    232,
+    861,
+    67,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "b \"417\"",
+   "uh": "inbox.sidebar",
+   "text": "417",
+   "font": "12/600",
+   "box": [
+    212,
+    861,
+    21,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span \"340 messages sent\"",
+   "uh": "inbox.sidebar",
+   "text": "340 messages sent",
+   "font": "12/400",
+   "box": [
+    235,
+    879,
+    87,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "b \"340\"",
+   "uh": "inbox.sidebar",
+   "text": "340",
+   "font": "12/600",
+   "box": [
+    212,
+    879,
+    24,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span \"$302.20 spent\"",
+   "uh": "inbox.sidebar",
+   "text": "$302.20 spent",
+   "font": "12/400",
+   "box": [
+    262,
+    897,
+    35,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "b \"$302.20\"",
+   "uh": "inbox.sidebar",
+   "text": "$302.20",
+   "font": "12/600",
+   "box": [
+    212,
+    897,
+    50,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "button \"Triggers\"",
+   "uh": "inbox.sidebar",
+   "text": "Triggers",
+   "font": "12/400",
+   "box": [
+    213,
+    934,
+    46,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button \"Rules\"",
+   "uh": "inbox.sidebar",
+   "text": "Rules",
+   "font": "12/400",
+   "box": [
+    303,
+    934,
+    31,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button \"Settings\"",
+   "uh": "inbox.sidebar",
+   "text": "Settings",
+   "font": "12/400",
+   "box": [
+    379,
+    934,
+    46,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "b#ny-h-inbox \"Needs you\"",
+   "uh": "inbox.needs-you",
+   "text": "Needs you",
+   "font": "15/700",
+   "box": [
+    473,
+    113,
+    76,
+    18
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.n \"5\"",
+   "uh": "inbox.needs-you",
+   "text": "5",
+   "font": "11.5/700",
+   "box": [
+    565,
+    115,
+    8,
+    13
+   ],
+   "fg": "#f2a93b",
+   "bg": "#2f271c",
+   "ratio": 7.39,
+   "need": 4.5
+  },
+  {
+   "el": "button.back \"Back Esc\"",
+   "uh": "inbox.needs-you.back",
+   "text": "Back Esc",
+   "font": "13/400",
+   "box": [
+    1532,
+    113,
+    29,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "kbd \"Esc\"",
+   "uh": "inbox.needs-you.back",
+   "text": "Esc",
+   "font": "11/400",
+   "box": [
+    1569,
+    114,
+    20,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"Decide\"",
+   "uh": "inbox.needs-you",
+   "text": "Decide",
+   "font": "11/700",
+   "box": [
+    491,
+    166,
+    45,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.c \"2\"",
+   "uh": "inbox.needs-you",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    544,
+    166,
+    7,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.why \"approve or deny\"",
+   "uh": "inbox.needs-you",
+   "text": "approve or deny",
+   "font": "11/400",
+   "box": [
+    558,
+    166,
+    84,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.ti \"Taskboard Dev wants to add commands to the link menu\"",
+   "uh": "inbox.needs-you",
+   "text": "Taskboard Dev wants to add commands to the link me",
+   "font": "13/600",
+   "box": [
+    506,
+    197,
+    351,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.mt \"Policy approval · Root · 1h · local only\"",
+   "uh": "inbox.needs-you",
+   "text": "Policy approval · Root · 1h · local only",
+   "font": "12/400",
+   "box": [
+    595,
+    216,
+    122,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"Policy approval\"",
+   "uh": "inbox.needs-you",
+   "text": "Policy approval",
+   "font": "12/600",
+   "box": [
+    506,
+    216,
+    89,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#151821",
+   "ratio": 8.88,
+   "need": 4.5
+  },
+  {
+   "el": "button.act \"Review\"",
+   "uh": "inbox.needs-you",
+   "text": "Review",
+   "font": "13/600",
+   "box": [
+    1248,
+    206,
+    44,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.ti \"Claude wants to run cargo test -p midnad --lib agent_work::\"",
+   "uh": "inbox.needs-you",
+   "text": "Claude wants to run cargo test -p midnad --lib age",
+   "font": "13/600",
+   "box": [
+    506,
+    256,
+    374,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.mt \"Permission · midna · 2 terminals · 3m\"",
+   "uh": "inbox.needs-you",
+   "text": "Permission · midna · 2 terminals · 3m",
+   "font": "12/400",
+   "box": [
+    570,
+    275,
+    144,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"Permission\"",
+   "uh": "inbox.needs-you",
+   "text": "Permission",
+   "font": "12/600",
+   "box": [
+    506,
+    275,
+    64,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#151821",
+   "ratio": 8.88,
+   "need": 4.5
+  },
+  {
+   "el": "button.act \"Review\"",
+   "uh": "inbox.needs-you",
+   "text": "Review",
+   "font": "13/600",
+   "box": [
+    1248,
+    265,
+    44,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"Answer\"",
+   "uh": "inbox.needs-you",
+   "text": "Answer",
+   "font": "11/700",
+   "box": [
+    491,
+    320,
+    52,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.c \"2\"",
+   "uh": "inbox.needs-you",
+   "text": "2",
+   "font": "11/400",
+   "box": [
+    551,
+    320,
+    7,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.why \"an agent is waiting on you\"",
+   "uh": "inbox.needs-you",
+   "text": "an agent is waiting on you",
+   "font": "11/400",
+   "box": [
+    566,
+    320,
+    134,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.ti \"How should needs-you items be identified in the CLI?\"",
+   "uh": "inbox.needs-you",
+   "text": "How should needs-you items be identified in the CL",
+   "font": "13/600",
+   "box": [
+    506,
+    351,
+    332,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.mt \"IDs Question · midna › Needs-you item identifiers · 4m\"",
+   "uh": "inbox.needs-you",
+   "text": "IDs Question · midna › Needs-you item identifiers ",
+   "font": "12/400",
+   "box": [
+    593,
+    372,
+    232,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.hdrchip \"IDs\"",
+   "uh": "inbox.needs-you",
+   "text": "IDs",
+   "font": "12/600",
+   "box": [
+    512,
+    372,
+    19,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"Question\"",
+   "uh": "inbox.needs-you",
+   "text": "Question",
+   "font": "12/600",
+   "box": [
+    541,
+    372,
+    52,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#151821",
+   "ratio": 8.88,
+   "need": 4.5
+  },
+  {
+   "el": "button.act \"Answer\"",
+   "uh": "inbox.needs-you",
+   "text": "Answer",
+   "font": "13/600",
+   "box": [
+    1247,
+    361,
+    47,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.ti \"Which layout should the final Today-page widget design build\"",
+   "uh": "inbox.needs-you",
+   "text": "Which layout should the final Today-page widget de",
+   "font": "15/600",
+   "box": [
+    506,
+    412,
+    463,
+    18
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.mt \"Question · taskboard › T3676 Design Today page widgets · 1m\"",
+   "uh": "inbox.needs-you",
+   "text": "Question · taskboard › T3676 Design Today page wid",
+   "font": "12/400",
+   "box": [
+    558,
+    434,
+    297,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"Question\"",
+   "uh": "inbox.needs-you",
+   "text": "Question",
+   "font": "12/600",
+   "box": [
+    506,
+    434,
+    52,
+    15
+   ],
+   "fg": "#f2a93b",
+   "bg": "#1d2130",
+   "ratio": 8.01,
+   "need": 4.5
+  },
+  {
+   "el": "span.key \"A\"",
+   "uh": "inbox.needs-you",
+   "text": "A",
+   "font": "12/600",
+   "box": [
+    525,
+    475,
+    7,
+    14
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ol \"Rail cards\"",
+   "uh": "inbox.needs-you",
+   "text": "Rail cards",
+   "font": "13/600",
+   "box": [
+    550,
+    472,
+    61,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.od \"Full cards under the right rail's built-in cards, moved by d\"",
+   "uh": "inbox.needs-you",
+   "text": "Full cards under the right rail's built-in cards, ",
+   "font": "12.5/400",
+   "box": [
+    550,
+    490,
+    503,
+    31
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.key \"B\"",
+   "uh": "inbox.needs-you",
+   "text": "B",
+   "font": "12/600",
+   "box": [
+    525,
+    552,
+    7,
+    14
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ol \"Widget band\"",
+   "uh": "inbox.needs-you",
+   "text": "Widget band",
+   "font": "13/600",
+   "box": [
+    550,
+    549,
+    80,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.od \"Compact number and sparkline tiles in a band under the day, \"",
+   "uh": "inbox.needs-you",
+   "text": "Compact number and sparkline tiles in a band under",
+   "font": "12.5/400",
+   "box": [
+    550,
+    566,
+    502,
+    31
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.key \"C\"",
+   "uh": "inbox.needs-you",
+   "text": "C",
+   "font": "12/600",
+   "box": [
+    525,
+    628,
+    7,
+    14
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ol \"Arrange mode\"",
+   "uh": "inbox.needs-you",
+   "text": "Arrange mode",
+   "font": "13/600",
+   "box": [
+    550,
+    625,
+    89,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.od \"Widgets look like built-in cards and land at the bottom of t\"",
+   "uh": "inbox.needs-you",
+   "text": "Widgets look like built-in cards and land at the b",
+   "font": "12.5/400",
+   "box": [
+    550,
+    642,
+    505,
+    31
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "p.hint \"Press A–C or the arrow keys to pick.\"",
+   "uh": "inbox.needs-you",
+   "text": "Press A–C or the arrow keys to pick.",
+   "font": "12/400",
+   "box": [
+    506,
+    694,
+    202,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "div.parsed \"Options read from the agent's message. Show as written\"",
+   "uh": "inbox.needs-you",
+   "text": "Options read from the agent's message. Show as wri",
+   "font": "12/400",
+   "box": [
+    506,
+    720,
+    224,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button.lnk \"Show as written\"",
+   "uh": "inbox.needs-you",
+   "text": "Show as written",
+   "font": "12/600",
+   "box": [
+    740,
+    720,
+    93,
+    15
+   ],
+   "fg": "#b79ae8",
+   "bg": "#1d2130",
+   "ratio": 6.71,
+   "need": 4.5
+  },
+  {
+   "el": "label.rlab \"Add a note, or reply in your own words\"",
+   "uh": "inbox.needs-you",
+   "text": "Add a note, or reply in your own words",
+   "font": "12/400",
+   "box": [
+    506,
+    750,
+    214,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "textarea#r-t3676.reply \"Add a note, or reply in your own words\"",
+   "uh": "inbox.needs-you",
+   "text": "e.g. B, but keep tiles to one row",
+   "font": "13/400",
+   "box": [
+    506,
+    770,
+    582,
+    34
+   ],
+   "fg": "#8a8a8a",
+   "bg": "#0b0d12",
+   "ratio": 5.63,
+   "need": 4.5
+  },
+  {
+   "el": "button.btn.pri \"Send ⌘↩\"",
+   "uh": "inbox.needs-you",
+   "text": "Send ⌘↩",
+   "font": "13/600",
+   "box": [
+    545,
+    823,
+    32,
+    16
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "kbd \"⌘↩\"",
+   "uh": "inbox.needs-you",
+   "text": "⌘↩",
+   "font": "11/500",
+   "box": [
+    584,
+    825,
+    13,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "button.btn \"Open terminal ⌘O\"",
+   "uh": "inbox.needs-you",
+   "text": "Open terminal ⌘O",
+   "font": "13/600",
+   "box": [
+    1146,
+    823,
+    88,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "kbd \"⌘O\"",
+   "uh": "inbox.needs-you",
+   "text": "⌘O",
+   "font": "11/500",
+   "box": [
+    1242,
+    825,
+    13,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "button.btn.icon \"More actions\"",
+   "uh": "inbox.needs-you",
+   "text": "⋯",
+   "font": "13/600",
+   "box": [
+    1285,
+    823,
+    12,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"Fix\"",
+   "uh": "inbox.needs-you",
+   "text": "Fix",
+   "font": "11/700",
+   "box": [
+    491,
+    877,
+    20,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.c \"1\"",
+   "uh": "inbox.needs-you",
+   "text": "1",
+   "font": "11/400",
+   "box": [
+    519,
+    877,
+    5,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.why \"something stopped\"",
+   "uh": "inbox.needs-you",
+   "text": "something stopped",
+   "font": "11/400",
+   "box": [
+    532,
+    877,
+    100,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.ti \"npm run dev exited with code 1\"",
+   "uh": "inbox.needs-you",
+   "text": "npm run dev exited with code 1",
+   "font": "13/600",
+   "box": [
+    506,
+    909,
+    193,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "span.mt \"Exited 1 · wholesale-command-station › LLM chat messages · 6\"",
+   "uh": "inbox.needs-you",
+   "text": "Exited 1 · wholesale-command-station › LLM chat me",
+   "font": "12/400",
+   "box": [
+    551,
+    928,
+    321,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#151821",
+   "ratio": 6.92,
+   "need": 4.5
+  },
+  {
+   "el": "span.k.err \"Exited 1\"",
+   "uh": "inbox.needs-you",
+   "text": "Exited 1",
+   "font": "12/600",
+   "box": [
+    506,
+    928,
+    45,
+    15
+   ],
+   "fg": "#f2716b",
+   "bg": "#151821",
+   "ratio": 6.2,
+   "need": 4.5
+  },
+  {
+   "el": "button.act \"↻ Restart\"",
+   "uh": "inbox.needs-you",
+   "text": "↻ Restart",
+   "font": "13/600",
+   "box": [
+    1239,
+    918,
+    60,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#151821",
+   "ratio": 14.32,
+   "need": 4.5
+  },
+  {
+   "el": "div.note \"Proposal: Reply. Send types the picked letter, or your words\"",
+   "uh": "inbox.needs-you",
+   "text": "Proposal: Reply. Send types the picked letter, or ",
+   "font": "12/400",
+   "box": [
+    1359,
+    843,
+    222,
+    95
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "b \"Proposal: Reply.\"",
+   "uh": "inbox.needs-you",
+   "text": "Proposal: Reply.",
+   "font": "12/600",
+   "box": [
+    1359,
+    843,
+    94,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "div.note \"Opened from the sidebar's Question · 1m row, so that item is\"",
+   "uh": "inbox.needs-you",
+   "text": "Opened from the sidebar's Question · 1m row, so th",
+   "font": "12/400",
+   "box": [
+    1359,
+    169,
+    224,
+    79
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "b \"Question · 1m\"",
+   "uh": "inbox.needs-you",
+   "text": "Question · 1m",
+   "font": "12/600",
+   "box": [
+    1359,
+    169,
+    212,
+    31
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span \"● midnad · 14 terminals\"",
+   "uh": "inbox.status-bar",
+   "text": "● midnad · 14 terminals",
+   "font": "12/400",
+   "box": [
+    201,
+    969,
+    134,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Policy auto\"",
+   "uh": "inbox.status-bar",
+   "text": "Policy auto",
+   "font": "12/400",
+   "box": [
+    350,
+    969,
+    61,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "uh": "inbox.status-bar",
+   "text": "⌘K commands · ⌘J next",
+   "font": "12/400",
+   "box": [
+    1461,
+    969,
+    138,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.pill \"5 need you ⌘J\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    243,
+    30
+   ],
+   "box": [
+    199,
+    138,
+    240,
+    30
+   ]
+  },
+  {
+   "el": "button.cv \"Collapse midna\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    184,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.row \"Stale generated tabs monitor +6 −0 ✳ Permission · 3m\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    50
+   ],
+   "box": [
+    189,
+    211,
+    260,
+    49
+   ]
+  },
+  {
+   "el": "button.row \"project drag +6 −0 ✳ Permission · 2m\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    50
+   ],
+   "box": [
+    189,
+    260,
+    260,
+    49
+   ]
+  },
+  {
+   "el": "button.row \"T3682 Build lift-and-g… +147 −124 ✳\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    32
+   ],
+   "box": [
+    189,
+    309,
+    260,
+    31
+   ]
+  },
+  {
+   "el": "button.row \"Needs-you item identifiers +6 −0 ✳ Question · 4m\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    50
+   ],
+   "box": [
+    189,
+    340,
+    260,
+    49
+   ]
+  },
+  {
+   "el": "button.cv \"Collapse taskboard\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    400,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.row \"Monitoring task on taskboard ✳\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    32
+   ],
+   "box": [
+    189,
+    427,
+    260,
+    31
+   ]
+  },
+  {
+   "el": "button.row \"Custom widgets for Today tab ✳\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    32
+   ],
+   "box": [
+    189,
+    458,
+    260,
+    31
+   ]
+  },
+  {
+   "el": "button.row \"GitHub issues search ✳\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    32
+   ],
+   "box": [
+    189,
+    489,
+    260,
+    31
+   ]
+  },
+  {
+   "el": "button.row \"T3676 Design Today page widgets ✳ Question · 1m\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    50
+   ],
+   "box": [
+    189,
+    520,
+    260,
+    49
+   ]
+  },
+  {
+   "el": "button.row \"T3677 Widget runner, history and tb… ✳\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    32
+   ],
+   "box": [
+    189,
+    570,
+    260,
+    31
+   ]
+  },
+  {
+   "el": "button.cv \"Expand random\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    604,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.cv \"Expand da_hunts\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    633,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.cv \"Collapse wholesale-command-station\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    22,
+    24
+   ],
+   "box": [
+    420,
+    671,
+    21,
+    24
+   ]
+  },
+  {
+   "el": "button.row \"LLM chat messages +4 −0 ✳ Exited 1 · 6m\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    50
+   ],
+   "box": [
+    189,
+    697,
+    260,
+    49
+   ]
+  },
+  {
+   "el": "button.cv \"Collapse ultrahand\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    757,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.row \"New release ✳\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    263,
+    32
+   ],
+   "box": [
+    189,
+    784,
+    260,
+    31
+   ]
+  },
+  {
+   "el": "button.cv \"Expand summaries\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    818,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.cv \"Expand background\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    417,
+    848,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button \"Triggers\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    82,
+    28
+   ],
+   "box": [
+    195,
+    928,
+    81,
+    28
+   ]
+  },
+  {
+   "el": "button \"Rules\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    82,
+    28
+   ],
+   "box": [
+    278,
+    928,
+    81,
+    28
+   ]
+  },
+  {
+   "el": "button \"Settings\"",
+   "uh": "inbox.sidebar",
+   "control": true,
+   "size": [
+    82,
+    28
+   ],
+   "box": [
+    361,
+    928,
+    81,
+    28
+   ]
+  },
+  {
+   "el": "button.back \"Back Esc\"",
+   "uh": "inbox.needs-you.back",
+   "control": true,
+   "size": [
+    78,
+    30
+   ],
+   "box": [
+    1522,
+    107,
+    77,
+    30
+   ]
+  },
+  {
+   "el": "button.hbtn \"Taskboard Dev wants to add commands to the link menu Policy \"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    750,
+    48
+   ],
+   "box": [
+    478,
+    191,
+    740,
+    47
+   ]
+  },
+  {
+   "el": "button.act \"Review\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    84,
+    28
+   ],
+   "box": [
+    1229,
+    201,
+    83,
+    28
+   ]
+  },
+  {
+   "el": "button.hbtn \"Claude wants to run cargo test -p midnad --lib agent_work:: \"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    750,
+    48
+   ],
+   "box": [
+    478,
+    250,
+    740,
+    47
+   ]
+  },
+  {
+   "el": "button.act \"Review\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    84,
+    28
+   ],
+   "box": [
+    1229,
+    260,
+    83,
+    28
+   ]
+  },
+  {
+   "el": "button.hbtn \"How should needs-you items be identified in the CLI? IDs Que\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    750,
+    50
+   ],
+   "box": [
+    478,
+    346,
+    740,
+    49
+   ]
+  },
+  {
+   "el": "button.act \"Answer\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    84,
+    28
+   ],
+   "box": [
+    1229,
+    356,
+    83,
+    28
+   ]
+  },
+  {
+   "el": "button.hbtn \"Which layout should the final Today-page widget design build\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    750,
+    50
+   ],
+   "box": [
+    478,
+    406,
+    740,
+    49
+   ]
+  },
+  {
+   "el": "button.opt[role=radio] \"A Rail cards Full cards under the right rail's built-in card\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    590,
+    71
+   ],
+   "box": [
+    506,
+    461,
+    582,
+    70
+   ]
+  },
+  {
+   "el": "button.opt[role=radio] \"B Widget band Compact number and sparkline tiles in a band u\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    590,
+    71
+   ],
+   "box": [
+    506,
+    538,
+    582,
+    70
+   ]
+  },
+  {
+   "el": "button.opt[role=radio] \"C Arrange mode Widgets look like built-in cards and land at \"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    590,
+    71
+   ],
+   "box": [
+    506,
+    614,
+    582,
+    70
+   ]
+  },
+  {
+   "el": "button.lnk \"Show as written\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    102,
+    24
+   ],
+   "box": [
+    736,
+    716,
+    101,
+    24
+   ]
+  },
+  {
+   "el": "label.rlab \"Add a note, or reply in your own words\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    810,
+    16
+   ],
+   "box": [
+    506,
+    750,
+    800,
+    16
+   ]
+  },
+  {
+   "el": "textarea#r-t3676.reply \"Add a note, or reply in your own words\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    590,
+    34
+   ],
+   "box": [
+    506,
+    770,
+    582,
+    34
+   ]
+  },
+  {
+   "el": "button.btn \"Open terminal ⌘O\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    137,
+    30
+   ],
+   "box": [
+    1133,
+    817,
+    135,
+    30
+   ]
+  },
+  {
+   "el": "button.btn.icon \"More actions\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    30,
+    30
+   ],
+   "box": [
+    1276,
+    817,
+    30,
+    30
+   ]
+  },
+  {
+   "el": "button.hbtn \"npm run dev exited with code 1 Exited 1 · wholesale-command-\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    748,
+    48
+   ],
+   "box": [
+    478,
+    903,
+    738,
+    47
+   ]
+  },
+  {
+   "el": "button.act \"↻ Restart\"",
+   "uh": "inbox.needs-you",
+   "control": true,
+   "size": [
+    86,
+    28
+   ],
+   "box": [
+    1226,
+    913,
+    85,
+    28
+   ]
+  }
+ ]
+}
