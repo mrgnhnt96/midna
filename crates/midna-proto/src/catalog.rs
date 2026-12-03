@@ -155,7 +155,8 @@ fn build() -> Vec<MethodSpec> {
              approval items (approvals) or both (all, the default), until `until` (RFC 3339) or until revoked. `projects` \
              says whose terminals it watches: \"all\" (every project, the root's terminals and projects added later) or a \
              list of projects by id or name; omitted, a terminal in a project watches only its project and one at the root watches all. \
-             Granting again replaces the grant. Human only: an agent's call becomes a needs-you the human approves. Emits \
+             Granting again replaces the grant; changing only `projects` of a live grant keeps it (same scope, until and \
+             granted_at; the event's `rewatch` is true) and tells its agent in one line. Human only: an agent's call becomes a needs-you the human approves. Emits \
              session.monitor_granted; the grant shows as the terminal's `monitor_grant`. CLI: `midna monitor grant <id> \
              [--scope prompts|approvals|all] [--projects <a,b>|all] [--until 2am | --for 8h]`."),
         m::<IdParams, Session>("session.monitor_revoke").mutating().human().d(

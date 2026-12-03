@@ -614,13 +614,19 @@ pub fn monitor_grant(d: &Daemon, ctx: &Ctx, p: SessionMonitorGrantParams) -> R {
     let mut core = d.core();
     let s = core.state.session_mut(&p.id).ok_or_else(|| not_found(&p.id))?;
     let projects = projects.unwrap_or_else(|| MonitorProjects::default_for(&s.project_id));
-    let grant = MonitorGrant { scope: p.scope, projects, granted_at: time::format_unix(now), until };
+    let mut grant = MonitorGrant { scope: p.scope, projects, granted_at: time::format_unix(now), until };
+    // Ticking projects on a live grant (the row's popover) keeps the grant: only what it watches changes.
+    let old = s.monitor_grant.clone().filter(|o| o.live_at(now));
+    let rewatch = old.as_ref().is_some_and(|o| o.scope == grant.scope && o.until == grant.until && o.projects != grant.projects);
+    if let Some(o) = old.filter(|_| rewatch) {
+        grant.granted_at = o.granted_at;
+    }
     let replaced = s.monitor_grant.replace(grant.clone()).is_some();
     let out = s.clone();
     drop(core);
     d.mark_dirty();
     let gap = crate::monitor_allow::gap(&out);
-    d.emit(kinds::SESSION_MONITOR_GRANTED, ctx.actor(), Some(out.project_id.clone()), Some(out.id.clone()), json!({ "monitor_grant": grant, "replaced": replaced, "gap": gap }));
+    d.emit(kinds::SESSION_MONITOR_GRANTED, ctx.actor(), Some(out.project_id.clone()), Some(out.id.clone()), json!({ "monitor_grant": grant, "replaced": replaced, "rewatch": rewatch, "gap": gap }));
     // Say so now, not when the monitor is blocked halfway through its work.
     if let Some(why) = gap {
         let name = if out.name.is_empty() { &out.id } else { &out.name };

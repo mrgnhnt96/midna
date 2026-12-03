@@ -92,6 +92,8 @@ struct Watch {
     rules: Option<u32>,
     /// The briefing's queue id: a session that starts before it is typed still gets it.
     briefing: Option<Id>,
+    /// The waiting "you now watch" line, replaced while untyped as the human ticks on.
+    rewatch: Option<Id>,
 }
 
 /// A note waiting in a monitor's queue.
@@ -205,7 +207,11 @@ pub fn on_event(d: &Daemon, e: &Event) {
     match e.kind.as_str() {
         kinds::SESSION_MONITOR_GRANTED => {
             if let Some(m) = e.session_id.as_deref() {
-                granted(d, m);
+                if e.data["rewatch"] == true {
+                    rewatched(d, m);
+                } else {
+                    granted(d, m);
+                }
             }
         }
         kinds::SESSION_MONITOR_REVOKED => ended(d, e.session_id.as_deref(), "the human revoked it"),
@@ -429,6 +435,39 @@ fn granted(d: &Daemon, m: &str) {
         let mut watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
         let w = watches.entry(m.to_string()).or_default();
         (w.rules, w.briefing) = (Some(limits.version), Some(q.id));
+    }
+    check(d);
+}
+
+/// The human changed only which projects a live grant watches: one short line says so (replacing
+/// one still waiting), and the note starts over with what the grant now covers.
+fn rewatched(d: &Daemon, m: &str) {
+    let Some((grant, is_agent)) = d.core().state.session(m).and_then(|s| Some((s.monitor_grant.clone()?, s.agent.is_some()))) else { return };
+    if !is_agent {
+        return;
+    }
+    // A briefing still waiting is typed with the old projects: send the whole briefing again.
+    let (briefing, old) = {
+        let watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
+        let w = watches.get(m);
+        (w.and_then(|w| w.briefing.clone()), w.and_then(|w| w.rewatch.clone()))
+    };
+    if let Some(b) = briefing.filter(|b| waiting(d, m, b)) {
+        let _ = crate::queue::remove(d, m, &b, Actor::system());
+        return granted(d, m);
+    }
+    if let Some(o) = old.filter(|o| waiting(d, m, o)) {
+        let _ = crate::queue::remove(d, m, &o, Actor::system());
+    }
+    // The waiting note goes (it may list tabs no longer watched); its rules and what was told stay.
+    let note = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner()).get_mut(m).and_then(|w| w.note.take());
+    if let Some(n) = note {
+        let _ = crate::queue::remove(d, m, &n.id, Actor::system());
+    }
+    let watched = watched_text(&d.core().state, &grant.projects);
+    let text = format!("[midna monitor] The human changed what you watch: you're now the monitor for {watched}. Leave other tabs to the human; the rest of your briefing stands.");
+    if let Ok(q) = queue(d, m, text) {
+        d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner()).entry(m.to_string()).or_default().rewatch = Some(q.id);
     }
     check(d);
 }

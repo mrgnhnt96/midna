@@ -286,6 +286,46 @@ fn a_grant_watches_only_the_projects_it_names_and_the_root_only_through_all() {
 }
 
 #[test]
+fn ticking_projects_on_a_live_grant_keeps_it_and_says_so_in_one_line() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let base = std::env::temp_dir().join(format!("midna-monitor-rewatch-{}", std::process::id()));
+    let project = |h: &mut Client, name: &str| {
+        let dir = base.join(name);
+        std::fs::create_dir_all(&dir).unwrap();
+        call(h, "project.add", json!({ "path": dir, "name": name }))["id"].as_str().unwrap().to_string()
+    };
+    let (alpha, beta) = (project(&mut h, "alpha"), project(&mut h, "beta"));
+    let monitor = agent_tab_in(&d, &mut h, &alpha);
+    let until = time::format_unix(time::now_unix() + 3600);
+    let first = call(&mut h, "session.monitor_grant", json!({ "id": monitor, "until": until }))["monitor_grant"].clone();
+    let items = |h: &mut Client| call(h, "queue.list", json!({ "session": monitor }))["items"].as_array().unwrap().clone();
+    wait_for(5, "briefing", || Some(items(&mut h)).filter(|q| q.len() == 1));
+
+    // Before the briefing is typed, it goes again with the new projects in place of the old.
+    let g = call(&mut h, "session.monitor_grant", json!({ "id": monitor, "until": until, "projects": ["alpha", "beta"] }))["monitor_grant"].clone();
+    assert_eq!(g["granted_at"], first["granted_at"], "the same grant");
+    let ev = events(&mut h, "session.monitor_granted").pop().unwrap();
+    assert_eq!(ev["data"]["rewatch"], true, "{ev}");
+    let q = wait_for(5, "briefing again", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 1 && q[0].contains("alpha and beta")));
+    assert!(q[0].starts_with("[midna monitor] The human made this terminal the monitor for the other tabs in alpha and beta"), "{q:?}");
+
+    // Typed: later ticks send one short line, which a newer tick replaces while it waits.
+    let b = items(&mut h)[0]["id"].clone();
+    call(&mut h, "queue.remove", json!({ "session": monitor, "id": b }));
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor, "until": until, "projects": "all" }));
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor, "until": until, "projects": [beta] }));
+    let q = wait_for(5, "one line", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 1 && q[0].contains("only that project")));
+    assert!(q[0].starts_with("[midna monitor] The human changed what you watch: you're now the monitor for the other tabs in beta (only that project)."), "{q:?}");
+
+    // Another mode or end is a new grant: the whole briefing.
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor, "scope": "prompts", "projects": [beta] }));
+    assert_eq!(events(&mut h, "session.monitor_granted").pop().unwrap()["data"]["rewatch"], false);
+    wait_for(5, "new briefing", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 2 && q[1].contains("The human made this terminal the monitor")));
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+#[test]
 fn a_grant_never_reaches_human_only_items_or_its_own_terminal() {
     let d = TestDaemon::start();
     let mut h = d.human();
