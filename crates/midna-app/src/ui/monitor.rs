@@ -12,7 +12,7 @@ use crate::model::Session;
 use crate::theme::Theme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
-use midna_proto::{MonitorGrant, MonitorScope, time};
+use midna_proto::{MonitorGrant, MonitorProjects, MonitorScope, ROOT_PROJECT_ID, time};
 use serde_json::{Value, json};
 
 /// With less than this left, the row's grant line takes the needs-you colour.
@@ -47,11 +47,17 @@ pub fn span(secs: i64) -> String {
 /// The row's grant line ("4h 52m · prompts + approvals", "8m left · prompts" near its end,
 /// "no end · approvals"), and whether it ends soon.
 pub fn line_text(g: &MonitorGrant, now: i64) -> (String, bool) {
-    let what = scope_label(g.scope);
+    let (time, soon) = time_text(g, now);
+    (format!("{time} · {}", scope_label(g.scope)), soon)
+}
+
+/// The time a grant has left ("4h 52m", "8m left" near its end, "no end"), and whether it ends
+/// soon.
+pub fn time_text(g: &MonitorGrant, now: i64) -> (String, bool) {
     match g.until.as_deref().and_then(time::parse_rfc3339) {
-        None => (format!("no end · {what}"), false),
-        Some(t) if t - now < SOON_SECS => (format!("{} left · {what}", span(t - now)), true),
-        Some(t) => (format!("{} · {what}", span(t - now)), false),
+        None => ("no end".into(), false),
+        Some(t) if t - now < SOON_SECS => (format!("{} left", span(t - now)), true),
+        Some(t) => (span(t - now), false),
     }
 }
 
@@ -110,17 +116,34 @@ pub fn length(word: &str) -> Option<i64> {
     (unit && num.is_empty()).then_some(total)
 }
 
-/// The params `session.monitor_grant` takes.
-pub fn grant_params(id: &str, scope: MonitorScope, until: Option<i64>) -> Value {
+/// The params `session.monitor_grant` takes. Without `projects`, midnad picks the default
+/// (the monitor's own project, or every project at the root).
+pub fn grant_params(id: &str, scope: MonitorScope, until: Option<i64>, projects: Option<&MonitorProjects>) -> Value {
     let mut p = json!({"id": id, "scope": scope.as_str()});
     if let Some(t) = until {
         p["until"] = json!(time::format_unix(t));
     }
+    if let Some(w) = projects {
+        p["projects"] = json!(w);
+    }
     p
 }
 
+/// What `s` watches: its live grant's projects, or the default a new grant gets.
+pub fn watching(s: &Session, now: i64) -> MonitorProjects {
+    match live(s, now) {
+        Some(g) => g.projects.clone(),
+        None => MonitorProjects::default_for(s.project_id.as_deref().unwrap_or(ROOT_PROJECT_ID)),
+    }
+}
+
+/// The names `s`'s grant watches (its own project first), or `None` for every project.
+pub fn watched_names(m: &MainWindow, s: &Session, g: &MonitorGrant) -> Option<Vec<String>> {
+    super::monitor_pick::names_of(&g.projects, s.project_id.as_deref(), m.projects.iter().map(|p| (p.id.as_str(), p.name.as_str())))
+}
+
 /// Grant terminal `id` (the app is the human, so midnad takes it at once).
-pub fn grant(m: &mut MainWindow, id: &str, scope: MonitorScope, until: Option<i64>, cx: &mut Context<MainWindow>) {
+pub fn grant(m: &mut MainWindow, id: &str, scope: MonitorScope, until: Option<i64>, projects: Option<MonitorProjects>, cx: &mut Context<MainWindow>) {
     let name = m.sessions.iter().find(|s| s.id == id).map(|s| s.name.clone()).unwrap_or_default();
     let what = match scope {
         MonitorScope::All => "other tabs".to_string(),
@@ -130,7 +153,7 @@ pub fn grant(m: &mut MainWindow, id: &str, scope: MonitorScope, until: Option<i6
         Some(t) => format!("until {}", clock(t, time::now_unix())),
         None => "until you revoke it".into(),
     };
-    m.rpc("session.monitor_grant", grant_params(id, scope, until), cx, move |m, v, _, cx| {
+    m.rpc("session.monitor_grant", grant_params(id, scope, until, projects.as_ref()), cx, move |m, v, _, cx| {
         apply(m, &v);
         m.request_refresh(refresh::SESSIONS, cx);
         m.toast(format!("{name} can answer {what} {when}"), cx);
@@ -148,7 +171,7 @@ pub fn revoke(m: &mut MainWindow, id: &str, cx: &mut Context<MainWindow>) {
 }
 
 /// Show the session a grant or revoke returned now; the event's refresh confirms it.
-fn apply(m: &mut MainWindow, v: &Value) {
+pub fn apply(m: &mut MainWindow, v: &Value) {
     let Some(id) = v.get("id").and_then(Value::as_str) else {
         return;
     };
@@ -158,18 +181,63 @@ fn apply(m: &mut MainWindow, v: &Value) {
     }
 }
 
-/// The row's grant line: an eye, the time left and what it answers, and Revoke.
-pub fn row_line(s: &Session, t: &Theme, cx: &mut Context<MainWindow>) -> Option<Div> {
+/// The row's grant line: an eye, [what it watches ▾] (opens the WATCHES popover), the time
+/// left, and Revoke.
+pub fn row_line(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWindow>) -> Option<Div> {
     let now = time::now_unix();
     let g = live(s, now)?;
-    let (text, soon) = line_text(g, now);
+    let (text, soon) = time_text(g, now);
     let color = if soon { t.need } else { t.accent };
     let ends = match g.until.as_deref().and_then(time::parse_rfc3339) {
         Some(u) => format!("until {}", clock(u, now)),
         None => "until you revoke it".into(),
     };
-    let tip = format!("Its agent can answer other tabs' {} {ends}", scope_label(g.scope));
-    let (id, soft, fg) = (s.id.clone(), t.accent_soft, t.fg);
+    let names = watched_names(m, s, g);
+    let none = names.as_ref().is_some_and(Vec::is_empty);
+    let (label, more) = super::monitor_pick::short(names.as_deref());
+    let tip = format!("{} · its agent can answer other tabs' {} {ends}", super::monitor_pick::summary(names.as_deref()), scope_label(g.scope));
+    let open = m.menu == Menu::RowWatches(s.id.clone());
+    let wcolor = if none { t.need } else { color };
+    let hover = if none { t.need.opacity(0.12) } else { t.accent_soft };
+    let (id, wid, soft, fg) = (s.id.clone(), s.id.clone(), t.accent_soft, t.fg);
+    let watch = div()
+        .id(SharedString::from(format!("row-monitor-watches-{}", s.id)))
+        .flex()
+        .flex_none()
+        .max_w(px(150.))
+        .min_w_0()
+        .items_center()
+        .gap(px(3.))
+        .h(px(24.))
+        .my(px(-4.))
+        .pl(px(6.))
+        .pr(px(5.))
+        .rounded(px(6.))
+        .cursor_pointer()
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(wcolor)
+        .when(open, |d| d.bg(hover))
+        .hover(move |st| st.bg(hover))
+        .tooltip(super::header::tip(tip.clone()))
+        .child(div().min_w_0().truncate().child(label))
+        .children(more.map(|n| div().flex_none().ml(px(3.)).child(n)))
+        .child(div().flex_none().opacity(0.8).child(Icon::ChevronDown.el(9., wcolor)))
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(move |m, e: &ClickEvent, w, cx| {
+            cx.stop_propagation();
+            if m.menu == Menu::RowWatches(wid.clone()) {
+                super::monitor_pick::closed(m, w, cx);
+                m.menu = Menu::None;
+            } else {
+                let now = time::now_unix();
+                let Some(s) = m.sessions.iter().find(|s| s.id == wid) else { return };
+                let watching = watching(s, now);
+                m.status_menu_at = e.position();
+                m.menu = Menu::RowWatches(wid.clone());
+                super::monitor_pick::open(m, &wid, &watching, false, w, cx);
+            }
+            cx.notify();
+        }));
     Some(
         div()
             .flex()
@@ -179,7 +247,9 @@ pub fn row_line(s: &Session, t: &Theme, cx: &mut Context<MainWindow>) -> Option<
             .text_size(px(12.))
             .text_color(color)
             .child(Icon::Eye.el(12., color))
-            .child(div().id(SharedString::from(format!("row-monitor-{}", s.id))).flex_1().min_w_0().truncate().tooltip(super::header::tip(tip)).child(text))
+            .child(watch)
+            .child(div().id(SharedString::from(format!("row-monitor-{}", s.id))).flex_none().whitespace_nowrap().tooltip(super::header::tip(tip)).child(text))
+            .child(div().flex_1())
             .child(
                 div()
                     .id(SharedString::from(format!("row-monitor-revoke-{}", s.id)))
@@ -206,9 +276,27 @@ pub fn row_line(s: &Session, t: &Theme, cx: &mut Context<MainWindow>) -> Option<
     )
 }
 
+/// The popover a live grant's [label ▾] opens: the WATCHES picker, each tick applied to the
+/// grant at once.
+pub fn watches_popover(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWindow>) -> Option<impl IntoElement + use<>> {
+    if m.menu != Menu::RowWatches(s.id.clone()) {
+        return None;
+    }
+    let g = live(s, time::now_unix())?;
+    let body = super::monitor_pick::body(m, t, Some(scope_label(g.scope)), cx)?;
+    let pop = super::sidebar::menu_box(t)
+        .occlude()
+        .w(px(300.))
+        .child(super::monitor_pick::caption(m, t, false))
+        .child(body)
+        .child(div().px(px(6.)).pt(px(6.)).pb(px(2.)).text_size(px(11.)).text_color(t.dim).child("Each tick applies to the live grant now."));
+    let at = m.status_menu_at + point(px(-40.), px(16.));
+    Some(deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(pop)).with_priority(1))
+}
+
 /// Right-click on a row: its menu opens at the pointer (a second right-click closes it).
 pub fn open_menu(m: &mut MainWindow, id: &str, at: Point<Pixels>, cx: &mut Context<MainWindow>) {
-    let open = matches!(&m.menu, Menu::Row(x) | Menu::RowMonitor(x, _) if x == id);
+    let open = matches!(&m.menu, Menu::Row(x) | Menu::RowMonitor(x, _) | Menu::RowWatches(x) if x == id);
     m.status_menu_at = at;
     m.menu = if open { Menu::None } else { Menu::Row(id.to_string()) };
     cx.notify();
@@ -247,14 +335,19 @@ pub fn row_menu(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWin
         let (cid, hid, accent_soft) = (id.clone(), id.clone(), t.accent_soft);
         row_of_monitor = Some(2.);
         list = list.child(
-            super::sidebar::menu_item(t, &format!("row-menu-monitor-{id}"), "Monitor other tabs", "›", cx.listener(move |m, _: &ClickEvent, _, cx| {
-                m.menu = if matches!(m.menu, Menu::RowMonitor(..)) { Menu::Row(cid.clone()) } else { Menu::RowMonitor(cid.clone(), MonitorScope::All) };
+            super::sidebar::menu_item(t, &format!("row-menu-monitor-{id}"), "Monitor other tabs", "›", cx.listener(move |m, _: &ClickEvent, w, cx| {
+                if matches!(m.menu, Menu::RowMonitor(..)) {
+                    super::monitor_pick::closed(m, w, cx);
+                    m.menu = Menu::Row(cid.clone());
+                } else {
+                    open_submenu(m, &cid, w, cx);
+                }
                 cx.notify();
             }))
             .when(sub.is_some(), |d| d.bg(accent_soft))
-            .on_hover(cx.listener(move |m, over: &bool, _, cx| {
+            .on_hover(cx.listener(move |m, over: &bool, w, cx| {
                 if *over && m.menu == Menu::Row(hid.clone()) {
-                    m.menu = Menu::RowMonitor(hid.clone(), MonitorScope::All);
+                    open_submenu(m, &hid, w, cx);
                     cx.notify();
                 }
             })),
@@ -274,14 +367,25 @@ pub fn row_menu(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWin
         crate::ui::row_close::toggle(m, &xid, cx);
         cx.notify();
     })));
-    let side = sub.zip(row_of_monitor).map(|(scope, at)| submenu(s, scope, now, t, cx).mt(px(at * ITEM_H)));
+    let side = sub.zip(row_of_monitor).map(|(scope, at)| submenu(m, s, scope, now, t, cx).mt(px(at * ITEM_H)));
     Some(deferred(anchored().position(m.status_menu_at).snap_to_window_with_margin(px(8.)).child(div().flex().items_start().gap(px(4.)).child(list).children(side))).with_priority(1))
 }
 
-/// "Monitor other tabs ›": what it answers (a choice kept while the menu is open), then how
-/// long, each of which grants at once.
-fn submenu(s: &Session, scope: MonitorScope, now: i64, t: &Theme, cx: &mut Context<MainWindow>) -> Div {
-    let mut b = super::sidebar::menu_box(t).occlude().child(cap(t, "IT ANSWERS"));
+/// Open "Monitor other tabs ›" for terminal `id`, its picker on what it watches now.
+fn open_submenu(m: &mut MainWindow, id: &str, w: &mut Window, cx: &mut Context<MainWindow>) {
+    let Some(s) = m.sessions.iter().find(|s| s.id == id) else { return };
+    let watching = watching(s, time::now_unix());
+    m.menu = Menu::RowMonitor(id.to_string(), MonitorScope::All);
+    super::monitor_pick::open(m, id, &watching, true, w, cx);
+}
+
+/// "Monitor other tabs ›": which projects it watches, what it answers (choices kept while the
+/// menu is open), then how long, each of which grants at once. Nothing watched, nothing grants.
+fn submenu(m: &MainWindow, s: &Session, scope: MonitorScope, now: i64, t: &Theme, cx: &mut Context<MainWindow>) -> Div {
+    let mut b = super::sidebar::menu_box(t).occlude().w(px(300.)).child(super::monitor_pick::caption(m, t, true));
+    b = b.children(super::monitor_pick::body(m, t, None, cx));
+    b = b.child(sep(t)).child(cap(t, "IT ANSWERS"));
+    let none = m.watch.pick.as_ref().is_some_and(super::monitor_pick::Pick::none);
     for (sc, label) in [(MonitorScope::All, "Prompts and approvals"), (MonitorScope::Prompts, "Prompts only"), (MonitorScope::Approvals, "Approvals only")] {
         let id = s.id.clone();
         b = b.child(
@@ -302,7 +406,12 @@ fn submenu(s: &Session, scope: MonitorScope, now: i64, t: &Theme, cx: &mut Conte
     ];
     for (n, (label, hint, secs)) in lengths.into_iter().enumerate() {
         let id = s.id.clone();
-        b = b.child(super::sidebar::menu_item(t, &format!("row-monitor-grant-{n}-{}", s.id), label, &hint, cx.listener(move |m, _: &ClickEvent, _, cx| {
+        let item = super::sidebar::menu_item(t, &format!("row-monitor-grant-{n}-{}", s.id), label, &hint, cx.listener(move |m, _: &ClickEvent, w, cx| {
+            if m.watch.pick.as_ref().is_some_and(super::monitor_pick::Pick::none) {
+                return;
+            }
+            let watches = m.watch.pick.as_ref().map(super::monitor_pick::Pick::watches);
+            super::monitor_pick::closed(m, w, cx);
             m.menu = Menu::None;
             let now = time::now_unix();
             let until = match (n, secs) {
@@ -310,12 +419,16 @@ fn submenu(s: &Session, scope: MonitorScope, now: i64, t: &Theme, cx: &mut Conte
                 (2, None) => parse_until("8am", now, time::local_offset_secs()),
                 _ => None,
             };
-            grant(m, &id, scope, until, cx);
+            grant(m, &id, scope, until, watches, cx);
             cx.notify();
-        })));
+        }));
+        b = b.child(item.when(none, |d| d.opacity(0.45).cursor_default().tooltip(super::header::tip("Tick a project to watch first"))));
     }
     let (id, name) = (s.id.clone(), s.name.clone());
     b.child(super::sidebar::menu_item(t, &format!("row-monitor-grant-at-{}", s.id), "Until a time…", "", cx.listener(move |m, _: &ClickEvent, w, cx| {
+        if m.watch.pick.as_ref().is_some_and(super::monitor_pick::Pick::none) {
+            return;
+        }
         m.menu = Menu::None;
         let words = match scope {
             MonitorScope::All => String::new(),
@@ -366,7 +479,7 @@ mod tests {
     const NOW: i64 = 1_795_473_000;
 
     fn grant(scope: MonitorScope, until: Option<i64>) -> MonitorGrant {
-        MonitorGrant { scope, granted_at: time::format_unix(NOW - 60), until: until.map(time::format_unix) }
+        MonitorGrant { scope, projects: Default::default(), granted_at: time::format_unix(NOW - 60), until: until.map(time::format_unix) }
     }
 
     #[test]
@@ -422,7 +535,10 @@ mod tests {
 
     #[test]
     fn grant_params_leave_out_until_for_no_end() {
-        assert_eq!(grant_params("s1", MonitorScope::Prompts, None), json!({"id": "s1", "scope": "prompts"}));
-        assert_eq!(grant_params("s1", MonitorScope::All, Some(NOW)), json!({"id": "s1", "scope": "all", "until": "2026-11-23T22:30:00Z"}));
+        assert_eq!(grant_params("s1", MonitorScope::Prompts, None, None), json!({"id": "s1", "scope": "prompts"}));
+        assert_eq!(grant_params("s1", MonitorScope::All, Some(NOW), None), json!({"id": "s1", "scope": "all", "until": "2026-11-23T22:30:00Z"}));
+        let only = midna_proto::MonitorProjects::Only(vec!["p_a".into(), "p_b".into()]);
+        assert_eq!(grant_params("s1", MonitorScope::All, None, Some(&only)), json!({"id": "s1", "scope": "all", "projects": ["p_a", "p_b"]}));
+        assert_eq!(grant_params("s1", MonitorScope::All, None, Some(&midna_proto::MonitorProjects::All)), json!({"id": "s1", "scope": "all", "projects": "all"}));
     }
 }

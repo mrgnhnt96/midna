@@ -21,6 +21,7 @@ pub mod link_down;
 pub mod mac_switcher;
 pub mod mac_tab;
 pub mod monitor;
+pub mod monitor_pick;
 pub mod paused;
 pub mod queue;
 pub mod need_anim;
@@ -405,8 +406,9 @@ impl Render for MainWindow {
                 d.child(
                     deferred(div().id("menu-dismiss").absolute().top_0().left_0().size_full().on_mouse_down(
                         MouseButton::Left,
-                        cx.listener(|m, _, _, cx| {
+                        cx.listener(|m, _, w, cx| {
                             links::unhover(m, cx);
+                            crate::ui::monitor_pick::closed(m, w, cx);
                             m.menu = Menu::None;
                             cx.notify();
                         }),

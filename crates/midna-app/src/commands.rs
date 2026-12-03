@@ -1435,7 +1435,7 @@ pub fn monitor_rows(query: &str, sessions: &[Session], selected: Option<&str>, n
             format!("monitor:{}:{}:{}", x.id, sc.as_str(), t.unwrap_or(0)),
             CmdIcon::Monitor,
             format!("Let {} answer {} {when}", x.name, what(sc)),
-            Run::Rpc { method: "session.monitor_grant".into(), params: crate::ui::monitor::grant_params(&x.id, sc, t) },
+            Run::Rpc { method: "session.monitor_grant".into(), params: crate::ui::monitor::grant_params(&x.id, sc, t, None) },
         )
         .sub(sub)
         .kw("monitor grant watch answer approve prompts approvals")
@@ -1578,7 +1578,7 @@ mod tests {
     fn monitor_sessions() -> Vec<Session> {
         let agent = |id: &str, name: &str| Session { id: id.into(), name: name.into(), agent: Some(AgentKind::Claude), ..Default::default() };
         let mut granted = agent("s3", "reviewer");
-        granted.monitor_grant = Some(midna_proto::MonitorGrant { scope: midna_proto::MonitorScope::Prompts, granted_at: "2026-11-23T22:00:00Z".into(), until: Some("2026-11-24T02:00:00Z".into()) });
+        granted.monitor_grant = Some(midna_proto::MonitorGrant { scope: midna_proto::MonitorScope::Prompts, projects: Default::default(), granted_at: "2026-11-23T22:00:00Z".into(), until: Some("2026-11-24T02:00:00Z".into()) });
         vec![agent("s1", "monitor"), Session { id: "s2".into(), name: "server".into(), ..Default::default() }, granted]
     }
 
