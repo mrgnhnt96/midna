@@ -92,6 +92,8 @@ struct Watch {
     rules: Option<u32>,
     /// The briefing's queue id: a session that starts before it is typed still gets it.
     briefing: Option<Id>,
+    /// The waiting "you now watch" line, replaced while untyped as the human ticks on.
+    rewatch: Option<Id>,
 }
 
 /// A note waiting in a monitor's queue.
@@ -205,7 +207,11 @@ pub fn on_event(d: &Daemon, e: &Event) {
     match e.kind.as_str() {
         kinds::SESSION_MONITOR_GRANTED => {
             if let Some(m) = e.session_id.as_deref() {
-                granted(d, m);
+                if e.data["rewatch"] == true {
+                    rewatched(d, m);
+                } else {
+                    granted(d, m);
+                }
             }
         }
         kinds::SESSION_MONITOR_REVOKED => ended(d, e.session_id.as_deref(), "the human revoked it"),
@@ -218,14 +224,14 @@ pub fn on_event(d: &Daemon, e: &Event) {
 /// Bring every monitoring terminal's waiting note up to date.
 pub fn check(d: &Daemon) {
     let now = time::now_unix();
-    let monitors: Vec<(Id, MonitorScope)> = {
+    let monitors: Vec<(Id, MonitorGrant)> = {
         let core = d.core();
         core.state
             .sessions
             .iter()
             // A failed turn leaves its agent running (and still the monitor): only an exit ends it.
             .filter(|s| s.agent.is_some() && s.status.state != StatusState::Exited)
-            .filter_map(|s| s.monitor_grant.as_ref().filter(|g| g.live_at(now)).map(|g| (s.id.clone(), g.scope)))
+            .filter_map(|s| s.monitor_grant.as_ref().filter(|g| g.live_at(now)).map(|g| (s.id.clone(), g.clone())))
             .collect()
     };
     {
@@ -234,18 +240,18 @@ pub fn check(d: &Daemon) {
         let alive: HashSet<Id> = d.core().state.sessions.iter().map(|s| s.id.clone()).collect();
         d.monitor.limited.lock().unwrap_or_else(|e| e.into_inner()).retain(|s, until| alive.contains(s) && now < *until);
     }
-    for (m, scope) in monitors {
+    for (m, grant) in monitors {
         if held(d, &m, now) {
             hold_note(d, &m);
         } else {
-            let want = wanted(d, &m, scope, now);
+            let want = wanted(d, &m, &grant, now);
             sync_note(d, &m, want);
         }
     }
 }
 
-/// What terminal `m` should hear about now, as (key, line).
-fn wanted(d: &Daemon, m: &str, scope: MonitorScope, now: i64) -> Vec<(String, String)> {
+/// What terminal `m` should hear about now, as (key, line): only from the projects its grant watches.
+fn wanted(d: &Daemon, m: &str, grant: &MonitorGrant, now: i64) -> Vec<(String, String)> {
     // Tabs a usage limit stopped: nothing to nudge until it resets, and resume.rs may bring them back.
     let on_limit: HashSet<Id> = {
         let core = d.core();
@@ -253,14 +259,19 @@ fn wanted(d: &Daemon, m: &str, scope: MonitorScope, now: i64) -> Vec<(String, St
     };
     let core = d.core();
     let name = |sid: &str| core.state.session(sid).map(|s| format!("{} ({sid})", s.name)).unwrap_or_else(|| sid.to_string());
+    // An item with no terminal (or a closed one) belongs to no project: only an all-projects grant sees it.
+    let watched = |sid: Option<&str>| match sid.and_then(|sid| core.state.session(sid)) {
+        Some(s) => grant.projects.watches(&s.project_id),
+        None => grant.projects.is_all(),
+    };
     let mut out: Vec<(String, String)> = core
         .state
         .needs_you
         .iter()
-        .filter(|n| n.session_id.as_deref() != Some(m) && covers(&core.state, scope, n))
+        .filter(|n| n.session_id.as_deref() != Some(m) && covers(&core.state, grant.scope, n) && watched(n.session_id.as_deref()))
         .map(|n| (n.id.clone(), item_line(n, &n.session_id.as_deref().map(name).unwrap_or_else(|| "no terminal".into()))))
         .collect();
-    for s in core.state.sessions.iter().filter(|s| s.id != m && s.agent.is_some() && s.queue.is_empty() && !on_limit.contains(&s.id)) {
+    for s in core.state.sessions.iter().filter(|s| s.id != m && s.agent.is_some() && s.queue.is_empty() && !on_limit.contains(&s.id) && grant.projects.watches(&s.project_id)) {
         let stopped = match s.status.state {
             StatusState::Idle => "went idle",
             StatusState::Done => "finished its turn",
@@ -418,7 +429,8 @@ fn granted(d: &Daemon, m: &str) {
     drop_note(d, m);
     let every = d.core().state.setting_i64("monitor.check_secs");
     let limits = Limits::read(d);
-    if let Ok(q) = queue(d, m, briefing(&grant, every, &limits)) {
+    let watched = watched_text(&d.core().state, &grant.projects);
+    if let Ok(q) = queue(d, m, briefing(&grant, &watched, every, &limits)) {
         // The notes after it come behind it in the queue, so they can count on its rules.
         let mut watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
         let w = watches.entry(m.to_string()).or_default();
@@ -427,8 +439,59 @@ fn granted(d: &Daemon, m: &str) {
     check(d);
 }
 
-/// What the agent is told when the human gives its terminal a grant.
-pub fn briefing(g: &MonitorGrant, check_secs: i64, limits: &Limits) -> String {
+/// The human changed only which projects a live grant watches: one short line says so (replacing
+/// one still waiting), and the note starts over with what the grant now covers.
+fn rewatched(d: &Daemon, m: &str) {
+    let Some((grant, is_agent)) = d.core().state.session(m).and_then(|s| Some((s.monitor_grant.clone()?, s.agent.is_some()))) else { return };
+    if !is_agent {
+        return;
+    }
+    // A briefing still waiting is typed with the old projects: send the whole briefing again.
+    let (briefing, old) = {
+        let watches = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner());
+        let w = watches.get(m);
+        (w.and_then(|w| w.briefing.clone()), w.and_then(|w| w.rewatch.clone()))
+    };
+    if let Some(b) = briefing.filter(|b| waiting(d, m, b)) {
+        let _ = crate::queue::remove(d, m, &b, Actor::system());
+        return granted(d, m);
+    }
+    if let Some(o) = old.filter(|o| waiting(d, m, o)) {
+        let _ = crate::queue::remove(d, m, &o, Actor::system());
+    }
+    // The waiting note goes (it may list tabs no longer watched); its rules and what was told stay.
+    let note = d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner()).get_mut(m).and_then(|w| w.note.take());
+    if let Some(n) = note {
+        let _ = crate::queue::remove(d, m, &n.id, Actor::system());
+    }
+    let watched = watched_text(&d.core().state, &grant.projects);
+    let text = format!("[midna monitor] The human changed what you watch: you're now the monitor for {watched}. Leave other tabs to the human; the rest of your briefing stands.");
+    if let Ok(q) = queue(d, m, text) {
+        d.monitor.watch.lock().unwrap_or_else(|e| e.into_inner()).entry(m.to_string()).or_default().rewatch = Some(q.id);
+    }
+    check(d);
+}
+
+/// Which tabs a grant watches, for the briefing: "the other tabs in every project and the root" or
+/// "the other tabs in midna and api (only those projects)".
+pub fn watched_text(state: &crate::state::State, projects: &MonitorProjects) -> String {
+    let ids = match projects {
+        MonitorProjects::All => return "the other tabs in every project and the root".into(),
+        MonitorProjects::Only(ids) if ids.is_empty() => return "no tabs yet (the human hasn't picked a project)".into(),
+        MonitorProjects::Only(ids) => ids,
+    };
+    let names: Vec<String> = ids.iter().map(|id| state.project(id).map(|p| p.name.clone()).unwrap_or_else(|| id.clone())).collect();
+    let list = match names.as_slice() {
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+        [] => String::new(),
+    };
+    let only = if names.len() == 1 { "only that project" } else { "only those projects" };
+    format!("the other tabs in {list} ({only})")
+}
+
+/// What the agent is told when the human gives its terminal a grant; `watched` from [`watched_text`].
+pub fn briefing(g: &MonitorGrant, watched: &str, check_secs: i64, limits: &Limits) -> String {
     let until = match g.until.as_deref().and_then(time::parse_rfc3339) {
         Some(t) => format!("until {}", clock(t)),
         None => "until the human revokes it".into(),
@@ -447,7 +510,7 @@ pub fn briefing(g: &MonitorGrant, check_secs: i64, limits: &Limits) -> String {
     let rules = rules_line(limits, "").map(|r| format!("- {r}\n- Later notes only point to these rules (`Rules unchanged (v{})`) and carry them again when they change.\n", limits.version)).unwrap_or_default();
     let when = if check_secs > 0 { format!("checks the other tabs every {check_secs}s and ") } else { String::new() };
     format!(
-        "[midna monitor] The human made this terminal the monitor for the other tabs, {until}. Your one job: keep the other agents working, and tidy up the tabs that are finished.\n\
+        "[midna monitor] The human made this terminal the monitor for {watched}, {until}. Your one job: keep the other agents working, and tidy up the tabs that are finished.\n\
          midna {when}types a note here whenever another tab needs you, so don't start a watch loop, Monitor or timer of your own; handle the note, then end your turn.\n\
          - A prompt or approval: read it (`midna read <id> --screen`, `midna needs get <n_id>`). You may answer their {what}: approve once with `midna approve <n_id>` when it is safe and within what that agent was asked to do, or deny with `--deny`. When unsure, leave it to the human, with `midna attention \"<one line>\"` if it blocks work.\n\
          - An idle, done, exited or failed agent: read its screen. Stopped short of its task: tell it how to go on with `midna queue add --session <id> \"<text>\"`. Finished (its task submitted, its PR merged, nothing left to do): close it with `midna close <id>`. Asking the human something, or waiting on a time or another tab: leave it.\n\
@@ -483,16 +546,16 @@ mod tests {
     use super::*;
 
     fn grant(scope: MonitorScope, until: Option<String>) -> MonitorGrant {
-        MonitorGrant { scope, granted_at: time::now_rfc3339(), until }
+        MonitorGrant { scope, projects: MonitorProjects::All, granted_at: time::now_rfc3339(), until }
     }
 
     #[test]
     fn the_briefing_says_the_job_until_when_and_how_often() {
-        let b = briefing(&grant(MonitorScope::Prompts, None), 30, &Limits::default());
+        let b = briefing(&grant(MonitorScope::Prompts, None), "the other tabs", 30, &Limits::default());
         assert!(b.contains("until the human revokes it") && b.contains("their permission prompts"), "{b}");
         assert!(b.contains("every 30s") && b.contains("don't start a watch loop") && b.contains("midna close <id>"), "{b}");
         let until = time::format_unix(time::now_unix() + 3600);
-        let b = briefing(&grant(MonitorScope::All, Some(until)), 0, &Limits::default());
+        let b = briefing(&grant(MonitorScope::All, Some(until)), "the other tabs", 0, &Limits::default());
         assert!(b.contains("prompts and approval requests") && !b.contains("every"), "{b}");
         assert!(b.contains(" AM. ") || b.contains(" PM. "), "{b}");
         assert!(b.contains("human-only actions, approving") && !b.contains("rules"), "{b}");
@@ -501,12 +564,12 @@ mod tests {
     #[test]
     fn the_briefing_carries_the_humans_rules_and_human_only_approvals() {
         let limits = Limits { rules: "everything except Slack DMs".into(), human_only: true, version: 2 };
-        let b = briefing(&grant(MonitorScope::All, None), 30, &limits);
+        let b = briefing(&grant(MonitorScope::All, None), "the other tabs", 30, &limits);
         assert!(b.contains("- The human's rules for you (v2), ahead of everything else here (`midna monitor rules`):\neverything except Slack DMs\nWhat they rule out"), "{b}");
         assert!(b.contains("Later notes only point to these rules (`Rules unchanged (v2)`)"), "{b}");
         assert!(b.contains("confirm another agent's human-only action") && b.contains("anything about monitor grants"), "{b}");
         // a prompts-only grant answers no approvals, human-only or not
-        let b = briefing(&grant(MonitorScope::Prompts, None), 30, &limits);
+        let b = briefing(&grant(MonitorScope::Prompts, None), "the other tabs", 30, &limits);
         assert!(!b.contains("confirm another agent's human-only action") && b.contains("human-only actions, approving"), "{b}");
     }
 

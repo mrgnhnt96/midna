@@ -304,7 +304,11 @@ fn by_monitor_grant(d: &Daemon, ctx: &Ctx, item: &NeedsYou, res: &Resolution) ->
         return Err(RpcError::human_only(format!("your monitor grant ({scope}) only approves or denies other terminals' items; only the human can resolve this item this way")));
     }
     let deferred = d.core().state.deferred.contains_key(&item.id);
+    let project = item.session_id.as_deref().and_then(|s| d.core().state.session(s).map(|s| s.project_id.clone()));
     let refused = match item.kind {
+        _ if !grant.projects.is_all() && !project.as_deref().is_some_and(|p| grant.projects.watches(p)) => {
+            Some("your monitor grant doesn't watch this terminal's project".to_string())
+        }
         NeedsYouKind::PermissionPrompt if crate::trust::is_trust_item(item) => Some("trusting a folder stays with the human".to_string()),
         NeedsYouKind::PermissionPrompt if item.question.is_some() => Some("an agent's question is for the human to answer".to_string()),
         NeedsYouKind::PermissionPrompt if !grant.scope.covers_prompts() => Some(format!("your monitor grant ({scope}) doesn't cover permission prompts")),

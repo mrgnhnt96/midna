@@ -142,8 +142,13 @@ pub fn monitor_section(info: Option<&Value>) -> Option<String> {
         _ => "other terminals' permission prompts and approval items (approvals once)",
     };
     let until = g["until"].as_str().map(|u| format!("until {u}")).unwrap_or_else(|| "until the human revokes it".into());
+    let projects = match &g["projects"] {
+        Value::Array(ids) if ids.is_empty() => " in no project yet".to_string(),
+        Value::Array(ids) => format!(" in projects {}", ids.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", ")),
+        _ => String::new(),
+    };
     Some(format!(
-        "MONITOR GRANT  The human gave this terminal ({}) a monitor grant, {until}: you may approve or deny {what}
+        "MONITOR GRANT  The human gave this terminal ({}) a monitor grant, {until}: you may approve or deny {what}{projects}
                with `midna approve <n_id> [--deny]` or `midna key <id> enter|escape` on a prompt you've read. Human-only
                approvals, rule removals, folder trust and agents' questions stay the human's. Each answer is logged as
                yours. `midna skill monitor` has the rest.",
@@ -1170,6 +1175,8 @@ mod tests {
         let m = monitor_section(granted.as_ref()).unwrap();
         assert!(m.starts_with("MONITOR GRANT  The human gave this terminal (s_mon) a monitor grant, until 2026-11-24T02:00:00Z"), "{m}");
         assert!(m.contains("other terminals' permission prompts\n"), "{m}");
+        let only = json!({ "session": "s_mon", "monitor_grant": { "scope": "all", "projects": ["p_a", "p_b"] } });
+        assert!(monitor_section(Some(&only)).unwrap().contains("(approvals once) in projects p_a, p_b\n"));
         assert!(capabilities_with(granted.as_ref()).contains(&m));
         assert!(skill_text(Some("monitor")).is_ok_and(|t| t.contains("Still the human's")));
     }

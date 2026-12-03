@@ -55,6 +55,8 @@ pub enum Icon {
     Check,
     /// A monitor grant: the terminal may answer other terminals' prompts.
     Eye,
+    /// A small ▾: a button that opens a popover (a live grant's projects).
+    ChevronDown,
     Cross,
     Plus,
     Search,
@@ -165,6 +167,7 @@ impl Icon {
             Icon::Laptop => "icons/laptop.svg",
             Icon::Check => "icons/check.svg",
             Icon::Eye => "icons/eye.svg",
+            Icon::ChevronDown => "icons/chevron-down.svg",
             Icon::Cross => "icons/cross.svg",
             Icon::Plus => "icons/plus.svg",
             Icon::Search => "icons/search.svg",
@@ -420,6 +423,9 @@ fn source(path: &str) -> Option<&'static str> {
         }
         "icons/check.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>"##
+        }
+        "icons/chevron-down.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5l3 3 3-3"/></svg>"##
         }
         "icons/eye.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.6"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>"##

@@ -1098,9 +1098,10 @@ fn row(m: &MainWindow, s: &Session, group: &str, t: &Theme, compact: bool, cx: &
                     .child(div().min_w_0().truncate().child(text)),
             )
         })
-        .children(crate::ui::monitor::row_line(s, t, cx))
+        .children(crate::ui::monitor::row_line(m, s, t, cx))
         .children(crate::ui::row_close::line(m, s, t, cx))
         .children(crate::ui::monitor::row_menu(m, s, t, cx))
+        .children(crate::ui::monitor::watches_popover(m, s, t, cx))
 }
 
 /// `host`'s split, as a row tucked under it (design A on the Midna Splits canvas): a `└`,

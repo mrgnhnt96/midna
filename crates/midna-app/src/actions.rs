@@ -163,8 +163,9 @@ pub mod overlay {
     pub const NOTIFICATIONS: &str = "notifications";
     pub const SUMMARY: &str = "summary";
     pub const MACS: &str = "macs";
+    pub const MONITOR: &str = "monitor";
     #[cfg(test)]
-    pub const ALL: &[&str] = &[ANNOTATE, NEEDS_YOU, COMMAND_BAR, LINKS, QUEUE, SUBAGENTS, IDE, RULES, TRIGGERS, INSIGHTS, NOTIFICATIONS, SUMMARY, MACS];
+    pub const ALL: &[&str] = &[ANNOTATE, NEEDS_YOU, COMMAND_BAR, LINKS, QUEUE, SUBAGENTS, IDE, RULES, TRIGGERS, INSIGHTS, NOTIFICATIONS, SUMMARY, MACS, MONITOR];
 }
 
 /// An overlay's key context (see [`CTX_OVERLAY`]).

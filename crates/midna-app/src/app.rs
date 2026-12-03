@@ -79,6 +79,8 @@ pub enum Menu {
     Row(String),
     /// That menu with its "Monitor other tabs" submenu open, and what the grant will answer.
     RowMonitor(String, midna_proto::MonitorScope),
+    /// The popover a live grant's [label ▾] opens: which projects it watches (`ui/monitor_pick.rs`).
+    RowWatches(String),
 }
 
 /// What to re-fetch after an event. Coalesced and run together.
@@ -259,6 +261,8 @@ pub struct MainWindow {
     pub stack: crate::ui::needs_you::Stack,
     /// Session links popover (⌘L) and each terminal's links.
     pub links: crate::ui::links::LinksPanel,
+    /// The monitor grant's WATCHES picker (`ui/monitor_pick.rs`).
+    pub watch: crate::ui::monitor_pick::Picker,
     pub subagents: crate::ui::subagents::SubagentsPanel,
     /// The queued-messages panel (⌘U).
     pub queue: Entity<crate::ui::queue::QueueView>,
@@ -447,6 +451,8 @@ impl MainWindow {
         let main = cx.entity();
         let sidebar_view = cx.new(|cx| crate::ui::sidebar::SidebarView::new(&main, window, cx));
         crate::ui::links::wire(&links, cx);
+        let watch = crate::ui::monitor_pick::Picker::new(cx);
+        crate::ui::monitor_pick::wire(&watch, cx);
         crate::ide::detect(cx);
         // Another Mac's window starts on its connecting card's first step.
         let conn = if backend.mac().is_some() { ConnState::Link(crate::backend::LinkProgress::starting()) } else { ConnState::Connecting };
@@ -547,6 +553,7 @@ impl MainWindow {
             palette,
             stack: crate::ui::needs_you::Stack::new(cx),
             links,
+            watch,
             subagents: crate::ui::subagents::SubagentsPanel::new(cx),
             queue,
             composer: crate::composer::Composer::new(window, cx),
@@ -2802,7 +2809,7 @@ impl MainWindow {
             .on_action(cx.listener(|m, _: &OpenSettings, _w, cx| crate::ui::settings::open(m.backend.clone(), cx)))
             .on_action(cx.listener(|m, _: &Dismiss, w, cx| {
                 if m.menu != Menu::None {
-                    if matches!(m.menu, Menu::Links | Menu::Subagents | Menu::Ide | Menu::Macs) {
+                    if matches!(m.menu, Menu::Links | Menu::Subagents | Menu::Ide | Menu::Macs | Menu::RowMonitor(..) | Menu::RowWatches(_)) {
                         m.focus_terminal(w, cx);
                     }
                     m.menu = Menu::None;

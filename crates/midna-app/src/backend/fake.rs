@@ -767,7 +767,13 @@ impl FakeBackend {
             let now = midna_proto::time::now_unix();
             if let Some(x) = b.st.lock().unwrap().sessions.iter_mut().find(|x| x.agent.is_some()) {
                 let until = (mins > 0).then(|| midna_proto::time::format_unix(now + mins * 60));
-                x.monitor_grant = Some(midna_proto::MonitorGrant { scope: Default::default(), granted_at: midna_proto::time::format_unix(now), until });
+                // MIDNA_FAKE_WATCHES: "all" or project ids ("p_zonai1,p_midna1"); else its own project.
+                let projects = match crate::dev::var("MIDNA_FAKE_WATCHES").ok() {
+                    Some(w) if w == "all" => midna_proto::MonitorProjects::All,
+                    Some(w) => midna_proto::MonitorProjects::Only(w.split(',').map(str::to_string).collect()),
+                    None => midna_proto::MonitorProjects::default_for(x.project_id.as_deref().unwrap_or(midna_proto::ROOT_PROJECT_ID)),
+                };
+                x.monitor_grant = Some(midna_proto::MonitorGrant { scope: Default::default(), projects, granted_at: midna_proto::time::format_unix(now), until });
             }
         }
         b
@@ -1247,8 +1253,10 @@ impl Backend for FakeBackend {
             }
             "session.monitor_grant" | "session.monitor_revoke" => {
                 let id = p("id").unwrap_or_default();
+                let home = st.sessions.iter().find(|x| x.id == id).and_then(|x| x.project_id.clone()).unwrap_or_else(|| midna_proto::ROOT_PROJECT_ID.into());
                 let grant = (method == "session.monitor_grant").then(|| midna_proto::MonitorGrant {
                     scope: params.get("scope").cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default(),
+                    projects: params.get("projects").cloned().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_else(|| midna_proto::MonitorProjects::default_for(&home)),
                     granted_at: midna_proto::time::format_unix(midna_proto::time::now_unix()),
                     until: p("until"),
                 });
