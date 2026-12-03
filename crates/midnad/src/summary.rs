@@ -115,15 +115,25 @@ pub fn capture(d: &Daemon, sid: &str, how: &str, by: Actor) -> Option<ClosedTerm
     let filter = EventFilter { kinds: Some(vec![kinds::AGENT_COST.into()]), session_id: Some(sid.into()), project_id: None };
     let cost_usd = d.log.list(0, 1, &filter).first().and_then(|e| e.data.get("total_usd")).and_then(|v| v.as_f64()).filter(|c| *c > 0.);
     let info = s.agent_info.as_ref();
+    let mut kind = s.kind;
+    let mut agent = s.agent;
+    let mut cwd = info.and_then(|a| a.cwd.clone()).unwrap_or_else(|| s.cwd.clone());
+    let mut conversation_id = info.and_then(|a| a.conversation_id.clone());
+    let mut agent_args = s.agent_args.clone();
+    // Its agent ended (the terminal is a shell now) or died before reporting the conversation:
+    // the record still reopens the conversation it last held.
+    if let Some(last) = s.last_conversation.clone().filter(|_| conversation_id.is_none()) {
+        (kind, agent, cwd, conversation_id, agent_args) = (SessionKind::Agent, Some(last.agent), last.cwd, Some(last.conversation_id), last.agent_args);
+    }
     Some(ClosedTerminal {
         id: s.id.clone(),
         project_id: s.project_id.clone(),
         name: s.name.clone(),
-        kind: s.kind,
-        agent: s.agent,
-        cwd: info.and_then(|a| a.cwd.clone()).unwrap_or_else(|| s.cwd.clone()),
-        conversation_id: info.and_then(|a| a.conversation_id.clone()),
-        agent_args: s.agent_args.clone(),
+        kind,
+        agent,
+        cwd,
+        conversation_id,
+        agent_args,
         worktree: s.git.as_ref().and_then(|g| g.worktree.clone()),
         branch: s.git.as_ref().map(|g| g.branch.clone()).filter(|b| !b.is_empty()),
         opened_at: s.created_at.clone(),

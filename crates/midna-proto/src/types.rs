@@ -322,6 +322,24 @@ pub struct Session {
     /// `until`. Shown on the terminal's sidebar row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub monitor_grant: Option<MonitorGrant>,
+    /// The agent conversation this terminal last held, kept for its Summary record when
+    /// `agent_info` can't say: the agent exited and the terminal became a shell
+    /// (`agents.shell_on_exit`, or a typed-in agent ending), or a terminal opened to resume a
+    /// conversation lost its agent before the agent's first hook reported it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_conversation: Option<LastConversation>,
+}
+
+/// An agent conversation a terminal held (see `Session.last_conversation`).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct LastConversation {
+    pub agent: AgentKind,
+    pub conversation_id: String,
+    /// The arguments that reopen it (the caller's own, without a first prompt).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub agent_args: Vec<String>,
+    /// Where it ran.
+    pub cwd: String,
 }
 
 /// A name midna gave a terminal by itself (see `Session.auto_name`).

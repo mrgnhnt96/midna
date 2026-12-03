@@ -306,6 +306,11 @@ pub fn open_session_with(d: &Arc<Daemon>, ctx: &Ctx, p: SessionOpenParams, prefa
         None => term::start(d, launch),
     };
     let rt = started.map_err(|e| RpcError::bad_params(format!("could not start {}: {e}", command[0])))?;
+    // Known before the agent's first hook says it, in case the agent dies first.
+    let last_conversation = match (agent, p.resume.as_deref().filter(|r| !r.is_empty())) {
+        (Some(a), Some(id)) => Some(LastConversation { agent: a, conversation_id: id.to_string(), agent_args: p.agent_args.clone(), cwd: cwd.clone() }),
+        _ => None,
+    };
     let session = Session {
         id: sid.clone(),
         project_id: project.id.clone(),
@@ -341,6 +346,7 @@ pub fn open_session_with(d: &Arc<Daemon>, ctx: &Ctx, p: SessionOpenParams, prefa
         },
         touched,
         monitor_grant: None,
+        last_conversation,
         nice: Some(nice),
     };
     {
@@ -1321,7 +1327,11 @@ pub fn on_exit(d: &Arc<Daemon>, sid: &str, generation: u64, code: Option<i32>, s
         let close_on_exit = s.close_on_exit;
         // An adopted agent that was the terminal's own process (`exec claude`) went with it:
         // released here, or the reaper would mark the exited terminal idle later.
-        let adopted = s.adopted.take().is_some();
+        let adopted = s.adopted.take();
+        if let Some(a) = &adopted {
+            keep_conversation(s, &a.args);
+        }
+        let adopted = adopted.is_some();
         if adopted {
             s.kind = SessionKind::Shell;
             s.agent = None;
@@ -1376,6 +1386,18 @@ pub fn on_exit(d: &Arc<Daemon>, sid: &str, generation: u64, code: Option<i32>, s
     }
 }
 
+/// Before a terminal stops being an agent terminal (its agent exited): keep the conversation
+/// its agent reported in `last_conversation`, for its Summary record. `args` are the agent's
+/// arguments; the ones that only applied to its first launch are dropped.
+pub(crate) fn keep_conversation(s: &mut Session, args: &[String]) {
+    let Some(agent) = s.agent else { return };
+    let Some(info) = s.agent_info.as_ref() else { return };
+    let Some(id) = info.conversation_id.clone() else { return };
+    let agent_args = midna_proto::agent_cli::resume_args(agent, &midna_proto::agent_cli::Spec::builtin(agent), args);
+    let cwd = info.cwd.clone().unwrap_or_else(|| s.cwd.clone());
+    s.last_conversation = Some(LastConversation { agent, conversation_id: id, agent_args, cwd });
+}
+
 /// An agent midna started exited (`agents.shell_on_exit`): the terminal becomes a login shell
 /// in the same tab, on top of the agent's last screen and scrollback, the way a `claude` typed
 /// into a shell ends (`adopt::release`). The agent ran as the terminal's own process (`exec`),
@@ -1420,6 +1442,8 @@ fn swap_to_shell(d: &Arc<Daemon>, sid: &str, generation: u64, reason: &str) -> R
         return Ok(());
     }
     if let Some(sess) = core.state.session_mut(sid) {
+        let args = sess.agent_args.clone();
+        keep_conversation(sess, &args);
         sess.kind = SessionKind::Shell;
         sess.agent = None;
         sess.agent_info = None;
