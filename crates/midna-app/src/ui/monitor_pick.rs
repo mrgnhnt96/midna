@@ -250,6 +250,9 @@ pub fn clip(name: &str) -> String {
 pub struct Picker {
     pub input: Entity<TextField>,
     pub focus: FocusHandle,
+    /// The grant menu's "Until…" field ("5pm", "90m", "tomorrow 9am").
+    pub until: Entity<TextField>,
+    pub until_focus: FocusHandle,
     pub pick: Option<Pick>,
     scroll: ScrollHandle,
     /// The popover's last tick is on its way to midnad; `again` sends the newest after it.
@@ -261,12 +264,16 @@ impl Picker {
     pub fn new(cx: &mut App) -> Picker {
         let input = cx.new(|cx| TextField::new(cx, false, "Find a project"));
         let focus = input.read(cx).focus.clone();
-        Picker { input, focus, pick: None, scroll: ScrollHandle::new(), sending: false, again: false }
+        let until = cx.new(|cx| TextField::new(cx, false, "Until… 5pm, 90m, tomorrow 9am"));
+        let until_focus = until.read(cx).focus.clone();
+        Picker { input, focus, until, until_focus, pick: None, scroll: ScrollHandle::new(), sending: false, again: false }
     }
 }
 
-/// Keep the query in sync with the field: call once from MainWindow::new.
+/// Keep the query in sync with the field, and redraw the "Until…" field's reading as it's typed:
+/// call once from MainWindow::new.
 pub fn wire(p: &Picker, cx: &mut Context<MainWindow>) {
+    cx.subscribe(&p.until, |_, _, _: &FieldChanged, cx| cx.notify()).detach();
     cx.subscribe(&p.input, |m, field, _: &FieldChanged, cx| {
         let text = field.read(cx).text().to_string();
         if let Some(p) = m.watch.pick.as_mut().filter(|p| p.query != text) {
@@ -293,15 +300,16 @@ pub fn open(m: &mut MainWindow, id: &str, now: &MonitorProjects, foldable: bool,
     let folded = pick.folded();
     m.watch.pick = Some(pick);
     m.watch.input.update(cx, |f, cx| f.clear(cx));
+    m.watch.until.update(cx, |f, cx| f.clear(cx));
     m.watch.scroll.set_offset(point(px(0.), px(0.)));
     if !folded {
         m.watch.focus.focus(window, cx);
     }
 }
 
-/// The menu holding the picker closed: the terminal gets the keys back if the field had them.
+/// The menu holding the picker closed: the terminal gets the keys back if a field had them.
 pub fn closed(m: &mut MainWindow, window: &mut Window, cx: &mut Context<MainWindow>) {
-    if m.watch.focus.is_focused(window) {
+    if m.watch.focus.is_focused(window) || m.watch.until_focus.is_focused(window) {
         m.focus_terminal(window, cx);
     }
 }
