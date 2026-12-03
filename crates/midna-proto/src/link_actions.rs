@@ -70,6 +70,9 @@ pub fn validate_item(item: &LinkMenuItem) -> Result<(), String> {
     if actions != 1 {
         return Err("needs exactly one of open, copy, run, terminal, prompt".into());
     }
+    if item.background && item.open.is_none() {
+        return Err("`background` goes with `open`".into());
+    }
     for argv in [&item.run, &item.terminal].into_iter().flatten() {
         match argv.first() {
             None => return Err("a command needs a program, like [\"tb\", \"done\", \"$1\"]".into()),
@@ -272,6 +275,8 @@ mod tests {
         assert!(bad(LinkMenuItem { copy: Some("a".into()), ..Default::default() }).contains("label"));
         assert!(bad(LinkMenuItem { divider: true, label: "x".into(), ..Default::default() }).contains("divider"));
         assert!(bad(LinkMenuItem { keys: Some(String::new()), ..run("x", &["tb"]) }).contains("keys"));
+        assert!(bad(LinkMenuItem { background: true, ..run("x", &["tb"]) }).contains("background"));
+        assert_eq!(validate_item(&LinkMenuItem { open: Some("app://task/T1?do=done".into()), background: true, ..item("Done") }), Ok(()));
         assert_eq!(validate_item(&LinkMenuItem { prompt: Some("Review $0".into()), keys: Some("⌘D".into()), ..item("Ask") }), Ok(()));
         assert!(validate_items(&vec![item("x"); MAX_ITEMS + 1]).unwrap_err().contains("at most"));
     }

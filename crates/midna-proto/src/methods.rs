@@ -362,6 +362,10 @@ pub struct LinkMenuItem {
     /// Asked before it runs (`Cancel $1?`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub confirm: Option<String>,
+    /// With `open`: open the URL without bringing its app forward (`taskboard://task/T6?do=done`,
+    /// which the app does where it is).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub background: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
