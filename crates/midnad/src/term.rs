@@ -60,6 +60,9 @@ pub struct RtHandle {
     /// A key, paste or input reached it (`Session.touched`, folded in by `rpc::session::live`
     /// and when state is saved).
     pub touched: Arc<AtomicBool>,
+    /// The human typed, pasted or pressed a key in it through the app's stream
+    /// (`Session.human_typed`, folded in like `touched`).
+    pub human: Arc<AtomicBool>,
 }
 
 /// The reaper waits for this to drop before it reports the exit, so a child that exits at once
@@ -281,7 +284,7 @@ fn run(d: &Arc<Daemon>, sid: &str, master: RawFd, pid: i32, reap: bool, eng: Mak
     let kitty = Arc::new(AtomicU8::new(0));
     let (gate_tx, gate_rx) = std::sync::mpsc::channel::<()>();
     let reaper_gate = ReaperGate(Some(gate_tx));
-    let h = RtHandle { reaper_gate, tx: tx.clone(), fd: fd.clone(), pid, generation, activity: activity.clone(), kitty: kitty.clone(), touched: Arc::default() };
+    let h = RtHandle { reaper_gate, tx: tx.clone(), fd: fd.clone(), pid, generation, activity: activity.clone(), kitty: kitty.clone(), touched: Arc::default(), human: Arc::default() };
     let weak = Arc::downgrade(d);
     engine_thread(sid.to_string(), generation, eng, title, fd.clone(), rx, weak.clone(), kitty);
     let drained = reader_thread(fd, tx, activity);

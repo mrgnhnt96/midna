@@ -173,7 +173,8 @@ fn build() -> Vec<MethodSpec> {
              agents.may_close_idle is on. An approval still pending when its terminal closes is withdrawn. Afterwards midna cleans up \
              what it left behind (cleanup.enabled); `cleanup: false` skips that once. When the human is looking at the \
              terminal, the close waits while the app counts down, and they can stop it (`session.close_kept`) or let it close \
-             once they leave; the call returns before that."),
+             once they leave; the call returns before that. `keep: true` closes nothing: it keeps a stale tab the human didn't \
+             open from closing by itself (terminal.auto_close_after) until it works again (session.auto_close_kept)."),
         m::<SessionCloseHoldParams, OkResult>("session.close_hold").mutating().human().d(
             "The app's answer to a held close (`session.closing`, sent to the app when an agent's close or close_on_exit \
              reaches a terminal while the app is connected): hold (the human is looking; a countdown shows), close, or keep \

@@ -148,7 +148,7 @@ pub static VERBS: &[Verb] = &[
     Verb {
         name: "close",
         aliases: &[],
-        usage: "close <id> [--force] [--no-cleanup]",
+        usage: "close <id> [--force] [--no-cleanup] [--keep]",
         summary: "close a terminal and kill its process",
         details: "A working terminal needs --force, except your own ($MIDNA_SESSION). `close --force` and closing another terminal may ask the\n\
                   human (settings agents.may_close_idle and agents.may_force_close, rules on `close …`); add\n\
@@ -156,7 +156,9 @@ pub static VERBS: &[Verb] = &[
                   An approval still open when its terminal closes is withdrawn. If the human is looking at the\n\
                   terminal, `close` returns at once but the close waits on a 5-second countdown they can stop\n\
                   (`session.close_kept`) or put off until they look away. Afterwards midna cleans up what\n\
-                  it left behind (`midna cleanup`); --no-cleanup skips that this once.",
+                  it left behind (`midna cleanup`); --no-cleanup skips that this once.\n\
+                  --keep closes nothing: it keeps a stale tab the human didn't open, so midna doesn't close it\n\
+                  by itself (terminal.auto_close_after) or ask a monitor about it again until it works again.",
         methods: &["session.close"],
     },
     Verb {

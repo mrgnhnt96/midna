@@ -240,6 +240,7 @@ fn background(d: &Arc<Daemon>) {
     crate::producers::start(d);
     crate::queue::start(d);
     crate::monitor::start(d);
+    crate::auto_close::start(d);
     crate::resume::start(d);
     crate::clock::start(d);
     crate::keep_awake::start(d);

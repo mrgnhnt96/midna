@@ -404,8 +404,13 @@ fn run(a: &Args) -> Res {
         }
         "open" => open(a, &out),
         "close" => {
-            a.check(&["force", "no-cleanup"])?;
+            a.check(&["force", "no-cleanup", "keep"])?;
             let id = a.need(1, "terminal id")?;
+            if a.has("keep") {
+                let v = call("session.close", json!({ "id": id, "keep": true }))?;
+                out(&v, &|_| println!("kept {id}: midna won't close it by itself until it works again"));
+                return Ok(());
+            }
             let mut p = json!({ "id": id, "force": a.has("force") });
             if a.has("no-cleanup") {
                 p["cleanup"] = json!(false);

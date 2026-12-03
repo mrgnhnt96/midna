@@ -14,6 +14,10 @@
 //!   it worked in between. Lines gather in a single note waiting in the queue, so a burst wakes
 //!   the agent once, and a line goes again when its item is answered or its agent starts
 //!   working before the note is typed.
+//! - a stale tab the human didn't open (`auto_close.rs`): who opened it and how that tab is
+//!   doing, to check it did what it needed and close or keep it. midnad leaves such a tab to
+//!   the monitor watching its project, so the line goes again each `terminal.auto_close_after`
+//!   it stays unanswered.
 //! - revoked or expired: a note that it ended, and the waiting note is dropped.
 //!
 //! A usage limit stops every agent at once, the monitor's own too: a note typed into it would
@@ -217,8 +221,22 @@ pub fn on_event(d: &Daemon, e: &Event) {
         kinds::SESSION_MONITOR_REVOKED => ended(d, e.session_id.as_deref(), "the human revoked it"),
         kinds::SESSION_MONITOR_EXPIRED => ended(d, e.session_id.as_deref(), "its time ran out"),
         kinds::NEEDS_YOU_RAISED | kinds::NEEDS_YOU_RESOLVED | kinds::SESSION_STATUS | kinds::SESSION_CLOSED => check(d),
+        kinds::SESSION_CLOSE_KEPT => crate::auto_close::on_event(d, e),
         _ => {}
     }
+}
+
+/// The terminal whose live monitor grant watches `project` (not `except` itself), if any: it
+/// decides about that project's stale tabs instead of midnad.
+pub fn watcher(d: &Daemon, project: &str, except: &str) -> Option<Id> {
+    let now = time::now_unix();
+    let core = d.core();
+    core.state
+        .sessions
+        .iter()
+        .filter(|s| s.id != except && s.agent.is_some() && s.status.state != StatusState::Exited)
+        .find(|s| s.monitor_grant.as_ref().is_some_and(|g| g.live_at(now) && g.projects.watches(project)))
+        .map(|s| s.id.clone())
 }
 
 /// Bring every monitoring terminal's waiting note up to date.
@@ -285,6 +303,30 @@ fn wanted(d: &Daemon, m: &str, grant: &MonitorGrant, now: i64) -> Vec<(String, S
         }
         let line = format!("- {} {stopped} at {}: done with its task (close it with `midna close {}`), or stopped short (nudge it)?", name(&s.id), clock(since), s.id);
         out.push((format!("{}@{since}", s.id), line));
+    }
+    // Stale tabs the human didn't open: midnad leaves them to this monitor (the first one
+    // watching their project). Again each span they stay unanswered.
+    let after = core.state.setting_i64(crate::auto_close::SETTING);
+    let tabs: Vec<Session> = core.state.sessions.iter().filter(|s| s.id != m && grant.projects.watches(&s.project_id)).cloned().collect();
+    drop(core);
+    for s in tabs {
+        let Some(st) = crate::auto_close::stale(d, &s) else { continue };
+        if crate::monitor::watcher(d, &s.project_id, &s.id).as_deref() != Some(m) {
+            continue;
+        }
+        let Some(since) = time::parse_rfc3339(&st.since) else { continue };
+        let round = (d.clock.awake_secs_since(since) - after).max(0) / after.max(1);
+        let core = d.core();
+        let line = format!(
+            "- {} ({}), {}, is stale: {}. Check it did what it needed, then close it (`midna close {}`) or keep it (`midna close --keep {}`).",
+            s.name,
+            s.id,
+            crate::auto_close::opener_text(&core.state, s.opened_by.as_ref()),
+            st.reason,
+            s.id,
+            s.id
+        );
+        out.push((format!("stale:{}@{since}#{round}", s.id), line));
     }
     out
 }

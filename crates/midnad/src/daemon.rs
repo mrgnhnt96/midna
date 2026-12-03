@@ -180,10 +180,9 @@ impl Core {
     /// what reached the old one stays on the session (`Session.touched`).
     pub fn take_rt(&mut self, sid: &str) -> Option<RtHandle> {
         let rt = self.rt.remove(sid)?;
-        if rt.touched.load(Ordering::Relaxed)
-            && let Some(s) = self.state.sessions.iter_mut().find(|s| s.id == sid)
-        {
-            s.touched = true;
+        if let Some(s) = self.state.sessions.iter_mut().find(|s| s.id == sid) {
+            s.touched |= rt.touched.load(Ordering::Relaxed);
+            s.human_typed |= rt.human.load(Ordering::Relaxed);
         }
         Some(rt)
     }
@@ -239,6 +238,8 @@ pub struct Daemon {
     /// The queued-message sender's book-keeping (`queue.rs`). Never held together with `core`.
     pub queue: crate::queue::Runtime,
     pub monitor: crate::monitor::Runtime,
+    /// Stale tabs midnad closes by itself (`auto_close.rs`). Lock after `core`, never before it.
+    pub auto_close: crate::auto_close::Runtime,
     /// Agents watched after a wake (`resume.rs`). Lock after `core`, never before it.
     pub resume: crate::resume::Runtime,
     /// When the Mac slept (`clock.rs`), so idle and expiry checks count awake time only.
@@ -320,6 +321,7 @@ impl Daemon {
             producers: Default::default(),
             queue: Default::default(),
             monitor: Default::default(),
+            auto_close: Default::default(),
             resume: Default::default(),
             clock: crate::clock::Clock::open(Some(&cfg.home)),
             keep_awake: Default::default(),
@@ -356,8 +358,11 @@ impl Daemon {
         let snapshot = {
             let mut core = self.core();
             let core = &mut *core;
-            for s in core.state.sessions.iter_mut().filter(|s| !s.touched) {
-                s.touched = core.rt.get(&s.id).is_some_and(|rt| rt.touched.load(Ordering::Relaxed));
+            for s in core.state.sessions.iter_mut().filter(|s| !s.touched || !s.human_typed) {
+                if let Some(rt) = core.rt.get(&s.id) {
+                    s.touched |= rt.touched.load(Ordering::Relaxed);
+                    s.human_typed |= rt.human.load(Ordering::Relaxed);
+                }
             }
             core.state.clone()
         };
@@ -430,6 +435,10 @@ impl Daemon {
         }
         let from = s.status.state;
         s.status = Status { state, reason: reason.clone(), exit_code, since: time::now_rfc3339() };
+        // Working again: a keep (`session.close {keep}`) only held its last stale stretch.
+        if state == StatusState::Working {
+            s.auto_close_kept = false;
+        }
         let project = s.project_id.clone();
         // `needs_you.clear_failed_on_run`: working again, its failures are behind it.
         let clear_failed = state == StatusState::Working && from != StatusState::Working && clear_failed_on_run;

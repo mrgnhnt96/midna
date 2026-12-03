@@ -572,6 +572,8 @@ mod tests {
             monitor_grant: None,
             last_conversation: None,
             opened_by: None,
+            human_typed: false,
+            auto_close_kept: false,
             nice: Some(10),
         };
         let v = serde_json::json!({"sessions": [s]});

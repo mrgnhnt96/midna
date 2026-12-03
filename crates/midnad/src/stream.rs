@@ -60,7 +60,12 @@ pub fn run(h: RtHandle, mut reader: BufReader<UnixStream>, params: &Value, human
             Ok(Some(ClientMsg::Want)) => h.tx.send(EngineMsg::Want(id)).is_ok(),
             Ok(Some(_)) if !human => true,
             Ok(Some(ClientMsg::Resize { cols, rows, cell_w, cell_h })) => h.tx.send(EngineMsg::SettleResize(cols, rows, cell_w, cell_h)).is_ok(),
-            Ok(Some(m)) => h.client(m),
+            Ok(Some(m)) => {
+                if matches!(&m, ClientMsg::Key(k) if k.action != midna_proto::frame::KeyAction::Release) || matches!(&m, ClientMsg::Paste(_) | ClientMsg::Input(_)) {
+                    h.human.store(true, Ordering::Relaxed);
+                }
+                h.client(m)
+            }
             // End of stream, or an unknown tag (protocol error): drop the stream.
             Ok(None) | Err(_) => false,
         };
