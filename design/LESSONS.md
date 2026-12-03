@@ -35,3 +35,9 @@ it starts. Format: ultrahand `shared/learning/README.md`.
 - **Why:** On the monitor project picker the owner said "This adjusts positioning when I select, which makes the UX a bit jarring".
 - **Applies to:** desktop
 - **From:** the owner's note on the Monitor: which projects it watches canvas
+
+## L6 · drag · 2026-12-03
+- **Rule:** A drag that runs past the edge of its list, project or window holds the furthest place in that direction; it never snaps back to where it started. Only an exit that means something else (out the side of the window = new window) changes the outcome, and auto-scroll carries a long list toward the edge being held.
+- **Why:** On the drag-to-reorder canvas the owner said "When my mouse goes off screen, the position returns back to the original position and it should just be the furthest extent in that direction."
+- **Applies to:** desktop
+- **From:** the owner's note on the Drag a terminal within its project canvas
