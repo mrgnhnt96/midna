@@ -985,6 +985,14 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
     if path.is_empty() || !(path.contains('/') || path.contains('.')) {
         return None;
     }
+    if let Some(file) = file_link(path, line, column, dirs) {
+        return Some(file);
+    }
+    bare_domain(t).map(|u| Link::Url(format!("https://{u}")))
+}
+
+/// An existing file at `path` (`~/`, absolute, or relative to one of `dirs`).
+fn file_link(path: &str, line: Option<u32>, column: Option<u32>, dirs: &[&str]) -> Option<Link> {
     let expanded = match path.strip_prefix("~/") {
         Some(rest) => std::env::var("HOME").map(|h| format!("{h}/{rest}")).unwrap_or_else(|_| path.to_string()),
         None => path.to_string(),
@@ -996,6 +1004,29 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
     };
     let found = candidates.into_iter().find(|p| p.exists())?;
     Some(Link::File { path: found.to_string_lossy().into_owned(), line, column })
+}
+
+/// Top-level domains a scheme-less host may end in. File extensions that are also TLDs
+/// or bundle suffixes (`.rs`, `.sh`, `.md`, `.py`, `.so`, `.app`, …) are left out, so a missing
+/// `build.sh` or `Midna.app` isn't a website.
+const BARE_TLDS: &[&str] = &[
+    "com", "org", "net", "io", "dev", "ai", "co", "me", "gg", "xyz", "edu", "gov", "info", "tech", "cloud", "page",
+    "site", "blog", "news", "fm", "tv", "ly", "us", "uk", "ca", "de", "fr", "nl", "eu", "au", "jp", "be", "ch", "se", "no",
+    "fi", "es", "it", "nz", "in", "br", "ru", "cn", "to", "vc", "gl", "link", "online", "store", "shop", "design",
+];
+
+/// `t` (already trimmed of brackets and quotes) as a scheme-less web address such as
+/// `github.com/owner/repo` or `www.example.org`: a dotted host ending in a known TLD,
+/// optionally followed by `:port` and `/path`. Not an email address.
+fn bare_domain(t: &str) -> Option<&str> {
+    let t = trim_url(t);
+    let host_end = t.find(['/', '?', '#']).unwrap_or(t.len());
+    let host = &t[..host_end];
+    let host = host.split_once(':').map_or(host, |(h, port)| if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) { h } else { "" });
+    let labels: Vec<&str> = host.split('.').collect();
+    let ok_label = |l: &&str| !l.is_empty() && !l.starts_with('-') && !l.ends_with('-') && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    let tld = labels.last()?;
+    (labels.len() >= 2 && labels.iter().all(ok_label) && BARE_TLDS.contains(&tld.to_ascii_lowercase().as_str())).then_some(t)
 }
 
 /// The terminal a word names: `tabs` maps each key (a terminal id, an agent's conversation id)
@@ -1489,6 +1520,25 @@ mod tests {
         assert_eq!(got, Some(Link::File { path: dir.join("src/main.rs").to_string_lossy().into(), line: Some(12), column: Some(5) }));
         assert_eq!(e.link_at(2, 0, dir.to_str().unwrap(), &[], &[]), None);
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn detect_bare_domains() {
+        let at = |s: &str, i: usize| detect_link(&s.chars().collect::<Vec<_>>(), i, &[], &no_apps, &[], &[]);
+        let url = |u: &str| Some(Link::Url(u.into()));
+        assert_eq!(at("see github.com/o/r for more", 6), url("https://github.com/o/r"));
+        assert_eq!(at("github.com", 3), url("https://github.com"));
+        assert_eq!(at("(www.example.org/a?b=1#c).", 3), url("https://www.example.org/a?b=1#c"));
+        assert_eq!(at("on localhost.dev:8080/x", 5), url("https://localhost.dev:8080/x"));
+        // Not websites: emails, versions, files and bundles that don't exist, a bare word.
+        assert_eq!(at("me@github.com", 4), None);
+        assert_eq!(at("git@github.com:o/r.git", 6), None);
+        assert_eq!(at("v0.1.0", 2), None);
+        assert_eq!(at("Cargo.toml", 2), None);
+        assert_eq!(at("build.sh", 2), None);
+        assert_eq!(at("Midna.app", 2), None);
+        assert_eq!(at("github", 2), None);
+        assert_eq!(at(".com", 2), None);
     }
 
     fn no_apps(_: &str) -> Option<String> {
