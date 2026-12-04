@@ -1080,7 +1080,7 @@ fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<M
                     .text_size(px(12.))
                     .text_color(color)
                     .children(custom_icon.filter(|_| custom.is_some()).map(|i| i.el(12., color)))
-                    .child(div().min_w_0().truncate().child(text)),
+                    .child(div().min_w_0().truncate().child(one_line(&text))),
             )
         })
         .children(crate::ui::monitor::row_line(m, s, t, cx))
@@ -1129,6 +1129,12 @@ fn split_row(m: &MainWindow, host: &Session, focused: bool, t: &Theme, compact: 
             .when(split.hidden, |d| d.child(div().flex_none().text_size(px(11.)).text_color(t.dim).child("hidden")))
             .child(super::terminal_icon(m, t, s, 12., t.dim)),
     )
+}
+
+/// A status line's text on one line: a multi-line permission (a heredoc command) would
+/// otherwise wrap the row's second line over several, so every whitespace run becomes a space.
+fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The selected row's background and accent edge, on its own: for a highlight on the move.
@@ -1680,8 +1686,14 @@ pub fn menu_item(t: &Theme, id: &str, label: &str, hint: &str, on: impl Fn(&Clic
 
 #[cfg(test)]
 mod tests {
-    use super::attention_text;
+    use super::{attention_text, one_line};
     use crate::model::{Status, StatusState};
+
+    #[test]
+    fn status_line_keeps_to_one_line() {
+        let text = "permission Bash({ python3 - <<'E'\np='screen.html'\n    global s\n) · now";
+        assert_eq!(one_line(text), "permission Bash({ python3 - <<'E' p='screen.html' global s ) · now");
+    }
 
     fn status(state: StatusState, reason: &str) -> Status {
         Status { state, reason: Some(reason.into()), ..Default::default() }
