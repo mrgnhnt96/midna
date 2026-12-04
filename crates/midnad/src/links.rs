@@ -571,12 +571,24 @@ fn urls_in_with(text: &str, source: LinkSource, via: Option<String>, all: bool, 
             out.push((text.len() - tail.len(), Found { kind, target, title, named: false, source, via: via.clone() }));
         }
     }
+    // Scheme-less web addresses (`github.com/o/r`), as `https://`.
+    let delim = |c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | '`' | '|' | '\\' | '{' | '}' | '(' | '[' | '*');
+    for word in text.split(delim) {
+        if word.contains("://") || word.contains('@') {
+            continue;
+        }
+        let Some(host) = crate::engine::bare_domain(trim_url(word)) else { continue };
+        let (kind, target, title) = classify_url(&format!("https://{host}"));
+        if all || kind == LinkKind::Pr {
+            out.push((word.as_ptr() as usize - text.as_ptr() as usize, Found { kind, target, title, named: false, source, via: via.clone() }));
+        }
+    }
     if all {
         for (at, url, app) in crate::schemes::app_links(text, trim_url, app_for) {
             out.push((at, Found { kind: LinkKind::Web, title: app_title(url, &app), target: url.to_string(), named: false, source, via: via.clone() }));
         }
-        out.sort_by_key(|(at, _)| *at);
     }
+    out.sort_by_key(|(at, _)| *at);
     out.into_iter().map(|(_, f)| f).collect()
 }
 
@@ -698,6 +710,25 @@ mod tests {
         );
         assert_eq!(f[2].title, "PR #12 · o/r");
         assert_eq!(f[0].title, "docs.claude.com/en/hooks");
+    }
+
+    #[test]
+    fn finds_bare_domains() {
+        let t = "Repo at github.com/o/r, PR (github.com/o/r/pull/4). Docs: **www.example.org/a**. \
+                 Not: me@github.com, docs.rs/serde, src/links.rs, v0.1.0, Midna.app, https://a.com/x.";
+        let f = urls_in(t, LinkSource::Agent, None, true);
+        assert_eq!(
+            kinds(&f),
+            vec![
+                (LinkKind::Web, "https://github.com/o/r"),
+                (LinkKind::Pr, "https://github.com/o/r/pull/4"),
+                (LinkKind::Web, "https://www.example.org/a"),
+                (LinkKind::Web, "https://a.com/x"),
+            ]
+        );
+        assert_eq!(f[0].title, "github.com/o/r");
+        // Pull requests only.
+        assert_eq!(kinds(&urls_in(t, LinkSource::Tool, None, false)), vec![(LinkKind::Pr, "https://github.com/o/r/pull/4")]);
     }
 
     #[test]

@@ -11,6 +11,7 @@ use std::sync::mpsc::Sender;
 #[path = "engine_input.rs"]
 mod input;
 pub use input::{FindHit, Link, detect_link, key_from_name};
+pub(crate) use input::bare_domain;
 
 /// Terminal colors of the theme the app shows (`themes.report`); every engine follows them.
 #[derive(Clone, Debug, PartialEq)]
