@@ -1018,7 +1018,7 @@ const BARE_TLDS: &[&str] = &[
 /// `t` (already trimmed of brackets and quotes) as a scheme-less web address such as
 /// `github.com/owner/repo` or `www.example.org`: a dotted host ending in a known TLD,
 /// optionally followed by `:port` and `/path`. Not an email address.
-fn bare_domain(t: &str) -> Option<&str> {
+pub(crate) fn bare_domain(t: &str) -> Option<&str> {
     let t = trim_url(t);
     let host_end = t.find(['/', '?', '#']).unwrap_or(t.len());
     let host = &t[..host_end];
