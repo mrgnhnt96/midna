@@ -1067,6 +1067,10 @@ pub struct SessionCloseParams {
     /// false: don't clean up after it (`cleanup.enabled`) this time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cleanup: Option<bool>,
+    /// Don't close: keep this stale tab, so midna doesn't close it by itself
+    /// (`terminal.auto_close_after`) until it works again. A monitor's answer to a stale-tab line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keep: bool,
 }
 
 /// The app's answer to a held close (the `session.closing` it was sent): an agent's

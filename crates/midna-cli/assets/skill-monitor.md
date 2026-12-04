@@ -19,6 +19,14 @@ note, end your turn, and the next one comes. When the grant ends, a note says so
 usage limit, notes wait until it resets (a note would only fail your turn again), and tabs the
 limit stopped are left out: midna resumes them itself (`agents.resume_after_limit`).
 
+A note also lists stale tabs the human didn't open (an agent, a trigger or a script did) that have
+sat finished for `terminal.auto_close_after` (default 30 minutes), with who opened them: "opened by
+6b64… (T2919 …, done)". Without a monitor midna closes these by itself; with you watching their
+project, it leaves them to you. Check each did what it needed (`midna read <id> --screen`, and the
+opener's tab), then close it (`midna close <id>`) or keep it (`midna close --keep <id>`): a kept tab
+isn't listed again until it works and goes stale once more. One left unanswered comes back each
+time that span passes.
+
 The human's own limits come first: the monitor rules, a markdown file in midna's home
 (`monitor-rules.md`) saying what a monitor may and may not do ("everything except Slack messages
 sent straight to a person"). It is in the briefing; later notes only point to it ("Rules

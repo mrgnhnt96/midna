@@ -343,6 +343,14 @@ pub struct Session {
     /// or midnad itself. None for a terminal opened before midna recorded it: unknown.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub opened_by: Option<Actor>,
+    /// The human typed, pasted or pressed a key in it from the app: midna never closes it by
+    /// itself as stale (`terminal.auto_close_after`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub human_typed: bool,
+    /// A monitor (or anyone) said to keep this stale tab (`session.close {keep}`): midna doesn't
+    /// close it by itself, nor list it to a monitor, until it works again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub auto_close_kept: bool,
 }
 
 /// An agent conversation a terminal held (see `Session.last_conversation`).
@@ -1778,6 +1786,11 @@ pub mod kinds {
     pub const SESSION_CLOSE_HELD: &str = "session.close_held";
     /// The human stopped a held close (`by` = who asked to close it); the terminal stays.
     pub const SESSION_CLOSE_KEPT: &str = "session.close_kept";
+    /// A stale tab the human didn't open is closed (`terminal.auto_close_after`): `{reason,
+    /// decided_by: midnad|monitor, opened_by, idle_since}`. `session.closed` follows.
+    pub const SESSION_AUTO_CLOSE: &str = "session.auto_close";
+    /// A stale tab is kept (`session.close {keep}`) until it works again: `{by}`.
+    pub const SESSION_AUTO_CLOSE_KEPT: &str = "session.auto_close_kept";
     pub const SESSION_STATUS: &str = "session.status";
     pub const SESSION_TITLE: &str = "session.title";
     pub const SESSION_EXITED: &str = "session.exited";

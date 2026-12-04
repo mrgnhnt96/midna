@@ -3666,8 +3666,8 @@ mod tests {
         };
         // kept out of the window on purpose; still in the catalog (`midna settings`)
         // (keep_awake.end shares the Hours row with keep_awake.start; per-day hours are CLI-only)
-        // (nearby.mac_themes is a row per Mac, `@nearby_looks`)
-        let unlisted = ["updates.feed_url", "keep_awake.end", "keep_awake.hours", "nearby.mac_themes"];
+        // (nearby.mac_themes is a row per Mac, `@nearby_looks`; terminal.auto_close_after is daemon behaviour, CLI only for now)
+        let unlisted = ["updates.feed_url", "keep_awake.end", "keep_awake.hours", "nearby.mac_themes", "terminal.auto_close_after"];
         for s in SETTINGS {
             assert!(listed.contains(&s.key) || unlisted.contains(&s.key) || s.key.starts_with("keys.") || per_kind(s.key), "{} has no place in Settings (add it to LAYOUT)", s.key);
         }

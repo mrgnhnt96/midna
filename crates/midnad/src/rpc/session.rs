@@ -23,6 +23,7 @@ pub(crate) fn live(d: &Daemon, s: &Session) -> Session {
             s.last_activity_at = time::format_unix(t);
         }
         s.touched |= rt.touched.load(Ordering::Relaxed);
+        s.human_typed |= rt.human.load(Ordering::Relaxed);
     }
     s
 }
@@ -349,6 +350,8 @@ pub fn open_session_with(d: &Arc<Daemon>, ctx: &Ctx, p: SessionOpenParams, prefa
         last_conversation,
         nice: Some(nice),
         opened_by: Some(ctx.opener(d)),
+        human_typed: false,
+        auto_close_kept: false,
     };
     {
         let mut core = d.core();
@@ -375,6 +378,10 @@ pub fn open_session_with(d: &Arc<Daemon>, ctx: &Ctx, p: SessionOpenParams, prefa
 
 pub fn close(d: &Arc<Daemon>, ctx: &Ctx, p: SessionCloseParams) -> R {
     let s = d.core().state.session(&p.id).cloned().ok_or_else(|| not_found(&p.id))?;
+    if p.keep {
+        crate::auto_close::keep(d, &p.id, ctx.actor());
+        return ok(OkResult { ok: true });
+    }
     let busy = matches!(s.status.state, StatusState::Working | StatusState::NeedsYou);
     if !ctx.is_human() {
         // An agent's own terminal is always working while it runs `close`: closing it needs no force.
@@ -392,6 +399,8 @@ pub fn close(d: &Arc<Daemon>, ctx: &Ctx, p: SessionCloseParams) -> R {
         // terminal without agents.may_close_idle is treated as an ask.
         let default = if may_force_close { Some(Effect::Allow) } else { (!own && !may_close_idle).then_some(Effect::Ask) };
         super::policy::gate_with(d, ctx, ActionKind::Cli, &format!("{value} {}", s.id), Some(&s), default)?;
+        // A monitor closing a stale tab it was told about: its verdict goes in the event log.
+        crate::auto_close::closing(d, ctx, &s);
         // The human may be reading it: the app gets a say first (`close_hold.rs`).
         // Forced for its own: the close must not be dropped later for being busy (`close_hold::finish`).
         crate::close_hold::close(d, &p.id, p.force || own, p.cleanup, if p.force { "force_close" } else { "close" }, ctx.actor());
@@ -453,6 +462,7 @@ pub fn replace(d: &Arc<Daemon>, ctx: &Ctx, p: SessionReplaceParams) -> R {
             nice: s.nice.filter(|_| s.adopted.is_none()),
         },
     )?;
+    let typed = s.human_typed || d.rt(&s.id).is_some_and(|rt| rt.human.load(Ordering::Relaxed));
     {
         let mut core = d.core();
         let sessions = &mut core.state.sessions;
@@ -461,6 +471,9 @@ pub fn replace(d: &Arc<Daemon>, ctx: &Ctx, p: SessionReplaceParams) -> R {
             x.keep_on_top = s.keep_on_top;
             x.notify = s.notify.clone();
             x.allowed_tools = s.allowed_tools.clone();
+            // Still the same tab to whoever opened it: an agent's replace doesn't make the human's its own.
+            x.opened_by = s.opened_by.clone();
+            x.human_typed = typed;
             let at = sessions.iter().position(|o| o.id == s.id).unwrap_or(sessions.len());
             sessions.insert(at, x);
         }
@@ -788,7 +801,9 @@ pub fn input(d: &Daemon, ctx: &Ctx, mut p: SessionInputParams) -> R {
             return Err(gone());
         }
     }
-    if !ctx.is_human() {
+    if ctx.is_human() {
+        rt.human.store(true, Ordering::Relaxed);
+    } else {
         let project = d.core().state.session(&p.id).map(|s| s.project_id.clone());
         let preview: String = p.text.chars().take(120).collect();
         let images: Vec<String> = images.iter().map(|i| i.display().to_string()).collect();
