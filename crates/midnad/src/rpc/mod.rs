@@ -66,6 +66,9 @@ pub struct Ctx {
     /// The stream producer token the caller sent (`caller.stream_token`); see
     /// [`crate::producers::token_ok`].
     pub stream_token: Option<String>,
+    /// The name an outside caller gave itself (`caller.client`, the CLI's `MIDNA_CLIENT`); see
+    /// [`Ctx::opener`]. Unchecked, so it labels and never grants.
+    pub client_name: Option<String>,
 }
 
 /// What a detached `caller.no_wait` call reports back to the connection that made it.
@@ -118,6 +121,7 @@ fn call_no_wait(d: &Arc<Daemon>, ctx: &Ctx, method: &str, params: Value) -> R {
         supervised: ctx.supervised,
         caused_by: ctx.caused_by.clone(),
         stream_token: ctx.stream_token.clone(),
+        client_name: ctx.client_name.clone(),
         app: ctx.app,
     };
     let (d2, m) = (d.clone(), method.to_string());
@@ -155,22 +159,22 @@ impl Ctx {
         let caller: Caller = params.get("caller").cloned().and_then(|c| serde_json::from_value(c).ok()).unwrap_or_default();
         let downgrade = caller.session.is_some() || caller.role.as_deref() == Some("agent");
         let role = if downgrade { Role::Agent } else { base };
-        Ctx { role, session: caller.session, conn_id, out, pid, as_actor: None, no_wait: caller.no_wait, detached: None, client: None, supervised: false, app: false, caused_by: caller.caused_by, stream_token: caller.stream_token }
+        Ctx { role, session: caller.session, conn_id, out, pid, as_actor: None, no_wait: caller.no_wait, detached: None, client: None, supervised: false, app: false, caused_by: caller.caused_by, stream_token: caller.stream_token, client_name: client_name(caller.client) }
     }
 
     /// A human context for executing approved deferred actions (no connection).
     pub fn internal_human() -> Ctx {
-        Ctx { role: Role::Human, session: None, conn_id: 0, out: OutTx::detached(), pid: None, as_actor: None, no_wait: false, detached: None, client: None, supervised: false, app: false, caused_by: None, stream_token: None }
+        Ctx { role: Role::Human, session: None, conn_id: 0, out: OutTx::detached(), pid: None, as_actor: None, no_wait: false, detached: None, client: None, supervised: false, app: false, caused_by: None, stream_token: None, client_name: None }
     }
 
     /// midnad acting on its own (actor kind `system`), e.g. closing a `close_on_exit` terminal.
     pub fn internal_system() -> Ctx {
-        Ctx { role: Role::Human, session: None, conn_id: 0, out: OutTx::detached(), pid: None, as_actor: Some(Actor::system()), no_wait: false, detached: None, client: None, supervised: false, app: false, caused_by: None, stream_token: None }
+        Ctx { role: Role::Human, session: None, conn_id: 0, out: OutTx::detached(), pid: None, as_actor: Some(Actor::system()), no_wait: false, detached: None, client: None, supervised: false, app: false, caused_by: None, stream_token: None, client_name: None }
     }
 
     /// A trigger acting on its own (agent-level privileges, actor kind `trigger`).
     pub fn internal_trigger(actor: Actor) -> Ctx {
-        Ctx { role: Role::Agent, session: None, conn_id: 0, out: OutTx::detached(), pid: None, as_actor: Some(actor), no_wait: false, detached: None, client: None, supervised: false, app: false, caused_by: None, stream_token: None }
+        Ctx { role: Role::Agent, session: None, conn_id: 0, out: OutTx::detached(), pid: None, as_actor: Some(actor), no_wait: false, detached: None, client: None, supervised: false, app: false, caused_by: None, stream_token: None, client_name: None }
     }
 
     pub fn is_human(&self) -> bool {
@@ -197,6 +201,40 @@ impl Ctx {
             Role::Agent => Actor::agent(self.session.clone()),
         }
     }
+
+    /// Who a terminal this call opens is recorded as opened by (`Session.opened_by`). A call
+    /// from a plain shell tab (`kind: shell`, no agent running in it) is the human typing
+    /// there, though the connection is an agent's: recorded as `human`. A call from a tab whose
+    /// agent runs is that agent and its tab, also when the caller dropped `MIDNA_SESSION`. An
+    /// outside caller gets the name it gave itself; nobody else does, whatever it sent.
+    pub fn opener(&self, d: &Daemon) -> Actor {
+        let mut a = self.actor();
+        if self.as_actor.is_some() || a.kind != ActorKind::Agent {
+            return a;
+        }
+        let tab = self.session.clone().or_else(|| self.pid.and_then(|pid| crate::peer::terminal_of(pid, &d.terminal_pids())));
+        let Some(tab) = tab else {
+            a.client = self.client_name.clone();
+            return a;
+        };
+        let plain_shell = d.core().state.session(&tab).is_some_and(|s| s.kind == SessionKind::Shell && s.agent.is_none());
+        if plain_shell {
+            return Actor::human();
+        }
+        a.session = Some(tab);
+        a
+    }
+}
+
+/// The longest `caller.client` kept; anything longer is cut.
+const MAX_CLIENT_NAME: usize = 64;
+
+/// `caller.client`, tidied: trimmed, control characters dropped, at most [`MAX_CLIENT_NAME`]
+/// characters; None when nothing is left.
+fn client_name(raw: Option<String>) -> Option<String> {
+    let name: String = raw?.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(MAX_CLIENT_NAME).collect();
+    let name = name.trim_end().to_string();
+    (!name.is_empty()).then_some(name)
 }
 
 /// Check the caller's `caller.session` claim against where the calling process really runs

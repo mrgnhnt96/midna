@@ -10,7 +10,7 @@ use std::sync::Arc;
 pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
     let sid = p.session.clone().or(ctx.session.clone()).ok_or_else(|| RpcError::bad_params("no session: run inside a midna terminal or pass session"))?;
     let live = d.core().state.session(&sid).map(|s| (s.status.state, s.project_id.clone()));
-    let actor = Actor { kind: ActorKind::Agent, session: Some(sid.clone()), name: Some(p.agent.as_str().into()), trigger: None, via: None, peer: None };
+    let actor = Actor { kind: ActorKind::Agent, session: Some(sid.clone()), name: Some(p.agent.as_str().into()), trigger: None, via: None, peer: None, client: None };
     let ev = p.event.as_str();
     let payload = &p.payload;
     let Some((cur, project)) = live else {
@@ -229,7 +229,7 @@ fn raise_prompt(d: &Daemon, sid: &str, actor: &Actor, reason: &str, question: Op
 pub fn raise_codex_prompt(d: &Daemon, sid: &str, screen: &[String]) {
     let edits = screen.iter().any(|l| l.contains("Would you like to make the following edits"));
     let reason = if edits { "Codex wants to make edits" } else { "Codex wants to run a command" }.to_string();
-    let actor = Actor { kind: ActorKind::Agent, session: Some(sid.to_string()), name: Some(AgentKind::Codex.as_str().into()), trigger: None, via: None, peer: None };
+    let actor = Actor { kind: ActorKind::Agent, session: Some(sid.to_string()), name: Some(AgentKind::Codex.as_str().into()), trigger: None, via: None, peer: None, client: None };
     raise_prompt(d, sid, &actor, &reason, None, None);
     d.set_status(sid, StatusState::NeedsYou, Some(reason), None, actor);
 }

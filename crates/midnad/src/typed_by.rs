@@ -98,11 +98,11 @@ mod tests {
     use serde_json::json;
 
     fn agent() -> Actor {
-        Actor { kind: ActorKind::Agent, session: Some("b".into()), name: None, trigger: None, via: None, peer: None }
+        Actor { kind: ActorKind::Agent, session: Some("b".into()), name: None, trigger: None, via: None, peer: None, client: None }
     }
 
     fn human() -> Actor {
-        Actor { kind: ActorKind::Human, session: None, name: None, trigger: None, via: None, peer: None }
+        Actor { kind: ActorKind::Human, session: None, name: None, trigger: None, via: None, peer: None, client: None }
     }
 
     #[test]

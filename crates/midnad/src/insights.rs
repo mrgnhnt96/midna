@@ -1052,7 +1052,7 @@ mod tests {
     }
 
     fn by(mut e: Event, kind: ActorKind) -> Event {
-        e.actor = Actor { kind, session: None, name: None, trigger: None, via: None, peer: None };
+        e.actor = Actor { kind, session: None, name: None, trigger: None, via: None, peer: None, client: None };
         e
     }
 

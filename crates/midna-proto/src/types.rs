@@ -43,21 +43,26 @@ pub struct Actor {
     /// `via: "peer"`: the fingerprint of the paired Mac whose drive link made the call.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub peer: Option<String>,
+    /// An outside caller (an agent in no midna terminal) named itself with `caller.client`, the
+    /// CLI's `MIDNA_CLIENT` (e.g. `tb`). Its own word, never checked: a label that tells one
+    /// outside tool from another, never a privilege.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<String>,
 }
 
 impl Actor {
     pub fn human() -> Actor {
-        Actor { kind: ActorKind::Human, session: None, name: None, trigger: None, via: None, peer: None }
+        Actor { kind: ActorKind::Human, session: None, name: None, trigger: None, via: None, peer: None, client: None }
     }
     pub fn system() -> Actor {
-        Actor { kind: ActorKind::System, session: None, name: None, trigger: None, via: None, peer: None }
+        Actor { kind: ActorKind::System, session: None, name: None, trigger: None, via: None, peer: None, client: None }
     }
     pub fn agent(session: Option<Id>) -> Actor {
-        Actor { kind: ActorKind::Agent, session, name: None, trigger: None, via: None, peer: None }
+        Actor { kind: ActorKind::Agent, session, name: None, trigger: None, via: None, peer: None, client: None }
     }
     /// Trigger `id` (named `name`) acting on its own.
     pub fn trigger(id: &str, name: &str) -> Actor {
-        Actor { kind: ActorKind::Trigger, session: None, name: Some(name.to_string()), trigger: Some(id.to_string()), via: None, peer: None }
+        Actor { kind: ActorKind::Trigger, session: None, name: Some(name.to_string()), trigger: Some(id.to_string()), via: None, peer: None, client: None }
     }
     /// A process of trigger `id`'s headless run.
     pub fn trigger_run(id: &str, name: &str) -> Actor {
@@ -74,6 +79,11 @@ impl Actor {
     }
     pub fn is_human(&self) -> bool {
         self.kind == ActorKind::Human
+    }
+    /// An outside caller: an agent-role process that runs in no midna terminal and isn't a
+    /// trigger's run (the CLI from another terminal app, a script, Taskboard).
+    pub fn is_outside(&self) -> bool {
+        self.kind == ActorKind::Agent && self.session.is_none() && self.via.is_none()
     }
 }
 
@@ -328,6 +338,11 @@ pub struct Session {
     /// conversation lost its agent before the agent's first hook reported it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_conversation: Option<LastConversation>,
+    /// Who opened this terminal (`session.open`): the human (`via: "peer"` from a paired Mac),
+    /// an agent and its terminal, an outside caller (`client` when it named itself), a trigger,
+    /// or midnad itself. None for a terminal opened before midna recorded it: unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened_by: Option<Actor>,
 }
 
 /// An agent conversation a terminal held (see `Session.last_conversation`).
@@ -2093,6 +2108,23 @@ impl Segment {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tab_saved_before_opened_by_loads_as_unknown_and_an_actors_client_is_optional() {
+        let old = serde_json::json!({
+            "id": "abcd1234", "project_id": "root", "name": "sh", "kind": "shell", "cwd": "/tmp", "command": ["/bin/sh"],
+            "status": { "state": "idle", "since": "2026-12-03T10:00:00Z" },
+            "created_at": "2026-12-03T10:00:00Z", "last_activity_at": "2026-12-03T10:00:00Z"
+        });
+        let s: Session = serde_json::from_value(old).unwrap();
+        assert_eq!(s.opened_by, None);
+        assert!(serde_json::to_value(&s).unwrap().get("opened_by").is_none());
+        let tb = Actor { client: Some("tb".into()), ..Actor::agent(None) };
+        assert_eq!(serde_json::to_value(&tb).unwrap(), serde_json::json!({ "kind": "agent", "client": "tb" }));
+        assert!(serde_json::to_value(Actor::human()).unwrap().get("client").is_none());
+        assert!(tb.is_outside() && !Actor::agent(Some("abcd1234".into())).is_outside() && !Actor::human().is_outside());
+        assert!(!Actor::trigger_run("t_a", "x").is_outside() && !Actor::peer("fp").is_outside());
+    }
 
     #[test]
     fn a_grants_projects_are_all_or_a_list_and_an_old_grant_watches_all() {

@@ -27,6 +27,11 @@ pub struct Caller {
     /// its producer's current token, or the human's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stream_token: Option<String>,
+    /// An outside caller's name for itself (the CLI sends `MIDNA_CLIENT`), e.g. `tb`: recorded
+    /// as the `client` of the terminals it opens, so its tabs aren't lumped with any other
+    /// script's. Ignored from inside a midna terminal; never trusted for anything.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
