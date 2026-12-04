@@ -217,11 +217,14 @@ pub static VERBS: &[Verb] = &[
     Verb {
         name: "procs",
         aliases: &["processes"],
-        usage: "procs <id>",
+        usage: "procs <id>\nprocs --orphans",
         summary: "list the OS processes under a terminal, and what its agent has in flight",
         details: "The terminal's process tree (pid, pgid, command), each process tagged with the agent's background task \
-                  it belongs to, then the agent's background tasks, subagents and scheduled wakeups as its hooks report them.",
-        methods: &["session.processes"],
+                  it belongs to, then the agent's background tasks, subagents and scheduled wakeups as its hooks report them.\n\
+                  --orphans lists processes midnad saw under a tab that now run outside it (the tab closed, or they left \
+                  for launchd: nohup, disown, setsid), with their ports. A tab no human opened has its orphans stopped \
+                  2 min after they're found; the human's own tabs' are only reported.",
+        methods: &["session.processes", "procs.orphans"],
     },
     Verb {
         name: "subagent",
@@ -752,7 +755,8 @@ pub static VERBS: &[Verb] = &[
                   resume  continue it\n\
                   stop    end what the terminal started (or only the pids given, with their children): SIGTERM,\n\
                   \x20       SIGKILL after 3s. Its shell or agent keeps running. Human only\n\
-                  midnad also stops agents' background poll loops (`until … sleep`) older than guard.loop_max_hours.\n\
+                  midnad also stops agents' background poll loops (`until … sleep`) older than guard.loop_max_hours,\n\
+                  and processes that escaped a tab no human opened, 2 min after (`midna procs --orphans`).\n\
                   Agent terminals, and whatever agents open, start at nice guard.agent_nice (10 by default):\n\
                   their builds give way to your own apps when the CPU is contended (`midna open --nice N`).\n\
                   While busy, what the heaviest agent terminals start runs in macOS's background mode\n\

@@ -26,6 +26,71 @@ fn sleeper(h: &mut Client) -> (String, i64, i64) {
     (id, procs[0]["pid"].as_i64().unwrap(), pid("sleep"))
 }
 
+/// Whether `pid` still runs.
+fn alive(pid: i64) -> bool {
+    Command::new("kill").args(["-0", &pid.to_string()]).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success())
+}
+
+/// The pid of the `sleep <secs>` under terminal `id`.
+fn sleep_under(h: &mut Client, id: &str, secs: &str) -> i64 {
+    wait_for(10, "the sleep under the tab", || {
+        let p = call(h, "session.processes", json!({ "id": id }));
+        p.as_array()?.iter().find(|p| p["command"] == format!("sleep {secs}").as_str()).and_then(|p| p["pid"].as_i64())
+    })
+}
+
+/// `procs.orphans` once midnad has looked again, with the orphan `pid` in it.
+fn orphan(d: &TestDaemon, h: &mut Client, pid: i64) -> Value {
+    wait_for(10, "the orphan", || {
+        midnad::guard::watch_orphans(&d.daemon(), &midnad::procs::table());
+        let list = call(h, "procs.orphans", json!({}));
+        list.as_array()?.iter().find(|o| o["pid"] == pid).cloned()
+    })
+}
+
+#[test]
+fn processes_that_escape_their_tab_are_stopped_unless_the_human_opened_it() {
+    unsafe { std::env::set_var("MIDNA_ORPHAN_GRACE_SECS", "3") };
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let open = |c: &mut Client, script: &str| call(c, "session.open", json!({ "kind": "shell", "cwd": "/tmp", "command": ["/bin/sh", "-c", script] }))["id"].as_str().unwrap().to_string();
+    let survivor = |secs: &str| format!("nohup sleep {secs} >/dev/null 2>&1 & wait");
+    // Escaped before midnad saw it under a tab: never touched.
+    let mut early = Command::new("/bin/sh").args(["-c", "nohup sleep 3070 >/dev/null 2>&1 & echo $!"]).output().unwrap();
+    let early: i64 = String::from_utf8_lossy(&std::mem::take(&mut early.stdout)).trim().parse().unwrap();
+    let agents = open(&mut d.agent(None), &survivor("3071"));
+    let humans = open(&mut h, &survivor("3072"));
+    // Its tab stays open, but it leaves the tab's tree for launchd once its shell exits.
+    let leaver = open(&mut d.agent(None), "sh -c 'sleep 3073 & sleep 4'; sleep 300");
+    let (a, hu, l) = (sleep_under(&mut h, &agents, "3071"), sleep_under(&mut h, &humans, "3072"), sleep_under(&mut h, &leaver, "3073"));
+    midnad::guard::watch_orphans(&d.daemon(), &midnad::procs::table());
+    assert_eq!(call(&mut h, "procs.orphans", json!({})), json!([]));
+    for id in [&agents, &humans] {
+        call(&mut h, "session.close", json!({ "id": id }));
+    }
+    let o = orphan(&d, &mut h, a);
+    assert_eq!((o["session_id"].as_str(), o["reason"].as_str(), o["name"].as_str()), (Some(agents.as_str()), Some("tab_closed"), Some("sleep")), "{o}");
+    assert_eq!(o["opened_by"]["kind"], "agent", "{o}");
+    assert!(o["stops_at"].is_string(), "{o}");
+    let o = orphan(&d, &mut h, hu);
+    assert!(o["stops_at"].is_null() && o["opened_by"]["kind"] == "human", "the human's tab's orphan is only reported: {o}");
+    let o = orphan(&d, &mut h, l);
+    assert_eq!((o["session_id"].as_str(), o["reason"].as_str()), (Some(leaver.as_str()), Some("left_tab")), "{o}");
+    // After the grace period the agent's tabs' orphans are stopped; the human's and the early one run on.
+    wait_for(15, "the agents' orphans to be stopped", || {
+        midnad::guard::watch_orphans(&d.daemon(), &midnad::procs::table());
+        (!alive(a) && !alive(l)).then_some(())
+    });
+    assert!(alive(hu) && alive(early));
+    let list = call(&mut h, "procs.orphans", json!({}));
+    assert_eq!(list.as_array().unwrap().iter().map(|o| o["pid"].as_i64().unwrap()).collect::<Vec<_>>(), vec![hu], "{list}");
+    let events = call(&mut h, "events.list", json!({ "filter": { "kinds": ["procs.orphan_stopped"] } }));
+    assert!(events.to_string().contains(&format!("\"pid\":{a}")), "{events}");
+    for pid in [hu, early] {
+        let _ = Command::new("kill").arg(pid.to_string()).status();
+    }
+}
+
 #[test]
 fn load_is_reported() {
     let d = TestDaemon::start();

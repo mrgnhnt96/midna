@@ -254,6 +254,39 @@ fn parse_lsof_pids(out: &str) -> Vec<i32> {
     pids
 }
 
+/// The TCP ports each of `pids` listens on, any address. Missing when lsof can't say.
+pub fn listening_ports(pids: &[i32]) -> HashMap<i32, Vec<u16>> {
+    if pids.is_empty() {
+        return HashMap::new();
+    }
+    let list = pids.iter().map(i32::to_string).collect::<Vec<_>>().join(",");
+    let out = std::process::Command::new("/usr/sbin/lsof").args(["-a", "-nP", "-p", &list, "-iTCP", "-sTCP:LISTEN", "-Fpn"]).output();
+    out.map(|o| parse_lsof_ports(&String::from_utf8_lossy(&o.stdout))).unwrap_or_default()
+}
+
+/// `lsof -Fpn` output: a `p<pid>` line, then an `n<address>:<port>` line per socket
+/// (`*:5173`, `127.0.0.1:8000`, `[::1]:3000`).
+fn parse_lsof_ports(out: &str) -> HashMap<i32, Vec<u16>> {
+    let mut ports: HashMap<i32, Vec<u16>> = HashMap::new();
+    let mut pid = None;
+    for l in out.lines() {
+        if let Some(p) = l.strip_prefix('p') {
+            pid = p.trim().parse().ok();
+        } else if let (Some(n), Some(pid)) = (l.strip_prefix('n'), pid)
+            && let Some(port) = n.rsplit(':').next().and_then(|p| p.parse::<u16>().ok())
+        {
+            let v = ports.entry(pid).or_default();
+            if !v.contains(&port) {
+                v.push(port);
+            }
+        }
+    }
+    for v in ports.values_mut() {
+        v.sort_unstable();
+    }
+    ports
+}
+
 /// What a server is called: the script an interpreter runs (`node …/vite.js` is `vite`,
 /// `python3 -m http.server` is `http.server`), else the process name.
 pub fn server_name(name: &str, command: &str) -> String {
@@ -324,6 +357,14 @@ mod tests {
     }
 
     #[test]
+    fn lsof_ports() {
+        let got = parse_lsof_ports("p412\nf20\nn*:5173\nn[::1]:5173\np9001\nn127.0.0.1:8000\nn[::1]:3000\n");
+        assert_eq!(got.get(&412), Some(&vec![5173]));
+        assert_eq!(got.get(&9001), Some(&vec![3000, 8000]));
+        assert!(parse_lsof_ports("").is_empty());
+    }
+
+    #[test]
     fn server_names() {
         assert_eq!(server_name("node", "node /repo/node_modules/.bin/../vite/bin/vite.js --port 5173"), "vite");
         assert_eq!(server_name("node", "node --inspect ./server.mjs"), "server");
@@ -337,6 +378,8 @@ mod tests {
     fn finds_own_listener() {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
-        assert!(listening_pids(port).contains(&(std::process::id() as i32)));
+        let me = std::process::id() as i32;
+        assert!(listening_pids(port).contains(&me));
+        assert!(listening_ports(&[me]).get(&me).is_some_and(|p| p.contains(&port)));
     }
 }
