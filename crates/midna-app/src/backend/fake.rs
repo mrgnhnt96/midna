@@ -1074,7 +1074,7 @@ impl Backend for FakeBackend {
                         "title": "Water the beds on a schedule", "subtitle": format!("{id} · Garden goal"),
                         "status": { "label": "In progress", "tone": "busy" },
                         "fields": [["Terminal", "drops-app"], ["Branch", "schedule-rules"]],
-                        "progress": { "done": 3, "total": 5 },
+                        "progress": { "done": 3, "working": 1, "total": 5 },
                         "actions": [{ "label": "Mark done", "run": ["tb", "done", id] }],
                     } })
                 } else if midna_proto::link_preview::GithubLink::parse(&target).is_some() {

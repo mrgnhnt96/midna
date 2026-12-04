@@ -1116,12 +1116,13 @@ fn render_body(body: &Body, link: &Link, t: &Theme) -> AnyElement {
                 };
                 div().flex_none().px(px(8.)).rounded_full().bg(bg).text_color(t.term).font_weight(FontWeight::BOLD).child(label.clone())
             });
-            let bar = p.progress.map(|(done, total)| {
+            let bar = p.progress.map(|(done, working, total)| {
+                let part = |n: u64, color| div().flex_none().h_full().rounded_full().bg(color).w(relative(n as f32 / total as f32));
                 div()
                     .flex()
                     .items_center()
                     .gap(px(10.))
-                    .child(div().flex_1().h(px(5.)).rounded_full().bg(t.line).child(div().h_full().rounded_full().bg(t.ok).w(relative(done as f32 / total as f32))))
+                    .child(div().flex_1().flex().h(px(5.)).rounded_full().bg(t.line).child(part(done, t.ok)).child(part(working, t.work)))
                     .child(div().flex_none().font_family(t.mono_font.clone()).text_size(px(11.5)).text_color(t.dim).child(format!("{done}/{total}")))
             });
             let mut fields = div().flex().flex_col().gap(px(2.)).text_size(px(12.));
@@ -1392,7 +1393,7 @@ fn ttl(b: &Body) -> Duration {
 // for at most `APP_TIMEOUT`, and reads one JSON object from its stdout:
 //
 //   {"title": "…", "subtitle": "…", "status": {"label": "Working", "tone": "ok|warn|err|busy|idle"},
-//    "fields": [["Goal", "G6"], …], "lines": ["…", …], "progress": {"done": 1, "total": 2},
+//    "fields": [["Goal", "G6"], …], "lines": ["…", …], "progress": {"done": 1, "working": 1, "total": 2},
 //    "open_label": "Open task", "primary": {"label": "Start", "open": "myapp://task/T42?do=start", "background": true},
 //    "actions": [{"label": "Mark done", "run": ["tb", "done", "T42"]}, …]}
 //
@@ -1427,8 +1428,8 @@ pub(super) struct AppPreview {
     pub(super) status: Option<(String, Tone)>,
     fields: Vec<(String, String)>,
     lines: Vec<String>,
-    /// (done, total), total > 0.
-    progress: Option<(u64, u64)>,
+    /// (done, working, total), total > 0 and done + working ≤ total.
+    progress: Option<(u64, u64, u64)>,
     open_label: Option<String>,
     /// (label, URL, background): the app's main button in place of Open.
     primary: Option<(String, String, bool)>,
@@ -1464,7 +1465,10 @@ fn parse_app_value(v: &Value) -> Option<AppPreview> {
     let lines = v.get("lines").and_then(Value::as_array).into_iter().flatten().filter_map(|l| app_text(Some(l), 300)).take(APP_LINES).collect();
     let progress = v.get("progress").and_then(|p| {
         let (done, total) = (p.get("done")?.as_u64()?, p.get("total")?.as_u64()?);
-        (total > 0).then_some((done.min(total), total))
+        let done = done.min(total);
+        // Optional: the part under way, drawn after the done part in the work color.
+        let working = p.get("working").and_then(Value::as_u64).unwrap_or(0).min(total - done);
+        (total > 0).then_some((done, working, total))
     });
     let actions = v.get("actions").and_then(Value::as_array).into_iter().flatten();
     let actions = actions
@@ -2139,7 +2143,7 @@ mod tests {
     fn app_previews_parse() {
         let out = br#"{"title": " Ask the  app ", "subtitle": "G6", "status": {"label": "Working", "tone": "busy"},
             "fields": [["Goal", "G6"], ["bad"], [1, 2], ["PR", "12"]], "lines": ["one", "", 3, "two"],
-            "progress": {"done": 5, "total": 2}, "open_label": "Open task", "extra": true}"#;
+            "progress": {"done": 5, "working": 1, "total": 2}, "open_label": "Open task", "extra": true}"#;
         assert_eq!(
             parse_app_preview(out),
             Some(AppPreview {
@@ -2148,7 +2152,7 @@ mod tests {
                 status: Some(("Working".into(), Tone::Busy)),
                 fields: vec![("Goal".into(), "G6".into()), ("PR".into(), "12".into())],
                 lines: vec!["one".into(), "two".into()],
-                progress: Some((2, 2)),
+                progress: Some((2, 0, 2)),
                 open_label: Some("Open task".into()),
                 primary: None,
                 actions: vec![],
@@ -2169,6 +2173,11 @@ mod tests {
         // Only the title is needed; an unknown tone is idle; an empty total is no progress.
         let p = parse_app_preview(br#"{"title": "T", "status": {"label": "Odd", "tone": "purple"}, "progress": {"done": 0, "total": 0}}"#).unwrap();
         assert_eq!((p.status, p.progress, p.fields.len()), (Some(("Odd".into(), Tone::Idle)), None, 0));
+        // Working counts after done and stops at the total; it's optional.
+        let bar = |j: &[u8]| parse_app_preview(j).unwrap().progress;
+        assert_eq!(bar(br#"{"title": "T", "progress": {"done": 4, "working": 2, "total": 12}}"#), Some((4, 2, 12)));
+        assert_eq!(bar(br#"{"title": "T", "progress": {"done": 4, "working": 9, "total": 12}}"#), Some((4, 8, 12)));
+        assert_eq!(bar(br#"{"title": "T", "progress": {"done": 4, "total": 12}}"#), Some((4, 0, 12)));
         // No title, an empty one, not an object, not JSON: no preview.
         for bad in [&br#"{"subtitle": "x"}"#[..], br#"{"title": "  "}"#, b"[1]", b"Error: no such task", b""] {
             assert_eq!(parse_app_preview(bad), None, "{}", String::from_utf8_lossy(bad));
