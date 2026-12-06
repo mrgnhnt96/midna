@@ -11,7 +11,8 @@
 //! Approving one item trusts the project's other open trust items too (see [`answer`]).
 //!
 //! A cwd covered by `agents.trust_folders` ([`covered`]) gets "Yes" picked right away instead,
-//! with an audit event and no item. Every other "Yes" adds its cwd to that setting: approving
+//! with an audit event and no item; an item already open when its cwd becomes covered (its
+//! folder trusted in a sibling terminal, or added by hand) is answered and closed the same way. Every other "Yes" adds its cwd to that setting: approving
 //! the item, and "Yes" picked in the terminal itself: a trust item that closes on its own (the dialog
 //! went away without midna answering it, see [`closed`]) has its cwd saved if the agent is
 //! still running a moment later with no dialog on screen ("No" exits the agent).
@@ -76,8 +77,16 @@ pub fn tick(d: &Daemon) {
         let shows = screen_shows_trust(&screen).is_some();
         match (shows, open) {
             (true, None) if just_answered(d, &sid) => {}
-            (true, None) if covered(&trust_folders(d), &crate::rpc::session::home_dir(), &cwd) => auto_trust(d, &sid, &cwd),
+            (true, None) if covered(&trust_folders(d), &crate::rpc::session::home_dir(), &cwd) => {
+                auto_trust(d, &sid, &cwd);
+            }
             (true, None) => raise(d, &sid, &cwd, screen),
+            // Its folder was trusted after it was raised (e.g. "Yes" typed in a sibling terminal).
+            (true, Some(id)) if covered(&trust_folders(d), &crate::rpc::session::home_dir(), &cwd) => {
+                if auto_trust(d, &sid, &cwd) {
+                    d.close_needs_you(&id, json!({ "kind": "approve", "scope": { "kind": "once" }, "by": "agents.trust_folders" }), Actor::system());
+                }
+            }
             (false, Some(id)) => {
                 d.close_needs_you(&id, json!({ "kind": "done", "auto": true }), Actor::system());
                 let still = d.core().state.session(&sid).is_some_and(|s| s.status.state == StatusState::NeedsYou && s.status.reason.as_deref() == Some(REASON));
@@ -105,12 +114,13 @@ fn raise(d: &Daemon, sid: &str, cwd: &str, screen: Vec<String>) {
 }
 
 /// Pick "Yes" for a cwd `agents.trust_folders` covers, leaving a trace in the event log.
-fn auto_trust(d: &Daemon, sid: &str, cwd: &str) {
+fn auto_trust(d: &Daemon, sid: &str, cwd: &str) -> bool {
     if !pick(d, sid, true) {
-        return;
+        return false;
     }
     let project = d.core().state.session(sid).map(|s| s.project_id.clone());
     d.emit(kinds::AUDIT, Actor::system(), project, Some(sid.to_string()), json!({ "action": "folder_trusted", "cwd": cwd, "by": "agents.trust_folders" }));
+    true
 }
 
 /// Answer the dialog for an approve/deny of its item, only if it is still on screen. "Yes"

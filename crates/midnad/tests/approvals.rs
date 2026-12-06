@@ -303,6 +303,23 @@ fn trust_folders_answers_yes_without_asking() {
     assert!(audit.to_string().contains("folder_trusted"), "{audit}");
 }
 
+/// An item already open when its folder lands in `agents.trust_folders` (here by hand; in use,
+/// "Yes" typed in a sibling terminal saves it) is answered and closed too.
+#[test]
+fn trust_folders_answers_an_item_already_open() {
+    let fake = FakeTrust::new("late");
+    let bin = fake.dir.join("claude").to_string_lossy().into_owned();
+    let cwd = fake.dir.to_string_lossy().into_owned();
+    let d = TestDaemon::start_with(move |c| c.agent_bin = Some(bin));
+    let mut h = d.human();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": cwd }))["id"].as_str().unwrap().to_string();
+    wait_for(10, "trust item", || (!call(&mut h, "needs_you.list", json!({ "session_id": sid })).as_array().unwrap().is_empty()).then_some(()));
+    call(&mut h, "settings.set", json!({ "key": "agents.trust_folders", "value": "/tmp/midna-trust-late-*" }));
+    wait_for(10, "keys typed", || (fake.keys() == b"\x1b[B\r").then_some(()));
+    wait_for(5, "item closed", || call(&mut h, "needs_you.list", json!({ "session_id": sid })).as_array().unwrap().is_empty().then_some(()));
+    wait_for(5, "idle", || (call(&mut h, "session.get", json!({ "id": sid }))["status"]["state"] == "idle").then_some(()));
+}
+
 /// Claude never remembers trusting ~, so a restarted (resumed) agent asks again even though its
 /// conversation is known: that dialog is answered too.
 #[test]
