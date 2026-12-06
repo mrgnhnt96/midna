@@ -787,3 +787,24 @@ fn granting_a_tab_midna_cant_cover_says_so_at_once() {
     call(&mut h, "session.monitor_grant", json!({ "id": codex }));
     assert!(blocked_on(&mut h, &codex)[0]["detail"].as_str().unwrap().contains("Codex"));
 }
+
+#[test]
+fn an_agent_may_name_its_terminal_by_its_conversation_id() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let id = open_sh(&mut h);
+    let mut a = d.agent(Some(&id));
+    call(&mut a, "agent.hook", json!({ "agent": "claude", "event": "SessionStart", "payload": { "session_id": "d94f8e32-9b16-4c05-96cc-f74af8bdd45c" } }));
+    assert_eq!(call(&mut h, "session.get", json!({ "id": id }))["agent_info"]["conversation_id"], "d94f8e32-9b16-4c05-96cc-f74af8bdd45c");
+
+    // Asked by Claude's session id: the approval names the terminal, and approving it grants.
+    let e = call_err(&mut a, "session.monitor_grant", json!({ "id": "d94f8e32-9b16-4c05-96cc-f74af8bdd45c", "scope": "all" }));
+    let nid = e.data.unwrap()["needs_you_id"].as_str().unwrap().to_string();
+    let item = call(&mut h, "needs_you.get", json!({ "id": nid }));
+    assert!(item["item"]["detail"].as_str().unwrap().contains(&format!("({id}); it has none now")), "{item}");
+    approve(&mut h, &nid);
+    assert_eq!(call(&mut h, "session.get", json!({ "id": id }))["monitor_grant"]["scope"], "all");
+    // Any session call takes it, and an unknown id is still refused by name.
+    assert_eq!(call(&mut h, "session.get", json!({ "id": "d94f8e32-9b16-4c05-96cc-f74af8bdd45c" }))["id"], json!(id));
+    assert!(call_err(&mut h, "session.get", json!({ "id": "conv-x" })).message.contains("no session conv-x"));
+}

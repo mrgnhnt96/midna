@@ -296,6 +296,7 @@ pub fn call(d: &Arc<Daemon>, ctx: &Ctx, method: &str, mut params: Value) -> R {
     if params.is_null() {
         params = json!({});
     }
+    terminal_ids(d, method, &mut params);
     let res = if spec.mutating && d.upgrading.load(std::sync::atomic::Ordering::SeqCst) && !method.starts_with("daemon.") {
         // Anything that changes state now would land after the snapshot and be lost.
         Err(RpcError::conflict("midnad is upgrading/restarting; reconnect and retry in a moment"))
@@ -314,6 +315,22 @@ pub fn call(d: &Arc<Daemon>, ctx: &Ctx, method: &str, mut params: Value) -> R {
         audit(d, ctx, method, &params, &res);
     }
     res
+}
+
+/// An agent often names its terminal by its own conversation id (Claude `session_id`, Codex
+/// `thread-id`) instead of midna's: turn one into the terminal's id, in a session method's `id`
+/// and in any method's `session_id`/`session`, before anything (a deferred approval too) sees it.
+fn terminal_ids(d: &Daemon, method: &str, params: &mut Value) {
+    let Some(o) = params.as_object_mut() else { return };
+    let keys: &[&str] = if method.starts_with("session.") { &["id", "session_id", "session"] } else { &["session_id", "session"] };
+    let core = d.core();
+    for k in keys {
+        if let Some(Value::String(v)) = o.get_mut(*k)
+            && let Some(s) = core.state.session_by_conversation(v)
+        {
+            *v = s.id.clone();
+        }
+    }
 }
 
 fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
