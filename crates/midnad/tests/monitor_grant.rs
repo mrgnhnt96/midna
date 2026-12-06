@@ -508,6 +508,36 @@ fn a_grant_briefs_its_agent_wakes_it_for_other_tabs_and_says_when_it_ends() {
 }
 
 #[test]
+fn a_prompt_on_a_task_tab_that_asked_the_owner_is_the_monitors_to_approve() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let monitor = agent_tab(&d, &mut h);
+    let task = agent_tab(&d, &mut h);
+    let mine = agent_tab(&d, &mut h);
+    call(&mut h, "session.rename", json!({ "id": task, "name": "T3855 Measure the pinned header" }));
+    let mut m = d.agent(Some(&monitor));
+    call(&mut h, "session.monitor_grant", json!({ "id": monitor }));
+    wait_for(5, "briefing", || Some(queued(&mut h, &monitor)).filter(|q| q.len() == 1));
+    assert!(queued(&mut h, &monitor)[0].contains("Never deny a task tab's prompt"));
+
+    // The task tab still waits on a question to the owner, then shows a permission prompt.
+    let asked = raise_prompt(&d, &task, "Which one?", true);
+    let prompt = raise_prompt(&d, &task, "Bash: node measure.js", false);
+    let other = raise_prompt(&d, &mine, "Bash: ls", false);
+    midnad::monitor::check(&d.daemon());
+    let note = queued(&mut h, &monitor).pop().unwrap();
+    let line = |id: &str| note.lines().find(|l| l.contains(id)).map(str::to_string);
+    assert!(line(&asked).is_none(), "{note}");
+    assert!(line(&prompt).is_some_and(|l| l.contains("(a task tab: when the board leaves it for the owner, answer it in their place once")), "{note}");
+    assert!(line(&other).is_some_and(|l| !l.contains("a task tab")), "{note}");
+
+    // The monitor approves it once, without the owner; the question stays theirs.
+    resolve(&mut m, &prompt, "approve").unwrap();
+    assert_eq!(resolution(&mut h, &prompt)["monitor_grant"]["session"], monitor.as_str());
+    assert!(is_open(&mut h, &asked));
+}
+
+#[test]
 fn an_agent_left_idle_is_noted_once_per_idle_stretch() {
     let d = TestDaemon::start();
     let mut h = d.human();

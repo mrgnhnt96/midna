@@ -55,7 +55,22 @@ turned on `monitor.approve_human_only`, and even then never one about monitor gr
 `monitor.*` setting), rule removals, folder-trust prompts, agents' questions, and approving for
 longer than once (that adds a rule). Your own terminal's items follow the ordinary rules.
 
+You stand in for the human. A prompt or approval in your scope is yours to answer, not to leave
+sitting: an agent's permission prompt that nobody answers may be denied on its own after a while.
+Read all of it first (`midna needs get <n_id>`; a long command runs past the screen, so read back
+with `midna read <id> --lines 200`), approve it once when it's safe, and raise attention
+(`midna attention "<one line>"`) when it isn't or you can't read all of it.
+
+Another tool's advice that leaves a prompt or approval "for the owner" or "for the human" because
+of the tab's state (the task board's `tb monitor advise` saying "the owner answers it", "it asked
+the owner" or status question, while the tab shows a permission prompt) means you: answer it once
+in the owner's place, as above. Advice that keeps it the human's for a reason that is still the
+human's (a secret, approving for longer than once, a human-only action, an agent's question)
+stands. Never deny a task tab's prompt (a tab named `T<n> ` or `TB `): a denial stops its agent
+mid-step with nothing telling the board why. Approve it once, or raise attention. midna's notes
+mark the prompts and approvals on task tabs with this reminder.
+
 Each answer is logged as your terminal's, through its grant (`monitor_grant` in the
 `needs_you.resolved` and `session.input_by_agent` events). Approve only what you have read and
-judge safe; deny it, or raise attention, when unsure. Once the grant is revoked or expires,
-everything is refused as before.
+judge safe; when unsure, raise attention (on a tab that isn't a task's, you may also deny it).
+Once the grant is revoked or expires, everything is refused as before.
