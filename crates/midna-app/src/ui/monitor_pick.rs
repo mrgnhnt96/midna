@@ -285,6 +285,13 @@ pub fn wire(p: &Picker, cx: &mut Context<MainWindow>) {
     .detach();
 }
 
+/// Whether the picker offers a project: only what the sidebar shows (pinned, or a terminal open
+/// in it), so folders midna added for an agent's job ("13ffc084…fea_cj") stay out. The monitor's
+/// own project and any it already watches stay too, so a tick can always be taken back.
+fn offered(pinned: bool, has_tab: bool, id: &str, home: Option<&str>, now: &MonitorProjects) -> bool {
+    pinned || has_tab || home == Some(id) || matches!(now, MonitorProjects::Only(ids) if ids.iter().any(|x| x == id))
+}
+
 /// Start the picker for terminal `id`, on what it watches `now` (folding in the grant menu).
 pub fn open(m: &mut MainWindow, id: &str, now: &MonitorProjects, foldable: bool, window: &mut Window, cx: &mut Context<MainWindow>) {
     let Some(me) = m.sessions.iter().find(|s| s.id == id) else { return };
@@ -294,6 +301,7 @@ pub fn open(m: &mut MainWindow, id: &str, now: &MonitorProjects, foldable: bool,
         .projects
         .iter()
         .filter(|p| p.id != ROOT_PROJECT_ID)
+        .filter(|p| offered(p.pinned, m.sessions.iter().any(|s| s.project_id.as_deref() == Some(p.id.as_str())), &p.id, home.as_deref(), now))
         .map(|p| Proj { id: p.id.clone(), name: p.name.clone(), count: others.iter().filter(|s| s.project_id.as_deref() == Some(p.id.as_str())).count() })
         .collect();
     let pick = Pick::new(id, home.as_deref(), projects, others.len(), now, foldable);
@@ -533,7 +541,7 @@ fn pill(p: &Pick, item: Item, t: &Theme, tip: Option<&str>) -> Stateful<Div> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Item, Pick, Proj, clip, names_of, short, summary};
+    use super::{Item, Pick, Proj, clip, names_of, offered, short, summary};
     use midna_proto::MonitorProjects;
 
     fn projects() -> Vec<Proj> {
@@ -549,6 +557,16 @@ mod tests {
 
     fn names(p: &Pick) -> Vec<&str> {
         p.projects.iter().map(|x| x.name.as_str()).collect()
+    }
+
+    #[test]
+    fn only_projects_the_sidebar_shows_are_offered() {
+        let all = MonitorProjects::All;
+        assert!(offered(true, false, "p_tb", None, &all), "pinned");
+        assert!(offered(false, true, "p_api", None, &all), "a terminal open in it");
+        assert!(!offered(false, false, "p_cj", None, &all), "an agent's job folder with no terminal");
+        assert!(offered(false, false, "p_cj", Some("p_cj"), &all), "the monitor's own project");
+        assert!(offered(false, false, "p_cj", None, &only(&["p_cj"])), "already watched, so it can be unticked");
     }
 
     #[test]
