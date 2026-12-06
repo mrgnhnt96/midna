@@ -176,6 +176,17 @@ impl State {
     pub fn session_mut(&mut self, id: &str) -> Option<&mut Session> {
         self.sessions.iter_mut().find(|s| s.id == id)
     }
+    /// The terminal an agent conversation runs in, by the agent's own id for it (Claude
+    /// `session_id`, Codex `thread-id`): agents know that id better than midna's. None when
+    /// `id` is already a terminal id, or no terminal (or more than one) has that conversation.
+    pub fn session_by_conversation(&self, id: &str) -> Option<&Session> {
+        if id.is_empty() || self.session(id).is_some() {
+            return None;
+        }
+        let mut found = self.sessions.iter().filter(|s| s.agent_info.as_ref().and_then(|a| a.conversation_id.as_deref()) == Some(id));
+        let s = found.next()?;
+        found.next().is_none().then_some(s)
+    }
 
     /// Current value of a setting (stored or catalog default; a kind you added has its
     /// per-kind settings' defaults too).
