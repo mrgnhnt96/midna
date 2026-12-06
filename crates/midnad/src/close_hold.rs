@@ -3,11 +3,16 @@
 //! answers with `session.close_hold`: `close` when they aren't looking at it, `hold` while a
 //! countdown shows (then `close`, or `keep` when they stop it). No app, or no answer within
 //! [`ASK`], and it closes as before. A held close goes ahead when the last app disconnects.
+//!
+//! Every Mac whose app listens gets the ask: this one's and those driving it. Each answers for
+//! itself, so one Mac's `close` (nobody looking there) never ends a countdown another Mac's app
+//! holds: before a hold it closes once every asked Mac said close, and once held only a Mac that
+//! held it closes it.
 use crate::daemon::Daemon;
 use crate::rpc::Ctx;
 use midna_proto::*;
 use serde_json::json;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -22,9 +27,14 @@ struct Waiting {
     cleanup: Option<bool>,
     how: &'static str,
     by: Actor,
-    /// The app said hold: no timeout.
-    held: bool,
+    /// The Macs asked that haven't answered yet (None: this Mac's own app).
+    asked: HashSet<Mac>,
+    /// The Macs whose apps hold it (counting down there): no timeout, and only they close it.
+    held: HashSet<Mac>,
 }
+
+/// Which Mac answered: None for this one, else the paired Mac's fingerprint (`Actor::peer`).
+type Mac = Option<String>;
 
 /// The closes waiting on the app, by terminal. Not persisted: a restarted daemon has no app
 /// counting down.
@@ -43,7 +53,7 @@ impl Holds {
 /// Close `sid` for `by`, asking the app first when one is connected.
 pub fn close(d: &Arc<Daemon>, sid: &str, force: bool, cleanup: Option<bool>, how: &'static str, by: Actor) {
     if !d.gui_connected() {
-        finish(d, sid, Waiting { token: 0, force, cleanup, how, by, held: false });
+        finish(d, sid, Waiting { token: 0, force, cleanup, how, by, asked: HashSet::new(), held: HashSet::new() });
         return;
     }
     let token = d.holds.next.fetch_add(1, Ordering::Relaxed);
@@ -53,7 +63,7 @@ pub fn close(d: &Arc<Daemon>, sid: &str, force: bool, cleanup: Option<bool>, how
         if map.contains_key(sid) {
             return;
         }
-        map.insert(sid.to_string(), Waiting { token, force, cleanup, how, by: by.clone(), held: false });
+        map.insert(sid.to_string(), Waiting { token, force, cleanup, how, by: by.clone(), asked: d.gui_macs(), held: HashSet::new() });
     }
     if d.gui_send("session.closing", json!({ "id": sid, "by": by, "how": how })) == 0 {
         if let Some(w) = d.holds.take(sid) {
@@ -67,7 +77,7 @@ pub fn close(d: &Arc<Daemon>, sid: &str, force: bool, cleanup: Option<bool>, how
         let unanswered = {
             let mut map = d.holds.map.lock().unwrap_or_else(|e| e.into_inner());
             match map.get(&sid) {
-                Some(w) if w.token == token && !w.held => map.remove(&sid),
+                Some(w) if w.token == token && w.held.is_empty() => map.remove(&sid),
                 _ => None,
             }
         };
@@ -77,14 +87,29 @@ pub fn close(d: &Arc<Daemon>, sid: &str, force: bool, cleanup: Option<bool>, how
     });
 }
 
-/// `session.close_hold`: the app's answer. False when no close was waiting.
-pub fn answer(d: &Arc<Daemon>, sid: &str, action: CloseHold) -> bool {
+impl Waiting {
+    /// `mac`'s app said close: whether it closes now, or None when that's not its to say.
+    fn says_close(&mut self, mac: &Mac) -> Option<bool> {
+        if !self.held.is_empty() {
+            // Counting down on a Mac: only it ends that (its countdown, Close now).
+            return self.held.contains(mac).then_some(true);
+        }
+        // Nobody looking on that Mac: close once no other Mac asked may still hold it.
+        self.asked.remove(mac);
+        Some(self.asked.is_empty())
+    }
+}
+
+/// `session.close_hold`: `mac`'s app answering. False when no close was waiting, or when it
+/// says close to one another Mac holds.
+pub fn answer(d: &Arc<Daemon>, sid: &str, action: CloseHold, mac: Mac) -> bool {
     match action {
         CloseHold::Hold => {
             let by = {
                 let mut map = d.holds.map.lock().unwrap_or_else(|e| e.into_inner());
                 let Some(w) = map.get_mut(sid) else { return false };
-                w.held = true;
+                w.asked.remove(&mac);
+                w.held.insert(mac);
                 (w.by.clone(), w.how)
             };
             let project = d.core().state.session(sid).map(|s| s.project_id.clone());
@@ -92,8 +117,18 @@ pub fn answer(d: &Arc<Daemon>, sid: &str, action: CloseHold) -> bool {
             true
         }
         CloseHold::Close => {
-            let Some(w) = d.holds.take(sid) else { return false };
-            finish(d, sid, w);
+            let done = {
+                let mut map = d.holds.map.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(w) = map.get_mut(sid) else { return false };
+                match w.says_close(&mac) {
+                    None => return false,
+                    Some(false) => return true,
+                    Some(true) => map.remove(sid),
+                }
+            };
+            if let Some(w) = done {
+                finish(d, sid, w);
+            }
             true
         }
         CloseHold::Keep => {
@@ -131,5 +166,46 @@ fn finish(d: &Arc<Daemon>, sid: &str, w: Waiting) {
     crate::rpc::session::close_inner(d, &ctx, sid, w.force, w.how);
     if let Some(c) = closing {
         crate::cleanup::after_close(d, c);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HERE: Mac = None;
+
+    fn peer() -> Mac {
+        Some("d1b5".into())
+    }
+
+    fn ask(macs: &[Mac]) -> Waiting {
+        Waiting { token: 1, force: false, cleanup: None, how: "close", by: Actor::agent(None), asked: macs.iter().cloned().collect(), held: HashSet::new() }
+    }
+
+    #[test]
+    fn a_mac_nobody_looks_at_never_ends_another_macs_countdown() {
+        // This Mac holds (looking), then the Mac driving it says close (not looking there).
+        let mut w = ask(&[HERE, peer()]);
+        w.asked.remove(&HERE);
+        w.held.insert(HERE);
+        assert_eq!(w.says_close(&peer()), None, "the peer's close is ignored");
+        assert_eq!(w.says_close(&HERE), Some(true), "the countdown, or Close now, closes it");
+    }
+
+    #[test]
+    fn a_close_waits_for_every_mac_asked() {
+        // The peer answers first: this Mac may still hold it.
+        let mut w = ask(&[HERE, peer()]);
+        assert_eq!(w.says_close(&peer()), Some(false));
+        w.asked.remove(&HERE);
+        w.held.insert(HERE);
+        assert_eq!(w.says_close(&peer()), None, "held here after all");
+        // Nobody looking anywhere: the last close closes it.
+        let mut w = ask(&[HERE, peer()]);
+        assert_eq!(w.says_close(&HERE), Some(false));
+        assert_eq!(w.says_close(&peer()), Some(true));
+        // Only this Mac's app: its close closes at once, as before.
+        assert_eq!(ask(&[HERE]).says_close(&HERE), Some(true));
     }
 }

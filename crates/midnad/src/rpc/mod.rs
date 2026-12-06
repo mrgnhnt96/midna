@@ -361,7 +361,7 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "session.get" => session::get(d, parse(p)?),
         "session.open" => session::open(d, ctx, parse(p)?),
         "session.close" => session::close(d, ctx, parse(p)?),
-        "session.close_hold" => session::close_hold(d, parse(p)?),
+        "session.close_hold" => session::close_hold(d, ctx, parse(p)?),
         "session.rename" => session::rename(d, ctx, parse(p)?),
         "session.set_status" => session::set_status(d, ctx, parse(p)?),
         "session.clear_status" => session::clear_status(d, ctx, parse(p)?),

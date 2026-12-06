@@ -8,7 +8,7 @@ use crate::state::{State, hex_id};
 use crate::term::RtHandle;
 use midna_proto::*;
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
@@ -196,8 +196,9 @@ pub struct Daemon {
     pub log: EventLog,
     dirty: AtomicBool,
     pub shutting_down: AtomicBool,
-    /// Human connections that subscribed (receive `window.command`).
-    gui: Mutex<Vec<(u64, OutTx)>>,
+    /// Human connections that subscribed (receive `window.command`), with the paired Mac whose
+    /// drive link each came over (None: this Mac's own).
+    gui: Mutex<Vec<(u64, OutTx, Option<String>)>>,
     /// policy.request callers blocked on a needs-you id.
     pub waiters: Mutex<HashMap<Id, Sender<Answer>>>,
     /// How recently closed needs-you items ended (`needs_you.get`). Not persisted.
@@ -397,29 +398,35 @@ impl Daemon {
 
     // ---------------------------------------------------------------- GUI fan-out
 
-    pub fn register_gui(&self, conn: u64, tx: OutTx) {
+    pub fn register_gui(&self, conn: u64, tx: OutTx, peer: Option<String>) {
         let mut g = self.gui.lock().unwrap_or_else(|e| e.into_inner());
-        if !g.iter().any(|(c, _)| *c == conn) {
-            g.push((conn, tx));
+        if !g.iter().any(|(c, ..)| *c == conn) {
+            g.push((conn, tx, peer));
         }
     }
 
     pub fn forget_conn(&self, conn: u64) {
-        self.gui.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, _)| *c != conn);
+        self.gui.lock().unwrap_or_else(|e| e.into_inner()).retain(|(c, ..)| *c != conn);
     }
 
     /// Send a notification line to every live GUI connection; returns how many got it.
     pub fn gui_send(&self, method: &str, params: Value) -> u32 {
         let line = json!({ "jsonrpc": "2.0", "method": method, "params": params }).to_string();
         let mut g = self.gui.lock().unwrap_or_else(|e| e.into_inner());
-        g.retain(|(_, tx)| tx.send(Out::Line(line.clone())).is_ok());
+        g.retain(|(_, tx, _)| tx.send(Out::Line(line.clone())).is_ok());
         g.len() as u32
+    }
+
+    /// The Macs whose apps listen (None: this Mac's own), each once however many connections
+    /// it has.
+    pub fn gui_macs(&self) -> HashSet<Option<String>> {
+        self.gui.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|(.., peer)| peer.clone()).collect()
     }
 
     pub fn gui_connected(&self) -> bool {
         let mut g = self.gui.lock().unwrap_or_else(|e| e.into_inner());
         // Probe with a no-op: a dead writer drops its receiver.
-        g.retain(|(_, tx)| tx.send(Out::Line(String::new())).is_ok());
+        g.retain(|(_, tx, _)| tx.send(Out::Line(String::new())).is_ok());
         !g.is_empty()
     }
 

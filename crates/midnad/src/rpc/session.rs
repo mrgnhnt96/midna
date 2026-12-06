@@ -415,8 +415,8 @@ pub fn close(d: &Arc<Daemon>, ctx: &Ctx, p: SessionCloseParams) -> R {
 }
 
 /// `session.close_hold`: the app's answer to a held close (`close_hold.rs`).
-pub fn close_hold(d: &Arc<Daemon>, p: SessionCloseHoldParams) -> R {
-    ok(OkResult { ok: crate::close_hold::answer(d, &p.id, p.action) })
+pub fn close_hold(d: &Arc<Daemon>, ctx: &Ctx, p: SessionCloseHoldParams) -> R {
+    ok(OkResult { ok: crate::close_hold::answer(d, &p.id, p.action, ctx.actor().peer) })
 }
 
 /// `session.replace`: ⌘T then ⌘W in one step. A fresh terminal of the same kind opens in the
