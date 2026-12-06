@@ -287,7 +287,11 @@ fn wanted(d: &Daemon, m: &str, grant: &MonitorGrant, now: i64) -> Vec<(String, S
         .needs_you
         .iter()
         .filter(|n| n.session_id.as_deref() != Some(m) && covers(&core.state, grant.scope, n) && watched(n.session_id.as_deref()))
-        .map(|n| (n.id.clone(), item_line(n, &n.session_id.as_deref().map(name).unwrap_or_else(|| "no terminal".into()))))
+        .map(|n| {
+            let tab = n.session_id.as_deref().and_then(|sid| core.state.session(sid));
+            let task = tab.is_some_and(crate::auto_close::is_taskboard);
+            (n.id.clone(), item_line(n, &n.session_id.as_deref().map(name).unwrap_or_else(|| "no terminal".into()), task))
+        })
         .collect();
     for s in core.state.sessions.iter().filter(|s| s.id != m && s.agent.is_some() && s.queue.is_empty() && !on_limit.contains(&s.id) && grant.projects.watches(&s.project_id)) {
         let stopped = match s.status.state {
@@ -354,10 +358,17 @@ pub fn deferred_refusal(state: &crate::state::State, id: &str) -> Option<String>
     about_monitor.then(|| "an approval about monitor grants or monitor.* settings stays with the human".into())
 }
 
-fn item_line(item: &NeedsYou, tab: &str) -> String {
+/// A prompt or approval's note line; on a task board tab (`task`), a reminder that the board
+/// leaving it for the owner leaves it to the monitor, and that the monitor never denies it.
+fn item_line(item: &NeedsYou, tab: &str, task: bool) -> String {
     let what = if item.kind == NeedsYouKind::Approval { "approval" } else { "permission prompt" };
-    format!("- `{}` {what} in {tab}: {}", item.id, item.title.lines().next().unwrap_or(""))
+    let first = item.title.lines().next().unwrap_or("");
+    let task = if task { TASK_TAB_LINE } else { "" };
+    format!("- `{}` {what} in {tab}: {first}{task}", item.id)
 }
+
+/// What a note adds to a prompt or approval on a task board tab.
+const TASK_TAB_LINE: &str = " (a task tab: when the board leaves it for the owner, answer it in their place once, approving when it's safe, else `midna attention`; never deny it)";
 
 /// A note with `lines` for a monitor that holds rules version `held` (None: nothing it can count
 /// on): a pointer when it holds these rules, the rules in full when it doesn't. Also returns the
@@ -554,7 +565,8 @@ pub fn briefing(g: &MonitorGrant, watched: &str, check_secs: i64, limits: &Limit
     format!(
         "[midna monitor] The human made this terminal the monitor for {watched}, {until}. Your one job: keep the other agents working, and tidy up the tabs that are finished.\n\
          midna {when}types a note here whenever another tab needs you, so don't start a watch loop, Monitor or timer of your own; handle the note, then end your turn.\n\
-         - A prompt or approval: read it (`midna read <id> --screen`, `midna needs get <n_id>`). You may answer their {what}: approve once with `midna approve <n_id>` when it is safe and within what that agent was asked to do, or deny with `--deny`. When unsure, leave it to the human, with `midna attention \"<one line>\"` if it blocks work.\n\
+         - A prompt or approval: you answer it in the human's place. Read all of it (`midna needs get <n_id>`, `midna read <id> --screen`, or `--lines 200` when a command runs past the screen). You may answer their {what}: approve once with `midna approve <n_id>` when it is safe and within what that agent was asked to do, or deny with `--deny`. When it isn't safe or you can't read all of it, raise `midna attention \"<one line>\"` for the human: a prompt left sitting may be denied on its own after a while.\n\
+         - Advice that leaves one for the owner or the human because the tab asked them something or waits on them (the task board's `tb monitor advise`: \"the owner answers it\", \"it asked the owner\", status question) means you: answer it once as above. A reason it names that is never yours (below, or a secret) keeps it the human's. Never deny a task tab's prompt (a tab named `T<n> ` or `TB `): approve it once or raise attention.\n\
          - An idle, done, exited or failed agent: read its screen. Stopped short of its task: tell it how to go on with `midna queue add --session <id> \"<text>\"`. Finished (its task submitted, its PR merged, nothing left to do): close it with `midna close <id>`. Asking the human something, or waiting on a time or another tab: leave it.\n\
          {never} More: `midna skill monitor`.\n\
          {rules}- When the grant ends you'll get a note; stop then."
@@ -613,6 +625,23 @@ mod tests {
         // a prompts-only grant answers no approvals, human-only or not
         let b = briefing(&grant(MonitorScope::Prompts, None), "the other tabs", 30, &limits);
         assert!(!b.contains("confirm another agent's human-only action") && b.contains("human-only actions, approving"), "{b}");
+    }
+
+    #[test]
+    fn the_briefing_makes_prompts_left_for_the_owner_the_monitors() {
+        let b = briefing(&grant(MonitorScope::All, None), "the other tabs", 30, &Limits::default());
+        assert!(b.contains("you answer it in the human's place") && b.contains("`--lines 200`"), "{b}");
+        assert!(b.contains("\"it asked the owner\", status question) means you: answer it once"), "{b}");
+        assert!(b.contains("Never deny a task tab's prompt") && b.contains("a prompt left sitting may be denied"), "{b}");
+    }
+
+    #[test]
+    fn a_prompt_on_a_task_tab_says_it_is_the_monitors_to_answer_never_to_deny() {
+        let json = serde_json::json!({"id": "n_1", "kind": "permission_prompt", "title": "Bash: ls\nmore", "asked_by": Actor::system(), "created_at": ""});
+        let item: NeedsYou = serde_json::from_value(json).unwrap();
+        assert_eq!(item_line(&item, "x (s1)", false), "- `n_1` permission prompt in x (s1): Bash: ls");
+        let line = item_line(&item, "T3855 y (s2)", true);
+        assert!(line.starts_with("- `n_1` permission prompt in T3855 y (s2): Bash: ls (a task tab:") && line.ends_with("never deny it)"), "{line}");
     }
 
     #[test]
