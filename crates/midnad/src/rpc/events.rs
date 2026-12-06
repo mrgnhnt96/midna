@@ -13,7 +13,7 @@ pub fn list(d: &Daemon, p: EventsListParams) -> R {
 pub fn subscribe(d: &Daemon, ctx: &Ctx, p: EventsSubscribeParams) -> R {
     let seq = d.log.subscribe(p.since_seq, p.filter.unwrap_or_default(), ctx.out.clone());
     if ctx.is_human() {
-        d.register_gui(ctx.conn_id, ctx.out.clone());
+        d.register_gui(ctx.conn_id, ctx.out.clone(), ctx.actor().peer);
     }
     ok(SubscribeResult { ok: true, seq })
 }
