@@ -288,6 +288,11 @@ fn build() -> Vec<MethodSpec> {
              runs and its output comes back; any other command is refused. The app asks the Mac a window drives, so \
              another Mac's card is read there. Not an absolute path, a GitHub link or an app link is bad params; `gh` or \
              a preview command failing, or an app with no preview, is not found."),
+        m::<LinksOpenParams, OkResult>("links.open").mutating().human().d(
+            "Open an app link (`taskboard://goal/G5?do=run`) on this Mac in the background, the app staying behind. Only \
+             for the person driving this Mac from another of theirs: their link menu's or hover card's background acts \
+             (Start goal, Mark done) run here, where the app is. Anyone else is refused outright, never asked about. A \
+             target no app on this Mac opens (http(s), file, an unknown scheme) is bad params."),
         m::<LinksRefreshParams, LinksRefreshResult>("links.refresh").mutating().d(
             "Tell the app a link's state changed so it asks again now instead of when its cache runs out: a pull \
              request you merged, closed or marked ready, a workflow run you re-ran. Its color and icon in the grid and \

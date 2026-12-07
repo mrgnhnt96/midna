@@ -444,6 +444,26 @@ pub fn preview(p: LinksPreviewParams) -> R {
     ok(read_path(path, p.line))
 }
 
+/// `links.open`: an app link opened on this Mac in the background, for the person driving it.
+pub fn open(ctx: &Ctx, p: LinksOpenParams) -> R {
+    if ctx.as_actor.as_ref().and_then(|a| a.drive_peer()).is_none() {
+        return Err(open_refusal());
+    }
+    if crate::schemes::app_bundle(&p.target).is_none() {
+        return Err(RpcError::bad_params(format!("not an app link an app on this Mac opens: {}", p.target)));
+    }
+    let out = std::process::Command::new("/usr/bin/open").arg("-g").arg(&p.target).stdin(std::process::Stdio::null()).output();
+    match out {
+        Ok(o) if o.status.success() => ok(OkResult { ok: true }),
+        Ok(o) => Err(RpcError::refused(format!("open couldn't open {}: {}", p.target, String::from_utf8_lossy(&o.stderr).trim()))),
+        Err(e) => Err(RpcError::refused(format!("couldn't run open: {e}"))),
+    }
+}
+
+pub fn open_refusal() -> RpcError {
+    RpcError::human_only("links.open opens an app link for the person driving this Mac from another one; here, open it yourself")
+}
+
 /// A preview command's output as the card's JSON; the app reads what it shows.
 fn app_card(out: Option<Vec<u8>>, target: &str) -> R {
     match out.and_then(|o| serde_json::from_slice::<serde_json::Value>(&o).ok()).filter(serde_json::Value::is_object) {

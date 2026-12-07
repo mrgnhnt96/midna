@@ -622,10 +622,8 @@ impl TerminalView {
     fn preview_primary(&mut self, url: &str, background: bool, cx: &mut Context<Self>) {
         if crate::dev::var_os("MIDNA_DEBUG_TERM").is_some() {
             eprintln!("midna-app debug-term: link {url}");
-        } else if background {
-            super::link_menu::open_in_background(url);
         } else {
-            cx.open_url(url);
+            self.link_open(url, background, cx);
         }
         self.preview_close(cx);
     }
@@ -1405,7 +1403,8 @@ fn ttl(b: &Body) -> Duration {
 // only; the link menu drops any it isn't allowed (`link_actions::preview_item_allowed`).
 // Only `title` is required. A non-zero exit, a timeout or bad JSON falls back to "Opens in <App>".
 // The command and how it runs are `midna_proto::preview_cmd`'s: midnad runs it for a window that
-// drives its Mac from another, and that card has no `actions` (the link menu runs them here).
+// drives its Mac from another, and that card keeps only the `actions` that don't run a command
+// (its background opens go back to that Mac: `links.open`).
 
 /// App previews show live state (a task's status), so they're reused for less time than pages.
 const APP_TTL: Duration = Duration::from_secs(15);
@@ -1513,13 +1512,13 @@ fn load_app(url: &str, there: Option<&dyn Backend>) -> Option<AppPreview> {
     })
 }
 
-/// Another Mac's app or link pattern preview for `url`, run there. Without its `actions`: the
-/// link menu would run them on this Mac.
+/// Another Mac's app or link pattern preview for `url`, run there. Without the `actions` that run
+/// a command (they'd run on this Mac); its background opens go to that Mac (`link_open`).
 fn ask_app(b: &dyn Backend, url: &str, preview: Option<&[String]>) -> Option<AppPreview> {
     let v = b.call("links.preview", json!({ "target": url, "preview": preview })).ok()?;
     let LinkPreview::App { json } = serde_json::from_value(v).ok()? else { return None };
     let mut p = parse_app_value(&json)?;
-    p.actions.clear();
+    p.actions.retain(|i| i.run.is_none());
     Some(p)
 }
 
@@ -2002,14 +2001,14 @@ mod tests {
     #[test]
     fn another_macs_app_links_run_there() {
         let card = json!({ "kind": "app", "json": { "title": "T6 · Water the plants", "status": { "label": "Working", "tone": "busy" },
-            "actions": [{ "label": "Mark done", "run": ["tb", "done", "T6"] }] } });
+            "actions": [{ "label": "Mark done", "run": ["tb", "done", "T6"] }, { "label": "Start", "open": "taskboard://task/T6?do=start", "background": true }] } });
         let there = OtherMac::new(card);
         let url = format!("midna-test-unregistered-scheme://#/?task=T6&{}", std::process::id());
         let l = Link { url: true, target: url.clone(), line: None, app: Some("Taskboard".into()), preview: None };
         let Body::App(p) = load(&l, Some(&there)) else { panic!("no app card") };
         assert_eq!((p.title.as_str(), p.status), ("T6 · Water the plants", Some(("Working".into(), Tone::Busy))));
-        // Its actions would run on this Mac from the link menu.
-        assert!(p.actions.is_empty());
+        // A command would run on this Mac from the link menu; an open goes back to that Mac.
+        assert_eq!(p.actions.iter().map(|i| i.label.as_str()).collect::<Vec<_>>(), ["Start"]);
         assert_eq!(there.asked.lock().unwrap()[0], json!({ "target": url, "preview": null }));
 
         // A pattern's command goes to that Mac with the link, and nothing runs here.

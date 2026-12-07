@@ -1049,6 +1049,13 @@ impl Backend for FakeBackend {
                 let name = p("name").unwrap_or_default();
                 json!({ "path": format!("/Users/me/Library/Application Support/com.mrgnhnt.midna/images/fake-{}", name.replace(' ', "-")) })
             }
+            // Only the person driving opens an app link on the Mac they drive (`link_menu::link_open`).
+            "links.open" => {
+                if self.mac.is_none() {
+                    bail!("rpc error 2: links.open opens an app link for the person driving this Mac from another one");
+                }
+                json!({ "ok": true })
+            }
             "session.subagent_log" => fake_subagent_log(&p("agent").unwrap_or_default(), params.get("from").and_then(Value::as_u64).unwrap_or(0)),
             "needs_you.list" => serde_json::to_value(&st.needs)?,
             "notify.history" => fake_history(),

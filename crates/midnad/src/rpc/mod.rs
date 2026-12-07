@@ -410,6 +410,7 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "links.served_by" => links::served_by(d, parse(p)?),
         "links.refresh" => links::refresh(d, ctx, parse(p)?),
         "links.preview" => links::preview(parse(p)?),
+        "links.open" => links::open(ctx, parse(p)?),
         "links.patterns.list" => links::patterns_list(d),
         "links.patterns.register" => links::patterns_register(d, ctx, parse(p)?),
         "links.actions.list" => links::actions_list(d),
@@ -603,6 +604,10 @@ fn human_only_refusal(d: &Daemon, ctx: &Ctx, method: &str, params: &Value) -> Rp
     }
     if method == "links.patterns.approve" {
         return RpcError::human_only("links.patterns.approve is the human's answer to the approval links.patterns.register raised");
+    }
+    if method == "links.open" {
+        // Only the person driving from another Mac opens one; nobody here can, approved or not.
+        return links::open_refusal();
     }
     if method == "session.send_image" {
         // Only the person driving from another Mac sends one; nobody here can, approved or not.
