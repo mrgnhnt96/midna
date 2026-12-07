@@ -1,0 +1,7 @@
+{
+  "concepts": [
+    { "id": "a", "label": "Chip in the line", "position": "Midna folds the path into a short file chip inside Claude's input (folder hidden, text after it closes up); one ← → ⌫ crosses or erases it; click for a small menu", "screen": "a/screen.html" },
+    { "id": "b", "label": "Styled in place", "position": "The whole path stays where Claude put it, but drawn as one pill: folder dim, file name bright, a type icon; one ⌫ erases it; click for the same menu", "screen": "b/screen.html" },
+    { "id": "c", "label": "Into the attachment tray", "position": "A pasted or dropped file never goes in the line: it joins the image tray under the terminal; Edit opens the image sheet with a preview and notes; ↩ pastes the path with the message", "screen": "c/screen.html" }
+  ]
+}

@@ -1,0 +1,160 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.app { height: 100%; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 200px minmax(0, 1fr); } }
+.sb { display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.hd { display: flex; align-items: center; height: 30px; padding: 0 14px; margin-top: 6px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.row { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px; column-gap: 8px; align-items: center; width: 100%; min-height: 32px; padding: 5px 12px 5px 14px; font-weight: 600; }
+.row:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.row .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.row .sub { grid-column: 2 / 4; font-weight: 500; font-size: 0.75rem; color: var(--dim); }
+.dot { width: 9px; height: 9px; border-radius: 50%; justify-self: center; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); }
+.main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.term { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 18px; font: 400 0.8125rem/1.6 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term .d { color: var(--dim); }
+.rule { border-top: 1px solid var(--dim); opacity: .55; margin: 6px 0; }
+.inrow { display: grid; grid-template-columns: 2ch minmax(0, 1fr); }
+.inrow .pr { font-weight: 700; }
+.cur { display: inline-block; width: 0.6em; height: 1.2em; vertical-align: text-bottom; background: var(--fg); }
+@media (prefers-reduced-motion: no-preference) { .cur { animation: blink 1s steps(1) infinite; } }
+@keyframes blink { 50% { opacity: 0; } }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); font-weight: 600; white-space: nowrap; }
+.btn.pri { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.btn.q { border-color: transparent; background: none; color: var(--dim); }
+.btn .k { font: 600 0.6875rem ui-monospace, monospace; opacity: .75; }
+.btn:hover { filter: brightness(1.08); }
+.fi { width: 14px; height: 16px; color: var(--work); }
+/* the file menu shared by A and B */
+.menu { position: absolute; z-index: 5; width: 340px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 10px 30px rgb(0 0 0 / .35); font: 400 0.8125rem/1.35 -apple-system, system-ui, sans-serif; white-space: normal; }
+.menu .head { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.menu .head .fi { width: 24px; height: 28px; }
+.menu .nm { font-weight: 600; }
+.menu .pth { color: var(--dim); font: 400 0.6875rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+.menu .meta { color: var(--dim); font-size: 0.75rem; margin-top: 2px; }
+.menu button { display: flex; width: 100%; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 6px; }
+.menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--accent) 18%, transparent); outline: none; }
+.menu button .k { margin-left: auto; color: var(--dim); font: 600 0.6875rem ui-monospace, monospace; }
+.menu .sep { border-top: 1px solid var(--line); margin: 4px 0; }
+.menu .danger { color: var(--need); }
+.tray { flex: none; margin: 0 16px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 12px 14px; border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent); border-radius: 10px; background: var(--panel); }
+.thumb { width: 46px; height: 56px; border-radius: 5px; border: 1px solid var(--line); background: var(--raised); display: grid; place-items: center; align-content: center; gap: 3px; color: var(--work); font: 700 0.5625rem ui-monospace, monospace; }
+.thumb .fi { width: 18px; height: 22px; }
+.tray .t { font-weight: 700; font-size: 0.875rem; }
+.tray .s { color: var(--dim); }
+.undo { flex: none; margin: 0 16px 14px; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--dim); }
+.undo .btn { margin-left: auto; }
+.app { position: relative; } .main { position: static; }
+.scrim { position: absolute; inset: 0; z-index: 4; background: rgb(0 0 0 / .45); display: grid; padding: 18px; }
+.sheet { display: grid; grid-template-rows: auto minmax(0, 1fr); border-radius: 12px; border: 1px solid var(--line); background: var(--panel); overflow: hidden; box-shadow: 0 20px 60px rgb(0 0 0 / .45); }
+.sh-h { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.sh-h h2 { margin: 0; font-size: 1.0625rem; }
+.sh-h p { margin: 2px 0 0; color: var(--dim); }
+.sh-h .sp { margin-left: auto; }
+.sh-b { display: grid; grid-template-columns: 150px minmax(0, 1fr) 260px; min-height: 0; }
+@container screen (width < 1100px) { .sh-b { grid-template-columns: 110px minmax(0, 1fr) 220px; } }
+.rail { padding: 14px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; }
+.card { border: 2px solid var(--accent); border-radius: 8px; padding: 8px; display: grid; justify-items: center; gap: 6px; background: var(--raised); }
+.card .thumb { border: 0; }
+.card span { font-size: 0.6875rem; overflow-wrap: anywhere; text-align: center; }
+.add { border: 1px dashed var(--line); border-radius: 8px; padding: 10px; text-align: center; color: var(--dim); font-size: 0.75rem; }
+.stage { min-height: 0; overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--bg); }
+.stage .bar { padding: 10px 16px; color: var(--dim); font: 400 0.75rem ui-monospace, monospace; display: flex; gap: 12px; }
+.stage .bar .btn { margin-left: auto; min-height: 24px; font: 600 0.75rem -apple-system, system-ui, sans-serif; }
+.page { justify-self: center; width: min(420px, 90%); background: #fff; color: #222; border-radius: 3px; padding: 26px 30px; box-shadow: 0 4px 18px rgb(0 0 0 / .35); font: 400 0.6875rem/1.5 Georgia, serif; overflow: hidden; }
+.page h3 { margin: 0 0 6px; font: 700 1rem -apple-system, system-ui, sans-serif; }
+.page h4 { margin: 12px 0 4px; font: 700 0.75rem -apple-system, system-ui, sans-serif; }
+.page p { margin: 0 0 4px; }
+.notes { border-left: 1px solid var(--line); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.notes textarea { width: 100%; min-height: 96px; resize: vertical; border-radius: 8px; border: 1.5px solid var(--accent); background: var(--raised); color: var(--fg); padding: 8px 10px; font: inherit; }
+.notes .foot { margin-top: auto; color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 0.75rem; }
+</style>
+
+<section data-screen="prompt" data-title="Pasted path in Claude's prompt">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar">
+      <div class="hd"><span class="gcap">Root</span></div>
+      <button class="row on" aria-current="true"><span class="dot idle"></span><span>recruiter reply</span><span class="ag">✳</span></button>
+      <button class="row"><span class="dot work"></span><span>api</span><span class="ag">✳</span></button>
+      <div class="hd"><span class="gcap">midna</span></div>
+      <button class="row"><span class="dot ok"></span><span>tests</span><span class="ag">&gt;_</span></button>
+      <button class="row"><span class="dot idle"></span><span>zsh</span><span class="ag">&gt;_</span></button>
+    </nav>
+    <main class="main">
+      <div class="top"><span class="dot idle"></span><b>recruiter reply</b><span class="ag">✳ claude</span></div>
+      <div class="term">
+<div><span class="d">  Claude Code v2.1.319 · Opus 5.5</span></div>
+<div><span class="d">  ~/Documents</span></div>
+<div> </div>
+<div class="rule"></div>
+<div class="inrow"><span class="pr">❯</span><span>I need to respond to a recruiter about the security points: "The resume covers many of the core requirements, but I’d like some additional clarification around his mobile security experience and hands-on use of AI-assisted development tools."
+Here is the job description: <span class="cur"></span></span></div>
+<div class="rule"></div>
+<div><span class="d">  Opus 5.5 · $0.00</span></div>
+      </div>
+<div class="tray" data-show-state="line open">
+  <div class="thumb"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg>DOCX</div>
+  <div><div class="t">Flutter Engineer.docx · Word · 48 KB</div><div class="s">Goes in with your next ↩. Nothing has been typed into the terminal yet.</div></div>
+  <button class="btn" data-go="open">Edit <span class="k">⌘E</span></button>
+  <button class="btn q" data-go="removed">Remove</button>
+</div>
+<div class="undo" data-show-state="removed" role="status">Removed Flutter Engineer.docx from your next message.<button class="btn" data-go="line">Undo <span class="k">⌘Z</span></button></div>
+<div class="scrim" data-show-state="open">
+ <div class="sheet" role="dialog" aria-label="Attach">
+  <div class="sh-h"><div><h2>Attach</h2><p>Images take pins and boxes. Files take notes.</p></div><button class="btn sp" data-go="line">Close <span class="k">esc</span></button><button class="btn pri" data-go="line">Add to chat <span class="k">⌘↩</span></button></div>
+  <div class="sh-b">
+   <div class="rail"><div class="card"><div class="thumb"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg>DOCX</div><span>Flutter Engineer.docx</span></div><div class="add">+ Paste or drop<br>⌘V</div></div>
+   <div class="stage"><div class="bar"><span>Flutter Engineer.docx · Word · 48 KB · 2 pages</span><button class="btn">Reveal in Finder</button></div>
+    <div class="page"><h3>Flutter Engineer</h3><p>Remote · Full time · Mobile Platform team</p><h4>What you'll do</h4><p>Build and ship features across our Flutter apps for iOS and Android, owning them from design review to release.</p><h4>Requirements</h4><p>• 4+ years of Flutter and Dart in production apps</p><p>• Mobile security: secure storage, certificate pinning, OWASP MASVS</p><p>• Hands-on use of AI-assisted development tools in daily work</p><p>• CI/CD for mobile releases</p></div>
+   </div>
+   <div class="notes"><span class="gcap">Flutter Engineer.docx · 1 note</span><textarea aria-label="Note for Claude">Focus on the mobile security and AI tools sections.</textarea><div class="foot">Sends as · the file’s path, then this note</div></div>
+  </div>
+ </div>
+</div>
+    </main>
+    <footer class="status"><span>● midnad · 4 terminals</span><span>Policy ask</span><span class="r">⌘K commands · ⌘J next</span></footer>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  canvas.root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-go]');
+    if (t) { canvas.setState(t.dataset.go); }
+  });
+  canvas.root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && canvas.state === 'open') { canvas.setState('line'); }
+  });
+  canvas.onState(() => canvas.refresh());
+};
+</script>

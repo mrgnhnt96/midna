@@ -1,0 +1,783 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "counts": {
+  "text": 37,
+  "controls": 11,
+  "tabStops": 11,
+  "issues": 7,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "covered",
+   "el": "span.d \"Claude Code v2.1.319 · Opus 5.5\"",
+   "by": "button.thumb[role=menuitem] \"Quick Look Flutter Engineer.docx\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.d \"~/Documents\"",
+   "by": "div.head \"Flutter Engineer Remote · Full time Responsibilities Require\""
+  },
+  {
+   "kind": "covered",
+   "el": "b.s \"Requirements\"",
+   "by": "span.ql \"space\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.d \"Claude Code v2.1.319 · Opus 5.5\"",
+   "with": "b.s \"Requirements\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span.d \"Claude Code v2.1.319 · Opus 5.5\"",
+   "with": "div.meta \"Word document · 48 KB\""
+  },
+  {
+   "kind": "target",
+   "el": "button.pchip \"Flutter Engineer.docx\"",
+   "size": [
+    157,
+    17
+   ],
+   "min": 24,
+   "wcag": "pass by spacing"
+  },
+  {
+   "kind": "focus-up",
+   "from": "button.pchip \"Flutter Engineer.docx\"",
+   "to": "button.thumb[role=menuitem] \"Quick Look Flutter Engineer.docx\""
+  }
+ ],
+ "focusOrder": [
+  "1 button.row.on \"recruiter reply ✳\" @480,308",
+  "2 button.row \"api ✳\" @480,340",
+  "3 button.row \"tests >_\" @480,408",
+  "4 button.row \"zsh >_\" @480,440",
+  "5 button.pchip \"Flutter Engineer.docx\" @941,625",
+  "6 button.thumb[role=menuitem] \"Quick Look Flutter Engineer.docx\" @753,350",
+  "7 button[role=menuitem] \"Quick Look space\" @745,461",
+  "8 button[role=menuitem] \"Edit path ⌘E\" @745,489",
+  "9 button[role=menuitem] \"Copy path ⌘C\" @745,517",
+  "10 button[role=menuitem] \"Reveal in Finder\" @745,545",
+  "11 button.danger[role=menuitem] \"Remove from message ⌫\" @745,582"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/file-paths/rounds/1/shots/inspect-640-dark-open.json",
+ "elements": [
+  {
+   "el": "span.gcap \"Root\"",
+   "text": "Root",
+   "font": "11/700",
+   "box": [
+    494,
+    286,
+    34,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"recruiter reply\"",
+   "text": "recruiter reply",
+   "font": "13/600",
+   "box": [
+    516,
+    315,
+    90,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    317,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span \"api\"",
+   "text": "api",
+   "font": "13/600",
+   "box": [
+    516,
+    347,
+    19,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    349,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    494,
+    386,
+    41,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"tests\"",
+   "text": "tests",
+   "font": "13/600",
+   "box": [
+    516,
+    415,
+    32,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    649,
+    417,
+    14,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"zsh\"",
+   "text": "zsh",
+   "font": "13/600",
+   "box": [
+    516,
+    447,
+    22,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    649,
+    449,
+    14,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "b \"recruiter reply\"",
+   "text": "recruiter reply",
+   "font": "15/700",
+   "box": [
+    715,
+    250,
+    105,
+    18
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳ claude\"",
+   "text": "✳ claude",
+   "font": "12/600",
+   "box": [
+    830,
+    253,
+    58,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"Claude Code v2.1.319 · Opus 5.5\"",
+   "text": "Claude Code v2.1.319 · Opus 5.5",
+   "font": "13/400",
+   "box": [
+    698,
+    425,
+    258,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5,
+   "covered": "button.thumb[role=menuitem] \"Quick Look Flutter Engineer.docx\""
+  },
+  {
+   "el": "span.d \"~/Documents\"",
+   "text": "~/Documents",
+   "font": "13/400",
+   "box": [
+    698,
+    446,
+    102,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5,
+   "covered": "div.head \"Flutter Engineer Remote · Full time Responsibilities Require\""
+  },
+  {
+   "el": "span.pr \"❯\"",
+   "text": "❯",
+   "font": "13/700",
+   "box": [
+    698,
+    501,
+    8,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 4.5
+  },
+  {
+   "el": "span \"I need to respond to a recruiter about the security points: \"",
+   "text": "I need to respond to a recruiter about the securit",
+   "font": "13/400",
+   "box": [
+    714,
+    501,
+    376,
+    140
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 4.5
+  },
+  {
+   "el": "button.pchip \"Flutter Engineer.docx\"",
+   "text": "Flutter Engineer.docx",
+   "font": "12/600",
+   "box": [
+    964,
+    625,
+    126,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#28324b",
+   "ratio": 10.29,
+   "need": 4.5
+  },
+  {
+   "el": "b \"Flutter Engineer\"",
+   "text": "Flutter Engineer",
+   "font": "7/700",
+   "box": [
+    762,
+    350,
+    33,
+    16
+   ],
+   "fg": "#1a1d24",
+   "bg": "#ffffff",
+   "ratio": 16.87,
+   "need": 4.5
+  },
+  {
+   "el": "em \"Remote · Full time\"",
+   "text": "Remote · Full time",
+   "font": "5/400",
+   "box": [
+    768,
+    369,
+    46,
+    6
+   ],
+   "fg": "#6a7282",
+   "bg": "#ffffff",
+   "ratio": 4.84,
+   "need": 4.5
+  },
+  {
+   "el": "b.s \"Responsibilities\"",
+   "text": "Responsibilities",
+   "font": "5/700",
+   "box": [
+    769,
+    400,
+    43,
+    6
+   ],
+   "fg": "#2758b8",
+   "bg": "#ffffff",
+   "ratio": 6.62,
+   "need": 4.5
+  },
+  {
+   "el": "b.s \"Requirements\"",
+   "text": "Requirements",
+   "font": "5/700",
+   "box": [
+    772,
+    429,
+    37,
+    6
+   ],
+   "fg": "#2758b8",
+   "bg": "#ffffff",
+   "ratio": 6.62,
+   "need": 4.5,
+   "covered": "span.ql \"space\""
+  },
+  {
+   "el": "div.nm \"Flutter Engineer.docx\"",
+   "text": "Flutter Engineer.docx",
+   "font": "13/600",
+   "box": [
+    841,
+    350,
+    135,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "div.pth \"/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC\"",
+   "text": "/Users/mrgnhnt96/Library/Messages/Attachments/56/0",
+   "font": "11/400",
+   "box": [
+    841,
+    371,
+    238,
+    44
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "div.meta \"Word document · 48 KB\"",
+   "text": "Word document · 48 KB",
+   "font": "12/400",
+   "box": [
+    841,
+    422,
+    135,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button[role=menuitem] \"Quick Look space\"",
+   "text": "Quick Look space",
+   "font": "13/400",
+   "box": [
+    753,
+    467,
+    68,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"space\"",
+   "text": "space",
+   "font": "11/600",
+   "box": [
+    1050,
+    469,
+    33,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button[role=menuitem] \"Edit path ⌘E\"",
+   "text": "Edit path ⌘E",
+   "font": "13/400",
+   "box": [
+    753,
+    495,
+    54,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"⌘E\"",
+   "text": "⌘E",
+   "font": "11/600",
+   "box": [
+    1069,
+    497,
+    13,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button[role=menuitem] \"Copy path ⌘C\"",
+   "text": "Copy path ⌘C",
+   "font": "13/400",
+   "box": [
+    753,
+    523,
+    62,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"⌘C\"",
+   "text": "⌘C",
+   "font": "11/600",
+   "box": [
+    1069,
+    525,
+    13,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "button[role=menuitem] \"Reveal in Finder\"",
+   "text": "Reveal in Finder",
+   "font": "13/400",
+   "box": [
+    753,
+    551,
+    96,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "button.danger[role=menuitem] \"Remove from message ⌫\"",
+   "text": "Remove from message ⌫",
+   "font": "13/400",
+   "box": [
+    753,
+    588,
+    138,
+    16
+   ],
+   "fg": "#f2a93b",
+   "bg": "#1d2130",
+   "ratio": 8.01,
+   "need": 4.5
+  },
+  {
+   "el": "span.k \"⌫\"",
+   "text": "⌫",
+   "font": "11/600",
+   "box": [
+    1076,
+    590,
+    7,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"Opus 5.5 · $0.00\"",
+   "text": "Opus 5.5 · $0.00",
+   "font": "13/400",
+   "box": [
+    698,
+    659,
+    141,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5
+  },
+  {
+   "el": "span \"● midnad · 4 terminals\"",
+   "text": "● midnad · 4 terminals",
+   "font": "12/400",
+   "box": [
+    492,
+    697,
+    130,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Policy ask\"",
+   "text": "Policy ask",
+   "font": "12/400",
+   "box": [
+    638,
+    697,
+    57,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.r \"⌘K commands · ⌘J next\"",
+   "text": "⌘K commands · ⌘J next",
+   "font": "12/400",
+   "box": [
+    968,
+    697,
+    140,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.row.on \"recruiter reply ✳\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    308,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.row \"api ✳\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    340,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.row \"tests >_\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    408,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.row \"zsh >_\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    440,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.pchip \"Flutter Engineer.docx\"",
+   "control": true,
+   "size": [
+    157,
+    17
+   ],
+   "box": [
+    941,
+    625,
+    157,
+    17
+   ]
+  },
+  {
+   "el": "button.thumb[role=menuitem] \"Quick Look Flutter Engineer.docx\"",
+   "control": true,
+   "size": [
+    76,
+    98
+   ],
+   "box": [
+    753,
+    350,
+    76,
+    98
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Quick Look space\"",
+   "control": true,
+   "size": [
+    346,
+    28
+   ],
+   "box": [
+    745,
+    461,
+    346,
+    28
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Edit path ⌘E\"",
+   "control": true,
+   "size": [
+    346,
+    28
+   ],
+   "box": [
+    745,
+    489,
+    346,
+    28
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Copy path ⌘C\"",
+   "control": true,
+   "size": [
+    346,
+    28
+   ],
+   "box": [
+    745,
+    517,
+    346,
+    28
+   ]
+  },
+  {
+   "el": "button[role=menuitem] \"Reveal in Finder\"",
+   "control": true,
+   "size": [
+    346,
+    28
+   ],
+   "box": [
+    745,
+    545,
+    346,
+    28
+   ]
+  },
+  {
+   "el": "button.danger[role=menuitem] \"Remove from message ⌫\"",
+   "control": true,
+   "size": [
+    346,
+    28
+   ],
+   "box": [
+    745,
+    582,
+    346,
+    28
+   ]
+  }
+ ]
+}

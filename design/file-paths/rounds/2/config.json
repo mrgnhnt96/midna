@@ -1,0 +1,40 @@
+{
+  "title": "File paths in an agent's prompt",
+  "initialPreset": "macbook",
+  "limits": {
+    "minWidth": 640,
+    "minHeight": 480,
+    "maxWidth": 2560,
+    "maxHeight": 1440
+  },
+  "states": [
+    {
+      "id": "line",
+      "label": "Folded into a chip"
+    },
+    {
+      "id": "typing",
+      "label": "Typing a path"
+    },
+    {
+      "id": "open",
+      "label": "Clicked (menu)"
+    },
+    {
+      "id": "editing",
+      "label": "Edit path ⌘E"
+    },
+    {
+      "id": "removed",
+      "label": "Removed (⌫ once)"
+    },
+    {
+      "id": "missing",
+      "label": "File gone"
+    },
+    {
+      "id": "missingopen",
+      "label": "File gone, clicked"
+    }
+  ]
+}
