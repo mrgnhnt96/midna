@@ -2049,19 +2049,17 @@ fn answer_body(m: &MainWindow, t: &Theme, r: &Row, w: &mut Window, cx: &mut Cont
         b = b.child(div().text_size(px(12.)).text_color(t.dim).child(format!("Press {a}–{z} or the arrow keys to pick.")));
     }
     if m.stack.not_sent.contains(&r.key) {
-        let term = terminal_of(m, n);
         b = b.child(
             div()
                 .flex()
-                .flex_wrap()
                 .gap(px(6.))
                 .px(px(12.))
                 .py(px(8.))
                 .rounded(px(8.))
                 .bg(t.err.opacity(0.12))
                 .text_size(px(13.))
-                .child(div().font_weight(FontWeight::BOLD).text_color(t.err).child("Not sent."))
-                .child(format!("{term} isn’t waiting at its prompt any more: the agent went back to work. Your pick and note are kept.")),
+                .child(div().flex_none().font_weight(FontWeight::BOLD).text_color(t.err).child("Not sent."))
+                .child(div().flex_1().min_w_0().child("The agent went back to work before it got your reply. Your reply is kept.")),
         );
     }
     if parsed {
