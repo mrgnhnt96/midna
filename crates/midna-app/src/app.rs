@@ -2300,6 +2300,10 @@ impl MainWindow {
             self.windows.borrow_mut().claim(&id, self.id);
             let old = self.terminal.clone();
             crate::ui::close_anim::open(self, &id, old, cx);
+            // The terminal you left is where ⌥⌘← goes, as when you select one yourself.
+            if let Some(left) = self.selected.take().filter(|left| *left != id) {
+                self.history.left(left, &id);
+            }
             self.selected = Some(id);
             self.terminal = None;
             self.pending_terminal = None;
