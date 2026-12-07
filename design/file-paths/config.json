@@ -1,0 +1,10 @@
+{
+  "title": "File paths in an agent's prompt",
+  "initialPreset": "macbook",
+  "limits": { "minWidth": 640, "minHeight": 480, "maxWidth": 2560, "maxHeight": 1440 },
+  "states": [
+    { "id": "line", "label": "Just pasted" },
+    { "id": "open", "label": "Clicked (or Edit ⌘E)" },
+    { "id": "removed", "label": "Removed (⌫ once)" }
+  ]
+}

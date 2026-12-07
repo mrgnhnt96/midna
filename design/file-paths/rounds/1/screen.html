@@ -1,0 +1,171 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.app { height: 100%; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 200px minmax(0, 1fr); } }
+.sb { display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.hd { display: flex; align-items: center; height: 30px; padding: 0 14px; margin-top: 6px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.row { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px; column-gap: 8px; align-items: center; width: 100%; min-height: 32px; padding: 5px 12px 5px 14px; font-weight: 600; }
+.row:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.row .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.row .sub { grid-column: 2 / 4; font-weight: 500; font-size: 0.75rem; color: var(--dim); }
+.dot { width: 9px; height: 9px; border-radius: 50%; justify-self: center; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); }
+.main { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.term { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px 18px; font: 400 0.8125rem/1.6 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term .d { color: var(--dim); }
+.rule { border-top: 1px solid var(--dim); opacity: .55; margin: 6px 0; }
+.inrow { display: grid; grid-template-columns: 2ch minmax(0, 1fr); }
+.inrow .pr { font-weight: 700; }
+.cur { display: inline-block; width: 0.6em; height: 1.2em; vertical-align: text-bottom; background: var(--fg); }
+@media (prefers-reduced-motion: no-preference) { .cur { animation: blink 1s steps(1) infinite; } }
+@keyframes blink { 50% { opacity: 0; } }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+.btn { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--raised); font-weight: 600; white-space: nowrap; }
+.btn.pri { background: var(--accent); color: var(--accent-fg); border-color: transparent; }
+.btn.q { border-color: transparent; background: none; color: var(--dim); }
+.btn .k { font: 600 0.6875rem ui-monospace, monospace; opacity: .75; }
+.btn:hover { filter: brightness(1.08); }
+.fi { width: 14px; height: 16px; color: var(--work); }
+/* the file menu shared by A and B */
+.menu { position: absolute; z-index: 5; width: 340px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 10px 30px rgb(0 0 0 / .35); font: 400 0.8125rem/1.35 -apple-system, system-ui, sans-serif; white-space: normal; }
+.menu .head { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.menu .head .fi { width: 24px; height: 28px; }
+.menu .nm { font-weight: 600; }
+.menu .pth { color: var(--dim); font: 400 0.6875rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+.menu .meta { color: var(--dim); font-size: 0.75rem; margin-top: 2px; }
+.menu button { display: flex; width: 100%; align-items: center; min-height: 28px; padding: 0 8px; border-radius: 6px; }
+.menu button:hover, .menu button:focus-visible { background: color-mix(in srgb, var(--accent) 18%, transparent); outline: none; }
+.menu button .k { margin-left: auto; color: var(--dim); font: 600 0.6875rem ui-monospace, monospace; }
+.menu .sep { border-top: 1px solid var(--line); margin: 4px 0; }
+.menu .danger { color: var(--need); }
+.anchor { position: relative; display: inline-block; }
+.anchor .menu { bottom: calc(100% + 6px); left: 0; }
+.pchip { display: inline-flex; align-items: center; gap: 5px; height: 1.45em; padding: 0 7px 0 5px; vertical-align: -0.25em; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--work) 55%, transparent); background: color-mix(in srgb, var(--work) 13%, var(--raised)); font: 600 0.75rem/1 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.pchip:hover { background: color-mix(in srgb, var(--work) 22%, var(--raised)); }
+.pchip[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pchip .fi { width: 12px; height: 14px; }
+.tip { color: var(--dim); }
+/* full design additions */
+.menu { width: 360px; }
+.menu .head { grid-template-columns: 76px minmax(0, 1fr); gap: 12px; padding: 8px; align-items: start; }
+.thumb { position: relative; width: 76px; height: 98px; padding: 9px 8px; border-radius: 4px; border: 1px solid var(--line); background: #FFFFFF; color: #1A1D24; overflow: hidden; display: flex; flex-direction: column; gap: 3px; }
+.thumb:hover { border-color: var(--accent); }
+.thumb i { display: block; height: 3px; border-radius: 1px; background: #C9CED8; }
+.thumb b { font: 700 0.4375rem/1.1 -apple-system, system-ui, sans-serif; }
+.thumb b.s { font-size: 0.3125rem; margin-top: 3px; color: #2758B8; }
+.thumb em { font: 400 0.3125rem/1 -apple-system, system-ui, sans-serif; color: #6A7282; font-style: normal; margin-bottom: 2px; }
+.thumb .ql { position: absolute; right: 4px; bottom: 4px; font: 600 0.625rem/1 -apple-system, system-ui, sans-serif; padding: 2px 4px; border-radius: 3px; background: rgb(0 0 0 / .55); color: #fff; opacity: 0; }
+.thumb:hover .ql, .thumb:focus-visible .ql { opacity: 1; }
+.menu .nm { overflow-wrap: anywhere; }
+.menu .pth { margin-top: 2px; }
+.menu .meta { margin-top: 6px; }
+/* a path under the cursor stays plain text */
+.ptext { text-decoration: underline dotted color-mix(in srgb, var(--work) 80%, transparent); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+.ptext .cur { vertical-align: text-bottom; }
+.hint { position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--dim); font: 500 0.6875rem/1.3 -apple-system, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 4px 12px rgb(0 0 0 / .18); }
+.hint .fi { width: 11px; height: 12px; }
+.pwrap { position: relative; }
+.shint { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+.shint .fi { width: 11px; height: 12px; }
+.anchor .menu.flip { left: auto; right: 0; }
+.menu { max-width: min(360px, calc(100cqw - 32px)); }
+.undo { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; padding: 0 4px 0 10px; height: 1.6em; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--dim); font: 500 0.75rem/1 -apple-system, system-ui, sans-serif; vertical-align: -0.3em; }
+.undo button { color: var(--accent); font-weight: 600; padding: 3px 6px; border-radius: 4px; }
+.undo .k { font: 600 0.6875rem ui-monospace, monospace; color: var(--dim); margin-left: 4px; }
+</style>
+
+<section data-screen="prompt" data-title="Pasted path in Claude's prompt">
+  <div class="app">
+    <nav class="sb" aria-label="Sidebar">
+      <div class="hd"><span class="gcap">Root</span></div>
+      <button class="row on" aria-current="true"><span class="dot idle"></span><span>recruiter reply</span><span class="ag">✳</span></button>
+      <button class="row"><span class="dot work"></span><span>api</span><span class="ag">✳</span></button>
+      <div class="hd"><span class="gcap">midna</span></div>
+      <button class="row"><span class="dot ok"></span><span>tests</span><span class="ag">&gt;_</span></button>
+      <button class="row"><span class="dot idle"></span><span>zsh</span><span class="ag">&gt;_</span></button>
+    </nav>
+    <main class="main">
+      <div class="top"><span class="dot idle"></span><b>recruiter reply</b><span class="ag">✳ claude</span></div>
+      <div class="term">
+<div><span class="d">  Claude Code v2.1.319 · Opus 5.5</span></div>
+<div><span class="d">  ~/Documents</span></div>
+<div> </div>
+<div class="rule"></div>
+<div class="inrow"><span class="pr">❯</span><span>I need to respond to a recruiter about the security points: "The resume covers many of the core requirements, but I’d like some additional clarification around his mobile security experience and hands-on use of AI-assisted development tools."
+Here is the job description: <span data-show-state="line open"><span class="anchor"><button class="pchip" data-go="open" aria-haspopup="menu" title="/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter Engineer.docx"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg>Flutter Engineer.docx</button><div class="menu" role="menu" aria-label="Flutter Engineer.docx" data-show-state="open">
+<div class="head"><button class="thumb" role="menuitem" aria-label="Quick Look Flutter Engineer.docx" title="Quick Look (space)"><b>Flutter Engineer</b><em>Remote · Full time</em><i></i><i></i><i style="width:80%"></i><b class="s">Responsibilities</b><i></i><i></i><i style="width:60%"></i><b class="s">Requirements</b><i></i><i style="width:85%"></i><span class="ql">space</span></button><div><div class="nm">Flutter Engineer.docx</div><div class="pth">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/</div><div class="meta">Word document · 48 KB</div></div></div>
+<button role="menuitem">Quick Look<span class="k">space</span></button>
+<button role="menuitem" data-go="editing">Edit path<span class="k">⌘E</span></button>
+<button role="menuitem">Copy path<span class="k">⌘C</span></button>
+<button role="menuitem">Reveal in Finder</button>
+<div class="sep"></div>
+<button role="menuitem" class="danger" data-go="removed">Remove from message<span class="k">⌫</span></button>
+</div></span><span class="cur" data-show-state="line"></span></span><span class="pwrap" data-show-state="typing"><span class="ptext">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter Engineer.docx</span><span class="cur"></span></span><span class="pwrap" data-show-state="editing"><span class="ptext">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter<span class="cur"></span> Engineer.docx</span></span><span data-show-state="removed"><span class="cur"></span><span class="undo" role="status">Removed Flutter Engineer.docx<button data-go="line">Undo<span class="k">⌘Z</span></button></span></span></span></div>
+<div class="rule"></div>
+<div><span class="d">  Opus 5.5 · $0.00</span></div>
+      </div>
+    </main>
+    <footer class="status"><span>● midnad · 4 terminals</span><span>Policy ask</span><span class="shint" data-show-state="typing editing" role="status"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg>Flutter Engineer.docx · folds into a chip when the cursor moves off it</span><span class="r">⌘K commands · ⌘J next</span></footer>
+  </div>
+</section>
+</template>
+<script>
+window.ultrahandSetup = function (canvas) {
+  const items = () => [...canvas.root.querySelectorAll('.menu [role=menuitem]')].filter(b => b.offsetParent);
+  canvas.root.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-go]');
+    if (t) { canvas.setState(t.dataset.go); return; }
+    if (canvas.state === 'open' && !e.target.closest('.menu')) canvas.setState('line');
+    if (canvas.state === 'editing' && !e.target.closest('.ptext')) canvas.setState('line');
+  });
+  canvas.root.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && canvas.state === 'open') { canvas.setState('line'); canvas.root.querySelector('.pchip').focus(); }
+    if (canvas.state === 'open' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      const l = items(), i = l.indexOf(canvas.root.activeElement ?? document.activeElement);
+      const n = e.key === 'ArrowDown' ? (i + 1) % l.length : (i - 1 + l.length) % l.length;
+      l[n].focus(); e.preventDefault();
+    }
+    if ((e.metaKey && e.key === 'e') && (canvas.state === 'line' || canvas.state === 'open')) { canvas.setState('editing'); e.preventDefault(); }
+    if ((e.metaKey && e.key === 'z') && canvas.state === 'removed') { canvas.setState('line'); e.preventDefault(); }
+  });
+  canvas.onState((s) => {
+    canvas.refresh();
+    if (s === 'open') setTimeout(() => {
+      const m = canvas.root.querySelector('.anchor .menu'), t = canvas.root.querySelector('.term');
+      m.classList.remove('flip');
+      if (m.getBoundingClientRect().right > t.getBoundingClientRect().right) m.classList.add('flip');
+      items()[0]?.focus(); canvas.refresh();
+    }, 0);
+    canvas.root.querySelector('.pchip')?.setAttribute('aria-expanded', s === 'open');
+  });
+};
+</script>

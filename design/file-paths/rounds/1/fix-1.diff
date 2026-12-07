@@ -1,0 +1,154 @@
+--- rounds/1/screen.html	2026-12-07 15:02:05
++++ screen.html	2026-12-07 15:03:22
+@@ -59,6 +59,8 @@
+ .menu { position: absolute; z-index: 5; width: 340px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--raised); box-shadow: 0 10px 30px rgb(0 0 0 / .35); font: 400 0.8125rem/1.35 -apple-system, system-ui, sans-serif; white-space: normal; }
+ .menu .head { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 8px 8px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+ .menu .head .fi { width: 24px; height: 28px; }
++.pchip .fi, .hint .fi { flex: none; }
++.pchip { overflow: hidden; text-overflow: ellipsis; }
+ .menu .nm { font-weight: 600; }
+ .menu .pth { color: var(--dim); font: 400 0.6875rem/1.4 ui-monospace, monospace; overflow-wrap: anywhere; }
+ .menu .meta { color: var(--dim); font-size: 0.75rem; margin-top: 2px; }
+@@ -94,11 +96,19 @@
+ .hint { position: absolute; bottom: calc(100% + 4px); left: 0; z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--dim); font: 500 0.6875rem/1.3 -apple-system, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 4px 12px rgb(0 0 0 / .18); }
+ .hint .fi { width: 11px; height: 12px; }
+ .pwrap { position: relative; }
+-.shint { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); }
+-.shint .fi { width: 11px; height: 12px; }
++.hint b { color: var(--fg); font-weight: 600; }
++.pedit { padding: 1px 3px; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--work) 55%, transparent); background: color-mix(in srgb, var(--work) 13%, transparent); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
++.pchip.miss { color: var(--need); border-color: color-mix(in srgb, var(--need) 60%, transparent); background: color-mix(in srgb, var(--need) 12%, var(--raised)); }
++.pchip.miss[aria-expanded="true"] { outline-color: var(--need); }
++.menu .warn { color: var(--need); }
++.menu .head.nothumb { grid-template-columns: minmax(0, 1fr); }
++.pchip { max-width: 34ch; }
++.menu { overflow-y: auto; }
++.menu.short .thumb { display: none; }
++.menu.short .head { grid-template-columns: minmax(0, 1fr); }
+ .anchor .menu.flip { left: auto; right: 0; }
+ .menu { max-width: min(360px, calc(100cqw - 32px)); }
+-.undo { display: inline-flex; align-items: center; gap: 10px; margin-left: 4px; padding: 0 4px 0 10px; height: 1.6em; border-radius: 6px; border: 1px solid var(--line); background: var(--raised); color: var(--dim); font: 500 0.75rem/1 -apple-system, system-ui, sans-serif; vertical-align: -0.3em; }
++.hint.undo { padding: 2px 3px 2px 9px; gap: 8px; }
+ .undo button { color: var(--accent); font-weight: 600; padding: 3px 6px; border-radius: 4px; }
+ .undo .k { font: 600 0.6875rem ui-monospace, monospace; color: var(--dim); margin-left: 4px; }
+ </style>
+@@ -122,19 +132,25 @@
+ <div class="rule"></div>
+ <div class="inrow"><span class="pr">❯</span><span>I need to respond to a recruiter about the security points: "The resume covers many of the core requirements, but I’d like some additional clarification around his mobile security experience and hands-on use of AI-assisted development tools."
+ Here is the job description: <span data-show-state="line open"><span class="anchor"><button class="pchip" data-go="open" aria-haspopup="menu" title="/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter Engineer.docx"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg>Flutter Engineer.docx</button><div class="menu" role="menu" aria-label="Flutter Engineer.docx" data-show-state="open">
+-<div class="head"><button class="thumb" role="menuitem" aria-label="Quick Look Flutter Engineer.docx" title="Quick Look (space)"><b>Flutter Engineer</b><em>Remote · Full time</em><i></i><i></i><i style="width:80%"></i><b class="s">Responsibilities</b><i></i><i></i><i style="width:60%"></i><b class="s">Requirements</b><i></i><i style="width:85%"></i><span class="ql">space</span></button><div><div class="nm">Flutter Engineer.docx</div><div class="pth">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/</div><div class="meta">Word document · 48 KB</div></div></div>
++<div class="head"><button class="thumb" tabindex="-1" aria-label="Quick Look Flutter Engineer.docx" title="Quick Look (space)"><b>Flutter Engineer</b><em>Remote · Full time</em><i></i><i></i><i style="width:80%"></i><b class="s">Responsibilities</b><i></i><i></i><i style="width:60%"></i><b class="s">Requirements</b><i></i><i style="width:85%"></i></button><div><div class="nm">Flutter Engineer.docx</div><div class="pth">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/</div><div class="meta">Word document · 48 KB</div></div></div>
+ <button role="menuitem">Quick Look<span class="k">space</span></button>
+ <button role="menuitem" data-go="editing">Edit path<span class="k">⌘E</span></button>
+ <button role="menuitem">Copy path<span class="k">⌘C</span></button>
+ <button role="menuitem">Reveal in Finder</button>
+ <div class="sep"></div>
+ <button role="menuitem" class="danger" data-go="removed">Remove from message<span class="k">⌫</span></button>
+-</div></span><span class="cur" data-show-state="line"></span></span><span class="pwrap" data-show-state="typing"><span class="ptext">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter Engineer.docx</span><span class="cur"></span></span><span class="pwrap" data-show-state="editing"><span class="ptext">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter<span class="cur"></span> Engineer.docx</span></span><span data-show-state="removed"><span class="cur"></span><span class="undo" role="status">Removed Flutter Engineer.docx<button data-go="line">Undo<span class="k">⌘Z</span></button></span></span></span></div>
++</div></span><span class="cur" data-show-state="line"></span></span><span class="pwrap" data-show-state="typing"><span class="hint" role="status"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg><b>Flutter Engineer.docx</b> found · a space folds it into a chip</span><span class="ptext">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter Engineer.docx</span><span class="cur"></span></span><span class="pwrap" data-show-state="editing"><span class="hint" role="status">Editing path · <b>↩</b> done · <b>esc</b> cancel</span><span class="pedit">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter<span class="cur"></span> Engineer.docx</span></span><span class="pwrap" data-show-state="removed"><span class="hint undo" role="status">Removed Flutter Engineer.docx<button data-go="line">Undo<span class="k">⌘Z</span></button></span><span class="cur"></span></span><span class="anchor" data-show-state="missing missingopen"><button class="pchip miss" data-go="missingopen" aria-haspopup="menu" title="Not found: /Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/Flutter Engineer.docx"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M7 2.5 13 13.5H1z"/><path d="M7 6.5v3.5M7 11.6v.4"/></svg>Flutter Engineer.docx</button><div class="menu" role="menu" aria-label="Flutter Engineer.docx not found" data-show-state="missingopen">
++<div class="head nothumb"><div><div class="nm"><span class="warn">File not found</span> · Flutter Engineer.docx</div><div class="pth">/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC-7234-4898-B002-723EF819D58B/</div><div class="meta">It was moved or deleted after you added it. Claude would get a path that doesn’t exist.</div></div></div>
++<button role="menuitem" data-go="editing">Edit path<span class="k">⌘E</span></button>
++<button role="menuitem">Copy path<span class="k">⌘C</span></button>
++<div class="sep"></div>
++<button role="menuitem" class="danger" data-go="removed">Remove from message<span class="k">⌫</span></button>
++</div></span><span class="cur" data-show-state="missing"></span></span></div>
+ <div class="rule"></div>
+ <div><span class="d">  Opus 5.5 · $0.00</span></div>
+       </div>
+     </main>
+-    <footer class="status"><span>● midnad · 4 terminals</span><span>Policy ask</span><span class="shint" data-show-state="typing editing" role="status"><svg class="fi" viewBox="0 0 14 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 1.5h6.5L12.5 5.5V14a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5V2a.5.5 0 0 1 .5-.5z"/><path d="M8.5 1.5v4h4"/><path d="M4 9h6M4 11.5h4"/></svg>Flutter Engineer.docx · folds into a chip when the cursor moves off it</span><span class="r">⌘K commands · ⌘J next</span></footer>
++    <footer class="status"><span>● midnad · 4 terminals</span><span>Policy ask</span></footer>
+   </div>
+ </section>
+ </template>
+@@ -145,11 +161,14 @@
+     const t = e.target.closest('[data-go]');
+     if (t) { canvas.setState(t.dataset.go); return; }
+     if (canvas.state === 'open' && !e.target.closest('.menu')) canvas.setState('line');
+-    if (canvas.state === 'editing' && !e.target.closest('.ptext')) canvas.setState('line');
++    if (canvas.state === 'missingopen' && !e.target.closest('.menu')) canvas.setState('missing');
++    if (canvas.state === 'editing' && !e.target.closest('.pedit')) canvas.setState('line');
+   });
+-  canvas.root.addEventListener('keydown', (e) => {
+-    if (e.key === 'Escape' && canvas.state === 'open') { canvas.setState('line'); canvas.root.querySelector('.pchip').focus(); }
+-    if (canvas.state === 'open' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
++  document.addEventListener('keydown', (e) => {
++    if (e.key === 'Escape' && (canvas.state === 'open' || canvas.state === 'missingopen')) { const back = canvas.state === 'open' ? 'line' : 'missing'; canvas.setState(back); setTimeout(() => [...canvas.root.querySelectorAll('.pchip')].find(b => b.offsetParent)?.focus(), 0); e.preventDefault(); }
++    if (canvas.state === 'editing' && (e.key === 'Enter' || e.key === 'Escape')) { canvas.setState('line'); e.preventDefault(); }
++    if (e.key === 'Tab' && (canvas.state === 'open' || canvas.state === 'missingopen')) { const l = items(), i = l.indexOf(canvas.root.activeElement ?? document.activeElement); l[((e.shiftKey ? i - 1 : i + 1) + l.length) % l.length].focus(); e.preventDefault(); }
++    if ((canvas.state === 'open' || canvas.state === 'missingopen') && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+       const l = items(), i = l.indexOf(canvas.root.activeElement ?? document.activeElement);
+       const n = e.key === 'ArrowDown' ? (i + 1) % l.length : (i - 1 + l.length) % l.length;
+       l[n].focus(); e.preventDefault();
+@@ -159,13 +178,16 @@
+   });
+   canvas.onState((s) => {
+     canvas.refresh();
+-    if (s === 'open') setTimeout(() => {
+-      const m = canvas.root.querySelector('.anchor .menu'), t = canvas.root.querySelector('.term');
+-      m.classList.remove('flip');
++    if (s === 'open' || s === 'missingopen') setTimeout(() => {
++      const m = [...canvas.root.querySelectorAll('.anchor .menu')].find(x => x.offsetParent), t = canvas.root.querySelector('.term');
++      m.classList.remove('flip', 'short'); m.style.maxHeight = '';
++      const room = m.parentElement.getBoundingClientRect().top - t.getBoundingClientRect().top - 8;
++      if (room < 360) m.classList.add('short');
++      m.style.maxHeight = room + 'px';
+       if (m.getBoundingClientRect().right > t.getBoundingClientRect().right) m.classList.add('flip');
+       items()[0]?.focus(); canvas.refresh();
+     }, 0);
+-    canvas.root.querySelector('.pchip')?.setAttribute('aria-expanded', s === 'open');
++    canvas.root.querySelectorAll('.pchip').forEach(b => b.setAttribute('aria-expanded', s === 'open' || s === 'missingopen'));
+   });
+ };
+ </script>
+--- rounds/1/config.json	2026-12-07 15:02:05
++++ design.json	2026-12-07 15:02:30
+@@ -1,12 +1,40 @@
+ {
+   "title": "File paths in an agent's prompt",
+   "initialPreset": "macbook",
+-  "limits": { "minWidth": 640, "minHeight": 480, "maxWidth": 2560, "maxHeight": 1440 },
++  "limits": {
++    "minWidth": 640,
++    "minHeight": 480,
++    "maxWidth": 2560,
++    "maxHeight": 1440
++  },
+   "states": [
+-    { "id": "line", "label": "Folded into a chip" },
+-    { "id": "typing", "label": "Typing a path" },
+-    { "id": "open", "label": "Clicked (menu)" },
+-    { "id": "editing", "label": "Edit path ⌘E" },
+-    { "id": "removed", "label": "Removed (⌫ once)" }
++    {
++      "id": "line",
++      "label": "Folded into a chip"
++    },
++    {
++      "id": "typing",
++      "label": "Typing a path"
++    },
++    {
++      "id": "open",
++      "label": "Clicked (menu)"
++    },
++    {
++      "id": "editing",
++      "label": "Edit path ⌘E"
++    },
++    {
++      "id": "removed",
++      "label": "Removed (⌫ once)"
++    },
++    {
++      "id": "missing",
++      "label": "File gone"
++    },
++    {
++      "id": "missingopen",
++      "label": "File gone, clicked"
++    }
+   ]
+-}
++}
+\ No newline at end of file

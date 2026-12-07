@@ -1,0 +1,409 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "counts": {
+  "text": 22,
+  "controls": 4,
+  "tabStops": 4,
+  "issues": 0,
+  "unresolved": 0
+ },
+ "issues": [],
+ "focusOrder": [
+  "1 button.row.on \"recruiter reply ✳\" @480,308",
+  "2 button.row \"api ✳\" @480,340",
+  "3 button.row \"tests >_\" @480,408",
+  "4 button.row \"zsh >_\" @480,440"
+ ],
+ "file": "/Users/mrgnhnt96/Development/rust/midna/design/file-paths/rounds/1/shots2/inspect-typing-640-dark.json",
+ "elements": [
+  {
+   "el": "span.gcap \"Root\"",
+   "text": "Root",
+   "font": "11/700",
+   "box": [
+    494,
+    286,
+    34,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"recruiter reply\"",
+   "text": "recruiter reply",
+   "font": "13/600",
+   "box": [
+    516,
+    315,
+    90,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    317,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "span \"api\"",
+   "text": "api",
+   "font": "13/600",
+   "box": [
+    516,
+    347,
+    19,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    349,
+    7,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    494,
+    386,
+    41,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"tests\"",
+   "text": "tests",
+   "font": "13/600",
+   "box": [
+    516,
+    415,
+    32,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    649,
+    417,
+    14,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"zsh\"",
+   "text": "zsh",
+   "font": "13/600",
+   "box": [
+    516,
+    447,
+    22,
+    16
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \">_\"",
+   "text": ">_",
+   "font": "12/600",
+   "box": [
+    649,
+    449,
+    14,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "b \"recruiter reply\"",
+   "text": "recruiter reply",
+   "font": "15/700",
+   "box": [
+    715,
+    250,
+    105,
+    18
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0f1117",
+   "ratio": 15.24,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳ claude\"",
+   "text": "✳ claude",
+   "font": "12/600",
+   "box": [
+    830,
+    253,
+    58,
+    14
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"Claude Code v2.1.319 · Opus 5.5\"",
+   "text": "Claude Code v2.1.319 · Opus 5.5",
+   "font": "13/400",
+   "box": [
+    698,
+    363,
+    258,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"~/Documents\"",
+   "text": "~/Documents",
+   "font": "13/400",
+   "box": [
+    698,
+    384,
+    102,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5
+  },
+  {
+   "el": "span.pr \"❯\"",
+   "text": "❯",
+   "font": "13/700",
+   "box": [
+    698,
+    438,
+    8,
+    15
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 4.5
+  },
+  {
+   "el": "span \"I need to respond to a recruiter about the security points: \"",
+   "text": "I need to respond to a recruiter about the securit",
+   "font": "13/400",
+   "box": [
+    714,
+    438,
+    376,
+    140
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 4.5
+  },
+  {
+   "el": "span.hint[role=status] \"Flutter Engineer.docx found · a space folds it into a chip\"",
+   "text": "Flutter Engineer.docx found · a space folds it int",
+   "font": "11/500",
+   "box": [
+    863,
+    562,
+    181,
+    13
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#1d2130",
+   "ratio": 6.24,
+   "need": 4.5
+  },
+  {
+   "el": "b \"Flutter Engineer.docx\"",
+   "text": "Flutter Engineer.docx",
+   "font": "11/600",
+   "box": [
+    740,
+    562,
+    117,
+    13
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#1d2130",
+   "ratio": 12.93,
+   "need": 4.5
+  },
+  {
+   "el": "span.ptext \"/Users/mrgnhnt96/Library/Messages/Attachments/56/06/3C374DFC\"",
+   "text": "/Users/mrgnhnt96/Library/Messages/Attachments/56/0",
+   "font": "13/400",
+   "box": [
+    714,
+    584,
+    384,
+    57
+   ],
+   "fg": "#e4e7ee",
+   "bg": "#0b0d12",
+   "ratio": 15.7,
+   "need": 4.5
+  },
+  {
+   "el": "span.d \"Opus 5.5 · $0.00\"",
+   "text": "Opus 5.5 · $0.00",
+   "font": "13/400",
+   "box": [
+    698,
+    659,
+    141,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0b0d12",
+   "ratio": 7.58,
+   "need": 4.5
+  },
+  {
+   "el": "span \"● midnad · 4 terminals\"",
+   "text": "● midnad · 4 terminals",
+   "font": "12/400",
+   "box": [
+    492,
+    697,
+    130,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "span \"Policy ask\"",
+   "text": "Policy ask",
+   "font": "12/400",
+   "box": [
+    638,
+    697,
+    57,
+    15
+   ],
+   "fg": "#9aa2b3",
+   "bg": "#0f1117",
+   "ratio": 7.36,
+   "need": 4.5
+  },
+  {
+   "el": "button.row.on \"recruiter reply ✳\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    308,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.row \"api ✳\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    340,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.row \"tests >_\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    408,
+    199,
+    32
+   ]
+  },
+  {
+   "el": "button.row \"zsh >_\"",
+   "control": true,
+   "size": [
+    199,
+    32
+   ],
+   "box": [
+    480,
+    440,
+    199,
+    32
+   ]
+  }
+ ]
+}

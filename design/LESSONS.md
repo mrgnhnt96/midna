@@ -41,3 +41,9 @@ it starts. Format: ultrahand `shared/learning/README.md`.
 - **Why:** On the drag-to-reorder canvas the owner said "When my mouse goes off screen, the position returns back to the original position and it should just be the furthest extent in that direction."
 - **Applies to:** desktop
 - **From:** the owner's note on the Drag a terminal within its project canvas
+
+## L7 · menus · 2026-12-07
+- **Rule:** An item's menu shows what the owner can act on (a preview, name, location, type, size) and never explains plumbing ("Claude reads it from this path"). Anything Midna turns into a chip must still be editable as text, and an automatic fold needs a rule the owner can see happen, not a guess about when they're done.
+- **Why:** On the file-path chip the owner asked "Can we show a preview here?", "We don't care about the 'claude reads it from this path'", "There is no way to edit the path" and "How do you know that I am done with it?"
+- **Applies to:** desktop
+- **From:** the owner's notes on the File paths in an agent's prompt canvas

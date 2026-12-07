@@ -371,6 +371,67 @@ pub fn input_cursor(grid: &[RowData], cursor: Pos) -> Option<(String, usize)> {
     Some((text, at))
 }
 
+/// Claude Code's input box laid out character by character, for folding file paths into
+/// chips (`terminal/path_chips.rs`): the text as [`input_cursor`] joins it, with each
+/// character's cell on screen. A character a wrap dropped (the space or line break between
+/// rows), or a space the cursor sits past, has no cell.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoxChars {
+    /// The prompt row and the last row of the box.
+    pub top: u16,
+    pub bottom: u16,
+    /// Where the text starts on the prompt row.
+    pub start: u16,
+    /// Where Claude wraps: the widest a row of text gets.
+    pub width: usize,
+    pub chars: Vec<(char, Option<Pos>)>,
+    /// The cursor's character.
+    pub cursor: usize,
+}
+
+/// Claude Code's input box around the cursor, closed by its rule ([`BoxChars`]). None in
+/// Codex, a picker, the dim placeholder, or when the cursor isn't in a box.
+pub fn box_chars(grid: &[RowData], cursor: Pos) -> Option<BoxChars> {
+    let (top, bottom) = claude_box(grid, cursor)?;
+    let row = |y: u16| grid.get(y as usize);
+    if cursor.1 < top || cursor.1 > bottom || !row(bottom + 1).is_some_and(is_rule) || row(top).is_some_and(is_codex_prompt) {
+        return None;
+    }
+    let first = row(top)?;
+    let glyph = first.cells.iter().position(|c| matches!(c.ch, '❯' | '>'))? as u16;
+    let start = glyph + 2;
+    if placeholder(first, start) {
+        return None;
+    }
+    let wrap = Wrap::of(first);
+    let mut chars: Vec<(char, Option<Pos>)> = vec![];
+    let mut at = None;
+    let mut prev: Option<String> = None;
+    for y in top..=bottom {
+        let r = row(y)?;
+        let x0 = if y == top { start } else { AGENT_INDENT };
+        let line = box_row(grid, top, y);
+        if let Some(p) = &prev {
+            chars.extend(row_break(p, &line, wrap).chars().map(|c| (c, None)));
+        }
+        let end = text_end(r).max(x0);
+        for x in x0..end {
+            let Some(c) = r.cells.get(x as usize).filter(|c| c.flags & F_SPACER == 0) else { continue };
+            if y == cursor.1 && x == cursor.0 {
+                at = Some(chars.len());
+            }
+            chars.push((if c.ch == '\0' { ' ' } else { c.ch }, Some((x, y))));
+        }
+        if y == cursor.1 && at.is_none() {
+            let n = chars_between(r, end, cursor.0.max(end));
+            chars.extend(std::iter::repeat_n((' ', None), n));
+            at = Some(chars.len());
+        }
+        prev = Some(line);
+    }
+    Some(BoxChars { top, bottom, start, width: wrap.width, chars, cursor: at? })
+}
+
 /// The "Type something" field of Claude Code's question picker (AskUserQuestion), when the
 /// cursor is in it: `❯ 4. what I typed` (`❯ 4. [ ] …` in a multi-select one), any rows below
 /// it indented to its text, then the picker's `Enter to select … Esc to cancel` footer. The
@@ -681,7 +742,7 @@ pub fn lower_bound(grid: &[RowData], s: Pos, e: Pos, indent: u16) -> usize {
 
 /// How long the chip Claude Code shows for an attachment is, when `t` starts with one:
 /// `[Pasted text #2 +5 lines]`, `[Pasted text #3]` (a long line) or `[Image #1]`.
-fn chip_len(t: &[char]) -> Option<usize> {
+pub fn chip_len(t: &[char]) -> Option<usize> {
     let head: String = t.iter().take(48).collect();
     let (rest, pasted) = match head.strip_prefix("[Pasted text #") {
         Some(rest) => (rest, true),
@@ -1754,6 +1815,23 @@ mod tests {
         g.extend(rows.iter().map(String::as_str));
         g.push(&rule);
         (grid(&g), (4, 2 + at))
+    }
+
+    #[test]
+    fn box_chars_reads_claudes_input_with_its_cells() {
+        let g = grid(&["output", &"─".repeat(30), "❯ read the notes", "  and go", &"─".repeat(30)]);
+        let b = box_chars(&g, (8, 3)).unwrap();
+        let text: String = b.chars.iter().map(|c| c.0).collect();
+        // The first row ends short of the wrap, so Claude has a line break there.
+        assert_eq!(text, "read the notes\nand go");
+        assert_eq!((b.top, b.bottom, b.start), (2, 3, 2));
+        assert_eq!(b.chars[0].1, Some((2, 2)));
+        assert_eq!(b.chars[14], ('\n', None));
+        assert_eq!(b.chars[15].1, Some((2, 3)));
+        assert_eq!(b.cursor, text.len());
+        // Mid-text, and nowhere near a box.
+        assert_eq!(box_chars(&g, (4, 2)).unwrap().cursor, 2);
+        assert_eq!(box_chars(&g, (3, 0)), None);
     }
 
     /// Run a job over `text` the way Claude scrolls: ↑ to the window's top row recentres it.

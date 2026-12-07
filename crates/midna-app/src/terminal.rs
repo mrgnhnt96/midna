@@ -27,6 +27,7 @@ use std::time::{Duration, Instant};
 mod bang_run;
 mod link_menu;
 mod link_preview;
+mod path_chips;
 mod pending_paste;
 mod pr_status;
 mod prompt_nav;
@@ -171,6 +172,8 @@ pub struct TerminalView {
     menu: Option<Point<Pixels>>,
     /// The menu a plain click on a link opens (`link_menu.rs`).
     link_menu: link_menu::LinkMenus,
+    /// File paths in Claude's input shown as chips.
+    path_chips: path_chips::PathChips,
     marked: Option<String>,
     /// ⌘V waiting on the clipboard (`pending_paste.rs`), and the count that tells them apart.
     pending_paste: Option<pending_paste::PendingPaste>,
@@ -538,6 +541,7 @@ impl TerminalView {
             redo: Vec::new(),
             menu: None,
             link_menu: Default::default(),
+            path_chips: Default::default(),
             marked: None,
             pending_paste: None,
             paste_gen: 0,
@@ -883,6 +887,10 @@ impl TerminalView {
             return;
         }
         if !ks.modifiers.platform && self.marked.is_none() && self.pending_paste_key(ks, ev.is_held, cx) {
+            cx.stop_propagation();
+            return;
+        }
+        if self.find.is_none() && self.path_chip_key(ks, cx) {
             cx.stop_propagation();
             return;
         }
@@ -1981,6 +1989,7 @@ impl TerminalView {
         }
         self.redo.clear();
         self.erase_selection(cx);
+        self.chip_pasted(text);
         self.deliver(ClientMsg::Paste(text.to_string()));
     }
 
@@ -2173,6 +2182,9 @@ impl TerminalView {
     }
 
     fn on_copy(&mut self, _: &TermCopy, window: &mut Window, cx: &mut Context<Self>) {
+        if self.chip_shortcut("cmd-c", cx) {
+            return;
+        }
         self.copy_selection(window, cx);
     }
 
@@ -2322,7 +2334,8 @@ impl TerminalView {
         let b = self.bounds.get()?;
         let x = (f32::from(p.x - b.origin.x) - PAD_X) / self.cell_w;
         let y = (f32::from(p.y - b.origin.y) - PAD_Y) / LINE_H;
-        Some((x, y))
+        // Over Claude's input drawn with chips: the cell Claude has there.
+        Some(self.path_chips.view.as_ref().map_or((x, y), |v| v.real(x, y)))
     }
 
     /// Window position of a grid cell's center-left (dev tools).
@@ -3037,18 +3050,49 @@ impl Render for TerminalView {
         let pal = Palette { fg: theme.fg, cursor: theme.fg.opacity(0.55), selection: theme.selection, ansi: theme.ansi_from.map(|f| (f, theme.def.ansi)) };
         let term_bg = theme.term;
         let dim = theme.dim;
-        let grid = self.grid.clone();
+        // Claude's input with file paths folded into chips: its rows drawn again around them.
+        self.chip_pump(cx);
+        let chip_view = self.chip_view();
+        if std::mem::take(&mut self.path_chips.wake) {
+            cx.spawn(async |this, cx| {
+                cx.background_executor().timer(path_chips::LEAVE_FOR).await;
+                let _ = this.update(cx, |_, cx| cx.notify());
+            })
+            .detach();
+        }
+        self.path_chips.view = chip_view.clone();
+        let grid = match chip_view.as_ref().and_then(|v| Some((v, v.rows.as_ref()?))) {
+            Some((v, rows)) => {
+                let mut g = (*self.grid).clone();
+                for (i, r) in rows.iter().enumerate() {
+                    if let Some(slot) = g.get_mut(v.bx.top as usize + i) {
+                        *slot = r.clone();
+                    }
+                }
+                Arc::new(g)
+            }
+            None => self.grid.clone(),
+        };
         let cw = self.cell_w;
         let (dfg, dbg) = (self.dfg, self.dbg);
         let at_bottom = self.ext.at_bottom();
         // The cursor belongs to the live screen; hide it while scrolled back.
         let cursor = if (self.blink_on || !focused) && at_bottom { self.cursor } else { None };
+        let chip_cursor = cursor.is_some();
+        // Before a chip the cursor is a bar at its edge (drawn with the chips).
+        let cursor = match &chip_view {
+            Some(v) if v.rows.is_some() => cursor.map(|_| v.cursor).filter(|c| !v.chips.iter().any(|ch| ch.at == *c)),
+            _ => cursor,
+        };
+        let chips = self.render_path_chips(&theme, if self.hides_top_row() { LINE_H } else { 0. }, chip_cursor, cx);
         let cstyle = if focused { self.cursor_style } else { 3 };
         let mut selection = self.ext.selection.clone();
         if let Some((s, e)) = self.kbd_range() {
             selection.extend(term_edit::spans(&self.grid, s, e, self.indent()));
         }
-        let hover_link = self.hover_link;
+        let hover_link = self.hover_link.filter(|(row, ..)| {
+            !chip_view.as_ref().is_some_and(|v| v.rows.is_some() && (v.bx.top..=v.bx.bottom).contains(row))
+        });
         let link_color = theme.accent;
         let prs = self.pr_marks(&theme, cx);
         let bangs = self.bang_marks(&theme, cx);
@@ -3136,6 +3180,11 @@ impl Render for TerminalView {
             }))
             .on_key_down(cx.listener(Self::on_key))
             .on_key_up(cx.listener(Self::on_key_up))
+            .on_action(cx.listener(|t, _: &crate::annotate::EditAttachment, _, cx| {
+                if !t.chip_shortcut("cmd-e", cx) {
+                    cx.propagate();
+                }
+            }))
             // With the secret sheet open, ⌘V/⌘C/⌘X/⌘A belong to its name field (its key handler),
             // never the terminal: a second ⌘V there would paste the token into the agent.
             .when(self.secret_sheet.is_none(), |d| {
@@ -3242,6 +3291,7 @@ impl Render for TerminalView {
             .when_some(self.notice.as_ref().map(|n| n.0.clone()), |d, msg| d.child(crate::ui::toast(&theme, msg).bottom(px(12.))))
             .children(nav)
             .children(menu)
+            .children(chips)
             .children(link_menu)
             .children(secret_sheet)
             .children(pending_paste)
