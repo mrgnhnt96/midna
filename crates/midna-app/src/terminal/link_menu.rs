@@ -1023,7 +1023,7 @@ impl TerminalView {
             return;
         }
         if let Some(url) = item.open {
-            return if item.background { open_in_background(&url) } else { cx.open_url(&url) };
+            return self.link_open(&url, item.background, cx);
         }
         if item.run.is_some() && self.backend.mac().is_some() {
             return; // left out of another Mac's menu (`Apps::there`): it would run on this Mac
@@ -1164,6 +1164,45 @@ impl TerminalView {
 
 /// Opens `url` with its app without bringing that app forward (`open -g`): an item marked
 /// `background`, such as an app's Mark done that it does where it is.
+/// Where an app's background act on a link opens: on the Mac a window drives when it's that Mac's
+/// app link (`taskboard://goal/G5?do=run`), since that's where its app is; else on this Mac.
+#[derive(Debug, PartialEq)]
+pub(super) enum OpenAt {
+    There,
+    Background,
+    Here,
+}
+
+pub(super) fn open_at(url: &str, background: bool, remote: bool) -> OpenAt {
+    let app = url.split_once("://").is_some_and(|(s, _)| !s.is_empty() && !matches!(s.to_ascii_lowercase().as_str(), "http" | "https" | "file"));
+    match (background, remote && app) {
+        (true, true) => OpenAt::There,
+        (true, false) => OpenAt::Background,
+        (false, _) => OpenAt::Here,
+    }
+}
+
+impl TerminalView {
+    /// Opens an app item's or card button's URL (`open_at`); one sent to another Mac says so in
+    /// the log when that Mac can't open it.
+    pub(super) fn link_open(&self, url: &str, background: bool, cx: &mut Context<Self>) {
+        match open_at(url, background, self.backend.mac().is_some()) {
+            OpenAt::There => {
+                let (backend, url) = (self.backend.clone(), url.to_string());
+                cx.background_executor()
+                    .spawn(async move {
+                        if let Err(e) = backend.call("links.open", json!({ "target": url })) {
+                            eprintln!("midna-app: link menu: the other Mac couldn't open {url}: {e}");
+                        }
+                    })
+                    .detach();
+            }
+            OpenAt::Background => open_in_background(url),
+            OpenAt::Here => cx.open_url(url),
+        }
+    }
+}
+
 pub(super) fn open_in_background(url: &str) {
     let url = url.to_string();
     std::thread::spawn(move || {
@@ -1495,11 +1534,24 @@ mod tests {
         };
         let t42 = Kind::Pattern { app: Some("Taskboard".into()), text: "T42".into() };
         assert_eq!(there(&t42, "taskboard://task/T42", None), ["Open in Taskboard ↩", "Copy link ⌘C", "Copy T42", "--", "Open its PR #42", "--", "Add to links ⌘L"]);
-        let out = br#"{"title": "Deck export", "actions": [{"label": "Approve", "run": ["tb", "approve", "T42"]}, {"label": "Copy title", "copy": "Deck export"}]}"#;
+        let out = br#"{"title": "Deck export", "actions": [{"label": "Approve", "run": ["tb", "approve", "T42"]}, {"label": "Copy title", "copy": "Deck export"}, {"label": "Start", "open": "taskboard://task/T42?do=start", "background": true}]}"#;
         let body = Body::App(parse_app_preview(out).unwrap());
-        assert_eq!(there(&t42, "taskboard://task/T42", Some(&body)), ["Open in Taskboard ↩", "Copy link ⌘C", "Copy T42", "--", "Copy title", "--", "Add to links ⌘L"]);
+        assert_eq!(there(&t42, "taskboard://task/T42", Some(&body)), ["Open in Taskboard ↩", "Copy link ⌘C", "Copy T42", "--", "Copy title", "Start", "--", "Add to links ⌘L"]);
         let pr = there(&Kind::Pr(gh(42)), "https://github.com/mrgnhnt/work-deck/pull/42", None);
         assert_eq!(pr[pr.len() - 5..], ["[Taskboard]", "Open T42 Deck export", "Add to board as a task", "--", "Add to links ⌘L"]);
+    }
+
+    /// A background act on another Mac's app link runs on that Mac, where its app is (Start goal
+    /// from a goal's link while driving it); web links and foreground opens stay here.
+    #[test]
+    fn background_app_acts_open_on_the_mac_they_belong_to() {
+        use super::{OpenAt, open_at};
+        assert_eq!(open_at("taskboard://goal/G5?do=run", true, true), OpenAt::There);
+        assert_eq!(open_at("taskboard://goal/G5?do=run", true, false), OpenAt::Background);
+        assert_eq!(open_at("taskboard://#/goal/G5?view=backlog", false, true), OpenAt::Here);
+        assert_eq!(open_at("https://github.com/o/r/pull/7", true, true), OpenAt::Background);
+        assert_eq!(open_at("HTTPS://github.com/o/r/pull/7", true, true), OpenAt::Background);
+        assert_eq!(open_at("file:///tmp/x", true, true), OpenAt::Background);
     }
 
     #[test]

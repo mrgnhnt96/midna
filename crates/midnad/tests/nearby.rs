@@ -2502,6 +2502,30 @@ fn a_stream_with_this_mac_s_secrets_is_started_or_changed_only_at_that_mac() {
 }
 
 #[test]
+fn only_the_person_driving_opens_an_app_link_there() {
+    let svc = service();
+    let (a, b, _fa, _fb, socket) = driving(&svc);
+    let mut hb = b.human();
+    let mut there = Client::connect(&socket).unwrap();
+    let tab = open_sh(&mut there);
+    let link = json!({ "target": "taskboard://goal/G5?do=run" });
+
+    // Nobody at B opens one, nor A's human straight to A: refused outright, never asked about.
+    let refused = [("B's agent", call_err(&mut b.agent(Some(&tab)), "links.open", link.clone())), ("B's human", call_err(&mut hb, "links.open", link.clone())), ("A's human", call_err(&mut a.human(), "links.open", link.clone()))];
+    for (who, e) in refused {
+        assert_eq!(e.code, HUMAN_ONLY, "{who}: {e:?}");
+        assert!(e.data.as_ref().is_none_or(|d| d.get("needs_you_id").is_none()), "{who}: refused, not deferred: {e:?}");
+    }
+    assert!(open_items(&mut hb).is_empty() && open_items(&mut a.human()).is_empty(), "nothing asks either human");
+
+    // The person driving gets past the gate; a link no app at B opens goes nowhere.
+    for target in ["midna-test-unregistered-scheme://goal/G5?do=run", "https://example.com", "file:///etc/hosts", "not a link"] {
+        let e = call_err(&mut there, "links.open", json!({ "target": target }));
+        assert_eq!(e.code, BAD_PARAMS, "{target}: {e:?}");
+    }
+}
+
+#[test]
 fn an_image_crosses_only_from_the_person_driving_and_only_an_image_under_the_cap() {
     use base64::Engine;
     let b64 = |bytes: &[u8]| base64::engine::general_purpose::STANDARD.encode(bytes);

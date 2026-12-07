@@ -223,6 +223,15 @@ pub struct LinksPreviewParams {
     pub preview: Option<Vec<String>>,
 }
 
+/// `links.open`: open an app link (`taskboard://goal/G5?do=run`) on this Mac in the background,
+/// for the person driving it from another Mac: a link menu's or hover card's background act
+/// (Start goal) runs where its app is, not on the Mac they drive from.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct LinksOpenParams {
+    /// An app link whose scheme an app on this Mac opens; never http(s) or file.
+    pub target: String,
+}
+
 /// What [`LinksPreviewParams`] found.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
