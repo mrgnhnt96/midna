@@ -127,6 +127,8 @@ pub enum Icon {
     Spinner,
     /// An empty circle: a step still to come.
     Ring,
+    /// A file that's gone: the warning chip of a path in an agent's input (`terminal/path_chips.rs`).
+    Warning,
 }
 
 impl Icon {
@@ -215,6 +217,7 @@ impl Icon {
             Icon::Copy => "icons/copy.svg",
             Icon::Spinner => "icons/spinner.svg",
             Icon::Ring => "icons/ring.svg",
+            Icon::Warning => "icons/warning.svg",
         }
     }
 
@@ -417,6 +420,9 @@ fn source(path: &str) -> Option<&'static str> {
         }
         "icons/spinner.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="2"><circle cx="8" cy="8" r="6" stroke-opacity=".3"/><path d="M8 2a6 6 0 0 1 6 6" stroke-linecap="round"/></svg>"##
+        }
+        "icons/warning.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M8 2.5 14.5 13.5h-13z"/><path d="M8 6.5v3.5M8 11.6v.4"/></svg>"##
         }
         "icons/ring.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.7"><circle cx="8" cy="8" r="5.3"/></svg>"##
