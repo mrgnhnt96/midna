@@ -18,3 +18,7 @@ spikes/gpui-terminal/shots/*-big.png
 /tools/twilight/out
 # the app's UI state from dev runs with the test backend (MIDNA_BACKEND=fake) started here
 /app-state.json
+
+# Local design scratch
+design/project-drag/shots/
+design/tab-drag/
