@@ -7,7 +7,9 @@
 //! takes update commands, so a second window doesn't double them. Closing this Mac's last window
 //! while another Mac's is open only hides it (see [`hide`]): those duties keep a window, and it
 //! comes back as it was. Sidebar rows dragged onto
-//! another window of the same Mac move there; dropped outside every window they get a new one.
+//! another window of the same Mac move there, to the place under the pointer (`DropHint`);
+//! pulled out the side they get a new one (`ui::window_move`). A window whose last terminal
+//! moves away closes while another window is open, and Undo (`Moved`) brings it back.
 //! A terminal never moves to another Mac's window.
 use crate::app::{MainWindow, Overlay, Screen};
 use crate::backend::{Backend, Mac};
@@ -174,13 +176,62 @@ fn shown_name(mac: Option<&Mac>, any_remote: bool, local: Option<&str>) -> Optio
     }
 }
 
+/// Where a sidebar row dragged over another main window would land there: a slot opens among
+/// its project's rows, under a heading that slides in, marked "new here", when that window
+/// doesn't show the project yet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DropHint {
+    pub window: EntityId,
+    /// The dragged row's group, as the sidebar keys it: its project's id, "root" (no project:
+    /// the rows at the top) or the Background group.
+    pub group: String,
+    /// The slot's place among the group's rows there.
+    pub index: usize,
+    pub adds: bool,
+    /// The slot's height: the dragged row's.
+    pub h: f32,
+    /// Since when it's over this window and project (the heading and slot open over `SLIDE_MS`).
+    pub since: std::time::Instant,
+}
+
+impl DropHint {
+    /// The same window, project and place (`since` and `h` aside).
+    fn same(&self, o: &DropHint) -> bool {
+        (self.window, &self.group, self.index, self.adds) == (o.window, &o.group, o.index, o.adds)
+    }
+}
+
+/// How many moves Undo remembers.
+const UNDO_DEPTH: usize = 20;
+
+/// Terminals moved from one main window to another, as Undo puts them back.
+#[derive(Clone)]
+pub struct Moved {
+    pub ids: Vec<String>,
+    /// The window they left, and where it was on screen (Undo reopens it there if it closed).
+    pub from: EntityId,
+    pub from_bounds: Bounds<Pixels>,
+    /// The Mac they're on (to open the window again).
+    pub backend: Arc<dyn Backend>,
+    /// Each one's place among its project's rows there.
+    pub places: Vec<(String, usize)>,
+    pub to: EntityId,
+    /// `to` was opened for them (Undo closes it again once it's empty).
+    pub to_new: bool,
+    /// Which move it is (`remember` numbers them).
+    pub seq: u64,
+}
+
 #[derive(Default)]
 pub struct Registry {
     places: Places,
     /// The main windows, by id (`places` has their order).
     mains: HashMap<EntityId, Main>,
-    /// The window a dragged sidebar row is over (it highlights its sidebar).
-    pub drop_hint: Option<EntityId>,
+    /// Where a dragged sidebar row would land in another window (that window draws the slot).
+    pub drop_hint: Option<DropHint>,
+    /// Moves between windows, newest last, for Undo (`ui::window_move`).
+    undo: Vec<Moved>,
+    undo_seq: u64,
     /// Windows the human is closing (left out of the saved layout). A window closed by
     /// quitting isn't here, so the next launch reopens it.
     leaving: Vec<EntityId>,
@@ -225,6 +276,34 @@ impl Registry {
 
     fn main(&self, id: EntityId) -> Option<Main> {
         self.mains.get(&id).cloned()
+    }
+
+
+    /// Remember a move for Undo (the oldest goes past `UNDO_DEPTH`), numbered.
+    fn moved(&mut self, mut m: Moved) -> u64 {
+        self.undo_seq += 1;
+        m.seq = self.undo_seq;
+        self.undo.push(m);
+        let over = self.undo.len().saturating_sub(UNDO_DEPTH);
+        self.undo.drain(..over);
+        self.undo_seq
+    }
+
+    /// Move `seq`, taken off the stack for Undo (None: it's gone past `UNDO_DEPTH`).
+    fn take_undo(&mut self, seq: u64) -> Option<Moved> {
+        let i = self.undo.iter().position(|u| u.seq == seq)?;
+        Some(self.undo.remove(i))
+    }
+
+    /// Window `old` closed and came back as `new`: the moves that name it name the new one.
+    fn reopened(&mut self, old: EntityId, new: EntityId) {
+        for u in &mut self.undo {
+            for w in [&mut u.from, &mut u.to] {
+                if *w == old {
+                    *w = new;
+                }
+            }
+        }
     }
 
     /// The main windows, most recently focused first, with the Mac each shows.
@@ -670,21 +749,98 @@ pub fn window_at(screen: Point<Pixels>, me: EntityId, my_bounds: Bounds<Pixels>,
     None
 }
 
-/// Show which window a drag is over (`None`: no highlight).
-pub fn set_drop_hint(id: Option<EntityId>, cx: &mut App) {
+/// Show where a drag would land in another window (`None`: nowhere). The windows it leaves
+/// and enters draw again.
+pub fn set_drop_hint(hint: Option<DropHint>, cx: &mut App) {
     let reg = shared(cx);
-    let (old, mains) = {
+    let (old, new, mains) = {
         let mut r = reg.borrow_mut();
-        let old = std::mem::replace(&mut r.drop_hint, id);
-        (old, r.mains.values().cloned().collect::<Vec<_>>())
+        if r.drop_hint.as_ref().zip(hint.as_ref()).is_some_and(|(a, b)| a.same(b)) || (r.drop_hint.is_none() && hint.is_none()) {
+            return;
+        }
+        let keep = r.drop_hint.as_ref().zip(hint.as_ref()).is_some_and(|(a, b)| (a.window, &a.group, a.adds) == (b.window, &b.group, b.adds));
+        let hint = match (keep, r.drop_hint.as_ref(), hint) {
+            (true, Some(a), Some(b)) => Some(DropHint { since: a.since, ..b }),
+            (_, _, b) => b,
+        };
+        let old = std::mem::replace(&mut r.drop_hint, hint);
+        (old.map(|h| h.window), r.drop_hint.as_ref().map(|h| h.window), r.mains.values().cloned().collect::<Vec<_>>())
     };
-    if old == id {
-        return;
-    }
-    for m in mains.iter().filter(|m| Some(m.id) == old || Some(m.id) == id) {
+    for m in mains.iter().filter(|m| Some(m.id) == old || Some(m.id) == new) {
         let _ = m.entity.update(cx, |_, cx| cx.notify());
     }
 }
+
+/// Where in window `target` a row of `group` (as the sidebar keys it) dragged to `screen` (global coordinates) would
+/// land: its place among that group's rows there, and whether the window adds the group.
+pub fn aim(target: EntityId, group: &str, screen: Point<Pixels>, cx: &mut App) -> Option<(usize, bool)> {
+    let t = shared(cx).borrow().main(target)?;
+    let origin = t.handle.update(cx, |_, w, _| w.bounds().origin).ok()?;
+    let e = t.entity.upgrade()?;
+    Some(crate::ui::window_move::place_in(e.read(cx), group, f32::from(screen.y - origin.y)))
+}
+
+/// The display `screen` (global coordinates) is on.
+pub fn display_at(screen: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
+    cx.displays().into_iter().map(|d| d.bounds()).find(|b| b.contains(&screen))
+}
+
+/// The other main windows on screen showing `me`'s Mac, most recently used first.
+pub fn others(me: EntityId, cx: &App) -> Vec<(EntityId, WeakEntity<MainWindow>)> {
+    let Some(reg) = cx.try_global::<Windows>().map(|w| w.0.clone()) else { return vec![] };
+    let r = reg.borrow();
+    let Some(mac) = r.mac_of(me) else { return vec![] };
+    r.places.shown().filter(|w| w.0 != me && w.1 == mac).filter_map(|w| Some((w.0, r.mains.get(&w.0)?.entity.clone()))).collect()
+}
+
+/// Run `f` on main window `id` (false: it's gone).
+pub fn update_main(id: EntityId, cx: &mut App, f: impl FnOnce(&mut MainWindow, &mut Window, &mut Context<MainWindow>)) -> bool {
+    let Some(t) = shared(cx).borrow().main(id) else { return false };
+    t.handle.update(cx, |_, window, cx| t.entity.update(cx, |m, cx| f(m, window, cx))).is_ok()
+}
+
+/// Remember a move for Undo; its number.
+pub fn remember(m: Moved, cx: &mut App) -> u64 {
+    shared(cx).borrow_mut().moved(m)
+}
+
+/// Move `seq`, taken off the Undo stack.
+pub fn take_undo(seq: u64, cx: &mut App) -> Option<Moved> {
+    shared(cx).borrow_mut().take_undo(seq)
+}
+
+/// Main window `old` closed and came back as `new` (Undo reopened it).
+pub fn reopened(old: EntityId, new: EntityId, cx: &mut App) {
+    shared(cx).borrow_mut().reopened(old, new)
+}
+
+/// Main window `id` is open (not closed since).
+pub fn is_open(id: EntityId, cx: &mut App) -> bool {
+    shared(cx).borrow().mains.contains_key(&id)
+}
+
+/// Close main window `id` (its last terminal moved away): it leaves the saved layout.
+pub fn close(id: EntityId, cx: &mut App) {
+    let Some(t) = shared(cx).borrow().main(id) else { return };
+    leaving(id, cx);
+    remove(&t, cx);
+}
+
+/// Where a new window for terminals pulled out of a window (`src`) at `pt` goes: as big as
+/// the window they left (at least the smallest a main window gets), growing away from it on
+/// the side they left by (`left`), its near edge just past the pointer, kept on `display`.
+pub fn new_rect(pt: Point<Pixels>, left: bool, display: Bounds<Pixels>, src: Size<Pixels>) -> Bounds<Pixels> {
+    let (dx, dy, dw, dh) = (f32::from(display.origin.x), f32::from(display.origin.y), f32::from(display.size.width), f32::from(display.size.height));
+    let w = f32::from(src.width).max(MIN_W).min(dw);
+    let h = f32::from(src.height).max(MIN_H).min(dh);
+    let x = if left { f32::from(pt.x) + 24. - w } else { f32::from(pt.x) - 24. };
+    let y = f32::from(pt.y) - 60.;
+    Bounds::new(point(px(x.clamp(dx, dx + dw - w)), px(y.clamp(dy, dy + dh - h))), size(px(w), px(h)))
+}
+
+/// The smallest a main window gets.
+const MIN_W: f32 = 720.;
+const MIN_H: f32 = 420.;
 
 /// Hand `sessions` to `target` (they've already left the source window `from`) and show the
 /// first. Refused (false) when `target` shows another Mac: a terminal stays on its Mac.
@@ -796,7 +952,7 @@ pub fn open(backend: Arc<dyn Backend>, bounds: Option<Bounds<Pixels>>, cx: &mut 
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions { title: Some(title(name.as_deref())), appears_transparent: true, traffic_light_position: Some(point(px(16.), px(16.))) }),
-        window_min_size: Some(size(px(720.), px(420.))),
+        window_min_size: Some(size(px(MIN_W), px(MIN_H))),
         app_id: Some("com.mrgnhnt.midna".into()),
         // Keep rendering daemon updates at full rate while the window is in the background.
         inactive_frame_interval: None,
@@ -823,8 +979,10 @@ pub fn id_of(handle: WindowHandle<MainWindow>, cx: &mut App) -> Option<EntityId>
 
 #[cfg(test)]
 mod tests {
-    use super::{MacId, Places, Saved, SavedMac, my_macs, shown_name, title};
+    use super::{MIN_H, MIN_W, MacId, Moved, Places, Registry, Saved, SavedMac, UNDO_DEPTH, my_macs, new_rect, shown_name, title};
     use crate::backend::{Backend, Mac};
+    use gpui_kit::{Bounds, point, px, size};
+    use std::sync::Arc;
 
     const MINI: &str = "ffff";
 
@@ -984,5 +1142,55 @@ mod tests {
         p.closed(3u64.into());
         p.closed(4u64.into());
         assert!(!p.any_remote(), "the Mac mini's last window closed");
+    }
+
+    #[test]
+    fn a_new_window_grows_away_from_the_side_it_left_by() {
+        let d = Bounds::new(point(px(0.), px(25.)), size(px(1440.), px(875.)));
+        let src = size(px(900.), px(600.));
+        let r = new_rect(point(px(1300.), px(300.)), false, d, src);
+        assert_eq!(r.size, src, "it keeps the size of the window it came from");
+        assert_eq!(r.right(), d.right(), "pulled out the right, it opens right of the pointer, kept on the display");
+        let l = new_rect(point(px(100.), px(300.)), true, d, src);
+        assert_eq!(l.left(), d.left());
+        let mid = new_rect(point(px(1000.), px(300.)), true, d, src);
+        assert_eq!(mid.right(), px(1024.), "left of the pointer, growing leftward");
+        assert_eq!(mid.top(), px(240.));
+        let small = new_rect(point(px(700.), px(300.)), false, d, size(px(300.), px(200.)));
+        assert_eq!(small.size, size(px(MIN_W), px(MIN_H)), "never smaller than a new window");
+    }
+
+    fn moved(ids: &[&str]) -> Moved {
+        Moved {
+            ids: ids.iter().map(|s| s.to_string()).collect(),
+            from: 1u64.into(),
+            from_bounds: Bounds::new(point(px(0.), px(0.)), size(px(800.), px(600.))),
+            backend: Arc::new(crate::backend::fake::FakeBackend::new()),
+            places: vec![],
+            to: 2u64.into(),
+            to_new: false,
+            seq: 0,
+        }
+    }
+
+    #[test]
+    fn undo_puts_back_the_move_its_toast_was_for() {
+        let mut r = Registry::default();
+        let a = r.moved(moved(&["a"]));
+        let b = r.moved(moved(&["b"]));
+        assert_eq!(r.take_undo(a).map(|m| m.ids), Some(vec!["a".to_string()]));
+        assert!(r.take_undo(a).is_none(), "once");
+        r.reopened(1u64.into(), 7u64.into());
+        assert_eq!(r.take_undo(b).map(|m| m.from), Some(7u64.into()), "its window closed and came back");
+    }
+
+    #[test]
+    fn the_undo_stack_keeps_the_newest_moves() {
+        let mut r = Registry::default();
+        let seqs: Vec<u64> = (0..UNDO_DEPTH + 5).map(|_| r.moved(moved(&["a"]))).collect();
+        assert!(r.take_undo(seqs[0]).is_none());
+        assert!(r.take_undo(seqs[4]).is_none());
+        assert!(r.take_undo(seqs[5]).is_some());
+        assert!(r.take_undo(*seqs.last().unwrap()).is_some());
     }
 }

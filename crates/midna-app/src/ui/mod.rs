@@ -43,6 +43,7 @@ pub mod settings;
 pub mod setting_change;
 pub mod project_drag;
 pub mod row_drag;
+pub mod window_move;
 pub mod sidebar;
 pub mod share;
 pub mod shelf;
@@ -365,7 +366,16 @@ impl Render for MainWindow {
             .child(
                 div().flex().flex_1().min_h_0().child(sidebar).child(
                     // the sidebar collapsing or expanding: the pane slides along with its edge
-                    div().relative().left(px(sidebar_anim.map_or(0., |f| f.pane_offset(sidebar::RAIL_WIDTH)))).flex().flex_1().min_w_0().h_full().child(main),
+                    div()
+                        .relative()
+                        .left(px(sidebar_anim.map_or(0., |f| f.pane_offset(sidebar::RAIL_WIDTH))))
+                        .flex()
+                        .flex_1()
+                        .min_w_0()
+                        .h_full()
+                        // Its last terminal is being dragged away: the window closes on release.
+                        .when(self.row_drag.closes(), |d| d.opacity(0.6))
+                        .child(main),
                 ),
             )
             .child(statusbar::render(self, &t, cx))
@@ -376,6 +386,7 @@ impl Render for MainWindow {
             .capture_key_down(cx.listener(|m, ev: &KeyDownEvent, w, cx| {
                 // Esc while a sidebar row or project is lifted puts it back, before anything else hears it.
                 if row_drag::escape(m, ev, w, cx)
+                    || window_move::undo_key(m, ev, cx)
                     || project_drag::escape(m, ev, w, cx)
                     || setup_screen::on_key(m, ev, w, cx)
                     || crate::composer::escape_in_terminal(m, &ev.keystroke, w, cx)
@@ -406,6 +417,10 @@ impl Render for MainWindow {
             .children(close_hold::render(self, &t, cx))
             .when_some(self.toast.clone(), |d, (msg, _)| d.child(toast(&t, msg).bottom(px(40.))))
             .children(shelf::undo_toast(self, &t, cx))
+            // A row dragged from another window would land here: a ring round the window.
+            .when(window_move::hint(self).is_some(), |d| {
+                d.child(div().absolute().top(px(3.)).left(px(3.)).right(px(3.)).bottom(px(3.)).rounded(px(9.)).border_2().border_color(t.accent))
+            })
             // Setup's Twilight Tiles screen covers the whole window while setup is open.
             .children(setup_screen::render(self, &t, window, cx))
             .children(mac_switcher::loose(self, &t, cx))

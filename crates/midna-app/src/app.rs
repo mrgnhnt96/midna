@@ -247,6 +247,8 @@ pub struct MainWindow {
     pub focus: FocusHandle,
     pub overlay_focus: FocusHandle,
     pub toast: Option<(String, Instant)>,
+    /// The toast after terminals moved here from another window, with its Undo (`ui::window_move`).
+    pub move_toast: Option<crate::ui::window_move::MoveToast>,
     /// Notification history and the unread count (`ui/notifications.rs`).
     pub inbox: crate::ui::notifications::Inbox,
     /// Projects' closed terminals and the Summary screen (`ui/summary.rs`).
@@ -522,6 +524,7 @@ impl MainWindow {
             id,
             windows,
             row_drag: Default::default(),
+            move_toast: None,
             project_drag: None,
             close_ask: None,
             marked: vec![],
