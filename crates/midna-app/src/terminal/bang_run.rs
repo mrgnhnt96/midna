@@ -5,7 +5,7 @@
 //! click that focuses the pane) queues `!<command>` first in this terminal as the human, the
 //! way an approved `run_command` item runs, so it goes in as soon as the agent is ready. While
 //! it waits the ▶ turns into the queue icon (a click cancels it); once in, a ✓ and the time.
-//! Lines above the human's last prompt are old: a dim ▶, and they run only from the menu.
+//! Lines above the human's last prompt are old: a dim ▶ until hovered, but they run the same.
 //! `MIDNA_FAKE_BANG` gives the fake backend's first agent such a line.
 use super::queue_pill::input_box_top;
 use super::{FONT_SIZE, LINE_H, PAD_X, PAD_Y, TerminalView};
@@ -191,10 +191,10 @@ impl Runs {
         if let Some(p) = self.pending.get(&b.cmd) {
             return if p.id.as_ref().is_some_and(|id| queued.contains(id)) || !p.seen && p.at.elapsed() < UNSEEN_SENT { Look::Queued } else { Look::Sent };
         }
-        match (b.live, self.hover == Some(i) || self.menu == Some(i)) {
-            (false, _) => Look::Old,
-            (true, true) => Look::Hover,
-            (true, false) => Look::Live,
+        match (self.hover == Some(i) || self.menu == Some(i), b.live) {
+            (true, _) => Look::Hover,
+            (false, true) => Look::Live,
+            (false, false) => Look::Old,
         }
     }
 
@@ -261,7 +261,7 @@ impl TerminalView {
     /// focused in an active window before the press, so the click isn't only to focus it.
     pub(super) fn bang_press(&mut self, row: i32, had_focus: bool, cx: &App) {
         let q = self.queued_ids(cx);
-        self.bangs.press = self.bangs.hit(row).filter(|&i| had_focus && matches!(self.bangs.look(i, &q), Look::Live | Look::Hover | Look::Queued));
+        self.bangs.press = self.bangs.hit(row).filter(|&i| had_focus && matches!(self.bangs.look(i, &q), Look::Live | Look::Old | Look::Hover | Look::Queued));
     }
 
     /// A plain click released on the pressed line: run it, or cancel it while queued. True when
@@ -534,6 +534,10 @@ mod tests {
         assert_eq!((r.look(0, &[]), r.look(1, &[])), (Look::Live, Look::Old));
         r.hover = Some(0);
         assert_eq!(r.look(0, &[]), Look::Hover);
+        // An old line lights up and runs on a click too.
+        r.hover = Some(1);
+        assert_eq!(r.look(1, &[]), Look::Hover);
+        r.hover = None;
 
         r.pending.insert("ls".into(), Pending { id: Some("q_1".into()), seen: false, at: Instant::now() });
         let q = vec!["q_1".to_string()];
