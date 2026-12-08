@@ -2377,7 +2377,7 @@ impl TerminalView {
         let ctrl_click = ev.button == MouseButton::Left && ev.modifiers.control;
         // On an agent's `! <command>` line the menu is about the line, even where the agent
         // reports the mouse.
-        if (ev.button == MouseButton::Right || ctrl_click) && self.bang_menu(ev.position, y, cx) {
+        if (ev.button == MouseButton::Right || ctrl_click) && self.bang_menu(ev.position, x, y, cx) {
             return;
         }
         if (ev.button == MouseButton::Right || ctrl_click) && (!self.ext.mouse_tracking || ev.modifiers.shift) {
@@ -2385,7 +2385,7 @@ impl TerminalView {
             return;
         }
         if ev.button == MouseButton::Left && ev.modifiers.number_of_modifiers() == 0 {
-            self.bang_press(y.floor() as i32, had_focus, cx);
+            self.bang_press((x.floor() as i32, y.floor() as i32), had_focus, cx);
         }
         let button = Self::button_of(ev.button);
         if button == 0 || (button != 1 && !self.ext.mouse_tracking) {
@@ -2418,8 +2418,8 @@ impl TerminalView {
         } else if self.hover_link.is_some() || self.hover_probe.is_some() {
             self.clear_hover(cx);
         }
-        let row = (inside && over_grid && self.pressed == 0 && x >= 0. && y >= 0.).then(|| y.floor() as i32);
-        self.bang_hover(row, cx);
+        let at = (inside && over_grid && self.pressed == 0 && x >= 0. && y >= 0.).then(|| (x.floor() as i32, y.floor() as i32));
+        self.bang_hover(at, cx);
         let cell = (x.floor() as i32, y.floor() as i32);
         let mut mods = mods_of(&ev.modifiers);
         if let Some((at, moved)) = self.agent_press.as_mut() {
@@ -2452,7 +2452,7 @@ impl TerminalView {
         let cell = (x.floor() as i32, y.floor() as i32);
         let clicked = self.press_at.take() == Some(cell) && ev.click_count == 1;
         let unmoved = self.agent_press.is_none_or(|(_, moved)| !moved);
-        if button == 1 && self.bang_click(cell.1, clicked && unmoved && ev.modifiers.number_of_modifiers() == 0, cx) {
+        if button == 1 && self.bang_click(cell, clicked && unmoved && ev.modifiers.number_of_modifiers() == 0, cx) {
             // It ran (or was cancelled): end midna's selection press, and the agent doesn't
             // get the click.
             let mods = if self.agent_press.take().is_some() { MOD_SHIFT } else { 0 };
@@ -3237,7 +3237,7 @@ impl Render for TerminalView {
                             }
                         });
                         window.paint_layer(bounds, |window| {
-                            bang_run::paint_under(&bangs, bounds, window);
+                            bang_run::paint_under(&bangs, bounds, cw, window);
                             paint_grid(&grid, bounds, cw, &family, dfg, dbg, pal, cursor, cstyle, &selection, &prs, window, cx);
                             pr_status::paint(&prs, bounds, cw, window, cx);
                             bang_run::paint_over(&bangs, bounds, cw, &family, window, cx);

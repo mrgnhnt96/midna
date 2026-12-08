@@ -396,6 +396,8 @@ fn bang_script() -> String {
         ("", ""),
         ("", "  Or add a Bash allow rule for lens-ledger.mjs and tell me to retry."),
         ("", ""),
+        ("", &format!("  Or for one task only, type {ACC}! node ~/.config/taskboard/hooks/lens-ledger.mjs T735{RST} here.")),
+        ("", ""),
         (DIM, &rule),
         ("", "❯ "),
         (DIM, &rule),
