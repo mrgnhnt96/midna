@@ -475,7 +475,7 @@ pub fn off_here(m: &MainWindow) -> Option<String> {
 pub fn copy_path(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     m.menu = Menu::None;
     if let Some(dir) = folder(m) {
-        cx.write_to_clipboard(ClipboardItem::new_string(dir.clone()));
+        crate::clipboard::write_text(cx, dir.clone());
         crate::sounds::play("copied");
         m.toast(format!("Copied {dir}"), cx);
     }

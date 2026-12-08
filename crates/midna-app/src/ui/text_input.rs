@@ -346,7 +346,7 @@ impl TextField {
                 if self.secret || self.selected.is_empty() {
                     return; // let the parent's copy (if any) run
                 }
-                cx.write_to_clipboard(ClipboardItem::new_string(self.content[self.selected.clone()].to_string()));
+                crate::clipboard::write_text(cx, self.content[self.selected.clone()].to_string());
                 if ks.key == "x" {
                     let r = self.selected.clone();
                     self.replace(r, "", cx);
@@ -358,7 +358,7 @@ impl TextField {
                 }
             }
             "v" if m.platform => {
-                if let Some(t) = cx.read_from_clipboard().and_then(|i| i.text()) {
+                if let Some(t) = crate::clipboard::read_now(cx).and_then(|i| i.text()) {
                     let r = self.selected.clone();
                     self.replace(r, t.trim_end_matches(['\r', '\n']), cx);
                 }

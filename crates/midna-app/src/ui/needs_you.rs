@@ -816,7 +816,7 @@ fn act(m: &mut MainWindow, key: &str, a: Act, w: &mut Window, cx: &mut Context<M
         Act::Term => open_terminal(m, &r, w, cx),
         Act::Copy => {
             let text = copy_text(&r);
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
+            crate::clipboard::write_text(cx, text);
             m.toast("Copied", cx);
         }
         Act::Queue => queue(m, &r, w, cx),

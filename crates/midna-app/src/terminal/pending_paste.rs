@@ -3,9 +3,10 @@
 //! paste's spot at the cursor. Keys typed after it are held here and drawn after the chip, and
 //! go to the terminal once the paste has (the shell owns the line, so they can't go first).
 //! Esc, ⌫ with nothing typed after the chip, or the chip's ✕ cancels the paste; the held keys
-//! go anyway. After `SLOW` the chip counts the seconds, and after `GIVE_UP` it stops waiting.
+//! go anyway. After `SLOW` the chip counts the seconds. It waits for as long as the clipboard
+//! takes: only the person cancels it.
 use super::{FONT_SIZE, LINE_H, TerminalView};
-use crate::clipboard::{GIVE_UP, SHOW_AFTER, SLOW};
+use crate::clipboard::{SHOW_AFTER, SLOW};
 use crate::frame::ClientMsg;
 use crate::theme::Theme;
 use gpui_kit::prelude::*;
@@ -35,7 +36,7 @@ impl TerminalView {
         let id = self.paste_gen;
         self.pending_paste = Some(PendingPaste { id, held: vec![], show: false, started: Instant::now() });
         let read = crate::clipboard::read(cx);
-        // Show the chip, tick its seconds, and give up: each wakes the chip until the paste ends.
+        // Show the chip and tick its seconds until the paste ends.
         cx.spawn(async move |this, cx| {
             let mut wait = SHOW_AFTER;
             loop {
@@ -44,11 +45,6 @@ impl TerminalView {
                 let going = this.update(cx, |t, cx| {
                     let Some(p) = t.pending_paste.as_mut().filter(|p| p.id == id) else { return false };
                     p.show = true;
-                    if p.started.elapsed() >= GIVE_UP {
-                        t.cancel_paste(cx);
-                        t.say(format!("Nothing arrived from the clipboard in {}s, so nothing was pasted.", GIVE_UP.as_secs()), cx);
-                        return false;
-                    }
                     cx.notify();
                     true
                 });

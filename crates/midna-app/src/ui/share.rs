@@ -1675,7 +1675,7 @@ pub fn inbox_detail(m: &MainWindow, t: &Theme, it: &ShareItem, cx: &mut Context<
         SharePayload::FileRequest { path } => path.clone(),
     };
     actions = actions.child(btn(t, "nt-share-copy", "Copy").on_click(cx.listener(move |m, _, _, cx| {
-        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+        crate::clipboard::write_text(cx, copy.clone());
         m.toast("Copied.", cx);
     })));
     if let Some(mac) = mac.as_deref().filter(|_| decide) {

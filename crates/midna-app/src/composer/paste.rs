@@ -4,7 +4,6 @@
 //! look never becomes the typing look (`plain_typing`). ↩ meanwhile sends once the paste is
 //! in; Esc, or erasing the run, cancels it.
 use super::{MainWindow, Native, native, ns_color, submit};
-use crate::clipboard::GIVE_UP;
 use crate::theme::Theme;
 use gpui_kit::*;
 use objc2::rc::Retained;
@@ -66,24 +65,13 @@ pub(super) fn start(m: &mut MainWindow, window: &mut Window, cx: &mut Context<Ma
         let _ = this.update_in(cx, |m, window, cx| landed(m, id, item, window, cx));
     })
     .detach();
-    // Tick the hint's seconds, and give up on a copy that isn't coming. A ↩ pressed meanwhile
-    // still sends what was typed: the paste failing mustn't swallow the message.
+    // Tick the hint's seconds. It waits for as long as the clipboard takes: Esc or the hint's ✕
+    // cancels it, never a timer.
     cx.spawn_in(window, async move |this, cx| {
         loop {
             cx.background_executor().timer(Duration::from_secs(1)).await;
-            let going = this.update_in(cx, |m, window, cx| {
+            let going = this.update_in(cx, |m, _, cx| {
                 if m.composer.paste.count != id || m.composer.paste.started.is_none() {
-                    return false;
-                }
-                if m.composer.paste.waiting().is_some_and(|w| w >= GIVE_UP) {
-                    let send = m.composer.paste.submit;
-                    cancel(m, cx);
-                    let what = if send { "so it was sent without the paste" } else { "so nothing was pasted" };
-                    m.toast(format!("Nothing arrived from the clipboard in {}s, {what}.", GIVE_UP.as_secs()), cx);
-                    if send {
-                        let text = super::text(m);
-                        submit(m, text, window, cx);
-                    }
                     return false;
                 }
                 cx.notify();

@@ -2295,7 +2295,7 @@ impl TerminalView {
             eprintln!("midna-app debug-term: copied {text:?}");
             return;
         }
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
+        crate::clipboard::write_text(cx, text);
         crate::sounds::play("copied");
     }
 
