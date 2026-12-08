@@ -340,7 +340,7 @@ pub fn open_menu(m: &mut MainWindow, id: &str, at: Point<Pixels>, cx: &mut Conte
 const ITEM_H: f32 = 33.;
 
 /// The row's right-click menu: Rename, Move to background, Monitor other tabs ›, Revoke (while
-/// a grant is live) and Close terminal. "Monitor other tabs" opens its submenu beside it.
+/// a grant is live), the moves, Move to New Window and the other windows, and Close terminal. "Monitor other tabs" opens its submenu beside it.
 pub fn row_menu(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWindow>) -> Option<impl IntoElement + use<>> {
     let sub = match &m.menu {
         Menu::Row(id) if *id == s.id => None,
@@ -407,6 +407,27 @@ pub fn row_menu(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWin
         list = list.child(super::sidebar::menu_item(t, &format!("row-menu-move-{key}-{id}"), label, &hint, cx.listener(move |m, _: &ClickEvent, _, cx| {
             m.menu = Menu::None;
             step(m, &mid, to, cx);
+        })));
+    }
+    // To another window (`ui::window_move`); Undo in the toast there puts it back.
+    use crate::ui::window_move::{Dest, send, targets};
+    let nid = id.clone();
+    list = list.child(sep(t)).child(super::sidebar::menu_item(t, &format!("row-menu-new-window-{id}"), "Move to New Window", "", cx.listener(move |m, _: &ClickEvent, w, cx| {
+        m.menu = Menu::None;
+        let ids = crate::ui::window_move::moving(m, &nid);
+        send(m, ids, Dest::New(None), w, cx);
+    })));
+    list = list.child(cap(t, "MOVE TO WINDOW"));
+    let others = targets(m, s, cx);
+    if others.is_empty() {
+        list = list.child(div().px(px(10.)).py(px(8.)).text_color(t.dim).child("No other windows"));
+    }
+    for (i, (to, label)) in others.into_iter().enumerate() {
+        let wid = id.clone();
+        list = list.child(super::sidebar::menu_item(t, &format!("row-menu-window-{i}-{id}"), &label, "", cx.listener(move |m, _: &ClickEvent, w, cx| {
+            m.menu = Menu::None;
+            let ids = crate::ui::window_move::moving(m, &wid);
+            send(m, ids, Dest::Window(to, None), w, cx);
         })));
     }
     let xid = id.clone();

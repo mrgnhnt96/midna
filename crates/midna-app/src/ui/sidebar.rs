@@ -51,7 +51,6 @@ pub fn render(m: &MainWindow, t: &Theme, anim: Option<Frame>, window: &mut Windo
         Some(f) => div().absolute().top_0().left_0().h_full().w(px(f.panel_w)).overflow_hidden().child(inner).into_any_element(),
         None => inner,
     };
-    let hint = m.windows.borrow().drop_hint == Some(m.id);
     div()
         .id("sidebar")
         .relative()
@@ -77,23 +76,6 @@ pub fn render(m: &MainWindow, t: &Theme, anim: Option<Frame>, window: &mut Windo
         }))
         .child(inner)
         .when(!m.sidebar_collapsed && anim.is_none(), |d| d.child(resize_handle(m, t, cx)))
-        .when(hint, |d| {
-            d.child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .bg(t.accent_soft)
-                    .border_2()
-                    .border_color(t.accent)
-                    .text_color(t.accent)
-                    .text_size(px(12.))
-                    .font_weight(FontWeight::BOLD)
-                    .child("Move here"),
-            )
-        })
         .into_any_element()
 }
 
@@ -263,10 +245,47 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
     }
     let split_focused = crate::ui::split::focused(m, window, cx);
     let gap = if compact { 2. } else { 8. };
-    let mut far = Far::new(m, gap, sb_anim.is_some() || cx.has_active_drag() || m.row_drag.animating());
+    // A row dragged here from another window: the slot it would land in, and the heading of a
+    // project this window doesn't show yet sliding in (`ui::window_move`).
+    let hint = crate::ui::window_move::hint(m).filter(|_| !holding);
+    let slide = hint.as_ref().map_or(1., crate::ui::window_move::opened);
+    if slide < 1. {
+        window.request_animation_frame();
+    }
+    let rank = |pid: &str| m.projects.iter().position(|p| p.id == pid);
+    let mut adding = hint.as_ref().filter(|h| h.adds && h.group != BACKGROUND).map(|h| {
+        let name = m.projects.iter().find(|p| p.id == h.group).map(|p| p.name.clone());
+        (rank(&h.group), name, h.h)
+    });
+    // No project: its rows come first, without a heading.
+    if hint.as_ref().is_some_and(|h| h.adds && h.group == "root") {
+        adding = None;
+        list = list.child(div().mt(px(4.)).mb(px(gap)).child(crate::ui::window_move::slot(t, hint.as_ref().map_or(34., |h| h.h) * slide)));
+    }
+    // Its last terminal is being dragged away: it closes when the row is let go.
+    if m.row_drag.closes() {
+        list = list.child(
+            div()
+                .mx(px(10.))
+                .mt(px(8.))
+                .px(px(4.))
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(div().text_size(px(13.)).font_weight(FontWeight::BOLD).child("This window closes when you let go"))
+                .child(div().text_size(px(12.)).text_color(t.dim).child("It has no other terminals.")),
+        );
+    }
+    let mut far = Far::new(m, gap, sb_anim.is_some() || cx.has_active_drag() || m.row_drag.animating() || hint.is_some());
     for (gi, g) in m.groups().into_iter().enumerate() {
         if holding && g.project.is_some() {
             continue;
+        }
+        // The project being added goes in its place among the projects.
+        if let Some((at, name, h)) = adding.clone().filter(|a| g.project.is_some_and(|p| rank(&p.id) > a.0)) {
+            adding = None;
+            list = list.child(crate::ui::window_move::new_group(t, name.as_deref().unwrap_or("Project"), h, slide, gap));
+            let _ = at;
         }
         let pid = g.project.map(|p| p.id.clone());
         let n = m.needs_in_project(pid.as_deref());
@@ -283,6 +302,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         // one first), then the room closes. `fold`: 0 = open, 1 = folded (the room's height).
         let ease = |ms: f32| 1. - (1. - (ms / FOLD_MS).min(1.)).powi(3);
         let n_rows = g.sessions.iter().filter(|s| m.selected.as_deref() != Some(&s.id)).count();
+        let n_all = g.sessions.len();
         let anim = pid.as_ref().and_then(|p| m.fold_anim.get(p)).map(|at| at.elapsed());
         let lift = anim.filter(|_| collapsed).map_or(0., |_| crate::ui::badge::cascade_len(n_rows, true).as_secs_f32() * 1000.);
         let folding = anim.is_some_and(|e| e.as_secs_f32() * 1000. < (lift + FOLD_MS).max(crate::ui::badge::cascade_len(n_rows, false).as_secs_f32() * 1000.));
@@ -459,7 +479,13 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         };
         let lifted: Vec<(&Session, Lifted)> = g.sessions.iter().filter_map(|s| m.row_drag.lifted(&s.id).map(|l| (*s, l))).collect();
         let leaving = leaving(m, &key, collapsed, &g.sessions, window, cx);
-        for s in g.sessions {
+        // The slot a row dragged from another window would land in (folded: after the rows).
+        let slot_at = hint.as_ref().filter(|h| !h.adds && h.group == key).map(|h| (if collapsed { usize::MAX } else { h.index }, h.h));
+        let slot = |h: f32| crate::ui::window_move::slot(t, h * slide);
+        for (si, s) in g.sessions.into_iter().enumerate() {
+            if let Some((_, h)) = slot_at.filter(|a| a.0 == si) {
+                run.push(slot(h));
+            }
             run.extend(ghosts(Some(&s.id), cx));
             if let Some((_, e, h)) = leaving.as_ref().filter(|l| l.0 == s.id && fold >= 1.) {
                 let el = row(m, s, t, compact, cx).into_any_element();
@@ -478,7 +504,8 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
             }
         }
         run.extend(ghosts(None, cx));
-        group = group.children(fold_run(run, format!("{key}/{ri}"), fold, m));
+        let group = group.children(fold_run(run, format!("{key}/{ri}"), fold, m));
+        let mut group = group.children(slot_at.filter(|a| a.0 >= n_all).map(|a| slot(a.1)));
         // Drawn last, so they ride over their neighbours.
         for (s, l) in lifted {
             group = group.child(lifted_el(&l, host(s, cx)));
@@ -491,6 +518,9 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
             (None, Some(l)) => fold_away(m, l, t, group),
             _ => group,
         });
+    }
+    if let Some((_, name, h)) = adding {
+        list = list.child(crate::ui::window_move::new_group(t, name.as_deref().unwrap_or("Project"), h, slide, gap));
     }
     if let Some(deck) = crate::ui::project_drag::deck(m, t, gap, window) {
         list = list.child(deck);
@@ -524,7 +554,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         .children(crate::ui::fold_peek::card(m, t, window, cx))
         .child(top)
         .when(btn_look.shown && !m.remote_loading() && stale.is_none(), |d| d.child(need_btn))
-        .child(div().relative().flex().flex_col().flex_1().min_h_0().child(list).children(crate::ui::shelf::stuck(m, t, cx)))
+        .child(div().relative().flex().flex_col().flex_1().min_h_0().child(list).children(crate::ui::shelf::stuck(m, t, cx)).children(crate::ui::window_move::toast(m, t, cx)))
         .children(background.map(|b| wipe(line, 0., b.into_any_element())))
         .child(wipe(line, 0., footer.into_any_element()))
         .into_any_element()
@@ -658,6 +688,8 @@ fn background_group(m: &MainWindow, t: &Theme, compact: bool, window: &mut Windo
         }
     }
     group = group.children(fold_run(run, format!("{BACKGROUND}/{ri}"), fold, m));
+    // A background row dragged here from another window joins at the end (`ui::window_move`).
+    group = group.children(crate::ui::window_move::hint(m).filter(|h| h.group == BACKGROUND).map(|h| crate::ui::window_move::slot(t, h.h * crate::ui::window_move::opened(&h))));
     for (s, l) in lifted {
         group = group.child(lifted_el(&l, row(m, s, t, compact, cx).into_any_element()));
     }

@@ -8,9 +8,14 @@
 //! felt, and the other projects dim. Held near the list's top or bottom edge, the list scrolls.
 //! Released, the order commits and the rows settle into place; Esc puts it back.
 //!
-//! Only a clear sideways pull out of the window (80px past its left or right edge, level with
-//! the window, held 250ms) lets go of the project: the gap closes, the row reads "↗ New window",
-//! and released there it moves to a new window, or to the main window under the pointer.
+//! Over another main window of the same Mac, the row lets go of the project: the gap closes,
+//! the row reads "↗ Move to window", and that window opens a slot at the place under the
+//! pointer (`ui::window_move`). A clear sideways pull out of the window (80px past its left or
+//! right edge, level with the window), or the pointer held against the screen's left or right
+//! edge, held 250ms, reads "↗ New window": released, the row moves to a new window that grows
+//! away from this one on that side. Over another Mac's window it stays: a terminal stays on its
+//! Mac. A move that leaves this window empty closes it (while another is open): it dims and
+//! says so until the row is let go.
 //!
 //! A selected row of a multi-selection (⌘-click / ⇧-click) brings its project's other selected
 //! rows: they gather under it as one block. The row menu and ⇧⌥⌘↑ / ⇧⌥⌘↓ move rows without a drag.
@@ -37,6 +42,8 @@ const EDGE: f32 = 36.;
 const OUT: f32 = 80.;
 /// ...held for this long.
 const DWELL: Duration = Duration::from_millis(250);
+/// The pointer within this of the screen's left or right edge: held there, a new window.
+const PINNED: f32 = 3.;
 
 /// A sidebar row being dragged, as GPUI's drag payload (the drag itself is `RowDrag::live`).
 pub struct DraggedRow {
@@ -110,8 +117,14 @@ struct Live {
     edge: bool,
     out: bool,
     out_since: Option<Instant>,
-    /// The main window under the pointer while out (the same Mac's).
-    target: Option<EntityId>,
+    /// Pulled out by the left side (a new window grows to the left).
+    left: bool,
+    /// Another main window of the same Mac under the pointer, and the place there.
+    target: Option<(EntityId, usize)>,
+    /// Another Mac's window under the pointer: released there, nothing moves.
+    foreign: bool,
+    /// Released where it is, this window would be left empty and close.
+    closes: bool,
 }
 
 /// A group's rows split into the block that moves and the rest, with where each sat when the
@@ -252,6 +265,11 @@ impl RowDrag {
         Some(Lifted { top: top - l.group_top + l.dy + gather, h, edge: l.edge, out: l.out })
     }
 
+    /// Released where it is, the rows leave this window empty and it closes: it dims and says so.
+    pub fn closes(&self) -> bool {
+        self.live.as_ref().is_some_and(|l| l.closes)
+    }
+
     /// The row the drag holds, pulled out the side: it reads "↗ New window" (or the window it
     /// would move to).
     pub fn out_label(&self, id: &str) -> Option<&'static str> {
@@ -296,7 +314,7 @@ impl RowDrag {
 
 /// A row's group: its key (`ui::sidebar`) and rows in order, and whether they're laid out
 /// (a folded project shows only its selected row).
-fn group_of(m: &MainWindow, id: &str) -> Option<(String, Vec<String>, bool)> {
+pub(crate) fn group_of(m: &MainWindow, id: &str) -> Option<(String, Vec<String>, bool)> {
     for g in m.groups() {
         if g.sessions.iter().any(|s| s.id == id) {
             let key = g.project.map_or_else(|| "root".to_string(), |p| p.id.clone());
@@ -376,7 +394,7 @@ pub fn moved(m: &mut MainWindow, ev: &DragMoveEvent<DraggedRow>, window: &mut Wi
 
 fn lift(m: &mut MainWindow, id: &str, at: Point<Pixels>, window: &mut Window, cx: &mut Context<MainWindow>) -> bool {
     let Some((group, plan, group_top, in_list)) = plan(m, id) else { return false };
-    let out_ids = if m.marked.len() > 1 && m.is_marked(id) { m.marked_ids() } else { vec![id.to_string()] };
+    let out_ids = crate::ui::window_move::moving(m, id);
     let press_y = f32::from(at.y) + scrolled(m, in_list);
     // A block's other rows gather under the dragged one.
     let gathered = plan.layout(plan.from);
@@ -408,7 +426,10 @@ fn lift(m: &mut MainWindow, id: &str, at: Point<Pixels>, window: &mut Window, cx
         edge: false,
         out: false,
         out_since: None,
+        left: false,
         target: None,
+        foreign: false,
+        closes: false,
     });
     if let Some(l) = m.row_drag.live.as_mut() {
         l.p = l.plan.from;
@@ -450,22 +471,44 @@ fn tick(m: &mut MainWindow, cx: &mut Context<MainWindow>) -> bool {
     true
 }
 
-/// Places everything for the pointer where it is: the block, the gap it opens, the edge and
-/// the sideways pull.
+/// The pointer (global coordinates) against the left (true) or right edge of `display`.
+fn pinned(screen: Point<Pixels>, display: Bounds<Pixels>) -> Option<bool> {
+    let x = f32::from(screen.x);
+    if x - f32::from(display.left()) <= PINNED {
+        Some(true)
+    } else if f32::from(display.right()) - x <= PINNED {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// Places everything for the pointer where it is: the block, the gap it opens, the edge, and
+/// where it goes out of the window (another window, or a new one after the dwell).
 fn layout(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     let down = m.row_drag.live.as_ref().map_or(0., |l| scrolled(m, l.in_list));
     let me = m.id;
+    let Some((screen, bounds, group, out_ids)) = m.row_drag.live.as_ref().map(|l| (l.bounds.origin + l.pos, l.bounds, l.group.clone(), l.out_ids.clone())) else { return };
+    let over = crate::windows::window_at(screen, me, bounds, cx).filter(|w| *w != me);
+    let same = over.filter(|w| crate::windows::same_mac(me, *w, cx));
+    let target = same.and_then(|w| crate::windows::aim(w, &group, screen, cx).map(|a| (w, a)));
+    let edge_side = crate::windows::display_at(screen, cx).and_then(|d| pinned(screen, d));
+    let leaves = crate::ui::window_move::closes(m, &out_ids);
     let Some(l) = m.row_drag.live.as_mut() else { return };
     let now = Instant::now();
     let (dy, edge) = l.plan.clamp(f32::from(l.pos.y) + down - l.press_y);
-    let pulled = sideways(l.pos, l.viewport);
+    let pulled = over.is_none() && (sideways(l.pos, l.viewport) || edge_side.is_some());
     if !pulled {
         l.out_since = None;
     } else if l.out_since.is_none() {
         l.out_since = Some(now);
+        l.left = edge_side.unwrap_or(f32::from(l.pos.x) < 0.);
     }
-    let out = l.out_since.is_some_and(|at| now.duration_since(at) >= DWELL);
+    let out = target.is_some() || l.out_since.is_some_and(|at| now.duration_since(at) >= DWELL);
     l.out = out;
+    l.target = target.map(|(w, (i, _))| (w, i));
+    l.foreign = over.is_some() && same.is_none();
+    l.closes = out && leaves;
     if !out {
         l.dy = dy;
     }
@@ -473,17 +516,13 @@ fn layout(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     l.p = if out { l.plan.from } else { l.plan.slot(l.dy) };
     let at = l.plan.layout(l.p);
     let aims: Vec<(String, f32)> = l.plan.others.iter().map(|o| (o.clone(), at.get(o).copied().unwrap_or(0.) - l.plan.geo.get(o).map_or(0., |g| g.0))).collect();
-    let screen = l.bounds.origin + l.pos;
-    let bounds = l.bounds;
+    let h = l.plan.h(&l.id);
     for (id, to) in aims {
         m.row_drag.aim(&id, to, GLIDE_MS, now);
     }
-    // Another main window of this Mac under the pointer lights up "Move here".
-    let target = if out { crate::windows::window_at(screen, me, bounds, cx).filter(|w| *w != me && crate::windows::same_mac(me, *w, cx)) } else { None };
-    if let Some(l) = m.row_drag.live.as_mut() {
-        l.target = target;
-    }
-    crate::windows::set_drop_hint(target, cx);
+    // The window under the pointer opens a slot where the row would land.
+    let hint = target.map(|(window, (index, adds))| crate::windows::DropHint { window, group, index, adds, h, since: now });
+    crate::windows::set_drop_hint(hint, cx);
     cx.notify();
 }
 
@@ -559,8 +598,8 @@ fn finish(m: &mut MainWindow, pos: Option<Point<Pixels>>, window: &mut Window, c
         })
         .collect();
     let commit = pos.is_some() && !l.out;
-    if l.out && pos.is_some() {
-        hand_off(m, l.out_ids.clone(), l.bounds.origin + l.pos, window, cx);
+    if pos.is_some() {
+        go_out(m, &l, window, cx);
     }
     let rows = if commit { l.plan.layout(l.p) } else { l.plan.geo.iter().map(|(id, g)| (id.clone(), g.0)).collect() };
     let from: HashMap<String, f32> = shown.iter().map(|(id, y)| (id.clone(), y - rows.get(id).copied().unwrap_or(*y))).collect();
@@ -579,7 +618,7 @@ fn finish(m: &mut MainWindow, pos: Option<Point<Pixels>>, window: &mut Window, c
 }
 
 /// Puts `group`'s rows in that order, keeping every other terminal where it is, and saves it.
-fn save_order(m: &mut MainWindow, group: &[String], cx: &mut Context<MainWindow>) {
+pub(crate) fn save_order(m: &mut MainWindow, group: &[String], cx: &mut Context<MainWindow>) {
     let shown: Vec<String> = m.ordered_sessions().iter().chain(m.background_sessions().iter()).map(|s| s.id.clone()).collect();
     let (mut sorted, mut seen) = (vec![], std::collections::HashSet::new());
     // Terminals the sidebar doesn't show (another Mac's, hidden ones) keep their place after.
@@ -606,28 +645,26 @@ fn keep_in_view(m: &MainWindow, plan: &Plan, p: usize, id: &str) {
     m.sidebar_scroll.set_offset(point(m.sidebar_scroll.offset().x, px(next.clamp(-max, 0.))));
 }
 
-/// Released pulled out the side: the rows move to the main window under the pointer (the same
-/// Mac's), or a new one there. Over another Mac's window they stay: a terminal stays on its Mac.
-fn hand_off(m: &mut MainWindow, ids: Vec<String>, screen: Point<Pixels>, window: &mut Window, cx: &mut Context<MainWindow>) {
-    let bounds = window.bounds();
-    let target = crate::windows::window_at(screen, m.id, bounds, cx);
-    if target == Some(m.id) {
-        return;
-    }
-    if target.is_some_and(|t| !crate::windows::same_mac(m.id, t, cx)) {
+/// Released out of the window: the rows move to the window under the pointer, at the place
+/// it showed, or to a new window there. Over another Mac's window they stay: a terminal stays
+/// on its Mac.
+fn go_out(m: &mut MainWindow, l: &Live, window: &mut Window, cx: &mut Context<MainWindow>) {
+    use crate::ui::window_move::{Dest, send};
+    if l.foreign {
         return m.toast(crate::ui::sidebar::REFUSE_OTHER_MAC.to_string(), cx);
     }
-    m.hand_off(&ids, window, cx);
-    let (backend, from) = (m.backend.clone(), m.id);
-    cx.defer(move |cx| {
-        let target = target.or_else(|| {
-            let at = Bounds::new(screen - point(px(80.), px(20.)), bounds.size);
-            crate::windows::open(backend, Some(at), cx).and_then(|h| crate::windows::id_of(h, cx))
-        });
-        if let Some(t) = target {
-            crate::windows::give(ids, from, t, cx);
-        }
-    });
+    if !l.out {
+        return;
+    }
+    let ids = l.out_ids.clone();
+    let background = l.group == crate::ui::sidebar::BACKGROUND;
+    if let Some((w, index)) = l.target {
+        return send(m, ids, Dest::Window(w, (!background).then_some(index)), window, cx);
+    }
+    let screen = l.bounds.origin + l.pos;
+    let rect = crate::windows::display_at(screen, cx).map(|d| crate::windows::new_rect(screen, l.left, d, l.bounds.size));
+    let rect = rect.unwrap_or_else(|| Bounds::new(screen - point(px(80.), px(20.)), l.bounds.size));
+    send(m, ids, Dest::New(Some(rect)), window, cx);
 }
 
 /// Moves `id` (with the rest of its multi-selection in its group) up, down, to the top or to
@@ -770,6 +807,16 @@ mod tests {
         assert!(!sideways(point(px(-79.), px(300.)), vp));
         assert!(!sideways(point(px(-200.), px(-10.)), vp));
         assert!(!sideways(point(px(400.), px(900.)), vp));
+    }
+
+    #[test]
+    fn the_pointer_is_pinned_only_against_the_left_or_right_edge() {
+        let d = Bounds::new(point(px(0.), px(0.)), size(px(1440.), px(900.)));
+        assert_eq!(pinned(point(px(0.), px(400.)), d), Some(true));
+        assert_eq!(pinned(point(px(3.), px(400.)), d), Some(true));
+        assert_eq!(pinned(point(px(1439.), px(400.)), d), Some(false));
+        assert_eq!(pinned(point(px(5.), px(400.)), d), None);
+        assert_eq!(pinned(point(px(700.), px(0.)), d), None);
     }
 
     #[test]

@@ -1,0 +1,406 @@
+//! Moving terminals between main windows: design A, on the "Move terminals between windows"
+//! canvas (design/window-drag).
+//!
+//! A sidebar row dragged over another window of the same Mac lands at the place under the
+//! pointer: that window lights a ring, and a slot opens among the project's rows there, under
+//! the project's heading sliding in, marked "new here", when the window doesn't show it yet
+//! (`windows::DropHint`, drawn by `ui::sidebar`). Pulled out the side (or held against the
+//! screen's edge) it opens a new window instead (`ui::row_drag`). The row menu's "Move to New
+//! Window" and "Move to window ›" make the same moves without a drag.
+//!
+//! The window a move leaves empty closes, while another window is open (never the last one);
+//! during the drag it dims and says so. A toast at the bottom of the receiving window's sidebar
+//! offers Undo (⌘Z while it shows), which brings the terminals back, reopening their window
+//! where it was. Closing a terminal has no Undo.
+use crate::app::MainWindow;
+use crate::icons::Icon;
+use crate::model::Session;
+use crate::theme::Theme;
+use crate::windows::{DropHint, Moved};
+use gpui_kit::prelude::*;
+use gpui_kit::*;
+use std::time::{Duration, Instant};
+
+/// How long the toast stays.
+const TOAST_FOR: Duration = Duration::from_secs(8);
+/// The slot (and a heading sliding in) opening.
+const SLIDE_MS: f32 = 160.;
+
+/// Where moved terminals go.
+pub enum Dest {
+    /// Another main window, at a place among the project's rows there (None: after them).
+    Window(gpui_kit::EntityId, Option<usize>),
+    /// A new main window (None: beside this one).
+    New(Option<Bounds<Pixels>>),
+}
+
+/// The toast at the bottom of the sidebar after a move (`MainWindow::move_toast`).
+#[derive(Clone)]
+pub struct MoveToast {
+    pub msg: String,
+    pub at: Instant,
+    /// The move Undo puts back (None: no Undo).
+    pub undo: Option<u64>,
+}
+
+/// The place under `y` (window coordinates) among `mids`, the rows' middles in order: after
+/// every row whose middle is above it.
+fn index_at(mids: &[f32], y: f32) -> usize {
+    mids.iter().filter(|m| **m < y).count()
+}
+
+/// Where a row of group `group` (a project's id, "root", or the Background group) dragged to
+/// `y` (window coordinates) lands in `m`: its place among the group's rows, and whether `m`
+/// adds the group (it doesn't show it yet).
+pub fn place_in(m: &MainWindow, group: &str, y: f32) -> (usize, bool) {
+    if group == crate::ui::sidebar::BACKGROUND {
+        return (m.background_sessions().len(), false);
+    }
+    let Some(g) = m.groups().into_iter().find(|g| g.project.map_or("root", |p| p.id.as_str()) == group) else { return (0, true) };
+    if m.collapsed.contains(group) {
+        return (g.sessions.len(), false);
+    }
+    let laid = m.close_anim.rows.borrow();
+    let mids: Vec<f32> = g.sessions.iter().filter_map(|s| laid.get(&s.id).map(|r| r.0 + r.1 / 2.)).collect();
+    (index_at(&mids, y), false)
+}
+
+/// Whether moving `moving` away leaves a window that shows `shown` with nothing, while another
+/// window is open: it closes then.
+fn leaves_empty(shown: &[String], moving: &[String], has_other: bool) -> bool {
+    has_other && !shown.is_empty() && shown.iter().all(|s| moving.contains(s))
+}
+
+/// Whether `m` closes once `ids` move out of it.
+pub fn closes(m: &MainWindow, ids: &[String]) -> bool {
+    let shown: Vec<String> = m.sessions.iter().filter(|s| m.shows(&s.id)).map(|s| s.id.clone()).collect();
+    debug_closes() || leaves_empty(&shown, ids, m.windows.borrow().has_other(m.id))
+}
+
+/// Dev (screenshots: Slate has one window): `MIDNA_DEBUG_ROW_DRAG=…:closes` shows the window
+/// as closing (it never really closes then).
+fn debug_closes() -> bool {
+    crate::dev::var("MIDNA_DEBUG_ROW_DRAG").is_ok_and(|v| v.ends_with(":closes"))
+}
+
+/// The rows that move with `id`: every selected row when it's one of a multi-selection.
+pub fn moving(m: &MainWindow, id: &str) -> Vec<String> {
+    if m.marked.len() > 1 && m.is_marked(id) { m.marked_ids() } else { vec![id.to_string()] }
+}
+
+/// Move `ids` (terminals this window shows) to `to`. They show there, the first selected; this
+/// window closes when that leaves it empty and another window is open; the receiving window's
+/// toast offers Undo.
+pub fn send(m: &mut MainWindow, ids: Vec<String>, to: Dest, window: &mut Window, cx: &mut Context<MainWindow>) {
+    let ids: Vec<String> = ids.into_iter().filter(|id| m.shows(id)).collect();
+    let Some(first) = ids.first().cloned() else { return };
+    let from = m.id;
+    let closed = closes(m, &ids) && !debug_closes();
+    let places: Vec<(String, usize)> = ids.iter().map(|id| (id.clone(), crate::ui::row_drag::group_of(m, id).and_then(|(_, rows, _)| rows.iter().position(|r| r == id)).unwrap_or(0))).collect();
+    let name = m.sessions.iter().find(|s| s.id == first).map(|s| s.name.clone()).unwrap_or_default();
+    let msg = match (ids.len(), closed) {
+        (1, false) => format!("{name} moved here"),
+        (1, true) => format!("{name} moved here; its old window closed"),
+        (n, false) => format!("{n} terminals moved here"),
+        (n, true) => format!("{n} terminals moved here; their old window closed"),
+    };
+    let (backend, from_bounds) = (m.backend.clone(), window.bounds());
+    let beside = matches!(to, Dest::New(None)).then(|| beside(from_bounds, cx)).flatten();
+    m.hand_off(&ids, window, cx);
+    cx.defer(move |cx| {
+        let (target, to_new, at) = match to {
+            Dest::Window(w, at) => (Some(w), false, at),
+            Dest::New(b) => (crate::windows::open(backend.clone(), b.or(beside), cx).and_then(|h| crate::windows::id_of(h, cx)), true, None),
+        };
+        let Some(to) = target else { return };
+        if !crate::windows::give(ids.clone(), from, to, cx) {
+            return;
+        }
+        if let Some(i) = at {
+            crate::windows::update_main(to, cx, |tm, _, cx| place(tm, &ids, i, cx));
+        }
+        if closed {
+            crate::windows::close(from, cx);
+        }
+        let seq = crate::windows::remember(Moved { ids, from, from_bounds, backend, places, to, to_new, seq: 0 }, cx);
+        crate::windows::update_main(to, cx, |tm, _, cx| show_toast(tm, msg, Some(seq), cx));
+    });
+}
+
+/// A new window beside the one at `b`, on its right (its left when there's more room there).
+fn beside(b: Bounds<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
+    let d = crate::windows::display_at(b.center(), cx)?;
+    let left = b.left() - d.left() > d.right() - b.right();
+    let pt = if left { point(b.left(), b.top() + px(60.)) } else { point(b.right(), b.top() + px(60.)) };
+    Some(crate::windows::new_rect(pt, left, d, b.size))
+}
+
+/// `ids`, just arrived in `m`, go to place `index` among their project's rows (the order saves).
+fn place(m: &mut MainWindow, ids: &[String], index: usize, cx: &mut Context<MainWindow>) {
+    let Some((_, rows, _)) = ids.first().and_then(|id| crate::ui::row_drag::group_of(m, id)) else { return };
+    let (moving, mut new): (Vec<String>, Vec<String>) = rows.into_iter().partition(|r| ids.contains(r));
+    if moving.is_empty() {
+        return;
+    }
+    let p = index.min(new.len());
+    new.splice(p..p, moving);
+    crate::ui::row_drag::save_order(m, &new, cx);
+}
+
+fn show_toast(m: &mut MainWindow, msg: String, undo: Option<u64>, cx: &mut Context<MainWindow>) {
+    m.move_toast = Some(MoveToast { msg, at: Instant::now(), undo });
+    cx.spawn(async move |this, cx| {
+        cx.background_executor().timer(TOAST_FOR + Duration::from_millis(100)).await;
+        let _ = this.update(cx, |m, cx| {
+            if m.move_toast.as_ref().is_some_and(|t| t.at.elapsed() >= TOAST_FOR) {
+                m.move_toast = None;
+                cx.notify();
+            }
+        });
+    })
+    .detach();
+    cx.notify();
+}
+
+/// The toast on screen, if any.
+fn live_toast(m: &MainWindow) -> Option<MoveToast> {
+    m.move_toast.clone().filter(|t| t.at.elapsed() < TOAST_FOR).or_else(|| {
+        let msg = crate::dev::var("MIDNA_DEBUG_MOVE_TOAST").ok()?;
+        Some(MoveToast { msg, at: Instant::now(), undo: Some(0) })
+    })
+}
+
+/// ⌘Z while a move's toast with Undo shows: the move is undone. (Elsewhere ⌘Z goes to the
+/// terminal.)
+pub fn undo_key(m: &mut MainWindow, ev: &KeyDownEvent, cx: &mut Context<MainWindow>) -> bool {
+    let k = &ev.keystroke;
+    let mods = k.modifiers;
+    if k.key != "z" || !mods.platform || mods.shift || mods.alt || mods.control {
+        return false;
+    }
+    let Some(seq) = live_toast(m).and_then(|t| t.undo) else { return false };
+    m.move_toast = None;
+    cx.defer(move |cx| undo(seq, cx));
+    cx.notify();
+    true
+}
+
+/// Put move `seq` back: its terminals leave the window they went to (closing it again when it
+/// was opened for them and is empty now) and go back to their places in the window they left,
+/// reopened where it was when it closed.
+fn undo(seq: u64, cx: &mut App) {
+    let Some(u) = crate::windows::take_undo(seq, cx) else { return };
+    let ids = u.ids.clone();
+    let mut emptied = false;
+    crate::windows::update_main(u.to, cx, |tm, w, cx| {
+        tm.hand_off(&ids, w, cx);
+        emptied = tm.sessions.iter().filter(|s| tm.shows(&s.id)).all(|s| ids.contains(&s.id));
+    });
+    let back = if crate::windows::is_open(u.from, cx) {
+        Some(u.from)
+    } else {
+        let id = crate::windows::open(u.backend.clone(), Some(u.from_bounds), cx).and_then(|h| crate::windows::id_of(h, cx));
+        if let Some(id) = id {
+            crate::windows::reopened(u.from, id, cx);
+        }
+        id
+    };
+    let Some(back) = back else { return };
+    if !crate::windows::give(ids, back, back, cx) {
+        return;
+    }
+    let mut places = u.places.clone();
+    places.sort_by_key(|p| p.1);
+    crate::windows::update_main(back, cx, |m, _, cx| {
+        for (id, i) in &places {
+            place(m, std::slice::from_ref(id), *i, cx);
+        }
+        show_toast(m, "Move undone".into(), None, cx);
+    });
+    if u.to_new && emptied {
+        crate::windows::close(u.to, cx);
+    }
+}
+
+/// The toast at the bottom of the sidebar (over its list), with Undo and ⌘Z when it has one.
+pub fn toast(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option<AnyElement> {
+    let toast = live_toast(m)?;
+    Some(
+        div()
+            .id("move-toast")
+            .absolute()
+            .left(px(8.))
+            .bottom(px(8.))
+            .w(px(m.sidebar_width - 16.))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .gap_x(px(8.))
+            .gap_y(px(2.))
+            .pl(px(12.))
+            .pr(px(8.))
+            .pt(px(8.))
+            .pb(px(6.))
+            .rounded(px(8.))
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.line)
+            .text_size(px(12.))
+            .occlude()
+            .shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.3), offset: point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.), inset: false }])
+            .child(div().w_full().child(toast.msg.clone()))
+            .when_some(toast.undo, |d, seq| {
+                d.child(
+                    div()
+                        .id("move-toast-undo")
+                        .h(px(24.))
+                        .px(px(8.))
+                        .rounded(px(5.))
+                        .flex()
+                        .items_center()
+                        .text_color(t.accent)
+                        .font_weight(FontWeight::BOLD)
+                        .cursor_pointer()
+                        .hover(|s| s.bg(t.accent_soft))
+                        .on_click(cx.listener(move |m, _, _, cx| {
+                            m.move_toast = None;
+                            cx.defer(move |cx| undo(seq, cx));
+                            cx.notify();
+                        }))
+                        .child("Undo"),
+                )
+                .child(div().text_color(t.dim).child("⌘Z"))
+            })
+            .into_any_element(),
+    )
+}
+
+/// What the row menu calls another window: the terminal it shows, its project and how many
+/// more it has ("api — zonai +2"), or "Empty window".
+fn window_label(sel: Option<(&str, Option<&str>)>, n: usize) -> String {
+    let Some((name, project)) = sel else { return "Empty window".into() };
+    let mut out = name.to_string();
+    if let Some(p) = project {
+        out = format!("{out} — {p}");
+    }
+    if n > 1 {
+        out = format!("{out} +{}", n - 1);
+    }
+    out
+}
+
+/// The row menu's "Move to window ›" items for `s`: each other window of this Mac, named by
+/// what it shows, and whether `s`'s project joins its own there or adds it.
+pub fn targets(m: &MainWindow, s: &Session, cx: &App) -> Vec<(gpui_kit::EntityId, String)> {
+    let project = s.project_id.as_deref().and_then(|p| m.projects.iter().find(|x| x.id == p));
+    crate::windows::others(m.id, cx)
+        .into_iter()
+        .filter_map(|(id, e)| {
+            let e = e.upgrade()?;
+            let o = e.read(cx);
+            let shown: Vec<&Session> = o.sessions.iter().filter(|x| o.shows(&x.id)).collect();
+            let sel = o.selected_session().filter(|x| o.shows(&x.id)).or(shown.first().copied());
+            let pname = |x: &Session| x.project_id.as_deref().and_then(|p| o.projects.iter().find(|q| q.id == p)).map(|p| p.name.as_str());
+            let mut label = window_label(sel.map(|x| (x.name.as_str(), pname(x))), shown.len());
+            if let Some(p) = project {
+                let joins = shown.iter().any(|x| x.project_id.as_deref() == Some(p.id.as_str()));
+                label = format!("{label}  ({} {})", if joins { "joins" } else { "adds" }, p.name);
+            }
+            Some((id, label))
+        })
+        .collect()
+}
+
+/// This window's drop hint, if a drag is over it (or the dev preset's:
+/// `MIDNA_DEBUG_DROP_HINT=<project id or name, or root>:<index>[:adds]`).
+pub fn hint(m: &MainWindow) -> Option<DropHint> {
+    if let Some(h) = m.windows.borrow().drop_hint.clone().filter(|h| h.window == m.id) {
+        return Some(h);
+    }
+    let v = crate::dev::var("MIDNA_DEBUG_DROP_HINT").ok()?;
+    let mut parts = v.split(':');
+    let g = parts.next()?.trim();
+    let group = if g == "root" { "root".to_string() } else { m.projects.iter().find(|p| p.id == g || p.name == g)?.id.clone() };
+    let index = parts.next().and_then(|i| i.trim().parse().ok()).unwrap_or(0);
+    let adds = parts.next().is_some_and(|a| a.trim() == "adds");
+    Some(DropHint { window: m.id, group, index, adds, h: 34., since: Instant::now() - Duration::from_secs(1) })
+}
+
+/// How far the slot (and a heading sliding in) has opened, 0 to 1.
+pub fn opened(h: &DropHint) -> f32 {
+    if crate::ui::queue::reduce_motion() {
+        return 1.;
+    }
+    let t = (h.since.elapsed().as_secs_f32() * 1000. / SLIDE_MS).min(1.);
+    1. - (1. - t).powi(3)
+}
+
+/// The slot a dragged row would land in, `h` tall: a soft accent with a bar on its left.
+pub fn slot(t: &Theme, h: f32) -> AnyElement {
+    div().flex_none().h(px(h)).mx(px(6.)).rounded(px(7.)).bg(t.accent.opacity(0.12)).border_l_2().border_color(t.accent).into_any_element()
+}
+
+/// The heading of a project the window doesn't show yet, sliding in with the slot under it:
+/// in the accent, marked "new here".
+pub fn new_group(t: &Theme, name: &str, h: f32, e: f32, gap: f32) -> AnyElement {
+    let tag = div().px(px(6.)).py(px(1.)).rounded(px(4.)).bg(t.accent_soft).text_color(t.accent).text_size(px(10.5)).font_weight(FontWeight::BOLD).child("new here");
+    let header = div()
+        .flex()
+        .items_center()
+        .gap(px(6.))
+        .pt(px(8.))
+        .pr(px(8.))
+        .pb(px(2.))
+        .pl(px(10.))
+        .child(Icon::Chevron.el(10., t.accent))
+        .child(super::caps_label(t, name).text_color(t.accent).min_w_0().truncate())
+        .child(div().flex_1())
+        .child(tag);
+    div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .overflow_hidden()
+        .h(px((32. + h + gap) * e))
+        .opacity(e)
+        .child(header)
+        .child(slot(t, h))
+        .into_any_element()
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ::core::prelude::v1::test;
+
+    #[test]
+    fn the_place_is_after_every_row_whose_middle_is_above() {
+        let mids = [120., 160., 200.];
+        assert_eq!(index_at(&mids, 100.), 0);
+        assert_eq!(index_at(&mids, 121.), 1);
+        assert_eq!(index_at(&mids, 199.), 2);
+        assert_eq!(index_at(&mids, 500.), 3);
+        assert_eq!(index_at(&[], 300.), 0);
+    }
+
+    #[test]
+    fn a_window_closes_only_when_left_empty_with_another_open() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        assert!(leaves_empty(&s(&["a"]), &s(&["a"]), true));
+        assert!(leaves_empty(&s(&["a", "b"]), &s(&["b", "a"]), true));
+        // The last window stays.
+        assert!(!leaves_empty(&s(&["a"]), &s(&["a"]), false));
+        // Something stays in it.
+        assert!(!leaves_empty(&s(&["a", "b"]), &s(&["a"]), true));
+        assert!(!leaves_empty(&[], &s(&["a"]), true));
+    }
+
+    #[test]
+    fn another_window_is_named_by_what_it_shows() {
+        assert_eq!(window_label(None, 0), "Empty window");
+        assert_eq!(window_label(Some(("spike", Some("midna"))), 1), "spike — midna");
+        assert_eq!(window_label(Some(("api", Some("zonai"))), 4), "api — zonai +3");
+        assert_eq!(window_label(Some(("zsh", None)), 2), "zsh +1");
+    }
+}
