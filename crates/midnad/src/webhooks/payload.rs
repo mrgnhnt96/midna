@@ -20,6 +20,8 @@ pub struct Facts {
     pub url: Option<String>,
     pub sender: Option<String>,
     pub subject: Option<String>,
+    /// The body, for `filter.match`.
+    pub data: Value,
 }
 
 fn s(v: &Value, path: &str) -> Option<String> {
@@ -94,8 +96,23 @@ pub fn facts(source: TriggerSource, event: &str, p: &Value) -> Facts {
                 _ => f.branch.clone(),
             };
         }
+        // Whatever the sender chose to send: the common names, if it used them.
+        TriggerSource::Http => {
+            f.action = s(p, "action");
+            f.repo = s(p, "repo");
+            f.branch = s(p, "branch");
+            f.labels = match p.get("labels") {
+                Some(Value::Array(a)) => a.iter().filter_map(|l| l.as_str().map(str::to_string)).collect(),
+                Some(Value::String(l)) => vec![l.clone()],
+                _ => vec![],
+            };
+            f.url = first(p, &["url", "link"]);
+            f.sender = first(p, &["sender", "user", "from"]);
+            f.subject = first(p, &["subject", "title", "name"]);
+        }
         TriggerSource::Local => {}
     }
+    f.data = p.clone();
     f
 }
 
@@ -178,6 +195,17 @@ pub fn evaluate(t: &Trigger, f: &Facts) -> Eval {
         check("label", &t.filter.label, None, &[]);
     } else {
         check("label", &t.filter.label, None, &f.labels);
+    }
+    for (path, want) in &t.filter.fields {
+        let got = crate::local::lookup(&f.data, path).map(|g| crate::local::clip(&g, 60));
+        let missed: Vec<&str> = want.iter().filter(|w| !got.as_deref().is_some_and(|g| glob_ci(w, g))).collect();
+        let pass = got.is_some() && missed.is_empty();
+        filters_ok &= pass;
+        parts.push(match got {
+            Some(g) if pass => format!("{path} \"{g}\" ✓"),
+            Some(g) => format!("{path} \"{g}\" ≠ {}", missed.iter().map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(" and ")),
+            None => format!("{path} missing"),
+        });
     }
     let enabled_ok = t.enabled && t.state == TriggerState::Active;
     if !enabled_ok {

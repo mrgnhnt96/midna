@@ -555,10 +555,10 @@ pub static VERBS: &[Verb] = &[
         name: "triggers",
         aliases: &["trigger"],
         usage: "triggers list | show <id> | deliveries [--trigger ID] [--limit N] | replay <delivery-id>\n       \
-                triggers add --name N --event E [--source github|bitbucket] [--repo R] [--branch B] [--action A]\n            \
+                triggers add --name N --event E [--source github|bitbucket|http] [--repo R] [--branch B] [--action A]\n            \
                 [--label L] (--agent claude|codex --prompt TEMPLATE [--permission-mode M] [--allow-tool T]...\n            \
                 | --run CMD [--background | --headless [--timeout 30m]] | --attention MSG)\n            \
-                [--project P] [--hook-id N] [--session-name TEMPLATE]\n       \
+                [--project P] [--hook-id N] [--session-name TEMPLATE] [--match path=glob]...\n       \
                 triggers add --name N --event hook.<Hook>|<midna event kind>|stream.<name>.<kind>|idle|schedule [--source local]\n            \
                 [--session ID] [--in-project P] [--for-agent claude|codex] [--idle-for 55m [--wall-clock]] [--cron '0 9 * * mon-fri']\n            \
                 [--between 13:00-17:00] [--starts '2026-10-06 13:00'] [--ends 2026-10-31] [--max-runs N] [--wake]\n            \
@@ -572,7 +572,7 @@ pub static VERBS: &[Verb] = &[
                 triggers set-secret <id>   (human only; reads stdin)\n       \
                 triggers test <id> [--payload FILE|-|JSON] [--event E] [--session ID]\n       \
                 triggers test <id> --stream NAME --kind KIND [--id ID] [--data JSON|@file|-]",
-        summary: "triggers: GitHub/Bitbucket webhooks, or local agent hooks / midna events / idle terminals / schedules, that act",
+        summary: "triggers: GitHub/Bitbucket/HTTP (Power Automate) webhooks, or local agent hooks / midna events / idle terminals / schedules, that act",
         details: "Webhook triggers: agents draft freely; they start as needs_secret. Only the human pastes the signing\n\
                   secret and enables one (`enable` from an agent asks the human). Anyone may pause.\n\
                   Templates: {{pr.number}} {{pr.title}} {{repo}} {{branch}} {{sender}} {{url}} or any payload path.\n\
@@ -586,6 +586,13 @@ pub static VERBS: &[Verb] = &[
                   set that for one Claude trigger's agents only; they're human only (an agent asks the human). On\n\
                   update, alone they change the current agent; an empty value clears one. --prompt TEMPLATE alone\n\
                   replaces the current agent's prompt and keeps the rest.\n\
+                  \n\
+                  HTTP triggers (--source http) take events from anything that can POST JSON: Power Automate's HTTP\n\
+                  action, Zapier, IFTTT, curl. The sender POSTs to webhooks status's http_url (…/hooks/http) with\n\
+                  `Authorization: Bearer <secret>` and the event in `X-Midna-Event` or the body's \"event\" (optional\n\
+                  id: `X-Midna-Delivery` or the body's \"id\", which dedupes retries). The secret is a token the human\n\
+                  makes up (`openssl rand -hex 32`) and pastes with set-secret. --match path=glob filters on the body;\n\
+                  templates use any body path ({{title}}, {{data.amount}}). See `midna guide triggers`.\n\
                   \n\
                   Local triggers (source local; inferred for hook.*, agent.*, session.*, needs_you.*, stream.*, idle, schedule,\n\
                   or any local-only flag) fire on this Mac and act on the terminal that fired. Agents may add, enable\n\

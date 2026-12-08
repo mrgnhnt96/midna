@@ -259,6 +259,9 @@ fn print_status(v: &Value) {
     if let Some(u) = v["bitbucket_url"].as_str() {
         println!("bitbucket {u}");
     }
+    if let Some(u) = v["http_url"].as_str() {
+        println!("http      {u}   (Power Automate, Zapier, curl)");
+    }
     let r = &v["receiver"];
     let local = if r["listening"].as_bool() == Some(true) { format!("listening on 127.0.0.1:{}", s(r, "bound_port")) } else { "not listening".into() };
     println!("receiver  {local}{}", r["error"].as_str().map(|e| format!(" ({e})")).unwrap_or_default());
@@ -766,7 +769,8 @@ pub fn triggers(a: &Args, out: OutFn) -> Res {
             let local_flag = LOCAL_FLAGS.iter().find(|f| a.has(f));
             let source = match a.get("source") {
                 Some(src) => {
-                    if let (true, Some(f)) = (src != "local", local_flag) {
+                    // Webhook triggers filter their body with --match too.
+                    if let (true, Some(f)) = (src != "local", LOCAL_FLAGS.iter().find(|f| **f != "match" && a.has(f))) {
                         return Err(Fail::Usage(format!("--{f} is for local triggers; use --source local")));
                     }
                     src

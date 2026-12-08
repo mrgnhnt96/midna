@@ -70,6 +70,7 @@ fn handle(d: &Arc<Daemon>, mut req: tiny_http::Request) {
     let source = match path.as_str() {
         "/hooks/github" => Some(TriggerSource::Github),
         "/hooks/bitbucket" => Some(TriggerSource::Bitbucket),
+        "/hooks/http" => Some(TriggerSource::Http),
         "/hooks/health" | "/hooks" => {
             reply(req, 200, r#"{"ok":true,"service":"midnad"}"#);
             return;
@@ -77,7 +78,7 @@ fn handle(d: &Arc<Daemon>, mut req: tiny_http::Request) {
         _ => None,
     };
     let Some(source) = source else {
-        reply(req, 404, r#"{"error":"not found; POST /hooks/github or /hooks/bitbucket"}"#);
+        reply(req, 404, r#"{"error":"not found; POST /hooks/github, /hooks/bitbucket or /hooks/http"}"#);
         return;
     };
     if *req.method() != tiny_http::Method::Post {

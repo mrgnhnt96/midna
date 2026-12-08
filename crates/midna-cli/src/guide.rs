@@ -323,7 +323,19 @@ const TOPICS: &[(&str, &str)] = &[
         headless, with MIDNA_EVENT, MIDNA_ACTION, MIDNA_DELIVERY_GUID and MIDNA_DELIVERY set; background: true opens it in the sidebar's Background group, headless: true \
         runs it with no terminal and keeps its exit code and the last 50 lines of output on the delivery's command_runs, \
         stopped after timeout_secs, default 30 minutes) or attention. States: needs_secret → draft → active ⇄ paused. Agents \
-        draft; the human pastes the secret and enables. `midna triggers test <id> --payload f.json` dry-runs one.\n\
+        draft; the human pastes the secret and enables. `midna triggers test <id> --payload f.json` dry-runs one. \
+        filter match {dotted.path: glob} (case-insensitive, all must match) filters on the webhook body too.\n\
+        An HTTP trigger (source http) takes events from anything that can POST JSON with a header: Power Automate, \
+        Zapier, IFTTT, curl. URL: `midna webhooks status`'s http_url (…/hooks/http, through Tailscale Funnel). Headers: \
+        `Authorization: Bearer <secret>` (or `X-Midna-Token: <secret>`, or a GitHub-style X-Hub-Signature-256), \
+        `X-Midna-Event: <event>` (or a body field \"event\"), optional `X-Midna-Delivery: <id>` (or body \"id\"; a repeat \
+        id is answered 200 and nothing runs, so retries don't fire twice). The secret is a token the human makes up \
+        (`openssl rand -hex 32`) and pastes with `midna triggers set-secret`. Facts read from the body when present: \
+        action, repo, branch, labels, url, sender, subject (or title/name); templates take any body path. Power \
+        Automate: add an HTTP action (method POST, URI the http_url, headers Authorization: Bearer <secret>, \
+        X-Midna-Event: <event>, X-Midna-Delivery: @{guid()}, Content-Type: application/json, body your JSON) after any \
+        trigger; midna answers 202. Example: `midna triggers add --source http --name \"Approval\" --event \
+        approval.requested --notify '{{title}}' --match 'requester=*@example.com'`.\n\
         A local trigger (source local) fires on this Mac. event: `hook.<HookEvent>` (hook.Stop, hook.UserPromptSubmit, \
         hook.Notification, …), a midna event kind (agent.prompt_blocked {hook, message, prompt}, agent.turn_ended, \
         session.status, …), `idle` (no turn started/ended for filter idle_minutes of awake time, or of wall-clock time with filter wall_clock: true) or `schedule` (filter cron: five \

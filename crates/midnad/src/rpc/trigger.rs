@@ -37,7 +37,7 @@ pub(crate) fn validate(d: &Daemon, t: &Trigger) -> Result<(), RpcError> {
         return Err(RpcError::bad_params(if local {
             "event must not be empty, e.g. agent.prompt_blocked, hook.Stop, stream.slack.*, idle or schedule"
         } else {
-            "event must not be empty, e.g. pull_request.opened or pullrequest:created"
+            "event must not be empty, e.g. pull_request.opened, pullrequest:created, or for http the X-Midna-Event the sender sends"
         }));
     }
     if action.acts_on_terminal() && !local {
@@ -208,15 +208,17 @@ fn raise_secret_needed(d: &Daemon, ctx: &Ctx, t: &Trigger) -> NeedsYou {
     }
     let mut item = d.new_needs_you(NeedsYouKind::SecretNeeded, format!("Paste the webhook secret for “{}”", t.name), ctx.actor(), ctx.session.clone());
     item.detail = format!(
-        "{} {} trigger {} needs its signing secret before it can be enabled. Agents can't see or set secrets. \
+        "{} {} trigger {} needs its {} before it can be enabled. Agents can't see or set secrets. \
          Set it in Triggers, or run `midna triggers set-secret {}` yourself.",
         match t.source {
             TriggerSource::Github => "GitHub",
             TriggerSource::Bitbucket => "Bitbucket",
+            TriggerSource::Http => "HTTP",
             TriggerSource::Local => "Local",
         },
         t.event,
         t.id,
+        if t.source == TriggerSource::Http { "secret token (the Bearer token the sender sends)" } else { "signing secret" },
         t.id
     );
     item.trigger_id = Some(t.id.clone());

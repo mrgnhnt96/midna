@@ -124,6 +124,15 @@ I also changed `tests/daemon.rs::discover_lists_every_method`: it asserted that 
   - `cargo test` passes for `midna-proto`, `midnad` and `midna-cli`.
   - `midna-app`'s test target didn't compile ("recursion limit reached while expanding `#[test]`"). That code belongs to the app agent, who was mid-edit.
 
+## HTTP triggers (Power Automate, Zapier, curl)
+
+`source: http` takes events from anything that can POST JSON with a header (`process.rs` `receive_http`; decisions in `docs/DECISIONS.md`, "HTTP source"; test `http_source_takes_a_bearer_token` in `crates/midnad/tests/triggers.rs`, CLI `http_source_cli`).
+
+- **Request.** `POST <http_url>` (`midna webhooks status` → `http …/hooks/http`) with `Authorization: Bearer <secret>` (or `X-Midna-Token`, or `X-Hub-Signature-256`), `X-Midna-Event: <event>` (or the body's `event`), and optionally `X-Midna-Delivery: <id>` (or the body's `id`) so retries run once. Answers 202, 401 (no or wrong token), 400 (not JSON, or no event), 200 for a repeated id.
+- **Setup.** `midna triggers add --source http --name Approvals --event 'approval.*' --match 'requester=*@example.com' --notify '{{title}}'`, then the human runs `openssl rand -hex 32 | midna triggers set-secret <id>` (or pastes it in Triggers) and enables it.
+- **Power Automate.** After the flow's own trigger, add an **HTTP** action: Method `POST`, URI the `http_url`, Headers `Authorization: Bearer <secret>`, `X-Midna-Event: approval.requested`, `X-Midna-Delivery: @{guid()}` (or `@{workflow().run.name}` to dedupe a run's retries), `Content-Type: application/json`, Body any JSON (`{"title": "@{triggerBody()?['Title']}", "requester": "…"}`). The HTTP action is a premium connector. The receiver must be reachable: Tailscale Funnel today.
+- **Templates and filters.** Any body path (`{{title}}`, `{{data.amount}}`, `{{payload}}`); `filter.match` on body paths (it now works on GitHub and Bitbucket bodies too).
+
 ## Local triggers
 
 Triggers can also fire on what midnad sees on this Mac (`source: local`, code in `crates/midnad/src/local.rs`, tests in `crates/midnad/tests/local_triggers.rs`):

@@ -180,7 +180,7 @@ impl Sec {
             Sec::Notifications => "What tells you, and how. A terminal can override any of these.",
             Sec::Sounds => "What each notification and action sounds like.",
             Sec::Nearby => "Other Midnas on this network: who can find this Mac, and the devices it's paired with.",
-            Sec::Webhooks => "How GitHub and Bitbucket events reach midna to start triggers.",
+            Sec::Webhooks => "How GitHub, Bitbucket and HTTP (Power Automate) events reach midna to start triggers.",
             Sec::System => "macOS permissions, the daemon, and starting over.",
         }
     }
