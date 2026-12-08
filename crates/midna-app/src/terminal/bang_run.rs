@@ -6,6 +6,9 @@
 //! way an approved `run_command` item runs, so it goes in as soon as the agent is ready. While
 //! it waits the ▶ turns into the queue icon (a click cancels it); once in, a ✓ and the time.
 //! Lines above the human's last prompt are old: a dim ▶ until hovered, but they run the same.
+//! A `! <command>` inside a sentence (in a color of its own, as the agent marks inline code)
+//! runs the same way: no ▶, hovering bands only the command, and the queued or sent state
+//! tints it, with its label in the hover pill under it so it never covers the prose after it.
 //! `MIDNA_FAKE_BANG` gives the fake backend's first agent such a line.
 use super::queue_pill::input_box_top;
 use super::{FONT_SIZE, LINE_H, PAD_X, PAD_Y, TerminalView};
@@ -37,11 +40,17 @@ pub(super) struct Bang {
     pub cmd: String,
     /// In the agent's latest reply (below the human's last prompt).
     pub live: bool,
+    /// One inside a sentence: its cells, `(row, from, to)` with `to` exclusive, one per row.
+    /// Empty for a line of its own, which takes its whole rows.
+    pub cells: Vec<(u16, u16, u16)>,
 }
 
 impl Bang {
-    fn has_row(&self, row: i32) -> bool {
-        (self.top as i32..=self.bottom as i32).contains(&row)
+    fn has(&self, col: i32, row: i32) -> bool {
+        if self.cells.is_empty() {
+            return (self.top as i32..=self.bottom as i32).contains(&row);
+        }
+        self.cells.iter().any(|&(r, from, to)| r as i32 == row && (from as i32..to as i32).contains(&col))
     }
 }
 
@@ -74,10 +83,16 @@ pub(super) fn find(grid: &[RowData]) -> Vec<Bang> {
     let texts: Vec<String> = rows.iter().map(|c| c.iter().collect()).collect();
     let bottom = input_box_top(&texts).unwrap_or(rows.len());
     let mut out = vec![];
-    let mut y = 0;
+    let (mut y, mut x) = (0, 0);
     while y < bottom {
-        let Some(at) = head(&rows[y]) else {
-            y += 1;
+        let Some(at) = head(&rows[y]).filter(|_| x == 0) else {
+            match (x..rows[y].len()).find_map(|i| inline(grid, &rows, y, i, bottom)) {
+                Some(b) => {
+                    (y, x) = (b.bottom as usize, b.end as usize);
+                    out.push(b);
+                }
+                None => (y, x) = (y + 1, 0),
+            }
             continue;
         };
         let fg = grid[y].cells[at].fg;
@@ -103,7 +118,7 @@ pub(super) fn find(grid: &[RowData]) -> Vec<Bang> {
             cmd.extend(&next[lead..used(next)]);
             last += 1;
         }
-        out.push(Bang { top: y as u16, bottom: last as u16, end: used(&rows[last]) as u16, cmd, live: true });
+        out.push(Bang { top: y as u16, bottom: last as u16, end: used(&rows[last]) as u16, cmd, live: true, cells: vec![] });
         y = last + 1;
     }
     if let Some(p) = (0..bottom).rev().find(|&i| is_prompt(&rows[i])) {
@@ -112,6 +127,63 @@ pub(super) fn find(grid: &[RowData]) -> Vec<Bang> {
         }
     }
     out
+}
+
+/// A `! <command>` that starts at column `x` of row `y`, inside a sentence: the `!` and the
+/// command share a color the text before them doesn't have. It runs on while that color does
+/// (spaces between included), and into the next row when it reaches its row's end and the
+/// terminal or the agent wrapped it there.
+fn inline(grid: &[RowData], rows: &[Vec<char>], y: usize, x: usize, bottom: usize) -> Option<Bang> {
+    let (c, g) = (&rows[y], &grid[y].cells);
+    if c[x] != '!' || c.get(x + 1) != Some(&' ') || !c.get(x + 2).is_some_and(|ch| !ch.is_whitespace()) {
+        return None;
+    }
+    let fg = g[x].fg;
+    let before = (0..x).rev().find(|&i| !c[i].is_whitespace())?;
+    if g[x + 2].fg != fg || g[before].fg == fg {
+        return None;
+    }
+    // The column after the last character in `fg` from `from` on, before another color.
+    let run = |r: usize, from: usize| {
+        let mut end = from;
+        for (i, (ch, cell)) in rows[r].iter().zip(&grid[r].cells).enumerate().skip(from) {
+            if ch.is_whitespace() {
+                continue;
+            }
+            if cell.fg != fg {
+                break;
+            }
+            end = i + 1;
+        }
+        end
+    };
+    let mut end = run(y, x + 2);
+    let mut cmd: String = c[x + 2..end].iter().collect();
+    let mut cells = vec![(y as u16, x as u16, end as u16)];
+    let mut last = y;
+    while last + 1 < bottom && end >= used(&rows[last]) {
+        let (prev, next) = (&rows[last], &rows[last + 1]);
+        let from = if grid[last].wrapped {
+            0
+        } else {
+            let Some(lead) = next.iter().position(|c| !c.is_whitespace()) else { break };
+            if used(prev) + 8 < prev.len() || lead < 2 {
+                break;
+            }
+            if used(prev) < prev.len() {
+                cmd.push(' ');
+            }
+            lead
+        };
+        if next[from].is_whitespace() || grid[last + 1].cells[from].fg != fg {
+            break;
+        }
+        end = run(last + 1, from);
+        cmd.extend(&next[from..end]);
+        last += 1;
+        cells.push((last as u16, from as u16, end as u16));
+    }
+    Some(Bang { top: y as u16, bottom: last as u16, end: end as u16, cmd, live: true, cells })
 }
 
 /// A run this view started: the queued message, once `queue.add` answers.
@@ -165,6 +237,8 @@ impl MenuRun {
 
 /// What to paint for one line.
 pub(super) struct Mark {
+    /// An inline command's cells (`Bang::cells`): no ▶, and the band covers only these.
+    cells: Vec<(u16, u16, u16)>,
     top: u16,
     bottom: u16,
     end: u16,
@@ -179,8 +253,8 @@ pub(super) struct Mark {
 }
 
 impl Runs {
-    fn hit(&self, row: i32) -> Option<usize> {
-        self.found.iter().position(|b| b.has_row(row))
+    fn hit(&self, col: i32, row: i32) -> Option<usize> {
+        self.found.iter().position(|b| b.has(col, row))
     }
 
     fn look(&self, i: usize, queued: &[String]) -> Look {
@@ -233,9 +307,9 @@ impl TerminalView {
         store.and_then(|s| s.queues.get(&self.session_id)).map(|(_, items)| items.iter().map(|m| m.id.clone()).collect()).unwrap_or_default()
     }
 
-    /// Pointer over the grid (no button held): which line it's on.
-    pub(super) fn bang_hover(&mut self, row: Option<i32>, cx: &mut Context<Self>) {
-        let at = row.and_then(|r| self.bangs.hit(r));
+    /// Pointer over the grid (no button held), at `(col, row)`: which line it's on.
+    pub(super) fn bang_hover(&mut self, cell: Option<(i32, i32)>, cx: &mut Context<Self>) {
+        let at = cell.and_then(|(c, r)| self.bangs.hit(c, r));
         if self.bangs.hover == at {
             return;
         }
@@ -259,16 +333,16 @@ impl TerminalView {
 
     /// A left press: remember the line if a click there should act. `had_focus`: the pane was
     /// focused in an active window before the press, so the click isn't only to focus it.
-    pub(super) fn bang_press(&mut self, row: i32, had_focus: bool, cx: &App) {
+    pub(super) fn bang_press(&mut self, (col, row): (i32, i32), had_focus: bool, cx: &App) {
         let q = self.queued_ids(cx);
-        self.bangs.press = self.bangs.hit(row).filter(|&i| had_focus && matches!(self.bangs.look(i, &q), Look::Live | Look::Old | Look::Hover | Look::Queued));
+        self.bangs.press = self.bangs.hit(col, row).filter(|&i| had_focus && matches!(self.bangs.look(i, &q), Look::Live | Look::Old | Look::Hover | Look::Queued));
     }
 
     /// A plain click released on the pressed line: run it, or cancel it while queued. True when
     /// it acted (the click doesn't go on to the agent).
-    pub(super) fn bang_click(&mut self, row: i32, clicked: bool, cx: &mut Context<Self>) -> bool {
+    pub(super) fn bang_click(&mut self, (col, row): (i32, i32), clicked: bool, cx: &mut Context<Self>) -> bool {
         let Some(i) = self.bangs.press.take() else { return false };
-        if !clicked || self.bangs.hit(row) != Some(i) {
+        if !clicked || self.bangs.hit(col, row) != Some(i) {
             return false;
         }
         let q = self.queued_ids(cx);
@@ -317,8 +391,8 @@ impl TerminalView {
     }
 
     /// A right-click on a line opens the menu about it. True when it did.
-    pub(super) fn bang_menu(&mut self, pos: Point<Pixels>, y: f32, cx: &mut Context<Self>) -> bool {
-        let Some(i) = (y >= 0.).then(|| self.bangs.hit(y.floor() as i32)).flatten() else { return false };
+    pub(super) fn bang_menu(&mut self, pos: Point<Pixels>, x: f32, y: f32, cx: &mut Context<Self>) -> bool {
+        let Some(i) = (x >= 0. && y >= 0.).then(|| self.bangs.hit(x.floor() as i32, y.floor() as i32)).flatten() else { return false };
         self.bangs.menu = Some(i);
         self.link_menu.menu = None;
         self.menu = Some(pos);
@@ -361,14 +435,17 @@ impl TerminalView {
             .map(|i| {
                 let b = &self.bangs.found[i];
                 let look = self.bangs.look(i, &q);
+                let inline = !b.cells.is_empty();
+                let hovered = self.bangs.hover == Some(i) && self.bangs.menu.is_none();
                 let label = match look {
                     Look::Sent => self.bangs.sent.get(&b.cmd).map(|at| (format!("sent {at}"), t.ok)),
                     Look::Queued => Some(("queued · click to cancel".to_string(), t.work)),
                     Look::Hover if hint && self.bangs.menu.is_none() => Some((HINT.to_string(), t.dim)),
                     _ => None,
                 }
-                .filter(|(s, _)| look == Look::Hover || b.end as usize + 2 + s.chars().count() <= cols);
-                let pill = (look == Look::Hover).then(|| (t.raised, t.ui_font.clone()));
+                .filter(|(s, _)| look == Look::Hover || (if inline { hovered } else { b.end as usize + 2 + s.chars().count() <= cols }));
+                // An inline command's label floats over the prose after it, so it's always the pill.
+                let pill = (look == Look::Hover || inline).then(|| (t.raised, t.ui_font.clone()));
                 let (band, chip, icon, icon_color) = match look {
                     Look::Live => (None, t.accent.opacity(0.14), Icon::PlayFill, t.accent),
                     Look::Hover => (Some(t.accent.opacity(0.10)), t.accent, Icon::PlayFill, t.accent_fg),
@@ -376,60 +453,78 @@ impl TerminalView {
                     Look::Sent => (b.live.then(|| t.ok.opacity(0.10)), t.ok.opacity(0.0), Icon::Check, t.ok),
                     Look::Old => (None, t.dim.opacity(0.12), Icon::PlayFill, t.dim),
                 };
-                Mark { top: b.top, bottom: b.bottom, end: b.end, band, chip, icon, icon_color, label, pill }
+                let band = match look {
+                    Look::Hover if inline => Some(t.accent.opacity(0.18)),
+                    Look::Queued if inline => Some(t.work.opacity(0.16)),
+                    _ => band,
+                };
+                Mark { cells: b.cells.clone(), top: b.top, bottom: b.bottom, end: b.end, band, chip, icon, icon_color, label, pill }
             })
             .collect()
     }
 }
 
 /// The bands, under the text (painted before the grid).
-pub(super) fn paint_under(marks: &[Mark], bounds: Bounds<Pixels>, window: &mut Window) {
+pub(super) fn paint_under(marks: &[Mark], bounds: Bounds<Pixels>, cw: f32, window: &mut Window) {
     let ox = f32::from(bounds.origin.x) + PAD_X;
     let oy = f32::from(bounds.origin.y) + PAD_Y;
     let w = f32::from(bounds.size.width) - 2. * PAD_X;
     for m in marks {
         let Some(c) = m.band else { continue };
+        if !m.cells.is_empty() {
+            for &(r, from, to) in &m.cells {
+                let at = point(px(ox + cw * from as f32 - 2.), px(oy + LINE_H * r as f32));
+                window.paint_quad(fill(Bounds::new(at, size(px(cw * (to - from) as f32 + 4.), px(LINE_H))), c).corner_radii(px(3.)));
+            }
+            continue;
+        }
         let h = LINE_H * (m.bottom - m.top + 1) as f32;
         window.paint_quad(fill(Bounds::new(point(px(ox), px(oy + LINE_H * m.top as f32)), size(px(w), px(h))), c).corner_radii(px(2.)));
     }
 }
 
-/// The ▶ (or queue icon, or ✓) over columns 0–1, and the label after the command.
+/// The ▶ (or queue icon, or ✓) over columns 0–1, and the label after the command. An inline
+/// command gets no ▶, only its pill.
 pub(super) fn paint_over(marks: &[Mark], bounds: Bounds<Pixels>, cw: f32, family: &SharedString, window: &mut Window, cx: &mut App) {
     let ox = f32::from(bounds.origin.x) + PAD_X;
     let oy = f32::from(bounds.origin.y) + PAD_Y;
+    let right = f32::from(bounds.origin.x + bounds.size.width) - PAD_X;
     for m in marks {
-        let y = oy + LINE_H * m.top as f32;
-        let chip = Bounds::new(point(px(ox + 1.), px(y + 1.)), size(px(2. * cw - 2.), px(LINE_H - 2.)));
-        window.paint_quad(fill(chip, m.chip).corner_radii(px(3.)));
-        let s = (LINE_H * 0.5).round();
-        let o = point(px(ox + cw - s / 2.), px(y + (LINE_H - s) / 2.));
-        let _ = window.paint_svg(Bounds::new(o, size(px(s), px(s))), m.icon.path().into(), None, TransformationMatrix::unit(), m.icon_color, cx);
-        if let Some((text, color)) = &m.label {
-            let x = ox + cw * (m.end + 2) as f32;
-            let y = oy + LINE_H * m.bottom as f32;
-            let (family, fs) = match &m.pill {
-                Some((_, ui)) => (ui, (FONT_SIZE * 0.85).round()),
-                None => (family, FONT_SIZE),
-            };
-            let mut f = font(family.clone());
-            if m.pill.is_some() {
-                f.weight = FontWeight::MEDIUM;
-            }
-            let run = TextRun { len: text.len(), font: f, color: *color, background_color: None, underline: None, strikethrough: None };
-            let line = window.text_system().shape_line(SharedString::from(text.clone()), px(fs), &[run], None);
-            if let Some((bg, _)) = &m.pill {
-                let w = f32::from(line.width) + 2. * PILL_PAD;
-                if x + w > f32::from(bounds.origin.x + bounds.size.width) - PAD_X {
-                    continue;
-                }
-                let h = (fs * 1.3).round() + 2.;
-                window.paint_quad(fill(Bounds::new(point(px(x), px(y + (LINE_H - h) / 2.)), size(px(w), px(h))), *bg).corner_radii(px(4.)));
-                let _ = line.paint(point(px(x + PILL_PAD), px(y)), px(LINE_H), TextAlign::Left, None, window, cx);
-            } else {
-                let _ = line.paint(point(px(x), px(y)), px(LINE_H), TextAlign::Left, None, window, cx);
-            }
+        if m.cells.is_empty() {
+            let y = oy + LINE_H * m.top as f32;
+            let chip = Bounds::new(point(px(ox + 1.), px(y + 1.)), size(px(2. * cw - 2.), px(LINE_H - 2.)));
+            window.paint_quad(fill(chip, m.chip).corner_radii(px(3.)));
+            let s = (LINE_H * 0.5).round();
+            let o = point(px(ox + cw - s / 2.), px(y + (LINE_H - s) / 2.));
+            let _ = window.paint_svg(Bounds::new(o, size(px(s), px(s))), m.icon.path().into(), None, TransformationMatrix::unit(), m.icon_color, cx);
         }
+        let Some((text, color)) = &m.label else { continue };
+        let mut x = ox + cw * (m.end + 2) as f32;
+        let mut y = oy + LINE_H * m.bottom as f32;
+        let (family, fs) = match &m.pill {
+            Some((_, ui)) => (ui, (FONT_SIZE * 0.85).round()),
+            None => (family, FONT_SIZE),
+        };
+        let mut f = font(family.clone());
+        if m.pill.is_some() {
+            f.weight = FontWeight::MEDIUM;
+        }
+        let run = TextRun { len: text.len(), font: f, color: *color, background_color: None, underline: None, strikethrough: None };
+        let line = window.text_system().shape_line(SharedString::from(text.clone()), px(fs), &[run], None);
+        let Some((bg, _)) = &m.pill else {
+            let _ = line.paint(point(px(x), px(y)), px(LINE_H), TextAlign::Left, None, window, cx);
+            continue;
+        };
+        let w = f32::from(line.width) + 2. * PILL_PAD;
+        // An inline command has prose after it: its pill goes on the row under its start.
+        if let Some(&(_, from, _)) = m.cells.last() {
+            (x, y) = ((ox + cw * from as f32).min(right - w).max(ox), y + LINE_H);
+        } else if x + w > right {
+            continue;
+        }
+        let h = (fs * 1.3).round() + 2.;
+        window.paint_quad(fill(Bounds::new(point(px(x), px(y + (LINE_H - h) / 2.)), size(px(w), px(h))), *bg).corner_radii(px(4.)));
+        let _ = line.paint(point(px(x + PILL_PAD), px(y)), px(LINE_H), TextAlign::Left, None, window, cx);
     }
 }
 
@@ -527,9 +622,50 @@ mod tests {
         assert_eq!(f.iter().map(|b| (b.cmd.as_str(), b.live)).collect::<Vec<_>>(), vec![("git push", false), ("gh pr create --fill", true)]);
     }
 
+    /// A row of prose with `code` in `CMD` after `pre`, then `post` in `TEXT`.
+    fn prose(pre: &str, code: &str, post: &str, cols: usize) -> RowData {
+        let mut r = row(&format!("{pre}{code}{post}"), cols, 0, TEXT);
+        let n = pre.chars().count();
+        for c in &mut r.cells[n..n + code.chars().count()] {
+            c.fg = CMD;
+        }
+        r
+    }
+
+    #[test]
+    fn a_command_inside_a_sentence() {
+        let mut g = vec![prose("  - Run them yourself: ", "! for t in T1 T2; do tb task delete $t; done", ", and decline it.", 90)];
+        g.push(prose("  Or type ", "! kill 2705", " here, or `", 60));
+        g.push(prose("  Or allow ", "tb task delete", " instead.", 60));
+        g.extend(input_box());
+        let f = find(&g);
+        assert_eq!(f.iter().map(|b| b.cmd.as_str()).collect::<Vec<_>>(), vec!["for t in T1 T2; do tb task delete $t; done", "kill 2705"]);
+        assert_eq!(f[0].cells, vec![(0, 23, 67)]);
+        assert_eq!((f[1].top, f[1].end), (1, 21));
+        assert!(f[1].has(12, 1) && !f[1].has(9, 1) && !f[1].has(21, 1) && !f[1].has(12, 0));
+    }
+
+    #[test]
+    fn not_a_bang_in_the_text_color_or_at_a_rows_start() {
+        // "Done! Now" in one color, and a `!` the line's own color starts.
+        let g = vec![text("  Done! Now run it."), prose("", "! ls -la", " is old", 60), prose("    ", "! ls", "", 60)];
+        assert!(find(&g).is_empty());
+    }
+
+    #[test]
+    fn an_inline_command_wrapped_onto_the_next_row() {
+        let first = prose("  - Run them yourself: ", "! for t in T1091 T1092 T1093", "", 52);
+        assert!(super::used(&super::chars(&first)) + 8 >= 52);
+        let next = prose("    ", "T1094; do tb task delete $t; done", ", and decline.", 52);
+        let f = find(&[first, next]);
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].cmd, "for t in T1091 T1092 T1093 T1094; do tb task delete $t; done");
+        assert_eq!(f[0].cells, vec![(0, 23, 51), (1, 4, 37)]);
+    }
+
     #[test]
     fn a_run_is_queued_until_it_leaves_the_queue_then_sent() {
-        let b = |cmd: &str, live| Bang { top: 0, bottom: 0, end: 9, cmd: cmd.into(), live };
+        let b = |cmd: &str, live| Bang { top: 0, bottom: 0, end: 9, cmd: cmd.into(), live, cells: vec![] };
         let mut r = Runs { found: vec![b("ls", true), b("pwd", false)], ..Default::default() };
         assert_eq!((r.look(0, &[]), r.look(1, &[])), (Look::Live, Look::Old));
         r.hover = Some(0);
