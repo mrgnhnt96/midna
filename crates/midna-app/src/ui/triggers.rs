@@ -1774,7 +1774,7 @@ impl TriggersView {
                     .py(px(8.))
                     .child(kit::mono(t, cli, 11.5).flex_1().min_w_0().text_color(t.dim))
                     .child(kit::btn(t, "trig-cli-copy", "Copy").on_click(cx.listener(move |v, _, _, cx| {
-                        cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                        crate::clipboard::write_text(cx, copy.clone());
                         v.toast("Copied the CLI command".into(), cx);
                     }))),
             ))

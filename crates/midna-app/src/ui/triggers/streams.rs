@@ -785,7 +785,7 @@ impl TriggersView {
             })))
             .child(div().my(px(4.)).h(px(1.)).bg(t.line))
             .child(item("sm-copy", "Copy command", false).on_click(cx.listener(move |v, _, _, cx| {
-                cx.write_to_clipboard(ClipboardItem::new_string(cmd.clone()));
+                crate::clipboard::write_text(cx, cmd.clone());
                 v.stream_menu = None;
                 v.toast("Copied the command".into(), cx);
             })))

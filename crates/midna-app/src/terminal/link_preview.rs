@@ -554,7 +554,7 @@ impl TerminalView {
     fn preview_copy(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.card_link() else { return };
         if crate::dev::var_os("MIDNA_DEBUG_TERM").is_none() {
-            cx.write_to_clipboard(ClipboardItem::new_string(l.target));
+            crate::clipboard::write_text(cx, l.target);
         }
         crate::sounds::play("copied");
         self.preview_flash("Copied", false, cx);

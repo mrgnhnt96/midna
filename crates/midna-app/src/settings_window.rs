@@ -862,7 +862,7 @@ impl SettingsWindow {
     }
 
     fn copy(&mut self, text: String, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        crate::clipboard::write_text(cx, text.clone());
         self.copied = Some((text, Instant::now()));
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1600)).await;

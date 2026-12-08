@@ -1109,7 +1109,7 @@ pub enum Source {
 
 /// Images on the clipboard: image data, or image files copied in Finder.
 pub fn clipboard_sources(cx: &App) -> Vec<Source> {
-    cx.read_from_clipboard().map_or_else(Vec::new, |item| item_sources(&item))
+    crate::clipboard::read_now(cx).map_or_else(Vec::new, |item| item_sources(&item))
 }
 
 /// The images in a clipboard item (`clipboard_sources`).

@@ -670,7 +670,23 @@ pub fn render(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
                 .child(if m.composer.paste.sends_after() { "sending once it's in" } else { "sends once it's in" })
                 .child(div().w(px(4.)))
                 .child(key("esc"))
-                .child("cancels the paste"),
+                .child("cancels the paste")
+                .child(
+                    div()
+                        .id("composer-paste-cancel")
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .w(px(20.))
+                        .h(px(line_h - 4.))
+                        .rounded(px(4.))
+                        .cursor_pointer()
+                        .hover(|s| s.bg(t.accent.opacity(0.22)))
+                        .child(crate::icons::Icon::Cross.el(9., t.dim))
+                        .on_click(cx.listener(|m, _, _, cx| {
+                            paste::cancel(m, cx);
+                        })),
+                ),
             None => d.child(key("↩")).child("send").child(div().w(px(4.))).child(key("esc")).child("cancel"),
         });
     let boxed = crate::ui::border_w(div(), 1.5)

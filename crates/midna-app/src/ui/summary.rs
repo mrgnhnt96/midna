@@ -703,7 +703,7 @@ fn detail(m: &MainWindow, t: &Theme, c: &ClosedTerminal, cx: &mut Context<MainWi
                         .hover(|s| s.bg(t.raised))
                         .tooltip(super::header::tip("Copy session id"))
                         .on_click(cx.listener(move |m, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(copy.clone()));
+                            crate::clipboard::write_text(cx, copy.clone());
                             m.toast("Copied the session id", cx);
                         }))
                         .child(Icon::Copy.el(13., t.dim)),

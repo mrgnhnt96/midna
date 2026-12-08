@@ -971,7 +971,7 @@ impl TerminalView {
                 if debug {
                     eprintln!("midna-app debug-term: pathchip copied {text}");
                 } else {
-                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                    crate::clipboard::write_text(cx, text);
                 }
                 crate::sounds::play("copied");
             }

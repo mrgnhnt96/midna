@@ -2747,7 +2747,7 @@ impl MainWindow {
 
     pub fn copy_session_id(&mut self, cx: &mut Context<Self>) {
         if let Some((id, what)) = self.session_id_to_copy() {
-            cx.write_to_clipboard(ClipboardItem::new_string(id));
+            crate::clipboard::write_text(cx, id);
             crate::sounds::play("copied");
             self.toast(format!("Copied the {what}."), cx);
         }
