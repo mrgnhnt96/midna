@@ -13,7 +13,7 @@ it starts. Format: ultrahand `shared/learning/README.md`.
 - 2026-11-09 · desktop step 3 + review checklist · no rule that structural labels (section headers) must differ in kind from item titles; review pushed headings toward row style ("--fg semibold") and passed it · open
 
 ## L2 · terminal overlays · 2026-12-01
-- **Rule:** Controls painted over the terminal grid are icon-only (a ▶, not "▶ Run"), and a plain click on an agent's `! command` line runs it: the owner wants click-to-run, not ⌘-click. Keep the guards instead: only the agent's current waiting turn is live, a click that focuses the pane or ends a drag never runs, and older lines go dim and run only from the menu.
+- **Rule:** Controls painted over the terminal grid are icon-only (a ▶, not "▶ Run"), and a plain click on an agent's `! command` line runs it: the owner wants click-to-run, not ⌘-click. Keep the guards instead: only the agent's current waiting turn is live, a click that focuses the pane or ends a drag never runs, and older lines go dim but still run on a plain click (the owner rejected menu-only old lines).
 - **Why:** The owner picked the always-there play button "but remove the 'Run' word, on hover I still want to see the cmd and click to run". The review flagged plain click as unsafe; the owner's call stands.
 - **Applies to:** desktop
 - **From:** the owner's pick on the Run a ! command canvas
