@@ -256,13 +256,19 @@ pub(super) fn with_apps(list: Vec<Entry>, apps: &Apps, body: Option<&Body>) -> V
             Some(Body::App(p)) if !p.actions.is_empty() => Some(&p.actions),
             _ => None,
         };
-        match (preview, apps.app(owner)) {
+        let items = match (preview, apps.app(owner)) {
             (Some(actions), Some(app)) => {
                 let allowed: Vec<LinkMenuItem> = actions.iter().filter(|i| link_actions::preview_item_allowed(app, i)).cloned().collect();
-                out.extend(apps.items(owner, &allowed));
+                apps.items(owner, &allowed)
             }
-            _ => out.extend(apps.items(owner, &own.items)),
-        }
+            _ => apps.items(owner, &own.items),
+        };
+        // The app's copy of the text midna already copies (Copy T42 on a T42 ref) would be a second.
+        let copied: Vec<String> = out.iter().filter_map(|e| match e {
+            Entry::Item(Item { act: Act::CopyText(t), .. }) => Some(t.clone()),
+            _ => None,
+        }).collect();
+        out.extend(items.into_iter().filter(|e| !matches!(e, Entry::Item(Item { act: Act::App(i), .. }) if i.copy.as_ref().is_some_and(|c| copied.contains(c)))));
         out.push(Entry::Sep);
     } else {
         for (owner, m) in &apps.sections {
@@ -1522,6 +1528,15 @@ mod tests {
         assert_eq!((h.icon, h.title.as_str(), h.sub.as_str()), (Icon::Checklist, "Deck export to PDF", "Taskboard · In review"));
         let h = own_head(own, head(&t42, "taskboard://task/T42", None, None), None);
         assert_eq!((h.icon, h.tint, h.title.as_str(), h.sub.as_str()), (Icon::Checklist, Tint::Accent, "Task T42", "Taskboard"));
+    }
+
+    /// An app's item copying what midna's own copy item copies (Copy T42 on a T42 ref) is left out.
+    #[test]
+    fn an_apps_copy_of_the_same_text_shows_once() {
+        let t42 = Kind::Pattern { app: Some("Taskboard".into()), text: "T42".into() };
+        let out = br#"{"title": "Deck export", "actions": [{"label": "Copy T42", "copy": "T42"}, {"divider": true}, {"label": "Start", "open": "taskboard://task/T42?do=start", "background": true}]}"#;
+        let body = Body::App(parse_app_preview(out).unwrap());
+        assert_eq!(with(&t42, "taskboard://task/T42", true, Some(&body)), ["Open in Taskboard ↩", "Copy link ⌘C", "Copy T42", "--", "Start", "--", "Add to links ⌘L"]);
     }
 
     /// In another Mac's window an app's commands would run on this Mac, so they're left out; its
