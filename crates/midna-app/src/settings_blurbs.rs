@@ -153,7 +153,7 @@ pub(super) fn blurb(key: &str) -> Option<&'static str> {
         "notify.volume" => "Scales every sound; 0 = silent.",
         "notify.image" => "Shown beside the text; each kind can pick its own.",
         // Webhooks
-        "webhooks.path" => "How GitHub and Bitbucket webhooks reach this Mac.",
+        "webhooks.path" => "How GitHub, Bitbucket and HTTP (Power Automate) webhooks reach this Mac.",
         "webhooks.port" => "The local port the webhook receiver listens on.",
         "webhooks.relay_url" => "Needed when the delivery path is Self-hosted.",
         "triggers.agent_mode" => "Supervised webhook agents still ask before running tools.",

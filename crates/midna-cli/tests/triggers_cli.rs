@@ -318,3 +318,20 @@ fn trigger_caused_publishes_fire_no_triggers() {
     ok(&o);
     assert!(out(&o).contains("trigger t_x started this publisher, so the event fires no triggers"), "{}", out(&o));
 }
+
+#[test]
+fn http_source_cli() {
+    let d = D::start("http");
+    let o = d.midna(
+        &["triggers", "add", "--source", "http", "--name", "Approvals", "--event", "approval.requested", "--match", "requester=*@example.com", "--notify", "{{title}}", "--json"],
+        None,
+    );
+    assert_eq!(o.status.code(), Some(0), "{}", String::from_utf8_lossy(&o.stderr));
+    let t: Value = serde_json::from_str(&out(&o)).unwrap();
+    assert_eq!((t["source"].as_str(), t["state"].as_str()), (Some("http"), Some("needs_secret")));
+    assert_eq!(t["filter"]["match"], json!({ "requester": "*@example.com" }));
+    // A terminal-only flag still says it needs a local trigger.
+    let o = d.midna(&["triggers", "add", "--source", "http", "--name", "X", "--event", "e", "--send", "hi"], None);
+    assert_ne!(o.status.code(), Some(0));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("--send is for local triggers"), "{}", String::from_utf8_lossy(&o.stderr));
+}

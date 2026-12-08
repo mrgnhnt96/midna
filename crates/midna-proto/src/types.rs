@@ -1139,6 +1139,9 @@ pub struct QuestionOption {
 pub enum TriggerSource {
     Github,
     Bitbucket,
+    // Any service that can POST JSON with a bearer token (Power Automate, Zapier, curl):
+    // `POST /hooks/http`, `Authorization: Bearer <secret>`. See `webhooks::process::receive_http`.
+    Http,
     /// Something midnad sees on this Mac: an agent hook, a midna event or an idle terminal.
     Local,
 }

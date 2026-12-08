@@ -236,6 +236,7 @@ pub fn status(d: &Daemon, fresh: bool) -> WebhooksStatus {
                 s.host = Some(format!("{dns}:{}", tailscale::FUNNEL_PORT));
                 s.public_url = Some(format!("{base}/hooks/github"));
                 s.bitbucket_url = Some(format!("{base}/hooks/bitbucket"));
+                s.http_url = Some(format!("{base}/hooks/http"));
             }
             let (health, detail, fix) = if let Some(e) = &recv_err {
                 ("down", e.clone(), Some(format!("Free port {port} or change webhooks.port")))
@@ -275,7 +276,7 @@ pub fn status(d: &Daemon, fresh: bool) -> WebhooksStatus {
             s.health = "off".into();
             s.detail = match s.receiver.bound_port {
                 Some(p) => format!("No public path; the local receiver is on 127.0.0.1:{p}"),
-                None => "Webhooks are off. Pick a delivery path to receive GitHub/Bitbucket events.".into(),
+                None => "Webhooks are off. Pick a delivery path to receive GitHub, Bitbucket or HTTP (Power Automate) events.".into(),
             };
         }
     }

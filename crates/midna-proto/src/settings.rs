@@ -656,7 +656,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("updates.feed_url", SettingKind::String, S(DEFAULT_FEED_URL), "general", true,
         "Update feed the app checks every 6 hours; {channel} is replaced by updates.channel. Updates must carry midna's ed25519 signature whatever the URL. Human only."),
     s!("webhooks.path", en(&["tailscale_funnel", "self_relay", "midna_relay", "off"]), S("off"), "webhooks", true,
-        "How GitHub/Bitbucket webhooks reach this Mac."),
+        "How GitHub/Bitbucket/HTTP (Power Automate) webhooks reach this Mac."),
     SettingSpec { range: Some((1024, 65535)), ..s!("webhooks.port", SettingKind::Int, I(7787), "webhooks", false, "Local port the webhook receiver listens on.") },
     s!("webhooks.relay_url", SettingKind::String, S(""), "webhooks", true, "URL of the self-hosted relay when webhooks.path is self_relay."),
     s!("triggers.agent_mode", en(&["supervised", "inherit"]), S("supervised"), "webhooks", true,

@@ -58,6 +58,7 @@ pub fn source_name(s: TriggerSource) -> &'static str {
     match s {
         TriggerSource::Github => "github",
         TriggerSource::Bitbucket => "bitbucket",
+        TriggerSource::Http => "http",
         TriggerSource::Local => "local",
     }
 }
@@ -211,6 +212,7 @@ pub fn receive(d: &Arc<Daemon>, req: Request) -> Outcome {
     let (event_h, guid_h, sig_h) = match req.source {
         TriggerSource::Github => ("x-github-event", "x-github-delivery", "x-hub-signature-256"),
         TriggerSource::Bitbucket => ("x-event-key", "x-request-uuid", "x-hub-signature"),
+        TriggerSource::Http => return receive_http(d, req),
         TriggerSource::Local => return Outcome { status: 404, body: "not found".into(), work: None },
     };
     let event = req.header(event_h).unwrap_or("").trim().to_string();
@@ -229,6 +231,77 @@ pub fn receive(d: &Arc<Daemon>, req: Request) -> Outcome {
         return duplicate(&guid);
     }
     verify_and_match(d, &req, del, &event, sig_h, &guid)
+}
+
+/// The most an HTTP sender's event name or delivery id may be.
+const MAX_HTTP_NAME: usize = 200;
+
+/// `POST /hooks/http`: any service that can send JSON with a shared token (Power Automate's HTTP
+/// action, Zapier, IFTTT, curl). Neither header is required the way GitHub's are: the event
+/// comes from `X-Midna-Event` or the body's `event`, the delivery id from `X-Midna-Delivery` or
+/// the body's `id`. Without an id every request is new (an identical body twice runs twice).
+/// Auth is `Authorization: Bearer <secret>`, `X-Midna-Token: <secret>`, or a GitHub-style
+/// `X-Hub-Signature-256` for senders that can sign.
+fn receive_http(d: &Arc<Daemon>, req: Request) -> Outcome {
+    let parsed = parse_body(&req.body);
+    let text = |h: Option<&str>, key: &str| -> Option<String> {
+        h.map(str::to_string)
+            .or_else(|| parsed.as_ref().and_then(|v| v.get(key)).and_then(|v| v.as_str().map(str::to_string).or_else(|| v.as_u64().map(|n| n.to_string()))))
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && s.len() <= MAX_HTTP_NAME && !s.chars().any(char::is_control))
+    };
+    let event = text(req.header("x-midna-event"), "event");
+    let given = text(req.header("x-midna-delivery"), "id");
+    let guid = given.clone().unwrap_or_else(|| format!("http-{}", hex_id(8)));
+    let mut del = new_delivery(TriggerSource::Http, event.as_deref().unwrap_or(""), &guid);
+    let candidates: Vec<Trigger> = d.core().state.triggers.iter().filter(|t| t.source == TriggerSource::Http && t.secret_set).cloned().collect();
+    if candidates.is_empty() {
+        del.verdict = Verdict::NoTrigger;
+        del.summary = "No http trigger has a secret yet · nothing verified, nothing ran".into();
+        return reject_unauthenticated(d, del, 202, r#"{"accepted":true,"verdict":"no_trigger"}"#);
+    }
+    let auth = req.header("authorization").or_else(|| req.header("x-midna-token"));
+    let sig_h = req.header("x-hub-signature-256");
+    if auth.is_none() && sig_h.is_none() {
+        del.verdict = Verdict::BadSignature;
+        del.summary = "missing Authorization: Bearer <secret> · dropped, nothing ran".into();
+        return reject_unauthenticated(d, del, 401, r#"{"error":"missing Authorization: Bearer <secret>"}"#);
+    }
+    let verified: Vec<Trigger> = candidates
+        .into_iter()
+        .filter(|t| {
+            d.webhooks.secrets.get(&t.id).is_some_and(|s| auth.is_some_and(|a| sig::token_matches(&s, a)) || sig_h.is_some_and(|h| sig::verify(&s, &req.body, h)))
+        })
+        .collect();
+    if verified.is_empty() {
+        del.verdict = Verdict::BadSignature;
+        del.summary = "token or signature mismatch · dropped, nothing ran".into();
+        return reject_unauthenticated(d, del, 401, r#"{"error":"bad token"}"#);
+    }
+    // Only a sender-given id dedupes (Power Automate retries a failed HTTP action with the same body).
+    if given.is_some() && is_duplicate(d, &guid, None) {
+        return duplicate(&guid);
+    }
+    let finish = |del: Delivery, status: u16, body: &str| {
+        let out = finish_now(d, del, status, body);
+        if given.is_some() {
+            release(d, &guid, None);
+        }
+        out
+    };
+    let Some(payload) = parsed else {
+        del.verdict = Verdict::NoTrigger;
+        del.summary = "token ok but the body isn't JSON · nothing ran".into();
+        return finish(del, 400, r#"{"error":"body is not JSON"}"#);
+    };
+    let Some(event) = event else {
+        del.verdict = Verdict::NoTrigger;
+        del.summary = "token ok but no event: send an X-Midna-Event header or an \"event\" field · nothing ran".into();
+        return finish(del, 400, r#"{"error":"missing event: set the X-Midna-Event header or the body's \"event\""}"#);
+    };
+    let work = evaluate(&verified, TriggerSource::Http, &event, del, payload, Mode::Live);
+    let body = json!({ "accepted": true, "verdict": work.delivery.verdict, "delivery": work.delivery.id }).to_string();
+    Outcome { status: 202, body, work: Some(work) }
 }
 
 fn duplicate(guid: &str) -> Outcome {

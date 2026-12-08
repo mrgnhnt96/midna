@@ -628,22 +628,22 @@ fn build() -> Vec<MethodSpec> {
              rule object from the rule.removed event). Human only (the Rules screen's Undo); agents add rules with rule.add."),
         // triggers / webhooks
         m::<NoParams, Vec<Trigger>>("trigger.list").d(
-            "List triggers: webhook ones (GitHub/Bitbucket event -> start an agent, run a command, or raise attention) and local \
+            "List triggers: webhook ones (GitHub/Bitbucket/HTTP event -> start an agent, run a command, or raise attention) and local \
              ones (an agent hook, a midna event or an idle terminal -> type into that terminal, put a custom status on it, …). \
              `state`: needs_secret (a human must paste the secret), draft (ready to enable), active, paused. `builtin` marks the \
              ones midna ships (they can be edited, paused or removed)."),
         m::<TriggerAddParams, Trigger>("trigger.add").mutating().d(
-            "Create a trigger; the input schema documents every field. Webhook triggers (source github|bitbucket) start as \
+            "Create a trigger; the input schema documents each field. Webhook triggers (source github|bitbucket|http) start as \
              needs_secret and never fire until a human sets the secret and enables them; agents can draft freely. LOCAL triggers \
-             (source: local) need no secret; pass enabled: true to turn one on at once (agents may, when the human asked for it). \
-             event: GitHub `pull_request.opened`/`push` (event[.action]), Bitbucket `pullrequest:created`; local `hook.<HookEvent>` \
+             (source: local) need no secret; pass enabled: true to enable it at once (agents may, when the human asked for it). \
+             event: GitHub `pull_request.opened`/`push` (event[.action]), Bitbucket `pullrequest:created`, http X-Midna-Event; local `hook.<HookEvent>` \
              (hook.Stop, hook.Notification; data = the hook payload), a midna event kind (agent.prompt_blocked {hook, message, \
              prompt}, agent.turn_ended, session.status; data = the event data), `stream.<name>.<kind>` (an event a program \
-             published with streams.publish, e.g. stream.slack.* ; data = its payload; no terminal), `idle` (filter.idle_minutes; once per idle stretch) \
+             published with streams.publish, e.g. stream.slack.*; data = its payload; no terminal), `idle` (filter.idle_minutes; once per idle stretch) \
              or `schedule` (filter.cron, window, starts_at, ends_at, max_runs, wake; data {cron, scheduled_for, local_time}; \
              without a session/project/agent filter it fires once about no terminal, with one it acts on every running terminal \
-             that matches). filter (globs): repo, branch, action, label; local session, project, agent, match {dotted.path: glob} \
-             (case-insensitive, all must match). action kind: start_agent | run_command | attention | notify, and for \
+             that matches). filter (globs): repo, branch, action, label, match {dotted.path: glob} \
+             (case-insensitive, all must match); local: session, project, agent. action kind: start_agent | run_command | attention | notify, and for \
              local triggers, acting on the terminal that fired, send_to_session (on agent.prompt_blocked the refused prompt Claude \
              put back in its input box is cleared first) | set_status | clear_status. action.to (a terminal name or session id) \
              aims those, notify and attention at that terminal; a stream trigger needs it and refuses session and agent \
@@ -713,8 +713,8 @@ fn build() -> Vec<MethodSpec> {
             "Internal: `midna secret exec` resolves values here to set them in the command's environment. Answers only the \
              midna CLI's own exec; every other caller is refused. Use `midna secret exec`."),
         m::<NoParams, WebhooksStatus>("webhooks.status").d(
-            "How webhooks reach this Mac: path (tailscale_funnel|self_relay|midna_relay|off), health, the public URL to paste \
-             into GitHub/Bitbucket, the local receiver, Tailscale details, the last delivery and missed-delivery recovery."),
+            "How webhooks reach this Mac: path (tailscale_funnel|self_relay|midna_relay|off), health, the public URLs to paste \
+             into GitHub/Bitbucket or an HTTP sender such as Power Automate (http_url), the local receiver, Tailscale details, the last delivery and missed-delivery recovery."),
         m::<WebhooksConfigureParams, WebhooksConfigureResult>("webhooks.configure").mutating().human().d(
             "Choose how webhooks reach this Mac. Human only. tailscale_funnel runs `tailscale funnel --bg --https=8443 \
              http://127.0.0.1:<port>`; if Funnel isn't enabled for the tailnet the result carries the enable_url."),

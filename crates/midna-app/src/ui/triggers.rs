@@ -159,6 +159,7 @@ impl TriggerItem {
     fn source_label(&self) -> &'static str {
         match self.source.as_str() {
             "bitbucket" => "Bitbucket",
+            "http" => "HTTP",
             "local" => "Local",
             _ => "GitHub",
         }
@@ -250,6 +251,9 @@ impl TriggerItem {
     /// Where a trigger listens: the repo, or for local triggers the terminals it watches
     /// ("any terminal", "api", "Claude terminals in zonai").
     fn scope(&self, n: &Names) -> String {
+        if self.source == "http" {
+            return "POST /hooks/http".into();
+        }
         if !self.is_local() {
             return self.repo();
         }
@@ -509,6 +513,8 @@ pub struct WebhooksItem {
     pub health: String,
     pub detail: String,
     pub public_url: Option<String>,
+    /// Where Power Automate and other HTTP senders post (`…/hooks/http`).
+    pub http_url: Option<String>,
     pub host: Option<String>,
     pub relay_url: Option<String>,
     pub last_delivery_at: Option<String>,
@@ -921,7 +927,7 @@ fn suggestions(n: &Names) -> Vec<String> {
     vec![
         format!("Start Claude on every PR opened in {p}"),
         "When a check fails on a feature branch, start Codex to fix it".into(),
-        "Raise attention when someone requests my review on Bitbucket".into(),
+        "Notify me when a Power Automate flow posts an approval".into(),
         format!("Start Claude to triage every new issue labeled bug in {p}"),
     ]
 }
@@ -1287,7 +1293,7 @@ impl TriggersView {
                 .child(Icon::Triggers.el(28., t.accent))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::BOLD).child("No triggers yet"))
                 .child(div().text_color(t.dim).child(
-                    "A trigger turns a GitHub or Bitbucket event into an agent terminal, a command, or a ping. Local triggers react to this Mac's terminals: an agent hook, a blocked prompt, an idle terminal. Describe one and an agent drafts it. You switch it on.",
+                    "A trigger turns a GitHub, Bitbucket or HTTP (Power Automate, Zapier) event into an agent terminal, a command, or a ping. Local triggers react to this Mac's terminals: an agent hook, a blocked prompt, an idle terminal. Describe one and an agent drafts it. You switch it on.",
                 ))
                 .child(list)
                 .when_some(arrival, |d, a| d.child(div().text_size(px(12.)).text_color(t.dim).child(a))),
@@ -1591,6 +1597,8 @@ impl TriggersView {
             });
         let callout = |body: Div| super::border_w(div().mt(px(16.)).px(px(16.)).py(px(14.)).rounded(px(10.)).bg(t.need_soft).child(body), 1.5).border_color(t.need);
         let drafted = drafted_line(n, s);
+        let http = s.source == "http";
+        let http_url = self.status.as_ref().and_then(|w| w.http_url.clone()).unwrap_or_else(|| "this Mac’s /hooks/http (set up a webhook path first)".into());
         let secret_box = (pending == Some(Pending::Secret)).then(|| {
             callout(
                 div()
@@ -1602,8 +1610,17 @@ impl TriggersView {
                             .flex()
                             .flex_wrap()
                             .gap(px(4.))
-                            .child(div().font_weight(FontWeight::BOLD).child("Paste the webhook secret to finish this draft."))
-                            .child(div().text_color(t.dim).child(format!("{drafted}. Agents can’t see or set secrets; it goes straight to Keychain."))),
+                            .child(div().font_weight(FontWeight::BOLD).child(if http { "Paste a token to finish this draft." } else { "Paste the webhook secret to finish this draft." }))
+                            .child(div().text_color(t.dim).child(if http {
+                                format!(
+                                    "{drafted}. Make up a long random one (openssl rand -hex 32). The sender, e.g. Power Automate’s HTTP action, POSTs JSON to {} \
+                                     with the header Authorization: Bearer <token> and X-Midna-Event: {}. Agents can’t see or set it; it goes straight to Keychain.",
+                                    http_url,
+                                    s.event
+                                )
+                            } else {
+                                format!("{drafted}. Agents can’t see or set secrets; it goes straight to Keychain.")
+                            })),
                     )
                     .child(
                         div()

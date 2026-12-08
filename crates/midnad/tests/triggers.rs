@@ -697,3 +697,67 @@ fn a_webhook_triggers_own_mode_and_tools() {
     let cmd = fire(&mut h, act, 2);
     assert_eq!(mode(&cmd), ["acceptEdits"], "{cmd:?}");
 }
+
+/// `POST /hooks/http`, the way Power Automate's HTTP action sends it: a bearer token, the event
+/// in a header or the body, an optional delivery id that dedupes retries, filter.match on the body.
+#[test]
+fn http_source_takes_a_bearer_token() {
+    let d = D::start();
+    let mut h = d.human();
+    let t = call(
+        &mut h,
+        "trigger.add",
+        json!({ "name": "Approvals", "source": "http", "event": "approval.*",
+                "filter": { "match": { "requester": "*@example.com" } },
+                "action": { "kind": "attention", "message": "{{title}} from {{requester}} ({{event}})" } }),
+    );
+    let tid = t["id"].as_str().unwrap().to_string();
+    assert_eq!(t["state"], "needs_secret");
+    let port = d.port();
+    let body = json!({ "title": "Expense #42", "requester": "kim@example.com", "amount": 120 }).to_string();
+    let send = |headers: &[(&str, &str)], body: &str| post(port, "/hooks/http", headers, body.as_bytes());
+
+    // No trigger has a secret yet: nothing is verified, nothing runs.
+    assert_eq!(send(&[("Authorization", "Bearer tok"), ("X-Midna-Event", "approval.requested")], &body).0, 202);
+    call(&mut h, "trigger.set_secret", json!({ "id": tid, "secret": "tok-123" }));
+    call(&mut h, "trigger.set_enabled", json!({ "id": tid, "enabled": true }));
+
+    assert_eq!(send(&[("X-Midna-Event", "approval.requested")], &body).0, 401, "no token");
+    assert_eq!(send(&[("Authorization", "Bearer tok-124"), ("X-Midna-Event", "approval.requested")], &body).0, 401, "wrong token");
+    let (status, out) = send(&[("Authorization", "Bearer tok-123")], &body);
+    assert_eq!(status, 400, "no event: {out}");
+    let ok = [("Authorization", "Bearer tok-123"), ("X-Midna-Event", "approval.requested"), ("X-Midna-Delivery", "pa-run-1")];
+    let (status, out) = send(&ok, &body);
+    assert_eq!(status, 202, "{out}");
+    // Power Automate retrying the same run: answered, nothing runs again.
+    let (status, out) = send(&ok, &body);
+    assert_eq!((status, out.contains("duplicate")), (200, true), "{out}");
+    // The event can come from the body, and X-Midna-Token works instead of Authorization.
+    let other = json!({ "event": "approval.requested", "title": "Laptop", "requester": "lee@elsewhere.com" }).to_string();
+    assert_eq!(send(&[("X-Midna-Token", "tok-123")], &other).0, 202);
+
+    let dels = wait_deliveries(&mut h, 6);
+    let verdicts: Vec<&str> = dels.iter().map(|x| x["verdict"].as_str().unwrap()).collect();
+    assert_eq!(verdicts, ["no_trigger", "bad_signature", "bad_signature", "no_trigger", "verified", "filtered"], "{dels:#?}");
+    assert_eq!(dels[4]["delivery_guid"], "pa-run-1");
+    assert_eq!(dels[4]["source"], "http");
+    assert_eq!(dels[4]["subject"], "Expense #42");
+    assert!(dels[5]["summary"].as_str().unwrap().contains("requester \"lee@elsewhere.com\" ≠"), "{}", dels[5]["summary"]);
+    let notes: Vec<Value> = wait_for(5, "attention note", || {
+        Some(call(&mut h, "needs_you.list", json!({})).as_array().unwrap().iter().filter(|n| n["kind"] == "note").cloned().collect::<Vec<_>>()).filter(|n| !n.is_empty())
+    });
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0]["title"], "Expense #42 from kim@example.com (approval.requested)");
+    assert_eq!(notes[0]["trigger_id"], tid.as_str());
+
+    // A sender that can sign may use GitHub's header instead of a token.
+    let signed = json!({ "event": "approval.done", "title": "Signed", "requester": "kim@example.com" }).to_string();
+    let sig = midnad::webhooks::sig::sign(b"tok-123", signed.as_bytes());
+    assert_eq!(send(&[("X-Hub-Signature-256", &sig)], &signed).0, 202);
+    assert_eq!(wait_deliveries(&mut h, 7).last().unwrap()["verdict"], "verified");
+
+    // The secret never shows up in state or the event log.
+    let st = std::fs::read_to_string(d.home.join("state.json")).unwrap_or_default();
+    let ev = std::fs::read_to_string(d.home.join("events.jsonl")).unwrap_or_default();
+    assert!(!st.contains("tok-123") && !ev.contains("tok-123"));
+}

@@ -1592,6 +1592,7 @@ pub struct TriggerAddParams {
     pub source: TriggerSource,
     /// GitHub: `<X-GitHub-Event>[.<action>]`, e.g. `pull_request.opened`, `push`, `check_run.completed`.
     /// Bitbucket: the X-Event-Key, e.g. `pullrequest:created`. Globs (`*`) allowed.
+    /// Http: its `X-Midna-Event`.
     /// Local: `hook.<HookEvent>` (e.g. `hook.Stop`, `hook.Notification`), a midna event kind
     /// (e.g. `agent.prompt_blocked`, `agent.turn_ended`, `session.status`), `idle` (with
     /// `filter.idle_minutes`) or `schedule` (with `filter.cron`). Globs allowed.
@@ -1886,6 +1887,9 @@ pub struct WebhooksStatus {
     /// Public URL to paste into Bitbucket (`…/hooks/bitbucket`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bitbucket_url: Option<String>,
+    /// Public URL for any other service, e.g. Power Automate (`…/hooks/http`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http_url: Option<String>,
     /// Public host:port, e.g. `morgans-macbook-pro.tail439d44.ts.net:8443`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub host: Option<String>,
