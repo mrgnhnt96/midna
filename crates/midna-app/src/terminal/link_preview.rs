@@ -1252,10 +1252,35 @@ fn ask(b: &dyn Backend, target: &str, line: Option<u32>) -> anyhow::Result<LinkP
     Ok(serde_json::from_value(b.call("links.preview", json!({ "target": target, "line": line }))?)?)
 }
 
+/// Another Mac's image's thumbnail (base64, from `links.preview`), kept in a file named for its
+/// bytes so `img` can draw it.
+fn thumb_file(b64: &str) -> Option<PathBuf> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).ok()?;
+    let ext = match bytes.as_slice() {
+        [0x89, b'P', b'N', b'G', ..] => "png",
+        [b'G', b'I', b'F', b'8', ..] => "gif",
+        [b'R', b'I', b'F', b'F', _, _, _, _, b'W', b'E', b'B', b'P', ..] => "webp",
+        [0xFF, 0xD8, 0xFF, ..] => "jpg",
+        _ => return None,
+    };
+    let hash = bytes.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3));
+    let dir = std::env::temp_dir().join("midna-thumbs");
+    let file = dir.join(format!("{hash:016x}.{ext}"));
+    if !file.is_file() {
+        std::fs::create_dir_all(&dir).ok()?;
+        let part = dir.join(format!("{hash:016x}.{}.part", std::process::id()));
+        std::fs::write(&part, &bytes).ok()?;
+        std::fs::rename(&part, &file).ok()?;
+    }
+    Some(file)
+}
+
 fn load_path(path: &Path, line: Option<u32>, there: Option<&dyn Backend>) -> Body {
     let read = match there {
         None => read_path(path, line),
-        Some(b) => match ask(b, &path.to_string_lossy(), line) {
+        // An image there comes with a thumbnail to draw here.
+        Some(b) => match b.call("links.preview", json!({ "target": path.to_string_lossy(), "line": line, "thumb": true })).and_then(|v| Ok(serde_json::from_value(v)?)) {
             Ok(p) => p,
             Err(e) => return Body::Note(format!("Couldn't read it: {e}")),
         },
@@ -1263,9 +1288,13 @@ fn load_path(path: &Path, line: Option<u32>, there: Option<&dyn Backend>) -> Bod
     match read {
         LinkPreview::Lines { lines, focus } => Body::Code { lines, focus },
         LinkPreview::Dir { entries, total } => Body::Dir { rows: entries.into_iter().map(|e| (e.name, e.dir, e.size)).collect(), total },
-        // Another Mac's image isn't here to draw.
         LinkPreview::Image { .. } if there.is_none() => Body::Image(path.to_path_buf()),
-        LinkPreview::Image { size } => Body::Note(format!("Image · {}", human_size(size))),
+        // Another Mac's image: its thumbnail, or its size when that Mac sent none (an older
+        // midna, or one sips couldn't read).
+        LinkPreview::Image { size, thumb } => match thumb.as_deref().and_then(thumb_file) {
+            Some(file) => Body::Image(file),
+            None => Body::Note(format!("Image · {}", human_size(size))),
+        },
         LinkPreview::Binary { size } => Body::Note(format!("Binary file · {}", human_size(size))),
         LinkPreview::Note { text } => Body::Note(text),
         LinkPreview::Github { .. } | LinkPreview::App { .. } => Body::Note("Not a file".into()),
@@ -1951,14 +1980,28 @@ mod tests {
             Body::Code { lines, focus } => assert_eq!((lines, focus), (vec![(41, "a".into()), (42, "b".into())], Some(42))),
             b => panic!("{b:?}"),
         }
-        assert_eq!(there.asked.lock().unwrap()[0], json!({ "target": l.target, "line": 42 }));
+        assert_eq!(there.asked.lock().unwrap()[0], json!({ "target": l.target, "line": 42, "thumb": true }));
         let _ = std::fs::remove_file(&here);
 
-        // Its folders and images: entries come back; an image there can't be drawn here.
+        // Its folders and images: entries come back; an image is drawn from its thumbnail, and
+        // without one (an older midna there) is only its size.
         let there = OtherMac::new(json!({ "kind": "dir", "entries": [{ "name": "src", "dir": true }, { "name": "a.rs", "size": 3 }], "total": 9 }));
         let l = Link { target: "/Users/bravo/garden".into(), line: None, ..l };
         assert!(matches!(load(&l, Some(&there)), Body::Dir { rows, total: 9 } if rows == vec![("src".into(), true, None), ("a.rs".into(), false, Some(3))]));
         let there = OtherMac::new(json!({ "kind": "image", "size": 2048 }));
+        assert!(matches!(load(&l, Some(&there)), Body::Note(n) if n == "Image · 2 KB"));
+        use base64::Engine;
+        let png = [&[0x89, b'P', b'N', b'G'][..], format!("lp-thumb-{}", std::process::id()).as_bytes()].concat();
+        let there = OtherMac::new(json!({ "kind": "image", "size": 2048, "thumb": base64::engine::general_purpose::STANDARD.encode(&png) }));
+        match load(&l, Some(&there)) {
+            Body::Image(file) => {
+                assert_eq!((std::fs::read(&file).unwrap(), file.extension().unwrap().to_str()), (png, Some("png")));
+                assert!(!file.starts_with("/Users/bravo"), "drawn from a copy here");
+                let _ = std::fs::remove_file(&file);
+            }
+            b => panic!("{b:?}"),
+        }
+        let there = OtherMac::new(json!({ "kind": "image", "size": 2048, "thumb": "not base64!" }));
         assert!(matches!(load(&l, Some(&there)), Body::Note(n) if n == "Image · 2 KB"));
     }
 

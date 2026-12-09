@@ -221,6 +221,10 @@ pub struct LinksPreviewParams {
     /// Only a command it gave for that link lately runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<Vec<String>>,
+    /// For an image: send a thumbnail of it too ([`LinkPreview::Image`]'s `thumb`), for a
+    /// window on another Mac, which can't read the file itself.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub thumb: bool,
 }
 
 /// `links.open`: open an app link (`taskboard://goal/G5?do=run`) on this Mac in the background,
@@ -241,8 +245,10 @@ pub enum LinkPreview {
     Lines { lines: Vec<(u32, String)>, #[serde(default, skip_serializing_if = "Option::is_none")] focus: Option<u32> },
     /// A folder's first entries (folders first, then by name) and how many it has.
     Dir { entries: Vec<DirEntry>, total: usize },
-    /// An image file and its size.
-    Image { size: u64 },
+    /// An image file and its size, and when `thumb` was asked for, a thumbnail, base64: the
+    /// file itself when it's small, else a JPEG at most [`crate::link_preview::THUMB_PX`] on a
+    /// side. None when it couldn't be made.
+    Image { size: u64, #[serde(default, skip_serializing_if = "Option::is_none")] thumb: Option<String> },
     /// A binary file and its size.
     Binary { size: u64 },
     /// Nothing to show: an empty file, or why it couldn't be read.
