@@ -10,6 +10,9 @@ pub const FILE_LINES: usize = 12;
 pub const BEFORE: usize = 4;
 /// Entries a folder's card shows.
 pub const DIR_ROWS: usize = 8;
+/// The longest side of an image's thumbnail (`links.preview` with `thumb`): the card draws
+/// images at most 560×240 points, so this stays sharp on a Retina screen.
+pub const THUMB_PX: u32 = 960;
 
 /// A file's lines, a folder's entries, an image's or binary's size, or why there's nothing.
 pub fn read_path(path: &Path, line: Option<u32>) -> LinkPreview {
@@ -23,7 +26,7 @@ pub fn read_path(path: &Path, line: Option<u32>) -> LinkPreview {
     }
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp") {
-        return LinkPreview::Image { size: meta.len() };
+        return LinkPreview::Image { size: meta.len(), thumb: None };
     }
     if meta.len() == 0 {
         return note("Empty file".into());
@@ -174,7 +177,7 @@ mod tests {
         assert_eq!(read_path(&dir.join("a.rs"), Some(1)), LinkPreview::Lines { lines: vec![(1, "fn main() {}".into())], focus: Some(1) });
         assert_eq!(read_path(&dir.join("empty.txt"), None), LinkPreview::Note { text: "Empty file".into() });
         assert_eq!(read_path(&dir.join("bin"), None), LinkPreview::Binary { size: 3 });
-        assert_eq!(read_path(&dir.join("p.png"), None), LinkPreview::Image { size: 10 });
+        assert_eq!(read_path(&dir.join("p.png"), None), LinkPreview::Image { size: 10, thumb: None });
         assert!(matches!(read_path(&dir.join("gone"), None), LinkPreview::Note { text } if text.starts_with("Couldn't read it")));
         let LinkPreview::Dir { entries, total } = read_path(&dir, None) else { panic!("not a folder") };
         // Folders first, then by name; .DS_Store is left out.

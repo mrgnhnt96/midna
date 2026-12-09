@@ -277,6 +277,34 @@ mod tests {
     use super::local_port;
 
     #[test]
+    fn an_images_preview_carries_a_thumbnail_when_asked() {
+        use base64::Engine;
+        use midna_proto::LinksPreviewParams;
+        let dir = std::env::temp_dir().join(format!("midna-thumb-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ask = |path: &std::path::Path, thumb: bool| {
+            let p = LinksPreviewParams { target: path.to_string_lossy().into(), line: None, preview: None, thumb };
+            super::preview(p).unwrap()
+        };
+        // A small image goes as it is, and only when asked.
+        let small = dir.join("small.png");
+        std::fs::write(&small, b"\x89PNG tiny").unwrap();
+        assert_eq!(ask(&small, false), serde_json::json!({ "kind": "image", "size": 9 }));
+        let v = ask(&small, true);
+        let bytes = base64::engine::general_purpose::STANDARD.decode(v["thumb"].as_str().unwrap()).unwrap();
+        assert_eq!(bytes, b"\x89PNG tiny");
+        // A big one sips can't read: its size only.
+        let junk = dir.join("junk.png");
+        std::fs::write(&junk, vec![7u8; 600 << 10]).unwrap();
+        assert_eq!(ask(&junk, true), serde_json::json!({ "kind": "image", "size": 600 << 10 }));
+        // Other files never get one.
+        let text = dir.join("a.txt");
+        std::fs::write(&text, "hi\n").unwrap();
+        assert_eq!(ask(&text, true)["kind"], "lines");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn local_ports() {
         assert_eq!(local_port("http://localhost:5173/decks"), Some(5173));
         assert_eq!(local_port("http://127.0.0.1:8000?x=1"), Some(8000));
@@ -441,7 +469,45 @@ pub fn preview(p: LinksPreviewParams) -> R {
     if !path.is_absolute() {
         return Err(RpcError::bad_params(format!("not an absolute path, a GitHub link or an app link: {}", p.target)));
     }
-    ok(read_path(path, p.line))
+    match read_path(path, p.line) {
+        LinkPreview::Image { size, .. } if p.thumb => ok(LinkPreview::Image { size, thumb: thumbnail(path, size) }),
+        read => ok(read),
+    }
+}
+
+/// The biggest image `links.preview` shrinks for a thumbnail.
+const THUMB_SRC_MAX: u64 = 64 << 20;
+/// The biggest thumbnail it sends (before base64). An image this size or smaller goes as it is.
+const THUMB_MAX: u64 = 1 << 20;
+
+/// An image's thumbnail for another Mac's card, base64: the file itself when it's small (a GIF
+/// keeps moving, a PNG its transparency), else `sips` shrinks it to a JPEG at most `THUMB_PX`
+/// on a side. None when `sips` can't read it, or it's too big either side.
+fn thumbnail(path: &std::path::Path, size: u64) -> Option<String> {
+    use base64::Engine;
+    let b64 = |bytes: Vec<u8>| Some(base64::engine::general_purpose::STANDARD.encode(bytes));
+    if size <= THUMB_MAX / 2 {
+        return std::fs::read(path).ok().filter(|b| b.len() as u64 <= THUMB_MAX).and_then(b64);
+    }
+    if size > THUMB_SRC_MAX {
+        return None;
+    }
+    let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let out = std::env::temp_dir().join(format!("midna-thumb-{}-{stamp}.jpg", std::process::id()));
+    let px = midna_proto::link_preview::THUMB_PX.to_string();
+    let ran = std::process::Command::new("/usr/bin/sips")
+        .args(["-Z", &px, "-s", "format", "jpeg", "-s", "formatOptions", "75"])
+        .arg(path)
+        .arg("--out")
+        .arg(&out)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success());
+    let bytes = ran.then(|| std::fs::read(&out).ok()).flatten();
+    let _ = std::fs::remove_file(&out);
+    bytes.filter(|b| !b.is_empty() && b.len() as u64 <= THUMB_MAX).and_then(b64)
 }
 
 /// `links.open`: an app link opened on this Mac in the background, for the person driving it.
