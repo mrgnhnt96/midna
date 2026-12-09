@@ -752,14 +752,49 @@ impl Engine {
         }
         let (lines, at, i) = self.nearby_lines(x, y)?;
         let pwd = osc7_path(self.term.pwd().unwrap_or(""));
-        let dirs = [pwd.as_deref().unwrap_or(""), cwd];
-        // A URL an app broke onto the next line itself (Claude Code does, indenting the rest).
-        if let Some((joined, j)) = join_hard_wrapped(&lines, at, i)
-            && let Some(link @ (Link::Url(_) | Link::App { .. } | Link::File { .. })) = detect_link(&joined, j, &dirs, &crate::schemes::app_for, tabs, patterns)
-        {
+        let joined = join_hard_wrapped(&lines, at, i);
+        let detect = |dirs: &[&str]| {
+            // A URL an app broke onto the next line itself (Claude Code does, indenting the rest).
+            if let Some((joined, j)) = &joined
+                && let Some(link @ (Link::Url(_) | Link::App { .. } | Link::File { .. })) = detect_link(joined, *j, dirs, &crate::schemes::app_for, tabs, patterns)
+            {
+                return Some(link);
+            }
+            detect_link(&lines[at], i, dirs, &crate::schemes::app_for, tabs, patterns)
+        };
+        let mut dirs = vec![pwd.as_deref().unwrap_or(""), cwd];
+        if let Some(link) = detect(&dirs) {
             return Some(link);
         }
-        detect_link(&lines[at], i, &dirs, &crate::schemes::app_for, tabs, patterns)
+        // A file named without its folder (`photo.jpg` under "In ~/Downloads:"): try the
+        // folders the text above it names, nearest first.
+        let above = self.folders_above(y);
+        dirs.extend(above.iter().map(String::as_str));
+        detect(&dirs)
+    }
+
+    /// The existing folders the lines above viewport row `y` name, nearest first: folder paths
+    /// (`~/Downloads`, `/tmp/out/`) and the folders of file paths (`~/Downloads/a.jpg`). Looks
+    /// back at most `FOLDERS_ABOVE_LINES` lines.
+    fn folders_above(&self, y: u16) -> Vec<String> {
+        let mut out = Vec::new();
+        let (mut t, bottom) = self.line_rows(y);
+        let mut text = vec![self.rows_text(t, bottom, None).0];
+        while t > 0 && text.len() <= FOLDERS_ABOVE_LINES {
+            let (a, b) = self.line_rows(t - 1);
+            text.push(self.rows_text(a, b, None).0);
+            t = a;
+        }
+        let home = std::env::var("HOME").unwrap_or_default();
+        for line in &text {
+            let line: String = line.iter().collect();
+            for dir in folders_named(&line, &home) {
+                if !out.contains(&dir) {
+                    out.push(dir);
+                }
+            }
+        }
+        out
     }
 
     /// Find `query` (case-insensitive unless it has capitals) in scrollback + screen, moving
@@ -832,6 +867,49 @@ impl Engine {
         }
         FindHit { total: hits.len(), index: idx + 1 }
     }
+}
+
+/// How many lines above a bare file name `folders_above` looks for its folder.
+const FOLDERS_ABOVE_LINES: usize = 30;
+
+/// The existing folders `line` names, in reverse order of where they stand (the one nearest
+/// the end first): each word starting `/`, `~/` or `~` that is a folder, or the folder of a
+/// file it names (`/a/b.rs:12` names `/a`). Quotes, brackets and trailing punctuation are
+/// ignored.
+fn folders_named(line: &str, home: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for word in line.split_whitespace().rev() {
+        let w = word.trim_matches(|c: char| matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | '`' | '*' | ',' | ';'));
+        let w = w.trim_end_matches(['.', ':', ',', ';', '`', '*']);
+        let path = if w == "~" {
+            home.to_string()
+        } else if let Some(rest) = w.strip_prefix("~/") {
+            if home.is_empty() {
+                continue;
+            }
+            format!("{home}/{rest}")
+        } else if w.starts_with('/') && w.len() > 1 {
+            w.to_string()
+        } else {
+            continue;
+        };
+        let p = std::path::Path::new(&path);
+        let dir = if p.is_dir() {
+            Some(p.to_path_buf())
+        } else {
+            // A file, maybe with :line[:col].
+            let file = std::path::Path::new(path.split(':').next().unwrap_or(&path));
+            file.is_file().then(|| file.parent().map(|d| d.to_path_buf())).flatten()
+        };
+        if let Some(d) = dir {
+            let d = d.to_string_lossy().trim_end_matches('/').to_string();
+            let d = if d.is_empty() { "/".to_string() } else { d };
+            if !out.contains(&d) {
+                out.push(d);
+            }
+        }
+    }
+    out
 }
 
 /// How many lines above and below a click `join_hard_wrapped` may join.
@@ -1519,6 +1597,46 @@ mod tests {
         let got = e.link_at(12, 0, dir.to_str().unwrap(), &[], &[]);
         assert_eq!(got, Some(Link::File { path: dir.join("src/main.rs").to_string_lossy().into(), line: Some(12), column: Some(5) }));
         assert_eq!(e.link_at(2, 0, dir.to_str().unwrap(), &[], &[]), None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn bare_file_names_find_the_folder_named_above() {
+        let dir = std::env::temp_dir().join(format!("midna-above-{}", std::process::id()));
+        let out = dir.join("out");
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::create_dir_all(dir.join("other")).unwrap();
+        std::fs::write(out.join("photo-relit.jpg"), "x").unwrap();
+        std::fs::write(out.join("photo-old.jpg"), "x").unwrap();
+        std::fs::write(dir.join("other/notes.md"), "x").unwrap();
+        std::fs::write(dir.join("other/report.md"), "x").unwrap();
+        let mut e = Engine::new(200, 12, None);
+        let text = format!(
+            "Done.\r\n\r\nIn {}:\r\n- photo-relit.jpg: the new photo.\r\n\r\nThe earlier photo-old.jpg is still there.\r\nSee `{}/notes.md` and report.md too.\r\nmissing.jpg",
+            out.display(),
+            dir.join("other").display()
+        );
+        e.feed(text.as_bytes(), 1);
+        let file = |p: std::path::PathBuf| Some(Link::File { path: p.to_string_lossy().into(), line: None, column: None });
+        assert_eq!(e.link_at(4, 3, "/", &[], &[]), file(out.join("photo-relit.jpg")), "under the heading");
+        assert_eq!(e.link_at(16, 5, "/", &[], &[]), file(out.join("photo-old.jpg")), "lines further down");
+        let col = format!("See `{}/notes.md` and r", dir.join("other").display()).chars().count() as u16;
+        assert_eq!(e.link_at(col, 6, "/", &[], &[]), file(dir.join("other/report.md")), "the folder of a file path");
+        assert_eq!(e.link_at(2, 7, "/", &[], &[]), None, "a file in none of them");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn folders_named_in_a_line() {
+        let dir = std::env::temp_dir().join(format!("midna-named-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("a")).unwrap();
+        std::fs::write(dir.join("a/f.rs"), "x").unwrap();
+        let home = dir.to_str().unwrap();
+        let a = dir.join("a").to_string_lossy().into_owned();
+        assert_eq!(folders_named("**In ~/a:**", home), vec![a.clone()]);
+        assert_eq!(folders_named("Saved to ~ and (~/a/f.rs:12).", home), vec![a.clone(), home.to_string()]);
+        assert_eq!(folders_named(&format!("`{a}/`, then ~/nope and ~/a/gone.rs"), home), vec![a.clone()]);
+        assert_eq!(folders_named("a/f.rs is relative / and so on", home), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(dir);
     }
 
