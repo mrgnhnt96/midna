@@ -1621,6 +1621,34 @@ fn settle_loop(d: &Arc<Daemon>, sid: &str, generation: u64) {
     }
 }
 
+/// A tool hook with no turn open flipped a `back_to` (done or idle) terminal to working. Claude
+/// Code (2.1.340) runs the tools of a prompt it predicts the human will send next ahead of time:
+/// a PreToolUse with no prompt hook before it and no PostToolUse or Stop after, while its title
+/// stays stopped. No title change follows, so `on_title` never looks again and the terminal
+/// would stay working, holding back its queue. Once `TITLE_SETTLE` has passed with no turn
+/// opened, the title still stopped and nothing on screen waiting on the human, it goes back.
+pub fn settle_out_of_turn(d: &Arc<Daemon>, sid: &str, back_to: StatusState) {
+    let Some(generation) = d.core().rt.get(sid).map(|r| r.generation) else { return };
+    let (d, sid) = (d.clone(), sid.to_string());
+    // Still working on a tool call alone? (None: no, or the terminal changed.)
+    let stray = move |d: &Daemon, sid: &str| {
+        let core = d.core();
+        let rt = core.rt.get(sid).filter(|r| r.generation == generation)?.clone();
+        let s = core.state.session(sid)?;
+        let stopped = s.agent.is_some_and(|a| agent_title_hint(a, &s.title) == TitleHint::Stopped);
+        let in_turn = core.agents.get(sid).is_some_and(|a| a.in_turn);
+        (s.status.state == StatusState::Working && stopped && !in_turn).then_some(rt)
+    };
+    let _ = std::thread::Builder::new().name("tool-settle".into()).spawn(move || {
+        std::thread::sleep(TITLE_SETTLE);
+        let Some(rt) = stray(&d, &sid) else { return };
+        if rt.read(true).is_none_or(|(screen, _, _)| screen_waits_on_human(&screen)) || stray(&d, &sid).is_none() {
+            return;
+        }
+        d.set_status(&sid, back_to, Some("tool call outside a turn".into()), None, Actor::system());
+    });
+}
+
 #[cfg(test)]
 mod keystroke_tests {
     use super::parse_keystroke;

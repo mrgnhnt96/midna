@@ -139,6 +139,11 @@ pub fn hook(d: &Arc<Daemon>, ctx: &Ctx, p: AgentHookParams) -> R {
         }
         d.set_status(&sid, next, Some(reason), None, actor.clone());
         status = next;
+        // A tool call with no turn around it may never be followed by another hook.
+        let tool = matches!(ev, "PreToolUse" | "PostToolUse" | "PostToolUseFailure" | "PermissionDenied");
+        if tool && next == StatusState::Working && matches!(cur, StatusState::Done | StatusState::Idle) && !d.core().agents.get(&sid).is_some_and(|a| a.in_turn) {
+            super::session::settle_out_of_turn(d, &sid, cur);
+        }
     } else if ev == "PermissionRequest" && cur == StatusState::NeedsYou && !ruled {
         // Claude's generic `Notification` ("Claude needs your permission") can open the prompt
         // first; this hook names what it actually asks.
