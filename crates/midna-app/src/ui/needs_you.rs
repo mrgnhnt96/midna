@@ -745,16 +745,30 @@ fn step(m: &mut MainWindow, down: bool, w: &mut Window, cx: &mut Context<MainWin
     open_and_fit(m, Some(keys[i].clone()), w, cx);
 }
 
-/// ⌘J with the inbox closed: open it on the newest row.
+/// ⌘J with the inbox closed: open it on the row of the terminal in front, if it has one;
+/// otherwise on the newest row.
 pub fn open_newest(m: &mut MainWindow, window: &mut Window, cx: &mut Context<MainWindow>) {
     m.set_overlay(Overlay::NeedsYou, window, cx);
     if m.stack.menu {
         return;
     }
-    let newest = rows(m).into_iter().max_by_key(|r| r.items.iter().map(|n| parse_rfc3339(&n.created_at).unwrap_or(0)).max().unwrap_or(0)).map(|r| r.key);
-    if newest.is_some() {
-        open_and_fit(m, newest, window, cx);
+    let key = first_to_open(rows(m), m.selected.as_deref());
+    if key.is_some() {
+        open_and_fit(m, key, window, cx);
     }
+}
+
+/// Whether the terminal in front has something waiting in the inbox.
+pub fn has_selected(m: &MainWindow) -> bool {
+    let Some(sel) = m.selected.as_deref() else { return false };
+    rows(m).iter().any(|r| r.items.iter().any(|n| n.session_id.as_deref() == Some(sel)))
+}
+
+/// The row ⌘J opens: the selected terminal's (its newest, if it has several), else the newest.
+fn first_to_open(rows: Vec<Row>, selected: Option<&str>) -> Option<String> {
+    let newest = |r: &Row| r.items.iter().map(|n| parse_rfc3339(&n.created_at).unwrap_or(0)).max().unwrap_or(0);
+    let mine = |r: &Row| selected.is_some() && r.items.iter().any(|n| n.session_id.as_deref() == selected);
+    rows.into_iter().max_by_key(|r| (mine(r), newest(r))).map(|r| r.key)
 }
 
 /// Open the inbox on item `id` (a clicked notification or sidebar row), keeping it open if it
@@ -2433,7 +2447,7 @@ fn empty(t: &Theme, last: bool, small: bool, top: Pixels, cx: &mut Context<MainW
 #[cfg(test)]
 mod tests {
     // Not `super::*`: gpui's glob re-export would shadow `#[test]`.
-    use super::{Group, Opt, Shape, approves, decide_at, group_of, parse_letters, review, shape, too_long};
+    use super::{Group, Opt, Row, Shape, approves, decide_at, first_to_open, group_of, parse_letters, review, shape, too_long};
     use crate::model::{NeedsYou, NeedsYouKind, NeedsYouQuestion};
 
     #[test]
@@ -2507,6 +2521,22 @@ mod tests {
         // an item a link can approve is approved from that Mac's window too
         let plain = NeedsYou { local_only: false, ..share };
         assert_eq!(decide_at(Some("Bravo"), &plain), None);
+    }
+
+    #[test]
+    fn cmd_j_opens_the_front_terminals_row_first() {
+        let row = |key: &str, session: &str, at: &str| Row {
+            key: key.into(),
+            items: vec![NeedsYou { id: key.into(), session_id: Some(session.into()), created_at: at.into(), ..Default::default() }],
+            shape: Shape::Blocked,
+            group: Group::Answer,
+            at: 0,
+        };
+        let rows = || vec![row("old", "s1", "2026-12-11T10:00:00Z"), row("new", "s2", "2026-12-11T11:00:00Z")];
+        assert_eq!(first_to_open(rows(), Some("s1")).as_deref(), Some("old"));
+        // nothing waiting on the front terminal, or none selected: the newest
+        assert_eq!(first_to_open(rows(), Some("s3")).as_deref(), Some("new"));
+        assert_eq!(first_to_open(rows(), None).as_deref(), Some("new"));
     }
 
     #[test]
