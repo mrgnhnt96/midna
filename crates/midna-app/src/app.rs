@@ -2211,12 +2211,15 @@ impl MainWindow {
 
     /// ⌘J: the newest needs-you item on the Mac this window shows, as its sidebar's "N need you
     /// ⌘J" counts, so it never takes you to another Mac (⌥⌘J does: `next_needs_you_anywhere`).
-    /// Inside the stack ⌘J skips to the next card (handled by the stack).
+    /// Inside the stack ⌘J skips to the next card (handled by the stack). The terminal in front
+    /// having something waiting comes first: the inbox opens on its card.
     pub fn next_needs_you(&mut self, _: &NextNeedsYou, window: &mut Window, cx: &mut Context<Self>) {
         let mac = self.mac_id();
         // The badge's newest capsule showing (docked in this window) from this window's Mac:
         // ⌘J goes to its terminal. A banner card showing (badge off): its "Go to terminal".
-        if self.overlay == Overlay::None && crate::ui::badge::newest(&mac, cx) {
+        if self.overlay == Overlay::None && crate::ui::needs_you::has_selected(self) {
+            crate::ui::needs_you::open_newest(self, window, cx);
+        } else if self.overlay == Overlay::None && crate::ui::badge::newest(&mac, cx) {
             cx.defer(move |cx| crate::ui::badge::go_newest(mac, cx));
         } else if self.overlay == Overlay::None && crate::ui::toast::can_go(self) {
             crate::ui::toast::go(self, window, cx);
