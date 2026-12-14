@@ -227,8 +227,10 @@ fn build() -> Vec<MethodSpec> {
              redraws. On the alternate screen (vim, less, an agent's TUI) only ctrl-l is sent. Returns {ok, scrollback_cleared}."),
         m::<SessionLinkAtParams, LinkAtResult>("session.link_at").d(
             "What link is at a viewport cell: an OSC 8 hyperlink, a detected http(s) URL, another terminal (its id, an \
-             agent's conversation id or a midna://session/<id> link; kind `session`, target its id), or an existing file \
-             path with optional :line[:column] (relative paths resolve against the shell's directory)."),
+             agent's conversation id or a midna://session/<id> link; kind `session`, target its id), a closed terminal \
+             kept in a Summary named the same way (kind `closed`, target its record's id for summary.get and \
+             summary.resume; an open terminal wins a clash), or an existing file path with optional :line[:column] \
+             (relative paths resolve against the shell's directory)."),
         m::<SessionFindParams, FindResult>("session.find").mutating().d(
             "Find text in a terminal's scrollback and screen: scrolls to the next (or previous, `backwards`) match and \
              selects it. Returns the match count and the current match's index."),
@@ -341,6 +343,9 @@ fn build() -> Vec<MethodSpec> {
              `project_id`). Each record has its name, agent, conversation, worktree and branch, when it opened and \
              closed, who closed it (`by`, `how`), its status then, the prompts the human sent, its cost, its links, and \
              apps' panels (`apps`). Records older than summary.keep_days go."),
+        m::<IdParams, SummaryGetResult>("summary.get").d(
+            "One closed terminal's Summary record by its id (as summary.list shows it, or a session.link_at `closed` \
+             link's target)."),
         m::<SummaryRemoveParams, SummaryRemoveResult>("summary.remove").mutating().d(
             "Remove a closed terminal from its project's Summary (`id`), or clear a project's Summary (`project_id`). \
              A project with no terminals leaves the sidebar once its Summary is empty."),

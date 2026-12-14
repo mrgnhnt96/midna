@@ -121,6 +121,8 @@ pub enum Link {
     File { path: String, line: Option<u32>, column: Option<u32> },
     /// Another terminal, by id (see `tab_ref`).
     Session(String),
+    /// A closed terminal kept in a Summary, by its record's id (see `tab_ref`).
+    Closed(String),
     /// A link pattern's match whose rule names a preview command (already filled from the
     /// captures): its URL, the app that opens it (None: http(s)), and the command.
     Preview { url: String, app: Option<String>, preview: Vec<String> },
@@ -128,6 +130,15 @@ pub enum Link {
 
 /// Scheme of an explicit terminal link: `midna://session/<id>`.
 pub const SESSION_LINK: &str = "midna://session/";
+
+/// A word that names a terminal (`tab_ref`): `key` is a terminal id or an agent's conversation
+/// id, `id` the terminal's, and `closed` says it's a closed terminal's Summary record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TabKey {
+    pub key: String,
+    pub id: String,
+    pub closed: bool,
+}
 
 /// Result of a find step.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -733,7 +744,7 @@ impl Engine {
     /// another terminal (`tabs`, see `tab_ref`), an app link (`schemes.rs`) or an existing file
     /// path (`path:line[:col]`, relative paths resolved against `cwd`, then the shell's OSC 7
     /// directory), or text one of `patterns` (`terminal.link_patterns`) turns into a link.
-    pub fn link_at(&self, x: u16, y: u16, cwd: &str, tabs: &[(String, String)], patterns: &[LinkPattern]) -> Option<Link> {
+    pub fn link_at(&self, x: u16, y: u16, cwd: &str, tabs: &[TabKey], patterns: &[LinkPattern]) -> Option<Link> {
         if let Ok(r) = self.term.grid_ref(Point::Viewport(PointCoordinate { x, y: y as u32 })) {
             let mut buf = vec![0u8; 2048];
             if let Ok(n) = r.hyperlink_uri(&mut buf)
@@ -741,7 +752,7 @@ impl Engine {
             {
                 let url = String::from_utf8_lossy(&buf[..n]).into_owned();
                 if url.starts_with(SESSION_LINK) {
-                    return tab_ref(&url, tabs).map(Link::Session);
+                    return tab_ref(&url, tabs);
                 }
                 let app = url.split_once("://").and_then(|(scheme, _)| crate::schemes::app_for(scheme));
                 return Some(match app {
@@ -994,7 +1005,7 @@ fn percent_decode(s: &str) -> String {
 /// Link detection on a logical line: `i` is the clicked char. `app_for` names the app a URL
 /// scheme opens (`schemes::app_for`); `tabs` are the terminals a word can name (`tab_ref`);
 /// `patterns` are the `terminal.link_patterns` rules that apply in this terminal.
-pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&str) -> Option<String>, tabs: &[(String, String)], patterns: &[LinkPattern]) -> Option<Link> {
+pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&str) -> Option<String>, tabs: &[TabKey], patterns: &[LinkPattern]) -> Option<Link> {
     if i >= chars.len() || chars[i].is_whitespace() {
         return None;
     }
@@ -1022,8 +1033,8 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
     // Another terminal: its id, an agent's conversation id, or `midna://session/<id>`.
     let t = word.trim_matches(|c: char| matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | '`' | ',' | ';'));
     let t = t.trim_end_matches(['.', ':']);
-    if let Some(id) = tab_ref(t, tabs) {
-        return Some(Link::Session(id));
+    if let Some(link) = tab_ref(t, tabs) {
+        return Some(link);
     }
     // App links: `<scheme>://…` when an app opens the scheme.
     for (start, url, app) in crate::schemes::app_links(&word, trim_url, app_for) {
@@ -1108,18 +1119,21 @@ pub(crate) fn bare_domain(t: &str) -> Option<&str> {
 }
 
 /// The terminal a word names: `tabs` maps each key (a terminal id, an agent's conversation id)
-/// to its terminal. The word, optionally `midna://session/<key>`, must be 8+ hex digits (dashes
-/// allowed, as in a UUID) equal to a key or the start of one, and name one terminal only. A bare
-/// word also needs a digit, so hex-looking words (`deadbeef`, `accepted`) stay text.
-pub fn tab_ref(word: &str, tabs: &[(String, String)]) -> Option<String> {
+/// to its terminal, open or closed. The word, optionally `midna://session/<key>`, must be 8+ hex
+/// digits (dashes allowed, as in a UUID) equal to a key or the start of one, and name one
+/// terminal only. An open terminal wins over a closed one the word also names. A bare word also
+/// needs a digit, so hex-looking words (`deadbeef`, `accepted`) stay text.
+pub fn tab_ref(word: &str, tabs: &[TabKey]) -> Option<Link> {
     let explicit = word.strip_prefix(SESSION_LINK);
     let w = explicit.unwrap_or(word).trim_end_matches('/').to_ascii_lowercase();
     if w.len() < 8 || !w.chars().all(|c| c.is_ascii_hexdigit() || c == '-') || (explicit.is_none() && !w.chars().any(|c| c.is_ascii_digit())) {
         return None;
     }
-    let mut hits = tabs.iter().filter(|(k, _)| k.to_ascii_lowercase().starts_with(&w)).map(|(_, id)| id);
-    let id = hits.next()?;
-    hits.all(|o| o == id).then(|| id.clone())
+    let hits: Vec<&TabKey> = tabs.iter().filter(|t| t.key.to_ascii_lowercase().starts_with(&w)).collect();
+    let closed = hits.iter().all(|t| t.closed);
+    let mut ids = hits.iter().filter(|t| t.closed == closed).map(|t| &t.id);
+    let id = ids.next()?;
+    ids.all(|o| o == id).then(|| if closed { Link::Closed(id.clone()) } else { Link::Session(id.clone()) })
 }
 
 fn trim_url(s: &str) -> &str {
@@ -1718,11 +1732,9 @@ mod tests {
 
     #[test]
     fn tab_links() {
-        let tabs: Vec<(String, String)> = [("019da528", "019da528"), ("e0af734f", "e0af734f"), ("3f2a9c01-77d4-4b1e-9a0b-5c6d7e8f9a0b", "e0af734f")]
-            .iter()
-            .map(|(k, id)| (k.to_string(), id.to_string()))
-            .collect();
-        let sess = |s: &str| Some(s.to_string());
+        let key = |k: &str, id: &str, closed: bool| TabKey { key: k.into(), id: id.into(), closed };
+        let tabs = vec![key("019da528", "019da528", false), key("e0af734f", "e0af734f", false), key("3f2a9c01-77d4-4b1e-9a0b-5c6d7e8f9a0b", "e0af734f", false)];
+        let sess = |s: &str| Some(Link::Session(s.into()));
         assert_eq!(tab_ref("019da528", &tabs), sess("019da528"));
         assert_eq!(tab_ref("019DA528", &tabs), sess("019da528"));
         assert_eq!(tab_ref("midna://session/e0af734f", &tabs), sess("e0af734f"));
@@ -1733,7 +1745,7 @@ mod tests {
         assert_eq!(tab_ref("019da5", &tabs), None);
         assert_eq!(tab_ref("deadbeef", &tabs), None);
         assert_eq!(tab_ref("12345678", &tabs), None);
-        let ambiguous = vec![("aaaa1111x".into(), "s1".into()), ("aaaa1111y".into(), "s2".into())];
+        let ambiguous = vec![key("aaaa1111x", "s1", false), key("aaaa1111y", "s2", false)];
         assert_eq!(tab_ref("aaaa1111", &ambiguous), None);
 
         let mut e = Engine::new(80, 4, None);
@@ -1741,6 +1753,28 @@ mod tests {
         assert_eq!(e.link_at(25, 0, "/", &tabs, &[]), Some(Link::Session("019da528".into())));
         assert_eq!(e.link_at(47, 0, "/", &tabs, &[]), Some(Link::Session("e0af734f".into())));
         assert_eq!(e.link_at(25, 0, "/", &[], &[]), None);
+    }
+
+    #[test]
+    fn closed_tab_links() {
+        let key = |k: &str, id: &str, closed: bool| TabKey { key: k.into(), id: id.into(), closed };
+        let closed = |s: &str| Some(Link::Closed(s.into()));
+        // A closed terminal's id and its conversation id name its Summary record.
+        let tabs = vec![key("019da528", "019da528", false), key("7b3c1e02", "7b3c1e02", true), key("5d6e7f80-1111-2222-3333-444455556666", "7b3c1e02", true)];
+        assert_eq!(tab_ref("7b3c1e02", &tabs), closed("7b3c1e02"));
+        assert_eq!(tab_ref("midna://session/7b3c1e02", &tabs), closed("7b3c1e02"));
+        assert_eq!(tab_ref("5d6e7f80", &tabs), closed("7b3c1e02"));
+        assert_eq!(tab_ref("019da528", &tabs), Some(Link::Session("019da528".into())));
+        // An open terminal wins a word that names a closed one too (its conversation, resumed).
+        let clash = vec![key("5d6e7f80-aaaa", "7b3c1e02", true), key("5d6e7f80-aaaa", "019da528", false)];
+        assert_eq!(tab_ref("5d6e7f80", &clash), Some(Link::Session("019da528".into())));
+        // Two closed records the word names alike: plain text.
+        let two = vec![key("aaaa1111x", "c1", true), key("aaaa1111y", "c2", true)];
+        assert_eq!(tab_ref("aaaa1111", &two), None);
+
+        let mut e = Engine::new(80, 4, None);
+        e.feed(b"closed tab (7b3c1e02) here", 1);
+        assert_eq!(e.link_at(13, 0, "/", &tabs, &[]), closed("7b3c1e02"));
     }
 
     #[test]

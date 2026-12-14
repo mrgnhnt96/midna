@@ -286,6 +286,7 @@ pub static VERBS: &[Verb] = &[
         name: "summary",
         aliases: &[],
         usage: "summary [list] [--project <id|name>]\n       \
+                summary show <closed-id>\n       \
                 summary resume <closed-id>\n       \
                 summary remove <closed-id> | --project <id|name>\n       \
                 summary annotate <terminal-id> --owner <app> --file <panel.json|-> | --clear",
@@ -294,8 +295,8 @@ pub static VERBS: &[Verb] = &[
                   its name, agent, conversation, worktree and branch, when it opened and closed, who closed it, its\n\
                   status then, the prompts the human sent, its cost and its links. The human sees them on the\n\
                   project's Summary (its … menu, ⌥⌘Y); a project whose terminals have all closed keeps a Summary row\n\
-                  in the sidebar. `resume` opens one again in its conversation and folder; `remove` drops one, or\n\
-                  with --project clears that project's Summary.\n\
+                  in the sidebar. `show` prints one record; `resume` opens one again in its conversation and folder;\n\
+                  `remove` drops one, or with --project clears that project's Summary.\n\
                   `annotate` is for apps: it puts your panel on a terminal's record, replacing your earlier one. The\n\
                   file holds {\"title\": \"T731 Dropped files type their path\", \"url\": \"taskboard://task/T731\",\n\
                   \"badge\": \"Done\", \"color\": \"green\", \"subtitle\": \"G12 Drag and drop · 3/5\", \"subtitle_url\": \"…\",\n\
@@ -303,7 +304,7 @@ pub static VERBS: &[Verb] = &[
                   title is required. `line` is the record's second line in the Summary's list, in `color` (a status\n\
                   color or #rrggbb). Links and buttons only open URLs. Annotate a running terminal and the panel\n\
                   carries over when it closes; annotate again when your state changes (a task done, a PR merged).",
-        methods: &["summary.list", "summary.remove", "summary.resume", "summary.annotate"],
+        methods: &["summary.list", "summary.get", "summary.remove", "summary.resume", "summary.annotate"],
     },
     Verb {
         name: "queue",

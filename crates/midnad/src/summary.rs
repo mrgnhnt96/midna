@@ -191,6 +191,28 @@ pub fn import(d: &Daemon, rec: ClosedTerminal, by: Actor) -> bool {
     kept
 }
 
+/// The words that name a kept record in terminal text (`session.link_at`): its terminal id and
+/// its agent's conversation id. Call it with `core` unlocked.
+pub fn tab_keys(d: &Daemon) -> Vec<crate::engine::TabKey> {
+    let (days, now, running) = (keep_days(d), time::now_unix(), running(d));
+    d.summary.with(&d.cfg.home, |data| {
+        let pruned = prune(data, days, now, &running);
+        (keys(&data.closed), pruned)
+    })
+}
+
+fn keys(closed: &[ClosedTerminal]) -> Vec<crate::engine::TabKey> {
+    use crate::engine::TabKey;
+    let mut out = Vec::new();
+    for c in closed {
+        out.push(TabKey { key: c.id.clone(), id: c.id.clone(), closed: true });
+        if let Some(conv) = c.conversation_id.clone() {
+            out.push(TabKey { key: conv, id: c.id.clone(), closed: true });
+        }
+    }
+    out
+}
+
 fn changed(d: &Daemon, by: Actor, project: Id, id: Option<Id>, action: &str) {
     d.emit(kinds::SUMMARY_CHANGED, by, Some(project), None, json!({ "id": id, "action": action }));
 }
@@ -205,6 +227,17 @@ pub fn list(d: &Daemon, p: SummaryListParams) -> R {
         (out, pruned)
     });
     ok(SummaryListResult { closed, keep_days: days as u32 })
+}
+
+/// `summary.get`: one kept record by its id.
+pub fn get_rpc(d: &Daemon, p: IdParams) -> R {
+    let (days, now, running) = (keep_days(d), time::now_unix(), running(d));
+    let rec = d.summary.with(&d.cfg.home, |data| {
+        let pruned = prune(data, days, now, &running);
+        (data.closed.iter().find(|c| c.id == p.id).cloned(), pruned)
+    });
+    let closed = rec.ok_or_else(|| RpcError::not_found(format!("no closed terminal {} in a Summary", p.id)))?;
+    ok(SummaryGetResult { closed })
 }
 
 /// `summary.remove`: one record, or a project's whole Summary.
@@ -335,6 +368,15 @@ mod tests {
         assert!(!data.closed.iter().any(|c| c.id == "old"), "past keep_days");
         assert_eq!(data.closed.iter().filter(|c| c.project_id == "p2").count(), MAX_PER_PROJECT);
         assert!(data.closed.iter().any(|c| c.id == "p2-0"), "the newest stay");
+    }
+
+    #[test]
+    fn a_record_is_named_by_its_id_and_its_conversation() {
+        let mut agent = rec("7b3c1e02", "p1", 1_800_000_000);
+        agent.conversation_id = Some("5d6e7f80-1111".into());
+        let keys = keys(&[agent, rec("0a1b2c3d", "p1", 1_800_000_000)]);
+        let got: Vec<(&str, &str, bool)> = keys.iter().map(|k| (k.key.as_str(), k.id.as_str(), k.closed)).collect();
+        assert_eq!(got, [("7b3c1e02", "7b3c1e02", true), ("5d6e7f80-1111", "7b3c1e02", true), ("0a1b2c3d", "0a1b2c3d", true)]);
     }
 
     #[test]

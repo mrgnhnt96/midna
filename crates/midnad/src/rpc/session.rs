@@ -1022,8 +1022,9 @@ pub fn select_all(d: &Daemon, p: IdParams) -> R {
 
 pub fn link_at(d: &Daemon, p: SessionLinkAtParams) -> R {
     use crate::engine::Link;
+    use crate::engine::TabKey;
     let rt = d.rt(&p.id).ok_or_else(|| not_found(&p.id))?;
-    let (cwd, work, tabs, mut patterns) = {
+    let (cwd, work, mut tabs, mut patterns) = {
         let core = d.core();
         let session = core.state.session(&p.id);
         let cwd = session.map(|s| s.cwd.clone()).unwrap_or_default();
@@ -1037,13 +1038,15 @@ pub fn link_at(d: &Daemon, p: SessionLinkAtParams) -> R {
         // Terminals a word can name: by id, and agents by their conversation id.
         let mut tabs = Vec::new();
         for s in &core.state.sessions {
-            tabs.push((s.id.clone(), s.id.clone()));
+            tabs.push(TabKey { key: s.id.clone(), id: s.id.clone(), closed: false });
             if let Some(c) = s.agent_info.as_ref().and_then(|i| i.conversation_id.clone()) {
-                tabs.push((c, s.id.clone()));
+                tabs.push(TabKey { key: c, id: s.id.clone(), closed: false });
             }
         }
         (cwd, work, tabs, patterns)
     };
+    // And closed ones kept in a Summary (`tab_ref` lets an open one win a clash).
+    tabs.extend(crate::summary::tab_keys(d));
     // Built in, after the human's and apps' rules: `PR #61` is a pull request in this repo.
     patterns.extend(crate::git::github_repo(&work).and_then(|r| crate::git::pr_ref_pattern(&r)));
     let (col, row) = (p.col, p.row);
@@ -1053,6 +1056,7 @@ pub fn link_at(d: &Daemon, p: SessionLinkAtParams) -> R {
         Some(Link::App { url, app }) => LinkAtResult { kind: "url".into(), target: Some(url), app: Some(app), ..Default::default() },
         Some(Link::File { path, line, column }) => LinkAtResult { kind: "file".into(), target: Some(path), line, column, ..Default::default() },
         Some(Link::Session(id)) => LinkAtResult { kind: "session".into(), target: Some(id), ..Default::default() },
+        Some(Link::Closed(id)) => LinkAtResult { kind: "closed".into(), target: Some(id), ..Default::default() },
         Some(Link::Preview { url, app, preview }) => {
             super::links::issued(&url, &preview);
             LinkAtResult { kind: "url".into(), target: Some(url), app, preview: Some(preview), ..Default::default() }

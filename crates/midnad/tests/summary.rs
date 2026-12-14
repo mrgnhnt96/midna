@@ -91,3 +91,30 @@ fn a_terminal_at_root_is_recorded_under_root() {
     assert_eq!(closed[0]["project_id"], "root");
     assert_eq!(call(&mut h, "summary.remove", json!({ "project_id": "root" }))["removed"], 1);
 }
+
+#[test]
+fn a_closed_terminals_id_is_a_link_to_its_record() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let dir = d.home.join("work");
+    std::fs::create_dir_all(&dir).unwrap();
+    let (here, _) = shell_in(&mut h, &dir);
+    let (gone, _) = shell_in(&mut h, &dir);
+    call(&mut h, "session.close", json!({ "id": gone, "force": true }));
+    call(&mut h, "session.input", json!({ "id": here, "text": format!("clear; echo 'tab ({gone}) closed'"), "enter": true }));
+    let at = |h: &mut midna_proto::Client| (0..24).map(|row| call(h, "session.link_at", json!({ "id": here, "col": 6, "row": row }))).find(|l| l["kind"] != "none");
+    let link = wait_for(5, "closed tab link", || at(&mut h));
+    assert_eq!((link["kind"].as_str(), link["target"].as_str()), (Some("closed"), Some(gone.as_str())), "{link}");
+
+    // The card fetches the record by the link's target.
+    let r = call(&mut h, "summary.get", json!({ "id": gone }));
+    assert_eq!(r["closed"]["id"], gone.as_str());
+    assert_eq!(r["closed"]["name"], "build");
+    assert_eq!(r["closed"]["how"], "force_close");
+    let e = call_err(&mut h, "summary.get", json!({ "id": "ffff0000" }));
+    assert!(e.message.contains("no closed terminal"), "{e:?}");
+
+    // Opened again, it's off the Summary: its old id names nothing.
+    call(&mut h, "summary.resume", json!({ "id": gone }));
+    assert!(at(&mut h).is_none(), "resumed: no record to link to");
+}

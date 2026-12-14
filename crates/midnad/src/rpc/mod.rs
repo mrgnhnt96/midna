@@ -418,6 +418,7 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "links.actions.approve" => links::actions_approve(d, ctx, parse(p)?),
         "links.patterns.approve" => links::patterns_approve(d, ctx, parse(p)?),
         "summary.list" => crate::summary::list(d, parse(p)?),
+        "summary.get" => crate::summary::get_rpc(d, parse(p)?),
         "summary.remove" => crate::summary::remove(d, ctx, parse(p)?),
         "summary.annotate" => crate::summary::annotate(d, ctx, parse(p)?),
         "summary.resume" => crate::summary::resume(d, ctx, parse(p)?),
