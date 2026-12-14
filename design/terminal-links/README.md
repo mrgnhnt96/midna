@@ -14,6 +14,8 @@ Canvas: https://claude.ai/artifact/Dg6gyyvL3ufvTNBF4HsKhw (goal G352). Concepts 
 
 **Open terminal card:** title = name, a status pill (working · 12m, in its status colour), agent · project, folder · branch, last prompt. Footer: **Go to terminal**, **Copy id**.
 
+**This terminal's own id** (the terminal the id is printed in): a "This terminal" card: title = name as the terminal shows it, a status pill (done · 11:14 AM, in its status colour), agent · project, folder · branch, since-time · turns · cost so far, last prompt. Footer: **Copy id** and the quiet text "You're in this terminal" (no Go to terminal). Click or Return holds it; right-click or Shift+F10 gives Show details, Copy id (⌘C).
+
 **Clicks:**
 - Open id: plain click goes to that terminal (unchanged from today).
 - Closed id: plain click holds its card (reopening starts the agent again, so it takes the button); ⌘-click opens it again directly.

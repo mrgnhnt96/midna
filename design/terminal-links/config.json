@@ -21,6 +21,14 @@
    "label": "Hover an open terminal's id"
   },
   {
+   "id": "hover-self",
+   "label": "Hover this terminal's own id"
+  },
+  {
+   "id": "held-self",
+   "label": "Clicked this terminal's own id"
+  },
+  {
    "id": "held",
    "label": "Clicked a closed id: card held"
   },
@@ -39,6 +47,10 @@
   {
    "id": "menu",
    "label": "Right-click a closed id"
+  },
+  {
+   "id": "menu-self",
+   "label": "Right-click this terminal's own id"
   }
  ]
 }

@@ -1,0 +1,1093 @@
+{
+ "viewport": [
+  1600,
+  1000
+ ],
+ "counts": {
+  "text": 48,
+  "controls": 10,
+  "tabStops": 10,
+  "issues": 26,
+  "unresolved": 0
+ },
+ "issues": [
+  {
+   "kind": "cut",
+   "el": "b \"◐ DriverKit distribution entitlements\"",
+   "by": "itself",
+   "px": 40
+  },
+  {
+   "kind": "covered",
+   "el": "p.u \"> What terminal has it?\"",
+   "by": "span.nm \"This terminal\""
+  },
+  {
+   "kind": "covered",
+   "el": "p \"● The other T4252 terminal has it. Its id is 3a9e9acf T4252 \"",
+   "by": "div \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "kind": "covered",
+   "el": "span.ok \"●\"",
+   "by": "div.c-bd \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "kind": "covered",
+   "el": "span#id-closed.tid[role=link] \"3a9e9acf T4252 Get DriverKit distribution… · closed 5m ago S\"",
+   "by": "span.pill.done \"done · 11:14 AM\""
+  },
+  {
+   "kind": "covered",
+   "el": "p \"name \"DriverKit distribution entitlements\".\"",
+   "by": "div.c-bd \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "kind": "covered",
+   "el": "p \"This terminal is 63a734ae , titled \"◐ DriverKit distribution\"",
+   "by": "div.prompt \"Last prompt What terminal has it?\""
+  },
+  {
+   "kind": "covered",
+   "el": "span#id-self.tid.held[role=link] \"63a734ae\"",
+   "by": "div.c-bd \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "kind": "covered",
+   "el": "p \"The review terminal is 9c41d2e7 .\"",
+   "by": "div.c-ft \"Copy id You’re in this terminal\""
+  },
+  {
+   "kind": "covered",
+   "el": "span#id-open.tid[role=link] \"9c41d2e7\"",
+   "by": "div.c-ft \"Copy id You’re in this terminal\""
+  },
+  {
+   "kind": "covered",
+   "el": "p.c \"✻ Brewed for 2s · done 11:14 AM\"",
+   "by": "div.c-ft \"Copy id You’re in this terminal\""
+  },
+  {
+   "kind": "overlap",
+   "el": "b \"◐ DriverKit distribution entitlements\"",
+   "with": "span.ag \"✳ claude\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p.u \"> What terminal has it?\"",
+   "with": "span.nm \"This terminal\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p.u \"> What terminal has it?\"",
+   "with": "span.mono \"63a734ae\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"● The other T4252 terminal has it. Its id is 3a9e9acf T4252 \"",
+   "with": "div.c-title \"DriverKit distribution entitlements\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"● The other T4252 terminal has it. Its id is 3a9e9acf T4252 \"",
+   "with": "span.pill.done \"done · 11:14 AM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"● The other T4252 terminal has it. Its id is 3a9e9acf T4252 \"",
+   "with": "span \"✳ claude · purah\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span#id-closed.tid[role=link] \"3a9e9acf T4252 Get DriverKit distribution… · closed 5m ago S\"",
+   "with": "span.pill.done \"done · 11:14 AM\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"name \"DriverKit distribution entitlements\".\"",
+   "with": "span \"~/Development/flutter/purah · main\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"name \"DriverKit distribution entitlements\".\"",
+   "with": "span.mono \"~/Development/flutter/purah\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"This terminal is 63a734ae , titled \"◐ DriverKit distribution\"",
+   "with": "span \"since 11:02 AM · 3 turns · $0.84\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"This terminal is 63a734ae , titled \"◐ DriverKit distribution\"",
+   "with": "div.prompt \"Last prompt What terminal has it?\""
+  },
+  {
+   "kind": "overlap",
+   "el": "p \"This terminal is 63a734ae , titled \"◐ DriverKit distribution\"",
+   "with": "span.lbl \"Last prompt\""
+  },
+  {
+   "kind": "overlap",
+   "el": "span#id-self.tid.held[role=link] \"63a734ae\"",
+   "with": "span \"since 11:02 AM · 3 turns · $0.84\""
+  },
+  {
+   "kind": "focus-up",
+   "from": "button.row \"release ~/Development/rust/midna\"",
+   "to": "span#id-closed.tid[role=link] \"3a9e9acf T4252 Get DriverKit distribution… · closed 5m ago S\""
+  },
+  {
+   "kind": "focus-up",
+   "from": "span#id-open.tid[role=link] \"9c41d2e7\"",
+   "to": "button.x \"Close (Esc)\""
+  }
+ ],
+ "focusOrder": [
+  "1 button.row.on \"◐ DriverKit distribution entitlements ✳ done · 11:14 AM\" @480,308",
+  "2 button.row \"lens review ✳ working · 12m\" @480,387",
+  "3 button.row \"zsh ~/Development/flutter/purah\" @480,431",
+  "4 button.row \"terminal links ✳ working · 3m\" @480,510",
+  "5 button.row \"release ~/Development/rust/midna\" @480,554",
+  "6 span#id-closed.tid[role=link] \"3a9e9acf T4252 Get DriverKit distribution… · closed 5m ago S\" @698,439",
+  "7 span#id-self.tid.held[role=link] \"63a734ae\" @847,499",
+  "8 span#id-open.tid[role=link] \"9c41d2e7\" @894,540",
+  "9 button.x \"Close (Esc)\" @1069,370",
+  "10 button.btn.sec \"Copy id\" @711,555"
+ ],
+ "file": "/private/tmp/claude-501/s/849387038897/scratchpad/tl/design/terminal-links/rounds/2/shots/inspect-held-self-640.json",
+ "elements": [
+  {
+   "el": "span.gcap \"purah\"",
+   "uh": "terminal.sidebar",
+   "text": "purah",
+   "font": "11/700",
+   "box": [
+    494,
+    286,
+    43,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"◐ DriverKit distribution entitlements\"",
+   "uh": "terminal.sidebar.list.row",
+   "text": "◐ DriverKit distribution entitlements",
+   "font": "13/600",
+   "box": [
+    516,
+    313,
+    80,
+    51
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "terminal.sidebar.list.row",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    332,
+    7,
+    14
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"done · 11:14 AM\"",
+   "uh": "terminal.sidebar.list.row",
+   "text": "done · 11:14 AM",
+   "font": "12/500",
+   "box": [
+    516,
+    366,
+    90,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span \"lens review\"",
+   "uh": "terminal.sidebar.list.row-2",
+   "text": "lens review",
+   "font": "13/600",
+   "box": [
+    516,
+    392,
+    71,
+    16
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "terminal.sidebar.list.row-2",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    394,
+    7,
+    14
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"working · 12m\"",
+   "uh": "terminal.sidebar.list.row-2",
+   "text": "working · 12m",
+   "font": "12/500",
+   "box": [
+    516,
+    409,
+    80,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"zsh\"",
+   "uh": "terminal.sidebar.list.row-3",
+   "text": "zsh",
+   "font": "13/600",
+   "box": [
+    516,
+    436,
+    22,
+    16
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"~/Development/flutter/purah\"",
+   "uh": "terminal.sidebar.list.row-3",
+   "text": "~/Development/flutter/purah",
+   "font": "12/500",
+   "box": [
+    516,
+    453,
+    164,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.gcap \"midna\"",
+   "uh": "terminal.sidebar",
+   "text": "midna",
+   "font": "11/700",
+   "box": [
+    494,
+    488,
+    41,
+    13
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"terminal links\"",
+   "uh": "terminal.sidebar.list.row-4",
+   "text": "terminal links",
+   "font": "13/600",
+   "box": [
+    516,
+    515,
+    85,
+    16
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"✳\"",
+   "uh": "terminal.sidebar.list.row-4",
+   "text": "✳",
+   "font": "12/600",
+   "box": [
+    649,
+    517,
+    7,
+    14
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"working · 3m\"",
+   "uh": "terminal.sidebar.list.row-4",
+   "text": "working · 3m",
+   "font": "12/500",
+   "box": [
+    516,
+    533,
+    75,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"release\"",
+   "uh": "terminal.sidebar.list.row-5",
+   "text": "release",
+   "font": "13/600",
+   "box": [
+    516,
+    559,
+    46,
+    16
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5
+  },
+  {
+   "el": "span.sub \"~/Development/rust/midna\"",
+   "uh": "terminal.sidebar.list.row-5",
+   "text": "~/Development/rust/midna",
+   "font": "12/500",
+   "box": [
+    516,
+    577,
+    154,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "b \"◐ DriverKit distribution entitlements\"",
+   "uh": "terminal.terminal-pane",
+   "text": "◐ DriverKit distribution entitlements",
+   "font": "15/700",
+   "box": [
+    696,
+    250,
+    268,
+    18
+   ],
+   "fg": "#151922",
+   "bg": "#e6e9ef",
+   "ratio": 14.46,
+   "need": 4.5,
+   "cut": {
+    "by": "itself",
+    "px": 40
+   }
+  },
+  {
+   "el": "span.ag \"✳ claude\"",
+   "uh": "terminal.terminal-pane",
+   "text": "✳ claude",
+   "font": "12/600",
+   "box": [
+    934,
+    246,
+    43,
+    28
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.ag \"63a734ae\"",
+   "uh": "terminal.terminal-pane",
+   "text": "63a734ae",
+   "font": "12/600",
+   "box": [
+    993,
+    253,
+    58,
+    14
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.tstat \"done\"",
+   "uh": "terminal.terminal-pane",
+   "text": "done",
+   "font": "12/400",
+   "box": [
+    1076,
+    251,
+    28,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "p.d \"⎿ Read Runner/Runner.entitlements (14 lines)\"",
+   "uh": "terminal.terminal-pane",
+   "text": "⎿ Read Runner/Runner.entitlements (14 lines)",
+   "font": "13/400",
+   "box": [
+    698,
+    298,
+    373,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#fcfcfd",
+   "ratio": 6.48,
+   "need": 4.5
+  },
+  {
+   "el": "p.d \"⎿ Found 2 terminals named \"DriverKit distribution entitlemen\"",
+   "uh": "terminal.terminal-pane",
+   "text": "⎿ Found 2 terminals named \"DriverKit distribution ",
+   "font": "13/400",
+   "box": [
+    698,
+    318,
+    318,
+    35
+   ],
+   "fg": "#535d6e",
+   "bg": "#fcfcfd",
+   "ratio": 6.48,
+   "need": 4.5
+  },
+  {
+   "el": "p.u \"> What terminal has it?\"",
+   "uh": "terminal.terminal-pane",
+   "text": "> What terminal has it?",
+   "font": "13/700",
+   "box": [
+    698,
+    379,
+    180,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "span.nm \"This terminal\""
+  },
+  {
+   "el": "p \"● The other T4252 terminal has it. Its id is 3a9e9acf T4252 \"",
+   "uh": "terminal.terminal-pane",
+   "text": "● The other T4252 terminal has it. Its id is 3a9e9",
+   "font": "13/400",
+   "box": [
+    706,
+    419,
+    344,
+    35
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "div \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "el": "span.ok \"●\"",
+   "uh": "terminal.terminal-pane",
+   "text": "●",
+   "font": "13/400",
+   "box": [
+    698,
+    419,
+    8,
+    15
+   ],
+   "fg": "#1b7346",
+   "bg": "#fcfcfd",
+   "ratio": 5.71,
+   "need": 4.5,
+   "covered": "div.c-bd \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "el": "span#id-closed.tid[role=link] \"3a9e9acf T4252 Get DriverKit distribution… · closed 5m ago S\"",
+   "uh": "terminal.terminal-pane.3a9e9acf",
+   "text": "3a9e9acf T4252 Get DriverKit distribution… · close",
+   "font": "13/400",
+   "box": [
+    698,
+    439,
+    63,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "span.pill.done \"done · 11:14 AM\""
+  },
+  {
+   "el": "p \"name \"DriverKit distribution entitlements\".\"",
+   "uh": "terminal.terminal-pane",
+   "text": "name \"DriverKit distribution entitlements\".",
+   "font": "13/400",
+   "box": [
+    698,
+    459,
+    352,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "div.c-bd \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "el": "p \"This terminal is 63a734ae , titled \"◐ DriverKit distribution\"",
+   "uh": "terminal.terminal-pane",
+   "text": "This terminal is 63a734ae , titled \"◐ DriverKit di",
+   "font": "13/400",
+   "box": [
+    698,
+    499,
+    384,
+    35
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "div.prompt \"Last prompt What terminal has it?\""
+  },
+  {
+   "el": "span#id-self.tid.held[role=link] \"63a734ae\"",
+   "uh": "terminal.terminal-pane.63a734ae",
+   "text": "63a734ae",
+   "font": "13/400",
+   "box": [
+    847,
+    499,
+    63,
+    15
+   ],
+   "fg": "#6237a0",
+   "bg": "#dbd1e8",
+   "ratio": 5.54,
+   "need": 4.5,
+   "covered": "div.c-bd \"DriverKit distribution entitlements done · 11:14 AM ✳ claude\""
+  },
+  {
+   "el": "p \"The review terminal is 9c41d2e7 .\"",
+   "uh": "terminal.terminal-pane",
+   "text": "The review terminal is 9c41d2e7 .",
+   "font": "13/400",
+   "box": [
+    698,
+    540,
+    266,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "div.c-ft \"Copy id You’re in this terminal\""
+  },
+  {
+   "el": "span#id-open.tid[role=link] \"9c41d2e7\"",
+   "uh": "terminal.terminal-pane.9c41d2e7",
+   "text": "9c41d2e7",
+   "font": "13/400",
+   "box": [
+    894,
+    540,
+    63,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5,
+   "covered": "div.c-ft \"Copy id You’re in this terminal\""
+  },
+  {
+   "el": "p.c \"✻ Brewed for 2s · done 11:14 AM\"",
+   "uh": "terminal.terminal-pane",
+   "text": "✻ Brewed for 2s · done 11:14 AM",
+   "font": "13/400",
+   "box": [
+    698,
+    580,
+    243,
+    15
+   ],
+   "fg": "#6237a0",
+   "bg": "#fcfcfd",
+   "ratio": 7.96,
+   "need": 4.5,
+   "covered": "div.c-ft \"Copy id You’re in this terminal\""
+  },
+  {
+   "el": "span.nm \"This terminal\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "This terminal",
+   "font": "13/700",
+   "box": [
+    733,
+    374,
+    85,
+    16
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.mono \"63a734ae\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "63a734ae",
+   "font": "12/400",
+   "box": [
+    826,
+    375,
+    58,
+    14
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "div.c-title \"DriverKit distribution entitlements\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "DriverKit distribution entitlements",
+   "font": "15/700",
+   "box": [
+    713,
+    415,
+    250,
+    18
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.pill.done \"done · 11:14 AM\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "done · 11:14 AM",
+   "font": "11/700",
+   "box": [
+    721,
+    443,
+    87,
+    13
+   ],
+   "fg": "#fcfcfd",
+   "bg": "#1b7346",
+   "ratio": 5.71,
+   "need": 4.5
+  },
+  {
+   "el": "span \"✳ claude · purah\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "✳ claude · purah",
+   "font": "12/400",
+   "box": [
+    824,
+    442,
+    93,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span \"~/Development/flutter/purah · main\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "~/Development/flutter/purah · main",
+   "font": "12/400",
+   "box": [
+    932,
+    469,
+    37,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "span.mono \"~/Development/flutter/purah\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "~/Development/flutter/purah",
+   "font": "12/400",
+   "box": [
+    737,
+    470,
+    195,
+    14
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span \"since 11:02 AM · 3 turns · $0.84\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "since 11:02 AM · 3 turns · $0.84",
+   "font": "12/400",
+   "box": [
+    737,
+    490,
+    179,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "div.prompt \"Last prompt What terminal has it?\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "Last prompt What terminal has it?",
+   "font": "12/400",
+   "box": [
+    795,
+    516,
+    119,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#ffffff",
+   "ratio": 17.59,
+   "need": 4.5
+  },
+  {
+   "el": "span.lbl \"Last prompt\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "Last prompt",
+   "font": "12/400",
+   "box": [
+    723,
+    516,
+    72,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "button.btn.sec \"Copy id\"",
+   "uh": "terminal.this-terminal-card.copy-id",
+   "text": "Copy id",
+   "font": "13/600",
+   "box": [
+    724,
+    561,
+    48,
+    16
+   ],
+   "fg": "#151922",
+   "bg": "#f5f6f8",
+   "ratio": 16.26,
+   "need": 4.5
+  },
+  {
+   "el": "span.flash.hint \"You’re in this terminal\"",
+   "uh": "terminal.this-terminal-card",
+   "text": "You’re in this terminal",
+   "font": "12/400",
+   "box": [
+    967,
+    561,
+    122,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#ffffff",
+   "ratio": 6.65,
+   "need": 4.5
+  },
+  {
+   "el": "div.cbox \">\"",
+   "uh": "terminal.terminal-pane",
+   "text": ">",
+   "font": "13/400",
+   "box": [
+    698,
+    640,
+    16,
+    15
+   ],
+   "fg": "#151922",
+   "bg": "#fcfcfd",
+   "ratio": 17.15,
+   "need": 4.5
+  },
+  {
+   "el": "div.hintline \"⏵⏵ accept edits on · ⇧⇥ to cycle\"",
+   "uh": "terminal.terminal-pane",
+   "text": "⏵⏵ accept edits on · ⇧⇥ to cycle",
+   "font": "12/400",
+   "box": [
+    698,
+    665,
+    229,
+    14
+   ],
+   "fg": "#535d6e",
+   "bg": "#fcfcfd",
+   "ratio": 6.48,
+   "need": 4.5
+  },
+  {
+   "el": "span \"purah · main\"",
+   "uh": "terminal",
+   "text": "purah · main",
+   "font": "12/400",
+   "box": [
+    492,
+    697,
+    70,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span \"5 terminals\"",
+   "uh": "terminal",
+   "text": "5 terminals",
+   "font": "12/400",
+   "box": [
+    578,
+    697,
+    63,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "span.r \"⌘K commands\"",
+   "uh": "terminal",
+   "text": "⌘K commands",
+   "font": "12/400",
+   "box": [
+    1024,
+    697,
+    84,
+    15
+   ],
+   "fg": "#535d6e",
+   "bg": "#e6e9ef",
+   "ratio": 5.47,
+   "need": 4.5
+  },
+  {
+   "el": "button.row.on \"◐ DriverKit distribution entitlements ✳ done · 11:14 AM\"",
+   "uh": "terminal.sidebar.list.row",
+   "control": true,
+   "size": [
+    199,
+    79
+   ],
+   "box": [
+    480,
+    308,
+    199,
+    79
+   ]
+  },
+  {
+   "el": "button.row \"lens review ✳ working · 12m\"",
+   "uh": "terminal.sidebar.list.row-2",
+   "control": true,
+   "size": [
+    199,
+    44
+   ],
+   "box": [
+    480,
+    387,
+    199,
+    44
+   ]
+  },
+  {
+   "el": "button.row \"zsh ~/Development/flutter/purah\"",
+   "uh": "terminal.sidebar.list.row-3",
+   "control": true,
+   "size": [
+    199,
+    44
+   ],
+   "box": [
+    480,
+    431,
+    199,
+    44
+   ]
+  },
+  {
+   "el": "button.row \"terminal links ✳ working · 3m\"",
+   "uh": "terminal.sidebar.list.row-4",
+   "control": true,
+   "size": [
+    199,
+    44
+   ],
+   "box": [
+    480,
+    510,
+    199,
+    44
+   ]
+  },
+  {
+   "el": "button.row \"release ~/Development/rust/midna\"",
+   "uh": "terminal.sidebar.list.row-5",
+   "control": true,
+   "size": [
+    199,
+    44
+   ],
+   "box": [
+    480,
+    554,
+    199,
+    44
+   ]
+  },
+  {
+   "el": "span#id-closed.tid[role=link] \"3a9e9acf T4252 Get DriverKit distribution… · closed 5m ago S\"",
+   "uh": "terminal.terminal-pane.3a9e9acf",
+   "control": true,
+   "size": [
+    63,
+    15
+   ],
+   "box": [
+    698,
+    439,
+    63,
+    15
+   ]
+  },
+  {
+   "el": "span#id-self.tid.held[role=link] \"63a734ae\"",
+   "uh": "terminal.terminal-pane.63a734ae",
+   "control": true,
+   "size": [
+    63,
+    15
+   ],
+   "box": [
+    847,
+    499,
+    63,
+    15
+   ]
+  },
+  {
+   "el": "span#id-open.tid[role=link] \"9c41d2e7\"",
+   "uh": "terminal.terminal-pane.9c41d2e7",
+   "control": true,
+   "size": [
+    63,
+    15
+   ],
+   "box": [
+    894,
+    540,
+    63,
+    15
+   ]
+  },
+  {
+   "el": "button.x \"Close (Esc)\"",
+   "uh": "terminal.this-terminal-card.close",
+   "control": true,
+   "size": [
+    24,
+    24
+   ],
+   "box": [
+    1069,
+    370,
+    24,
+    24
+   ]
+  },
+  {
+   "el": "button.btn.sec \"Copy id\"",
+   "uh": "terminal.this-terminal-card.copy-id",
+   "control": true,
+   "size": [
+    74,
+    28
+   ],
+   "box": [
+    711,
+    555,
+    74,
+    28
+   ]
+  }
+ ]
+}

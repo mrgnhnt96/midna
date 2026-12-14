@@ -96,6 +96,7 @@ svg { flex: none; display: block; }
 .c-title { font-size: 0.9375rem; font-weight: 700; line-height: 1.3; }
 .c-st { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; color: var(--dim); }
 .pill { border-radius: 999px; padding: 1px 8px; font-size: 0.6875rem; font-weight: 700; line-height: 1.5; }
+.pill.done { background: var(--ok); color: var(--term); }
 .pill.closed { background: var(--dim); color: var(--term); }
 .pill.work { background: var(--work); color: var(--accent-fg); }
 .pill.q { background: var(--need); color: var(--accent-fg); }
@@ -158,7 +159,7 @@ svg { flex: none; display: block; }
 <p><span class="ok">●</span> The other T4252 terminal has it. Its id is <span class="tid" id="id-closed" tabindex="0" role="link" data-member="link" data-uh="terminal.terminal-pane.3a9e9acf" data-uh-ignore-target>3a9e9acf<span class="menu" role="menu" aria-label="3a9e9acf" data-show-state="menu" data-member="menu" data-uh="terminal.terminal-pane.menu"><span class="who" style="display:block">T4252 Get DriverKit distribution… · closed 5m ago</span><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.show-details"><span>Show details</span><span class="k"></span></button><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.open-again"><span>Open again</span><span class="k">⌘-click</span></button><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.show-in-summary"><span>Show in Summary</span><span class="k">⌥⌘Y</span></button><span class="sep"></span><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.copy-id"><span>Copy id</span><span class="k">⌘C</span></button></span></span>, and it has the same</p>
 <p>  name "DriverKit distribution entitlements".</p>
 <p> </p>
-<p>  This terminal is <span class="tid" data-uh-ignore-target>63a734ae</span>, titled "◐ DriverKit distribution entitlements".</p>
+<p>  This terminal is <span class="tid" id="id-self" tabindex="0" role="link" data-member="link" data-uh="terminal.terminal-pane.63a734ae" data-uh-ignore-target>63a734ae<span class="menu" role="menu" aria-label="63a734ae" data-show-state="menu-self" data-member="menu" data-uh="terminal.terminal-pane.self-menu"><span class="who" style="display:block">◐ DriverKit distribution… · this terminal</span><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.self-menu.show-details"><span>Show details</span><span class="k"></span></button><span class="sep"></span><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.self-menu.copy-id"><span>Copy id</span><span class="k">⌘C</span></button></span></span>, titled "◐ DriverKit distribution entitlements".</p>
 <p>  The review terminal is <span class="tid" id="id-open" tabindex="0" role="link" data-member="link" data-uh="terminal.terminal-pane.9c41d2e7" data-uh-ignore-target>9c41d2e7</span>.</p>
 <p> </p>
 <p class="c">✻ Brewed for 2s · done 11:14 AM</p>
@@ -226,6 +227,32 @@ svg { flex: none; display: block; }
         </div>
       </div>
 
+      <!-- this terminal's own card -->
+      <div class="card" id="card-self" role="dialog" aria-label="Terminal 63a734ae, this terminal" data-show-state="hover-self held-self" data-section="This terminal card" data-uh="terminal.this-terminal-card">
+        <div class="c-hd">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--ok)"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6.5l2 1.5-2 1.5M8.5 10h3"/></svg>
+          <span class="nm">This terminal</span><span class="mono">63a734ae</span>
+          <button class="x" aria-label="Close (Esc)" title="Close (Esc)" data-member="button" data-uh="terminal.this-terminal-card.close"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5"><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+        </div>
+        <div class="c-bd">
+          <div>
+            <div class="c-title">◐ DriverKit distribution entitlements</div>
+            <div class="c-st" style="margin-top:6px"><span class="pill done">done · 11:14 AM</span><span>✳ claude · purah</span></div>
+          </div>
+          <div class="facts">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5v8h13v-7H8L6.5 3.5h-5z"/></svg>
+            <span><span class="mono">~/Development/flutter/purah</span> · main</span>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/></svg>
+            <span>since 11:02 AM · 3 turns · $0.84</span>
+          </div>
+          <div class="prompt"><span class="lbl">Last prompt </span>What terminal has it?</div>
+        </div>
+        <div class="c-ft">
+          <button class="btn sec" data-member="button" data-uh="terminal.this-terminal-card.copy-id">Copy id</button>
+          <span class="flash hint">You’re in this terminal</span>
+        </div>
+      </div>
+
       <div class="input">
         <div class="cbox">&gt; <span class="cur"></span></div>
         <div class="hintline">⏵⏵ accept edits on · ⇧⇥ to cycle</div>
@@ -240,7 +267,7 @@ svg { flex: none; display: block; }
 
 <script>
 window.ultrahandSetup = function (canvas) {
-  var closedId = canvas.$('#id-closed'), openId = canvas.$('#id-open');
+  var closedId = canvas.$('#id-closed'), openId = canvas.$('#id-open'), selfId = canvas.$('#id-self');
   var cc = canvas.$('#card-closed'), co = canvas.$('#card-open'), oa = canvas.$('#open-again');
   var HELD = ['held', 'loading', 'opening', 'failed'];
   function paint(s) {
@@ -248,12 +275,21 @@ window.ultrahandSetup = function (canvas) {
     closedId.classList.toggle('hot', s === 'hover-closed' || s === 'menu');
     closedId.classList.toggle('held', held);
     openId.classList.toggle('hot', s === 'hover-open');
+    selfId.classList.toggle('hot', s === 'hover-self' || s === 'menu-self');
+    if (s !== 'menu-self') selfItems && selfItems.forEach(function (b) { b.classList.remove('kb'); });
+    selfId.classList.toggle('held', s === 'held-self');
+    canvas.$('#card-self').classList.toggle('on', s === 'held-self');
     cc.classList.toggle('on', held);
     oa.setAttribute('aria-disabled', s === 'opening' || s === 'loading' ? 'true' : 'false');
     canvas.refresh();
   }
   canvas.onState(function (s) { paint(s); });
-  function calm() { return HELD.indexOf(canvas.state) < 0 && canvas.state !== 'menu'; }
+  function calm() { return HELD.indexOf(canvas.state) < 0 && canvas.state !== 'menu' && canvas.state !== 'menu-self' && canvas.state !== 'held-self'; }
+  selfId.addEventListener('mouseenter', function () { if (calm()) canvas.setState('hover-self'); });
+  selfId.addEventListener('focus', function () { if (calm()) canvas.setState('hover-self'); });
+  selfId.addEventListener('click', function () { canvas.setState('held-self'); });
+  selfId.addEventListener('keydown', function (e) { if (e.key === 'Enter' && canvas.state !== 'menu-self') { e.preventDefault(); canvas.setState('held-self'); } });
+
   closedId.addEventListener('mouseenter', function () { if (calm()) canvas.setState('hover-closed'); });
   openId.addEventListener('mouseenter', function () { if (calm()) canvas.setState('hover-open'); });
   closedId.addEventListener('click', function (e) {
@@ -262,8 +298,22 @@ window.ultrahandSetup = function (canvas) {
     canvas.setState('held');
   });
   openId.addEventListener('click', function () { canvas.toast('Went to lens review'); canvas.setState('rest'); });
+  var selfItems = Array.prototype.slice.call(canvas.$$('#id-self .menu [role=menuitem]'));
+  selfItems.forEach(function (b, k) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (k === 0) canvas.setState('held-self'); else { canvas.toast('Copied 63a734ae'); canvas.setState('rest'); selfId.focus(); }
+    });
+  });
+  selfId.addEventListener('contextmenu', function (e) { e.preventDefault(); canvas.setState('menu-self'); });
+  selfId.addEventListener('keydown', function (e) {
+    if ((e.key === 'F10' && e.shiftKey) || e.key === 'ContextMenu') { e.preventDefault(); canvas.setState('menu-self'); selfItems[0].focus(); selfItems[0].classList.add('kb'); return; }
+    if (canvas.state !== 'menu-self') return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); var i = selfItems[0].classList.contains('kb') ? 1 : 0; selfItems.forEach(function (b, k) { b.classList.toggle('kb', k === i); }); selfItems[i].focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); canvas.setState('rest'); selfId.focus(); }
+  });
   closedId.addEventListener('contextmenu', function (e) { e.preventDefault(); canvas.setState('menu'); });
-  canvas.$$('.menu [role=menuitem]').forEach(function (b) {
+  canvas.$$('#id-closed .menu [role=menuitem]').forEach(function (b) {
     b.addEventListener('click', function (e) {
       e.stopPropagation();
       var t = b.firstChild.textContent;
@@ -277,14 +327,14 @@ window.ultrahandSetup = function (canvas) {
     if (b === oa) return;
     b.addEventListener('click', function () {
       var t = b.textContent;
-      canvas.toast(t === 'Copy id' ? 'Copied' : t === 'Go to terminal' ? 'Went to lens review' : 'Opened Summary');
+      canvas.toast(t === 'Copy id' ? 'Copied ' + b.closest('.card').querySelector('.c-hd .mono').textContent : t === 'Go to terminal' ? 'Went to lens review' : 'Opened Summary');
     });
   });
   var ta = canvas.$('#try-again');
   ta.addEventListener('click', function () { canvas.setState('opening'); });
   closedId.addEventListener('focus', function () { if (calm()) canvas.setState('hover-closed'); });
   openId.addEventListener('focus', function () { if (calm()) canvas.setState('hover-open'); });
-  function items() { return Array.prototype.slice.call(canvas.$$('.menu [role=menuitem]')); }
+  function items() { return Array.prototype.slice.call(canvas.$$('#id-closed .menu [role=menuitem]')); }
   function mark(i) { items().forEach(function (b, k) { b.classList.toggle('kb', k === i); }); var b = items()[i]; if (b) b.focus(); }
   closedId.addEventListener('keydown', function (e) {
     var inMenu = canvas.state === 'menu';
@@ -302,7 +352,7 @@ window.ultrahandSetup = function (canvas) {
   });
   openId.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); canvas.toast('Went to lens review'); canvas.setState('rest'); } });
   canvas.onState(function (st) { if (st !== 'menu') items().forEach(function (b) { b.classList.remove('kb'); }); });
-  canvas.$$('.card .x').forEach(function (b) { b.addEventListener('click', function () { canvas.setState('rest'); }); });
-  canvas.root.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var was = canvas.state; canvas.setState('rest'); if (was === 'held' || was === 'failed') closedId.focus(); } });
+  canvas.$$('.card .x').forEach(function (b) { b.addEventListener('click', function () { var c = b.closest('.card').id; canvas.setState('rest'); (c === 'card-self' ? selfId : c === 'card-open' ? openId : closedId).focus(); }); });
+  canvas.root.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var was = canvas.state; if (was === 'rest') return; e.preventDefault(); canvas.setState('rest'); var back = was === 'held-self' ? selfId : (was === 'held' || was === 'failed') ? closedId : null; if (back) setTimeout(function () { back.focus(); }, 0); } });
 };
 </script>
