@@ -171,6 +171,21 @@ pub fn open(m: &mut MainWindow, pid: String, window: &mut Window, cx: &mut Conte
     cx.notify();
 }
 
+/// A closed terminal's id card's Show in Summary: its project's Summary, with its record on
+/// the right.
+#[derive(Clone, PartialEq, Debug, Action)]
+#[action(namespace = midna, no_json)]
+pub struct ShowSummaryRecord {
+    pub project: String,
+    pub id: String,
+}
+
+pub fn open_record(m: &mut MainWindow, pid: String, id: String, window: &mut Window, cx: &mut Context<MainWindow>) {
+    open(m, pid, window, cx);
+    m.summary.sel = Some(id);
+    cx.notify();
+}
+
 /// Clear `pid`'s Summary row: a project with no terminals leaves the sidebar until another
 /// terminal closes in it (the toast's Undo brings it back). Its Summary on screen, the one
 /// below it in the Summaries section takes its place, else the one above, else the terminal.

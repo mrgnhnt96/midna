@@ -2360,7 +2360,10 @@ impl TerminalView {
         self.link_menu.click += 1;
         self.link_menu.seed = self.preview_loaded();
         self.link_menu_close(cx);
-        self.preview_close(cx);
+        // A click on a terminal id whose card is up keeps the card: the click holds it.
+        if !self.preview_on_term_link() {
+            self.preview_close(cx);
+        }
         let Some((x, y)) = self.cell_pos(ev.position) else {
             return;
         };
@@ -2466,7 +2469,7 @@ impl TerminalView {
         let mods = mods_of(&ev.modifiers);
         let agent_click = self.agent_press.is_some_and(|(_, moved)| !moved);
         if clicked && button == 1 && self.link_menu_click(mods, agent_click) {
-            self.open_link_menu_at(cell, cx);
+            self.open_link_menu_at(cell, true, cx);
         }
         match self.agent_press.take() {
             Some((_, moved)) => {
@@ -2530,16 +2533,23 @@ impl TerminalView {
     }
 
     /// ⌘-click: open an OSC 8 hyperlink, a URL, `path:line` or another terminal's id under the
-    /// pointer.
+    /// pointer, or open a closed terminal again from its id.
     fn open_link_at(&mut self, x: f32, y: f32, window: &mut Window, cx: &mut Context<Self>) {
         if x < 0. || y < 0. {
             return;
         }
         let params = json!({ "id": self.session_id, "col": x as u16, "row": y as u16 });
         self.call("session.link_at", params, window, cx, |t, r, _, cx| {
-            if let Ok(v) = r {
-                t.open_link(&v, cx);
+            let Ok(v) = r else { return };
+            // A closed terminal's id opens it again, in its card, which says how that went.
+            if v.get("kind").and_then(Value::as_str) == Some("closed")
+                && let Some(link) = link_preview::Link::from_link_at(&v)
+            {
+                t.preview_pin(link, None, cx);
+                t.preview_reopen(cx);
+                return;
             }
+            t.open_link(&v, cx);
         });
     }
 
@@ -2634,7 +2644,7 @@ impl TerminalView {
                 return;
             }
             match r.ok().filter(|v| v.get("kind").and_then(Value::as_str).is_some_and(|k| k != "none")) {
-                Some(_) => t.open_link_menu_at(cell, cx),
+                Some(_) => t.open_link_menu_at(cell, false, cx),
                 None => {
                     t.menu = Some(pos);
                     cx.notify();
