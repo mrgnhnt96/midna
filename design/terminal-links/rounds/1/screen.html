@@ -1,0 +1,281 @@
+<template id="uh-screen">
+<style>
+:host { color-scheme: light dark; }
+[data-screen] {
+  /* Midna Twilight (dark) / Midna Daylight (light), from midna-proto themes.rs */
+  --bg: light-dark(#E6E9EF, #0F1117);
+  --panel: light-dark(#F5F6F8, #151821);
+  --raised: light-dark(#FFFFFF, #1D2130);
+  --line: light-dark(#D3D8E0, #282D3B);
+  --fg: light-dark(#151922, #E4E7EE);
+  --dim: light-dark(#535D6E, #9AA2B3);
+  --accent: light-dark(#6237A0, #B79AE8);
+  --accent-fg: light-dark(#FFFFFF, #15111C);
+  --need: light-dark(#9A5300, #F2A93B);
+  --ok: light-dark(#1B7346, #4CC38A);
+  --err: light-dark(#AE2219, #F2665C);
+  --work: light-dark(#2758B8, #6EA2FF);
+  --term: light-dark(#FCFCFD, #0B0D12);
+  height: 100%; overflow: hidden;
+  font: 400 0.8125rem/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  color: var(--fg); background: var(--bg);
+}
+button { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; text-align: start; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg { flex: none; display: block; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+.app { height: 100%; display: grid; grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 26px; }
+@container screen (width < 900px) { .app { grid-template-columns: 200px minmax(0, 1fr); } }
+.sb { display: flex; flex-direction: column; min-height: 0; background: var(--bg); border-right: 1px solid var(--line); padding-top: 34px; }
+.hd { display: flex; align-items: center; height: 30px; padding: 0 14px; margin-top: 6px; }
+.gcap { font-size: 0.6875rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); }
+.row { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) 18px; column-gap: 8px; align-items: center; width: 100%; min-height: 32px; padding: 5px 12px 5px 14px; font-weight: 600; }
+.row:hover { background: color-mix(in srgb, var(--raised) 55%, transparent); }
+.row.on { background: var(--raised); }
+.row.on::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+.row .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.row .sub { grid-column: 2 / 4; font-weight: 500; font-size: 0.75rem; color: var(--dim); }
+.dot { width: 9px; height: 9px; border-radius: 50%; justify-self: center; }
+.dot.work { background: var(--work); } .dot.idle { border: 1.5px solid var(--dim); } .dot.ok { background: var(--ok); }
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--term); }
+.top { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.top b { font-size: 0.9375rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.top .ag { color: var(--dim); font: 600 0.75rem ui-monospace, monospace; }
+.top .tstat { margin-left: auto; }
+.term { flex: 1; min-height: 0; overflow: hidden; padding: 14px 18px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; white-space: pre-wrap; }
+.term .d { color: var(--dim); }
+.term .c { color: var(--accent); }
+.term .ok { color: var(--ok); }
+.cmdline { position: relative; display: block; margin: 0 -10px; padding: 0 10px; border-radius: 6px; color: var(--accent); }
+.cbox { margin-top: 10px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px 0; }
+.cbox.bash { border-color: color-mix(in srgb, var(--need) 70%, transparent); }
+.cbox.bash .p { color: var(--need); }
+.cur { display: inline-block; width: 0.6em; height: 1.2em; vertical-align: text-bottom; background: var(--fg); }
+.hintline { color: var(--dim); font-size: 0.75rem; }
+.status { grid-column: 1 / 3; display: flex; align-items: center; gap: 16px; padding: 0 12px; border-top: 1px solid var(--line); background: var(--bg); color: var(--dim); font-size: 0.75rem; }
+.status .r { margin-left: auto; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 6px; font: 600 0.75rem/1 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.btn.pri { background: var(--accent); color: var(--accent-fg); }
+.btn.sec { color: var(--fg); background: color-mix(in srgb, var(--fg) 8%, transparent); }
+.btn.sec:hover { background: color-mix(in srgb, var(--fg) 14%, transparent); }
+.btn kbd { font: inherit; opacity: .75; }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 5px; font: 600 0.75rem/1 -apple-system, system-ui, sans-serif; white-space: nowrap; }
+.tag.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.tag.q { color: var(--work); background: color-mix(in srgb, var(--work) 14%, transparent); }
+.menu { position: absolute; z-index: 5; min-width: 230px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); box-shadow: 0 8px 24px rgba(0,0,0,.3); font: 400 0.8125rem/1.3 -apple-system, system-ui, sans-serif; color: var(--fg); white-space: nowrap; }
+.menu button { display: flex; width: 100%; justify-content: space-between; gap: 24px; padding: 5px 10px; border-radius: 5px; }
+.menu button:hover, .menu button:focus-visible { background: var(--accent); color: var(--accent-fg); outline: none; }
+.menu .k { color: var(--dim); }
+.menu button:hover .k { color: inherit; }
+.menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 6px; }
+/* ---- concept A: the link card, for terminals ---- */
+.sb .proj { padding: 0 6px; }
+.sb .foot { margin-top: auto; padding: 10px 14px; color: var(--dim); font-size: 0.75rem; border-top: 1px solid var(--line); }
+.top .tstat { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 0.75rem; }
+.pane { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pane .term { padding-bottom: 0; white-space: normal; }
+.pane .term p { white-space: pre-wrap; }
+.tid .menu { display: block; }
+.menu .sep { display: block; border-top: 1px solid var(--line); margin: 4px 6px; }
+.term p { margin: 0; }
+.term .d { color: var(--dim); }
+.term .u { color: var(--fg); font-weight: 700; }
+.tid { position: relative; border-radius: 3px; }
+.tid.hot { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; color: var(--accent); cursor: pointer; }
+.tid.held { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.input { flex: none; margin: 0 18px 10px; font: 400 0.8125rem/1.55 ui-monospace, "SF Mono", Menlo, monospace; }
+
+.card { position: absolute; right: 18px; bottom: 98px; width: 460px; max-width: calc(100% - 36px); max-height: calc(100% - 110px); display: flex; flex-direction: column; background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgb(0 0 0 / .28), 0 2px 6px rgb(0 0 0 / .18); z-index: 5; }
+.card.on { border-color: var(--accent); }
+.c-hd { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--line); }
+.c-hd .nm { font-weight: 700; }
+.c-hd .mono { color: var(--dim); font-size: 0.75rem; }
+.c-hd .x { margin-left: auto; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; color: var(--dim); }
+.c-hd .x:hover { background: var(--panel); color: var(--fg); }
+.c-bd { padding: 12px 14px 12px; display: grid; gap: 10px; }
+.c-title { font-size: 0.9375rem; font-weight: 700; line-height: 1.3; }
+.c-st { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.75rem; color: var(--dim); }
+.pill { border-radius: 999px; padding: 1px 8px; font-size: 0.6875rem; font-weight: 700; line-height: 1.5; }
+.pill.closed { background: var(--dim); color: var(--term); }
+.pill.work { background: var(--work); color: var(--accent-fg); }
+.pill.q { background: var(--need); color: var(--accent-fg); }
+.panel { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 0.75rem; }
+.panel .src { color: var(--dim); font-weight: 600; }
+.panel .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.panel .s { grid-column: 2 / 4; color: var(--dim); }
+.facts { display: grid; grid-template-columns: 16px minmax(0, 1fr); row-gap: 4px; column-gap: 8px; align-items: center; font-size: 0.75rem; color: var(--dim); }
+.facts .mono { font-size: 0.75rem; color: var(--fg); }
+.facts svg { color: var(--dim); }
+.prompt { font-size: 0.75rem; color: var(--fg); border-left: 2px solid var(--line); padding-left: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.prompt .lbl { color: var(--dim); }
+.c-ft { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.card .btn { height: 28px; padding: 0 12px; font-size: 0.8125rem; }
+.card .btn.sec { background: var(--panel); border: 1px solid var(--line); }
+.card .btn.sec:hover { background: var(--bg); }
+.c-ft .kbd { margin-left: auto; color: var(--dim); font-size: 0.6875rem; white-space: nowrap; }
+.card .c-bd { min-height: 0; overflow-y: auto; }
+.card .c-hd, .card .c-ft { flex: none; }
+.c-ft { flex-wrap: wrap; }
+.c-note { color: var(--dim); padding: 12px 14px; }
+.flash { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--ok); }
+.flash.bad { color: var(--err); flex-basis: 100%; margin-left: 0; white-space: normal; }
+.card .btn[aria-disabled=true] { opacity: .55; cursor: default; }
+.held-ring { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.tid .menu { left: 0; top: calc(100% + 4px); z-index: 6; }
+.menu button.act { background: var(--accent); color: var(--accent-fg); }
+.menu button.act .k { color: inherit; }
+.menu .who { padding: 3px 10px 4px; color: var(--dim); font-size: 0.75rem; }
+.menu .who { padding: 3px 10px 4px; color: var(--dim); font-size: 0.75rem; }
+
+</style>
+
+<section data-screen="terminal" data-title="Terminal" data-uh="terminal">
+<div class="app">
+  <aside class="sb" data-section="Sidebar" data-uh="terminal.sidebar">
+    <div class="hd"><span class="gcap">purah</span></div>
+    <button class="row on" data-member="row" data-uh="terminal.sidebar.list.row"><span class="dot ok"></span><span>◐ DriverKit distribution entitlements</span><span class="ag">✳</span><span class="sub">done · 11:14 AM</span></button>
+    <button class="row" data-member="row" data-uh="terminal.sidebar.list.row-2"><span class="dot work"></span><span>lens review</span><span class="ag">✳</span><span class="sub">working · 12m</span></button>
+    <button class="row" data-member="row" data-uh="terminal.sidebar.list.row-3"><span class="dot idle"></span><span>zsh</span><span class="ag"></span><span class="sub">~/Development/flutter/purah</span></button>
+    <div class="hd"><span class="gcap">midna</span></div>
+    <button class="row" data-member="row" data-uh="terminal.sidebar.list.row-4"><span class="dot work"></span><span>terminal links</span><span class="ag">✳</span><span class="sub">working · 3m</span></button>
+    <button class="row" data-member="row" data-uh="terminal.sidebar.list.row-5"><span class="dot idle"></span><span>release</span><span class="ag"></span><span class="sub">~/Development/rust/midna</span></button>
+  </aside>
+
+  <main class="main" data-section="Terminal pane" data-uh="terminal.terminal-pane">
+    <div class="top"><b>◐ DriverKit distribution entitlements</b><span class="ag">✳ claude</span><span class="ag">63a734ae</span><span class="tstat"><span class="dot ok"></span>done</span></div>
+    <div class="pane">
+      <div class="term">
+<p class="d">  ⎿  Read Runner/Runner.entitlements (14 lines)</p>
+<p class="d">  ⎿  Found 2 terminals named "DriverKit distribution entitlements"</p>
+<p> </p>
+<p class="u">&gt; What terminal has it?</p>
+<p> </p>
+<p><span class="ok">●</span> The other T4252 terminal has it. Its id is <span class="tid" id="id-closed" tabindex="0" role="link" data-member="link" data-uh="terminal.terminal-pane.3a9e9acf" data-uh-ignore-target>3a9e9acf<span class="menu" role="menu" aria-label="3a9e9acf" data-show-state="menu" data-member="menu" data-uh="terminal.terminal-pane.menu"><span class="who" style="display:block">T4252 Get DriverKit distribution… · closed 5m ago</span><button role="menuitem" class="act" data-member="menuitem" data-uh="terminal.terminal-pane.menu.show-details"><span>Show details</span><span class="k">Click</span></button><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.open-again"><span>Open again</span><span class="k">⌘-click</span></button><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.show-in-summary"><span>Show in Summary</span><span class="k">⌥⌘Y</span></button><span class="sep"></span><button role="menuitem" data-member="menuitem" data-uh="terminal.terminal-pane.menu.copy-id"><span>Copy id</span><span class="k"></span></button></span></span>, and it has the same</p>
+<p>  name "DriverKit distribution entitlements".</p>
+<p> </p>
+<p>  This terminal is <span class="tid" data-uh-ignore-target>63a734ae</span>, titled "◐ DriverKit distribution entitlements".</p>
+<p>  The review terminal is <span class="tid" id="id-open" tabindex="0" role="link" data-member="link" data-uh="terminal.terminal-pane.9c41d2e7" data-uh-ignore-target>9c41d2e7</span>.</p>
+<p> </p>
+<p class="c">✻ Brewed for 2s · done 11:14 AM</p>
+      </div>
+
+      <!-- closed terminal card -->
+      <div class="card" id="card-closed" role="dialog" aria-label="Closed terminal 3a9e9acf" data-show-state="hover-closed held loading opening failed" data-section="Closed terminal card" data-uh="terminal.closed-terminal-card">
+        <div class="c-hd">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--dim)"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6.5l2 1.5-2 1.5M8.5 10h3"/></svg>
+          <span class="nm">Terminal</span><span class="mono">3a9e9acf</span>
+          <button class="x" aria-label="Close (Esc)" title="Close (Esc)" data-member="button" data-uh="terminal.closed-terminal-card.close"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5"><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+        </div>
+        <div class="c-bd c-note" data-show-state="loading">Loading…</div>
+        <div class="c-bd" data-show-state="hover-closed held opening failed">
+          <div>
+            <div class="c-title">T4252 Get DriverKit distribution entitlements so releases export ad hoc</div>
+            <div class="c-st" style="margin-top:6px"><span class="pill closed">Closed</span><span>5m ago · by an agent · done</span></div>
+          </div>
+          <div class="panel">
+            <span class="src">Taskboard</span><span class="t">T4252</span><span class="pill q">Question</span>
+            <span class="s" style="grid-column:2/4">G344 Booth iPads install new app releases on their own through MDM · 9/10</span>
+          </div>
+          <div class="facts">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5v8h13v-7H8L6.5 3.5h-5z"/></svg>
+            <span><span class="mono">~/Development/flutter/purah</span> · main</span>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>
+            <span>11:05 – 11:10 AM · 1 turn · $2.19 · ✳ claude</span>
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 014 4l-1 1M9 11.5l-1 1a2.8 2.8 0 01-4-4l1-1"/></svg>
+            <span>2 links · DriverKit entitlements plan, PR #212</span>
+          </div>
+          <div class="prompt"><span class="lbl">Last prompt </span>[task-board:T4252] You are picking up “Get DriverKit distribution entitlements so releases export ad hoc” in purah.</div>
+        </div>
+        <div class="c-ft">
+          <button class="btn pri" id="open-again" title="Open again (⌘-click the id)" data-member="button" data-uh="terminal.closed-terminal-card.open-again">Open again</button>
+          <button class="btn sec" title="Show in Summary (⌥⌘Y)" data-member="button" data-uh="terminal.closed-terminal-card.show-in-summary">Show in Summary</button>
+          <button class="btn sec" data-member="button" data-uh="terminal.closed-terminal-card.copy-id">Copy id</button>
+          <span class="flash" data-show-state="opening">Opening again…</span>
+          <span class="flash bad" data-show-state="failed">Couldn’t open it again: ~/Development/flutter/purah is gone</span>
+        </div>
+      </div>
+
+      <!-- open terminal card -->
+      <div class="card" id="card-open" role="dialog" aria-label="Terminal 9c41d2e7" data-show-state="hover-open" data-section="Open terminal card" data-uh="terminal.open-terminal-card">
+        <div class="c-hd">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" style="color:var(--work)"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M4.5 6.5l2 1.5-2 1.5M8.5 10h3"/></svg>
+          <span class="nm">Terminal</span><span class="mono">9c41d2e7</span>
+          <button class="x" aria-label="Close (Esc)" title="Close (Esc)" data-member="button" data-uh="terminal.open-terminal-card.close"><svg width="10" height="10" viewBox="0 0 10 10" stroke="currentColor" stroke-width="1.5"><path d="M1 1l8 8M9 1l-8 8"/></svg></button>
+        </div>
+        <div class="c-bd">
+          <div>
+            <div class="c-title">lens review</div>
+            <div class="c-st" style="margin-top:6px"><span class="pill work">working · 12m</span><span>✳ claude · purah</span></div>
+          </div>
+          <div class="facts">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5v8h13v-7H8L6.5 3.5h-5z"/></svg>
+            <span><span class="mono">~/Development/flutter/purah</span> · main</span>
+          </div>
+          <div class="prompt"><span class="lbl">Last prompt </span>Review the lens camera changes on this branch and list anything that would break the booth flow.</div>
+        </div>
+        <div class="c-ft">
+          <button class="btn pri" title="Go to terminal (click the id)" data-member="button" data-uh="terminal.open-terminal-card.go-to-terminal">Go to terminal</button>
+          <button class="btn sec" data-member="button" data-uh="terminal.open-terminal-card.copy-id">Copy id</button>
+        </div>
+      </div>
+
+      <div class="input">
+        <div class="cbox">&gt; <span class="cur"></span></div>
+        <div class="hintline">⏵⏵ accept edits on · ⇧⇥ to cycle</div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="status"><span>purah · main</span><span>5 terminals</span><span class="r">⌘K commands</span></footer>
+</div>
+</section>
+</template>
+
+<script>
+window.ultrahandSetup = function (canvas) {
+  var closedId = canvas.$('#id-closed'), openId = canvas.$('#id-open');
+  var cc = canvas.$('#card-closed'), co = canvas.$('#card-open'), oa = canvas.$('#open-again');
+  var HELD = ['held', 'loading', 'opening', 'failed'];
+  function paint(s) {
+    var held = HELD.indexOf(s) >= 0;
+    closedId.classList.toggle('hot', s === 'hover-closed' || s === 'menu');
+    closedId.classList.toggle('held', held);
+    openId.classList.toggle('hot', s === 'hover-open');
+    cc.classList.toggle('on', held);
+    oa.classList.toggle('held-ring', s === 'held');
+    oa.setAttribute('aria-disabled', s === 'opening' || s === 'loading' ? 'true' : 'false');
+    canvas.refresh();
+  }
+  canvas.onState(function (s) { paint(s); });
+  function calm() { return HELD.indexOf(canvas.state) < 0 && canvas.state !== 'menu'; }
+  closedId.addEventListener('mouseenter', function () { if (calm()) canvas.setState('hover-closed'); });
+  openId.addEventListener('mouseenter', function () { if (calm()) canvas.setState('hover-open'); });
+  closedId.addEventListener('click', function (e) {
+    if (e.target.closest('.menu')) return;
+    if (e.metaKey) { canvas.setState('opening'); return; }
+    canvas.setState('held');
+  });
+  openId.addEventListener('click', function () { canvas.toast('Went to lens review'); canvas.setState('rest'); });
+  closedId.addEventListener('contextmenu', function (e) { e.preventDefault(); canvas.setState('menu'); });
+  canvas.$$('.menu [role=menuitem]').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var t = b.firstChild.textContent;
+      if (t === 'Show details') canvas.setState('held');
+      else if (t === 'Open again') canvas.setState('opening');
+      else { canvas.toast(t === 'Copy id' ? 'Copied 3a9e9acf' : 'Opened Summary'); canvas.setState('rest'); }
+    });
+  });
+  oa.addEventListener('click', function () { if (oa.getAttribute('aria-disabled') !== 'true') canvas.setState('opening'); });
+  canvas.$$('.card .btn').forEach(function (b) {
+    if (b === oa) return;
+    b.addEventListener('click', function () {
+      var t = b.textContent;
+      canvas.toast(t === 'Copy id' ? 'Copied' : t === 'Go to terminal' ? 'Went to lens review' : 'Opened Summary');
+    });
+  });
+  canvas.$$('.card .x').forEach(function (b) { b.addEventListener('click', function () { canvas.setState('rest'); }); });
+  canvas.root.addEventListener('keydown', function (e) { if (e.key === 'Escape') canvas.setState('rest'); });
+};
+</script>

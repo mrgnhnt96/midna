@@ -1,0 +1,44 @@
+{
+ "title": "Terminal-id links",
+ "initialPreset": "macbook",
+ "limits": {
+  "minWidth": 640,
+  "minHeight": 480,
+  "maxWidth": 2560,
+  "maxHeight": 1440
+ },
+ "states": [
+  {
+   "id": "rest",
+   "label": "Pointer away"
+  },
+  {
+   "id": "hover-closed",
+   "label": "Hover a closed terminal's id"
+  },
+  {
+   "id": "hover-open",
+   "label": "Hover an open terminal's id"
+  },
+  {
+   "id": "held",
+   "label": "Clicked a closed id: card held"
+  },
+  {
+   "id": "loading",
+   "label": "Card loading the record"
+  },
+  {
+   "id": "opening",
+   "label": "Open again pressed"
+  },
+  {
+   "id": "failed",
+   "label": "Open again failed"
+  },
+  {
+   "id": "menu",
+   "label": "Right-click a closed id"
+  }
+ ]
+}

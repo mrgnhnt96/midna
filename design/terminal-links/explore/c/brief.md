@@ -1,0 +1,5 @@
+# Concept brief
+
+Requirements: ../requirements.md (read it whole).
+
+Position: **The id becomes a chip, and click does the obvious thing.** Every terminal id in the text gets a quiet painted chip over its cells (icon-only marker: a small status dot, hollow/grey for closed, coloured for open), so you see it's a terminal before hovering. Hover shows a tooltip-sized line beside the pointer: "T4252 Get DriverKit distribution entitlements… · closed 5m ago · click to open again" or "lens review · working 12m · click to go there". A plain click on a closed id opens it again at once in a new terminal next to the current one (in its conversation and folder), with an Undo toast in the corner for a few seconds ("Opened T4252 again · Undo"); on an open id it goes there. The details live in a right-click menu with a header (name, closed 5m ago by an agent, done, $2.19) and items: Open again, Show in Summary, Copy id. Draw the transition: the sidebar after the click, with the reopened terminal and the toast.

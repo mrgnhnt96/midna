@@ -1,0 +1,32 @@
+{
+ "title": "Terminal-id links: concepts",
+ "initialPreset": "macbook",
+ "limits": {
+  "minWidth": 640,
+  "minHeight": 480,
+  "maxWidth": 2560,
+  "maxHeight": 1440
+ },
+ "states": [
+  {
+   "id": "rest",
+   "label": "Pointer away"
+  },
+  {
+   "id": "hover-closed",
+   "label": "Hover the closed id (3a9e9acf)"
+  },
+  {
+   "id": "hover-open",
+   "label": "Hover an open terminal's id (9c41d2e7)"
+  },
+  {
+   "id": "menu",
+   "label": "Right-click the closed id"
+  },
+  {
+   "id": "held",
+   "label": "After a click on the closed id (A holds the card)"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+{
+  "section": "a terminal id in an agent's reply",
+  "concepts": [
+    { "id": "a", "label": "A · The link card", "position": "The id previews in the same bottom-right card URLs and files use: a short Summary record (Closed pill, how it ended, Taskboard line, facts, last prompt, links) with Open again / Show in Summary / Copy id. A click holds the card; ⌘-click opens it again (closed) or goes there (open)", "screen": "a/screen.html" },
+    { "id": "b", "label": "B · Peek at the word", "position": "A small peek anchored on the id: name, how it ended, the Taskboard line, and Open again / Details. The full record stays in the project's Summary: a click on a closed id opens Summary with that record selected; a click on an open id goes there", "screen": "b/screen.html" },
+    { "id": "c", "label": "C · Chip, click opens again", "position": "Every id carries a quiet status chip (hollow dot = closed, blue = open). Hover is a one-line hint; a plain click opens a closed terminal again at once, with an Undo toast. Details live in the right-click menu", "screen": "c/screen.html" }
+  ]
+}
