@@ -137,6 +137,11 @@ pub struct SummaryListResult {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct SummaryGetResult {
+    pub closed: ClosedTerminal,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct SummaryRemoveParams {
     /// The closed terminal's id. Leave it out and give `project_id` to clear that project's Summary.
     #[serde(default, skip_serializing_if = "Option::is_none")]

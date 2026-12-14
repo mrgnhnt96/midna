@@ -38,7 +38,7 @@ pub use frame::{Cell, Frame, RowData};
 pub use methods::*;
 pub use openrpc::openrpc;
 pub use summary::{
-    ClosedTerminal, SummaryAnnotateParams, SummaryAnnotateResult, SummaryButton, SummaryListParams, SummaryListResult, SummaryPanel, SummaryRemoveParams, SummaryRemoveResult,
+    ClosedTerminal, SummaryAnnotateParams, SummaryAnnotateResult, SummaryButton, SummaryGetResult, SummaryListParams, SummaryListResult, SummaryPanel, SummaryRemoveParams, SummaryRemoveResult,
     SummaryResumeResult,
 };
 pub use system::{
