@@ -2941,6 +2941,9 @@ impl MainWindow {
                     crate::ui::summary::open(m, p, w, cx);
                 }
             }))
+            .on_action(cx.listener(|m, a: &crate::ui::summary::ShowSummaryRecord, w, cx| {
+                crate::ui::summary::open_record(m, a.project.clone(), a.id.clone(), w, cx)
+            }))
             .on_action(cx.listener(|m, _: &ToggleSidebar, _w, cx| crate::ui::sidebar::toggle_collapsed(m, cx)))
             .on_action(cx.listener(|m, _: &ToggleMacSwitcher, w, cx| crate::ui::mac_switcher::toggle(m, w, cx)))
             .on_action(cx.listener(|m, _: &CopySessionId, _w, cx| m.copy_session_id(cx)))

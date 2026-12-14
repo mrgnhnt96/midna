@@ -1461,6 +1461,28 @@ impl Backend for FakeBackend {
                 st.subs.retain(|tx| tx.try_send(BackendEvent::WindowCommand(cmd.clone())).is_ok());
                 json!({"ok": true})
             }
+            // A closed terminal's Summary record, from its id (a terminal-id link's card).
+            "summary.get" => {
+                let id = p("id").unwrap_or_default();
+                let rec = fake_summary().into_iter().find(|c| c["id"].as_str() == Some(id.as_str())).ok_or_else(|| anyhow!("rpc error 3: no closed terminal {id}"))?;
+                json!({ "closed": rec })
+            }
+            "summary.resume" => json!({ "session": { "id": "a1f0000c" } }),
+            "session.focus" => json!({ "ok": true }),
+            // The prompts a fake agent was sent: a couple, the newest a few minutes ago.
+            "session.prompts" => {
+                let id = p("id").unwrap_or_default();
+                let agent = st.sessions.iter().find(|x| x.id == id).is_some_and(|x| x.agent.is_some());
+                let prompts: Vec<Value> = if agent {
+                    vec![
+                        json!({ "n": 1, "text": "Read the auth middleware and list what still uses the old session cookie", "at": ago(25), "on_screen": true }),
+                        json!({ "n": 2, "text": "Move those over to the token check, then run the auth tests and fix what breaks", "at": ago(9), "on_screen": true }),
+                    ]
+                } else {
+                    vec![]
+                };
+                json!({ "prompts": prompts, "here": null, "scrolled": false })
+            }
             _ => bail!("rpc error -32601: unknown method {method}"),
         })
     }

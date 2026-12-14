@@ -35,6 +35,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+mod term;
+pub(super) use term::{Term, TermKind, load as load_term};
+
 const SHOW_DELAY: Duration = Duration::from_millis(350);
 const GRACE: Duration = Duration::from_millis(1500);
 /// How long the card takes to come back to full when the pointer returns mid-fade.
@@ -155,21 +158,28 @@ pub(super) struct Link {
     pub(super) app: Option<String>,
     /// A link pattern's `preview:"…"` command (argv, filled from the match) that fills the card.
     pub(super) preview: Option<Vec<String>>,
+    /// A terminal's id (`session.link_at` kind `session` or `closed`): its card, not a path's.
+    pub(super) term: Option<TermKind>,
 }
 
 impl Link {
     pub(super) fn from_link_at(v: &Value) -> Option<Link> {
         let target = v.get("target").and_then(Value::as_str).filter(|t| !t.is_empty())?.to_string();
-        let url = match v.get("kind").and_then(Value::as_str)? {
-            "url" => true,
-            "file" => false,
+        let (url, term) = match v.get("kind").and_then(Value::as_str)? {
+            "url" => (true, None),
+            "file" => (false, None),
+            "session" => (false, Some(TermKind::Open)),
+            "closed" => (false, Some(TermKind::Closed)),
             _ => return None,
         };
         let line = v.get("line").and_then(Value::as_u64).map(|n| n as u32).filter(|n| *n > 0);
         let app = v.get("app").and_then(Value::as_str).filter(|a| url && !a.is_empty()).map(str::to_string);
         let preview = v.get("preview").and_then(Value::as_array).and_then(|a| a.iter().map(|x| x.as_str().map(str::to_string)).collect::<Option<Vec<_>>>());
         let preview = preview.filter(|p| url && p.first().is_some_and(|prog| !prog.is_empty()));
-        Some(Link { url, target, line, app, preview })
+        if term.is_some() {
+            return Some(Link { url, target, line: None, app: None, preview: None, term });
+        }
+        Some(Link { url, target, line, app, preview, term })
     }
 }
 
@@ -258,9 +268,11 @@ pub(super) enum Body {
     Web { title: Option<String>, desc: Option<String> },
     /// What the link's app says about it (`MidnaLinkPreview`).
     App(AppPreview),
+    /// A terminal's, open or closed, from its id.
+    Term(Box<Term>),
 }
 
-struct Card {
+pub(super) struct Card {
     link: Link,
     is_dir: bool,
     /// The project folder holding the path (longest match), for remembering an IDE.
@@ -299,6 +311,11 @@ pub(super) struct Preview {
     /// A short note in the footer ("Copied"), and whether it's an error.
     flash: Option<(String, bool)>,
     flash_task: Option<Task<()>>,
+    /// Held open by a click on its link (a closed terminal's id, or this terminal's own) until
+    /// it's closed: leaving it doesn't fade it.
+    pinned: bool,
+    /// A closed terminal's card's Open again.
+    reopen: term::Reopen,
 }
 
 impl TerminalView {
@@ -306,7 +323,7 @@ impl TerminalView {
     /// for an app link), or (`None`) left it.
     pub fn preview_external(&mut self, target: Option<(String, bool, Option<String>)>, cx: &mut Context<Self>) {
         self.preview.external = target.is_some();
-        self.preview_set(target.map(|(target, url, app)| Link { url, target, line: None, app, preview: None }), cx);
+        self.preview_set(target.map(|(target, url, app)| Link { url, target, line: None, app, preview: None, term: None }), cx);
     }
 
     /// The pointer is on `link` (`None`: on no link, or off the grid).
@@ -345,13 +362,28 @@ impl TerminalView {
     /// Dev (`MIDNA_DEBUG_TERM` `preview:PATH[:LINE]|URL`): a link's card, as hovering it would
     /// show.
     pub fn preview_debug(&mut self, target: String, line: Option<u32>, cx: &mut Context<Self>) {
+        let term = |id: &str, kind| Link { url: false, target: id.to_string(), line: None, app: None, preview: None, term: Some(kind) };
+        if let Some(id) = target.strip_prefix("session:") {
+            return self.preview_set(Some(term(id, TermKind::Open)), cx);
+        }
+        if let Some(id) = target.strip_prefix("closed:") {
+            return self.preview_set(Some(term(id, TermKind::Closed)), cx);
+        }
+        // Held, as a click holds it; `reopen:` is its ⌘-click, which opens it again too.
+        if let Some(id) = target.strip_prefix("held:") {
+            return self.preview_pin(term(id, TermKind::Closed), None, cx);
+        }
+        if let Some(id) = target.strip_prefix("reopen:") {
+            self.preview_pin(term(id, TermKind::Closed), None, cx);
+            return self.preview_reopen(cx);
+        }
         let url = target.contains("://");
         // An app's scheme (`taskboard://T42`) stands for its app, named after the scheme.
         let app = target.split_once("://").map(|(s, _)| s).filter(|s| !matches!(*s, "http" | "https" | "file")).map(|s| {
             let mut c = s.chars();
             c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
         });
-        self.preview_set(Some(Link { url, target, line: line.filter(|_| !url), app, preview: None }), cx);
+        self.preview_set(Some(Link { url, target, line: line.filter(|_| !url), app, preview: None, term: None }), cx);
     }
 
     /// The other Mac's backend when this terminal is on one, for what's read there.
@@ -360,6 +392,9 @@ impl TerminalView {
     }
 
     fn preview_show(&mut self, link: Link, cx: &mut Context<Self>) {
+        if link.term.is_some() {
+            return self.preview_show_term(link, None, cx);
+        }
         let env = env(&*self.backend, cx);
         let there = self.there();
         let path = Path::new(&link.target);
@@ -393,6 +428,8 @@ impl TerminalView {
         self.preview.recover = None;
         self.preview.menu = false;
         self.preview.flash = None;
+        self.preview.pinned = false;
+        self.preview.reopen = term::Reopen::Idle;
         let there = remote && !link.url;
         self.preview.card = Some(Card { link, is_dir, project, name, sub, body: Body::Loading, ide, listed: self.preview.external, there, _load: load });
         cx.notify();
@@ -418,7 +455,7 @@ impl TerminalView {
     /// Start the grace period, unless something still holds the card open.
     fn preview_grace(&mut self, cx: &mut Context<Self>) {
         let p = &mut self.preview;
-        if p.card.is_none() || p.over || p.menu || p.hot.is_some() || p.grace.is_some() {
+        if p.card.is_none() || p.held() || p.hot.is_some() || p.grace.is_some() {
             return;
         }
         p.seq += 1;
@@ -453,6 +490,8 @@ impl TerminalView {
         p.over = false;
         p.flash = None;
         p.flash_task = None;
+        p.pinned = false;
+        p.reopen = term::Reopen::Idle;
         cx.notify();
     }
 
@@ -659,7 +698,10 @@ impl TerminalView {
         if pill {
             edge -= super::queue_pill::PILL_H + 8.;
         }
-        let held = self.preview.over || self.preview.menu;
+        let held = self.preview.held();
+        if c.link.term.is_some() {
+            return Some(self.render_term_card(c, t, b.size.width, pane_h, edge, held, cx));
+        }
 
         let icon = if c.link.app.is_some() {
             Icon::Link.el(14., t.dim)
@@ -748,15 +790,22 @@ impl TerminalView {
         let body = render_body(&c.body, &c.link, t);
         let footer = self.render_footer(c, &env, t, cx);
 
-        let card = div()
+        let card = self.preview_frame(t, b.size.width, pane_h, edge, (edge - 12.).max(120.), held, cx).child(header).child(body).child(footer);
+        Some(self.preview_fade(card, pane_h - edge))
+    }
+
+    /// The card's frame: bottom right, its bottom at `edge`, at most `max_h` tall.
+    #[allow(clippy::too_many_arguments)]
+    fn preview_frame(&self, t: &Theme, width: Pixels, pane_h: f32, edge: f32, max_h: f32, held: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        div()
             .id("link-preview")
             .occlude()
             .absolute()
             .right(px(RIGHT))
             .bottom(px(pane_h - edge))
             .min_w(px(400.))
-            .max_w(px(600.).min(b.size.width - px(2. * RIGHT)))
-            .max_h(px((edge - 12.).max(120.)))
+            .max_w(px(600.).min(width - px(2. * RIGHT)))
+            .max_h(px(max_h))
             .flex()
             .flex_col()
             .rounded(px(10.))
@@ -776,14 +825,13 @@ impl TerminalView {
             // The terminal under it must not start a selection or take the click.
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_scroll_wheel(|_, _, cx| cx.stop_propagation())
-            .child(header)
-            .child(body)
-            .child(footer);
-        // Fading out over the grace period, or easing back in from wherever it was cut short.
-        let bottom = pane_h - edge;
+    }
+
+    /// Fading out over the grace period, or easing back in from wherever it was cut short.
+    fn preview_fade(&self, card: Stateful<Div>, bottom: f32) -> AnyElement {
         let at = move |el: Stateful<Div>, o: f32| el.opacity(o).bottom(px(bottom - SINK * (1. - o)));
         let reduce = crate::ui::queue::reduce_motion();
-        Some(match (&self.preview.grace, self.preview.recover) {
+        match (&self.preview.grace, self.preview.recover) {
             (Some(_), _) if reduce => card.opacity(0.8).into_any_element(),
             (Some((seq, _, _)), _) => {
                 card.with_animation(SharedString::from(format!("link-preview-fade-{seq}")), Animation::new(GRACE), move |el, d| at(el, fade(d))).into_any_element()
@@ -794,7 +842,7 @@ impl TerminalView {
                     .into_any_element()
             }
             _ => card.into_any_element(),
-        })
+        }
     }
 
     fn render_footer(&self, c: &Card, env: &PreviewEnv, t: &Theme, cx: &mut Context<Self>) -> Div {
@@ -975,6 +1023,7 @@ fn render_body(body: &Body, link: &Link, t: &Theme) -> AnyElement {
     let note = |text: String| div().px(px(14.)).py(px(12.)).text_color(t.dim).child(text).into_any_element();
     match body {
         Body::Loading => note("Loading…".into()),
+        Body::Term(term) => term::render_body(term, t).into_any_element(),
         Body::Note(s) => note(s.clone()),
         Body::Code { lines, focus } => {
             let mut col = div().flex().flex_col().min_w_full();
@@ -1975,7 +2024,7 @@ mod tests {
         let here = std::env::temp_dir().join(format!("midna-lp-there-{}.rs", std::process::id()));
         std::fs::write(&here, "this Mac's\n").unwrap();
         let there = OtherMac::new(json!({ "kind": "lines", "lines": [[41, "a"], [42, "b"]], "focus": 42 }));
-        let l = Link { url: false, target: here.to_string_lossy().into_owned(), line: Some(42), app: None, preview: None };
+        let l = Link { url: false, target: here.to_string_lossy().into_owned(), line: Some(42), app: None, preview: None, term: None };
         match load(&l, Some(&there)) {
             Body::Code { lines, focus } => assert_eq!((lines, focus), (vec![(41, "a".into()), (42, "b".into())], Some(42))),
             b => panic!("{b:?}"),
@@ -2010,7 +2059,7 @@ mod tests {
         let pr = json!({ "title": "Water on schedule", "state": "OPEN", "headRefName": "water", "baseRefName": "main", "additions": 3, "deletions": 1 });
         let there = OtherMac::new(json!({ "kind": "github", "json": pr }));
         let url = format!("https://github.com/a/midna-lp-test-{}/pull/7", std::process::id());
-        let l = Link { url: true, target: url.clone(), line: None, app: None, preview: None };
+        let l = Link { url: true, target: url.clone(), line: None, app: None, preview: None, term: None };
         assert!(matches!(load(&l, Some(&there)), Body::Pr(p) if p.title == "Water on schedule" && p.head == "water"));
         assert_eq!(there.asked.lock().unwrap()[0]["target"], json!(url));
         // Cached for that Mac: asked once.
@@ -2029,7 +2078,7 @@ mod tests {
         let url = format!("https://github.com/a/midna-lp-color-{}/pull/8", std::process::id());
         assert_eq!(pr_state(&url, Some(&there)).as_deref(), Some("MERGED"));
         assert_eq!(there.asked.lock().unwrap()[0]["target"], json!(url));
-        let l = Link { url: true, target: url.clone(), line: None, app: None, preview: None };
+        let l = Link { url: true, target: url.clone(), line: None, app: None, preview: None, term: None };
         assert!(matches!(load(&l, Some(&there)), Body::Pr(p) if p.state == "MERGED"));
         assert_eq!(pr_state(&url, Some(&there)).as_deref(), Some("MERGED"));
         assert_eq!(there.asked.lock().unwrap().len(), 1);
@@ -2047,7 +2096,7 @@ mod tests {
             "actions": [{ "label": "Mark done", "run": ["tb", "done", "T6"] }, { "label": "Start", "open": "taskboard://task/T6?do=start", "background": true }] } });
         let there = OtherMac::new(card);
         let url = format!("midna-test-unregistered-scheme://#/?task=T6&{}", std::process::id());
-        let l = Link { url: true, target: url.clone(), line: None, app: Some("Taskboard".into()), preview: None };
+        let l = Link { url: true, target: url.clone(), line: None, app: Some("Taskboard".into()), preview: None, term: None };
         let Body::App(p) = load(&l, Some(&there)) else { panic!("no app card") };
         assert_eq!((p.title.as_str(), p.status), ("T6 · Water the plants", Some(("Working".into(), Tone::Busy))));
         // A command would run on this Mac from the link menu; an open goes back to that Mac.
@@ -2055,13 +2104,13 @@ mod tests {
         assert_eq!(there.asked.lock().unwrap()[0], json!({ "target": url, "preview": null }));
 
         // A pattern's command goes to that Mac with the link, and nothing runs here.
-        let l = Link { url: true, target: format!("https://x.atlassian.net/browse/RRD-{}", std::process::id()), line: None, app: None, preview: Some(vec!["/bin/echo".into(), "{\"title\":\"here\"}".into()]) };
+        let l = Link { url: true, target: format!("https://x.atlassian.net/browse/RRD-{}", std::process::id()), line: None, app: None, preview: Some(vec!["/bin/echo".into(), "{\"title\":\"here\"}".into()]), term: None };
         assert!(matches!(load(&l, Some(&there)), Body::App(p) if p.title == "T6 · Water the plants"));
         assert_eq!(there.asked.lock().unwrap()[1]["preview"], json!(["/bin/echo", "{\"title\":\"here\"}"]));
 
         // That Mac can't say (an older midnad, or no preview): the card the link would have had.
         let there = OtherMac::new(json!({ "kind": "note", "text": "x" }));
-        let l = Link { url: true, target: format!("midna-test-unregistered-scheme://#/?task=T7&{}", std::process::id()), line: None, app: Some("Taskboard".into()), preview: None };
+        let l = Link { url: true, target: format!("midna-test-unregistered-scheme://#/?task=T7&{}", std::process::id()), line: None, app: Some("Taskboard".into()), preview: None, term: None };
         assert!(matches!(load(&l, Some(&there)), Body::Note(n) if n == "Opens in Taskboard"));
     }
 

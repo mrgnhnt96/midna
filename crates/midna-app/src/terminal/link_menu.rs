@@ -12,7 +12,7 @@
 //! `entries`, so more items and app sections can be added to it. ↑/↓ move, ↩ runs, esc closes,
 //! and an item's own keys (⌘C, ⇧⌘C, ⌘L) run it while the menu is open.
 
-use super::link_preview::{self, Body, Check, Link, RunState, Tone};
+use super::link_preview::{self, Body, Check, Link, RunState, TermKind, Tone};
 use super::pr_status::State;
 use super::{LINE_H, PAD_X, PAD_Y, TerminalView, link_span};
 use crate::icons::Icon;
@@ -42,6 +42,10 @@ pub(super) enum Kind {
     Folder,
     /// Another terminal's id.
     Session,
+    /// This terminal's own id.
+    Me,
+    /// A closed terminal's id (its project's Summary record).
+    Closed,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,6 +76,12 @@ pub(super) enum Act {
     Mention,
     NewTerminal,
     GoToTerminal,
+    /// A terminal id's card, held open.
+    ShowDetails,
+    /// A closed terminal's id: open it again (`summary.resume`).
+    OpenAgain,
+    /// A closed terminal's id: its project's Summary, its record selected.
+    ShowInSummary,
     CopyBranch,
     Checkout,
     Review,
@@ -333,6 +343,7 @@ pub(super) fn kind_of(v: &Value, text: &str, is_dir: bool) -> Option<Kind> {
     let target = v.get("target").and_then(Value::as_str).filter(|t| !t.is_empty())?;
     match v.get("kind").and_then(Value::as_str)? {
         "session" => Some(Kind::Session),
+        "closed" => Some(Kind::Closed),
         "file" if is_dir => Some(Kind::Folder),
         "file" => Some(Kind::File { line: v.get("line").and_then(Value::as_u64).map(|n| n as u32).filter(|n| *n > 0) }),
         "url" => {
@@ -452,7 +463,15 @@ pub(super) fn entries(kind: &Kind, ide: Option<&str>, agent: bool, body: Option<
             item(Act::CopyPath, "Copy path", "⌘C"),
             item(Act::CopyRelative, "Copy relative path", ""),
         ],
-        Kind::Session => vec![item(Act::GoToTerminal, "Go to terminal", "↩"), Entry::Sep, item(Act::CopyLink, "Copy id", "⌘C")],
+        Kind::Session => vec![item(Act::GoToTerminal, "Go to terminal", "↩"), item(Act::ShowDetails, "Show details", ""), Entry::Sep, item(Act::CopyLink, "Copy id", "⌘C")],
+        Kind::Me => vec![item(Act::ShowDetails, "Show details", "↩"), Entry::Sep, item(Act::CopyLink, "Copy id", "⌘C")],
+        Kind::Closed => vec![
+            item(Act::ShowDetails, "Show details", "↩"),
+            item(Act::OpenAgain, "Open again", "⌘-click"),
+            item(Act::ShowInSummary, "Show in Summary", "⌥⌘Y"),
+            Entry::Sep,
+            item(Act::CopyLink, "Copy id", "⌘C"),
+        ],
     }
 }
 
@@ -474,7 +493,24 @@ pub(super) fn elsewhere(list: Vec<Entry>) -> Vec<Entry> {
 pub(super) fn head(kind: &Kind, target: &str, project: Option<&str>, body: Option<&Body>) -> Head {
     let h = |icon, tint, title: String, sub: String| Head { icon, tint, title, sub, image: None };
     match kind {
-        Kind::Session => h(Icon::Shell, Tint::Accent, target.to_string(), "Another terminal".into()),
+        Kind::Session | Kind::Me | Kind::Closed => {
+            let (title, sub) = match body {
+                Some(Body::Term(t)) => match &t.closed_ago {
+                    Some(ago) => (format!("{} · closed {ago}", t.name), target.to_string()),
+                    None => (t.name.clone(), target.to_string()),
+                },
+                _ => (target.to_string(), String::new()),
+            };
+            let sub = match kind {
+                Kind::Me => "This terminal".to_string(),
+                _ if sub.is_empty() => match kind {
+                    Kind::Closed => "A closed terminal".into(),
+                    _ => "Another terminal".into(),
+                },
+                _ => sub,
+            };
+            h(Icon::Shell, if *kind == Kind::Closed { Tint::Dim } else { Tint::Accent }, title, sub)
+        }
         Kind::File { line } => {
             let (name, sub) = link_preview::path_title(Path::new(target), false, project);
             let sub = match line {
@@ -734,8 +770,10 @@ impl TerminalView {
         }
     }
 
-    /// Open the link menu for the link at a cell, if there is one.
-    pub fn open_link_menu_at(&mut self, cell: (i32, i32), cx: &mut Context<Self>) {
+    /// Open the link menu for the link at a cell, if there is one. `plain`: a plain click,
+    /// which goes straight to another open terminal from its id, and holds the card of a closed
+    /// terminal's id or this terminal's own.
+    pub fn open_link_menu_at(&mut self, cell: (i32, i32), plain: bool, cx: &mut Context<Self>) {
         if cell.0 < 0 || cell.1 < 0 || cell.1 >= self.rows as i32 || cell.0 >= self.cols as i32 {
             return;
         }
@@ -761,11 +799,24 @@ impl TerminalView {
                 })
                 .await;
             let _ = this.update(cx, |t, cx| {
-                if let Some((v, is_dir, cwd, apps)) = found
-                    && t.link_menu.click == click
-                {
-                    t.link_menu_show(cell, v, is_dir, cwd, apps, cx);
+                let Some((v, is_dir, cwd, apps)) = found.filter(|_| t.link_menu.click == click) else {
+                    return;
+                };
+                if plain && let Some(link) = Link::from_link_at(&v).filter(|l| l.term.is_some()) {
+                    if link.term == Some(TermKind::Open) && link.target != t.session_id {
+                        if debug() {
+                            eprintln!("midna-app debug-term: go to terminal {}", link.target);
+                        }
+                        t.preview_close(cx);
+                        t.open_link(&v, cx);
+                    } else {
+                        let seed = t.link_menu.seed.take();
+                        t.clear_hover(cx);
+                        t.preview_pin(link, seed, cx);
+                    }
+                    return;
                 }
+                t.link_menu_show(cell, v, is_dir, cwd, apps, cx);
             });
         })
         .detach();
@@ -778,6 +829,7 @@ impl TerminalView {
         let Some((a, b)) = link_span(&chars, cell.0 as usize, url) else { return };
         let text: String = chars[a..=b].iter().collect();
         let Some(kind) = kind_of(&v, &text, is_dir) else { return };
+        let kind = if kind == Kind::Session && v.get("target").and_then(Value::as_str) == Some(self.session_id.as_str()) { Kind::Me } else { kind };
         let Some(bounds) = self.bounds.get() else { return };
         let target = v.get("target").and_then(Value::as_str).unwrap_or("").to_string();
         let env = link_preview::env(&*self.backend, cx);
@@ -789,12 +841,16 @@ impl TerminalView {
         let seed = self.link_menu.seed.take().filter(|(l, _)| Some(l) == link.as_ref()).map(|(_, b)| b);
         let remote = self.backend.mac().is_some();
         let apps = Apps::new(apps, &kind, &target, remote);
-        let wants = matches!(kind, Kind::Url | Kind::Pr(_) | Kind::Issue(_) | Kind::Run(_) | Kind::Pattern { .. } | Kind::Folder);
+        let wants = matches!(kind, Kind::Url | Kind::Pr(_) | Kind::Issue(_) | Kind::Run(_) | Kind::Pattern { .. } | Kind::Folder | Kind::Session | Kind::Me | Kind::Closed);
         let server = matches!(kind, Kind::Server(_)).then(|| self.link_menu_served_by(target.clone(), cx));
         let there = self.there();
+        let (backend, me) = (self.backend.clone(), self.session_id.clone());
         let load = server.or_else(|| link.filter(|_| seed.is_none() && wants).map(|l| {
             cx.spawn(async move |this, cx| {
-                let body = cx.background_executor().spawn(async move { link_preview::load(&l, there.as_deref()) }).await;
+                let body = cx
+                    .background_executor()
+                    .spawn(async move { if l.term.is_some() { link_preview::load_term(&*backend, &l, &me) } else { link_preview::load(&l, there.as_deref()) } })
+                    .await;
                 let _ = this.update(cx, |t, cx| {
                     if let Some(m) = t.link_menu.menu.as_mut() {
                         m.body = Some(body);
@@ -923,6 +979,22 @@ impl TerminalView {
                 cx.background_executor().spawn(async move { backend.call("session.focus", json!({ "id": id })) }).detach();
             }
             Act::Browse | Act::GoToTerminal => self.open_link(&m.v, cx),
+            Act::ShowDetails | Act::OpenAgain => {
+                if let Some(link) = Link::from_link_at(&m.v) {
+                    let seed = m.body.clone().map(|b| (link.clone(), b));
+                    self.preview_pin(link, seed, cx);
+                    if act == Act::OpenAgain {
+                        self.preview_reopen(cx);
+                    }
+                }
+            }
+            Act::ShowInSummary => {
+                if let Some(Body::Term(t)) = &m.body
+                    && let Some(project) = t.project_id.clone()
+                {
+                    window.dispatch_action(Box::new(crate::ui::summary::ShowSummaryRecord { project, id: target.clone() }), cx);
+                }
+            }
             Act::CopyLink | Act::CopyPath => self.link_menu_copy(target, cx),
             Act::CopyText(t) => self.link_menu_copy(t, cx),
             Act::CopyMarkdown => {
@@ -1303,7 +1375,9 @@ mod tests {
             labels(&Kind::Folder, Some("Cursor"), true),
             ["New terminal here ↩", "Open in Cursor", "Reveal in Finder", "--", "Copy path ⌘C", "Copy relative path"]
         );
-        assert_eq!(labels(&Kind::Session, None, false), ["Go to terminal ↩", "--", "Copy id ⌘C"]);
+        assert_eq!(labels(&Kind::Session, None, false), ["Go to terminal ↩", "Show details", "--", "Copy id ⌘C"]);
+        assert_eq!(labels(&Kind::Me, None, false), ["Show details ↩", "--", "Copy id ⌘C"]);
+        assert_eq!(labels(&Kind::Closed, None, false), ["Show details ↩", "Open again ⌘-click", "Show in Summary ⌥⌘Y", "--", "Copy id ⌘C"]);
     }
 
     #[test]
@@ -1320,6 +1394,7 @@ mod tests {
         assert_eq!(kind_of(&file, "a.rs:7", false), Some(Kind::File { line: Some(7) }));
         assert_eq!(kind_of(&file, "tmp", true), Some(Kind::Folder));
         assert_eq!(kind_of(&json!({ "kind": "session", "target": "s3" }), "s3", false), Some(Kind::Session));
+        assert_eq!(kind_of(&json!({ "kind": "closed", "target": "3a9e9acf" }), "3a9e9acf", false), Some(Kind::Closed));
         assert_eq!(kind_of(&json!({ "kind": "none" }), "", false), None);
     }
 

@@ -245,14 +245,23 @@ fn run_step(main: &Entity<MainWindow>, verb: &str, arg: &str, window: &mut Windo
             };
             window.dispatch_event(PlatformInput::MouseMove(MouseMoveEvent { position: p, pressed_button: None, modifiers: mods(&words) }), cx);
         }
-        // Opens the link menu for the link at a cell, as a plain click on it would.
+        // Opens the link menu for the link at a cell, as a right-click on it would.
         "linkmenu" if nums.len() >= 2 => {
             if let Some(t) = pane {
                 let cell = (nums[0] as i32, nums[1] as i32);
-                t.update(cx, |t, cx| t.open_link_menu_at(cell, cx));
+                t.update(cx, |t, cx| t.open_link_menu_at(cell, false, cx));
             }
         }
-        // A link's hover card (`preview:/a/b.rs:42`, `preview:https://github.com/o/r/pull/7`).
+        // A plain click on the link at a cell: the link menu, or a terminal id's own click.
+        "linkclick" if nums.len() >= 2 => {
+            if let Some(t) = pane {
+                let cell = (nums[0] as i32, nums[1] as i32);
+                t.update(cx, |t, cx| t.open_link_menu_at(cell, true, cx));
+            }
+        }
+        // A link's hover card (`preview:/a/b.rs:42`, `preview:https://github.com/o/r/pull/7`, a
+        // terminal id's: `preview:session:a1f00001`, `preview:closed:c0000001`, held as a click
+        // holds it: `preview:held:c0000001`, opening again: `preview:reopen:c0000001`).
         "preview" => {
             if let Some(t) = pane {
                 let (target, line) = match arg.rsplit_once(':') {
