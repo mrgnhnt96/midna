@@ -493,6 +493,25 @@ fn recorded_stream_event(d: &Daemon, stream: &str, event: &str) -> Result<Event,
         .ok_or_else(|| RpcError::not_found(format!("event {seq} of stream `{stream}` is no longer in the event log")))
 }
 
+/// Run a local schedule trigger now, the way its schedule does, so what it starts keeps the
+/// trigger's access (permission mode, allowed tools) and actor.
+pub fn run(d: &Arc<Daemon>, p: TriggerRunParams) -> R {
+    let t = get(d, &p.trigger_id)?;
+    if t.source != TriggerSource::Local || !t.event.trim().eq_ignore_ascii_case("schedule") {
+        return Err(RpcError::bad_params(format!(
+            "trigger {} isn't a schedule: trigger.run runs local schedule triggers (trigger.test dry-runs any trigger, trigger.replay runs a past delivery again)",
+            t.id
+        )));
+    }
+    if !crate::local::is_live(&t) {
+        return Err(RpcError::conflict(format!("trigger {} is off: turn it on first (midna triggers enable {})", t.id, t.id)));
+    }
+    let ids = crate::local::run_now(d, &t);
+    let core = d.core();
+    let dels: Vec<&Delivery> = ids.iter().filter_map(|id| core.state.deliveries.iter().rev().find(|x| &x.id == id)).collect();
+    ok(dels)
+}
+
 pub fn test(d: &Daemon, p: TriggerTestParams) -> R {
     let t = get(d, &p.trigger_id)?;
     if let Some(st) = &p.stream {

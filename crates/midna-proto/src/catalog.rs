@@ -687,6 +687,12 @@ fn build() -> Vec<MethodSpec> {
              from streams.events' last 200): run a recorded stream event through the local triggers again, past dedupe and \
              cooldown; each firing is recorded as a delivery with verdict replayed, and the result sums them up. An event a \
              trigger caused still fires nothing."),
+        m::<TriggerRunParams, Vec<Delivery>>("trigger.run").mutating().d(
+            "Run a local schedule trigger now, as its schedule runs it: as the trigger, on the terminals its filters match \
+             (or once, about no terminal), and an agent it starts gets the trigger's permission_mode and allowed_tools. \
+             The cron, window, starts_at, ends_at and max_runs aren't asked, but the run counts toward max_runs. The \
+             trigger must be on. Use this when asked to run a trigger now, never session.open with its prompt (that \
+             leaves its access behind). Returns the deliveries it recorded (none when no terminal matched)."),
         m::<TriggerTestParams, Delivery>("trigger.test").d(
             "Dry-run one trigger against a sample payload: shows how the event and filters evaluate and the rendered \
              prompt/command. Local triggers: payload is the hook payload or event data, event defaults to the trigger's, and \

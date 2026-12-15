@@ -315,29 +315,36 @@ pub fn schedule_data(cron: &str, at: i64) -> Value {
     json!({ "cron": cron, "scheduled_for": time::format_unix(at), "local_time": format!("{h:02}:{mi:02}") })
 }
 
+/// `trigger.run`: run schedule trigger `t` now, as if its next run came round this minute (the
+/// cron, window, start, end and run limit aren't asked). It runs as the schedule runs it: as the
+/// trigger, on the terminals its filters match, an agent it starts getting the trigger's
+/// permission mode and allowed tools. Returns the deliveries it recorded.
+pub fn run_now(d: &Arc<Daemon>, t: &Trigger) -> Vec<Id> {
+    fire_schedule(d, t, time::now_unix().div_euclid(60) * 60)
+}
+
 /// A schedule with a session, project or agent filter acts on every running terminal that
 /// matches; without one, or when its action names a terminal (`to`), it fires once, about no
-/// terminal.
-fn fire_schedule(d: &Arc<Daemon>, t: &Trigger, at: i64) {
+/// terminal. Returns the deliveries it recorded.
+fn fire_schedule(d: &Arc<Daemon>, t: &Trigger, at: i64) -> Vec<Id> {
     let data = schedule_data(t.filter.cron.as_deref().unwrap_or_default(), at);
     let f = &t.filter;
     if t.action.to().is_some() || (f.session.is_none() && f.project.is_none() && f.agent.is_none()) {
         let ev = evaluate(t, "schedule", None, &data);
-        if ev.fires() {
-            fire(d, t, "schedule", None, &data, None, ev.line);
-        }
-        return;
+        return if ev.fires() { vec![fire(d, t, "schedule", None, &data, None, ev.line).0] } else { vec![] };
     }
     let sessions: Vec<SessionFacts> = {
         let core = d.core();
         core.state.sessions.iter().filter(|s| core.rt.contains_key(&s.id)).map(SessionFacts::of).collect()
     };
+    let mut fired = vec![];
     for s in &sessions {
         let ev = evaluate(t, "schedule", Some(s), &data);
         if ev.fires() {
-            fire(d, t, "schedule", Some(s), &data, None, ev.line);
+            fired.push(fire(d, t, "schedule", Some(s), &data, None, ev.line).0);
         }
     }
+    fired
 }
 
 // ------------------------------------------------------------------ matching

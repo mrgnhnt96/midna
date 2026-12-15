@@ -1781,6 +1781,12 @@ pub struct TriggerReplayParams {
     pub event: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct TriggerRunParams {
+    /// The local schedule trigger to run now.
+    pub trigger_id: Id,
+}
+
 /// A stream event for `trigger.test` to dry-run, as `streams.publish` would take it (its data is
 /// `payload`). Nothing is published.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]

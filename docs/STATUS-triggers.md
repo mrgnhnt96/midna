@@ -68,6 +68,7 @@ target/debug/midna triggers deliveries
 **Replay and dry run:**
 - `trigger.replay` re-runs a stored payload through the same filters.
 - `trigger.test` is a dry run that shows the rendered prompt.
+- `trigger.run` runs a live local schedule trigger now through the schedule path (`local::run_now`), so it acts as the trigger and a `start_agent` keeps its `permission_mode` and `allowed_tools`. The cron, window, start, end and run limit aren't asked; the run still counts toward `max_runs`.
 
 **Tailscale Funnel:**
 - **Detection.** It finds the CLI (app bundle or PATH) and parses `tailscale status --json` and `tailscale funnel status --json`.
