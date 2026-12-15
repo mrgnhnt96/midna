@@ -1,0 +1,19 @@
+# midna's Slate suite: midna.slate drives the main window by its accessibility tree (no
+# coordinates), on the fake backend's sample data, hidden. Run it with
+#
+#   scripts/slate.sh test                       # every test
+#   scripts/slate.sh test -t "command bar"      # the tests whose name has that in it
+#   scripts/slate.sh test --update-baselines    # accept new pictures in baselines/gpui-macos/
+#
+# scripts/slate.sh builds midna-app against the real slate, installs the slate command at the
+# rev crates/midna-app/Cargo.toml pins, and launches the app after `--` for each test, so the
+# app itself isn't named here.
+
+[app]
+size = "1280x800"
+
+[timeouts]
+wait = 1500
+
+[run]
+shots = "failure"

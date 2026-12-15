@@ -8,6 +8,7 @@ use crate::app::{MainWindow, Menu};
 use crate::icons::Icon;
 use crate::model::*;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -75,6 +76,7 @@ pub fn render(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
         .child(
             div()
                 .id("approve")
+                .node(Role::Button, "approve", "Approve")
                 .h(px(32.))
                 .px(px(12.))
                 .flex()
@@ -91,6 +93,8 @@ pub fn render(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
         .child(
             div()
                 .id("approve-more")
+                .node(Role::Button, "approve-more", "More ways to approve")
+                .aria_expanded(menu_open)
                 .w(px(30.))
                 .h(px(32.))
                 .flex()
@@ -112,6 +116,7 @@ pub fn render(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
 
     let deny = div()
         .id("deny")
+        .node(Role::Button, "deny", "Deny")
         .h(px(32.))
         .px(px(12.))
         .flex()

@@ -9,6 +9,7 @@ use crate::backend::{Backend, BackendEvent, ConnState};
 use crate::icons::Icon;
 use crate::model::{Actor, ApprovalScope, Event, Glyph, Resolution, parse_list, parse_rfc3339};
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde::{Deserialize, Serialize};
@@ -277,7 +278,7 @@ impl RulesView {
             confirm: None,
             undo: None,
             known: HashMap::new(),
-            test: LineInput::new(cx, false, "git push --force origin main"),
+            test: LineInput::new(cx, false, "git push --force origin main").named("rules-test-field", "Test a command", cx),
             test_kind: 0,
             test_result: None,
             pending_scroll: None,
@@ -744,7 +745,7 @@ impl RulesView {
             .border_b_1()
             .border_color(t.line)
             .child(Icon::Rules.el(16., t.accent))
-            .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Rules"))
+            .child(div().id("screen-title").node(Role::Heading, "screen-rules", "Rules").text_size(px(15.)).font_weight(FontWeight::BOLD).child("Rules"))
             .child(
                 div()
                     .min_w_0()

@@ -31,9 +31,10 @@ To see or check a UI change, shoot or drive this checkout's app hidden with Slat
 ```sh
 scripts/slate.sh shoot --out shot.png --size 1280x800 --wait 2500
 scripts/slate.sh drive --steps steps.json --out shots/ --size 1280x800 --wait 2500
+scripts/slate.sh test                     # slate/midna.slate: the main flows, by accessibility id
 ```
 
-It runs the fake backend unless `--home <temp MIDNA_HOME>` comes first, and passes the `MIDNA_DEBUG_*` / `MIDNA_FAKE_*` screenshot variables through. A steps file lists keys (`{"key": "cmd-k"}`), typing, clicks at window points, scrolls, waits and `{"shot": "name"}` steps; see Slate's README. Only the first main window is hidden: a drive that opens Settings, a pop-out or another window shows that one on screen. Slate's repo is private, so the workspace builds a stand-in that never hides (`crates/slate-stub`); only `scripts/slate.sh` builds the real one, and it needs your GitHub access to slate.
+It runs the fake backend unless `--home <temp MIDNA_HOME>` comes first, and passes the `MIDNA_DEBUG_*` / `MIDNA_FAKE_*` screenshot variables through. A steps file lists keys (`{"key": "cmd-k"}`), typing, clicks, scrolls, waits and `{"shot": "name"}` steps; see Slate's README. Drive by node rather than by window point: press, focus and wait for controls by their accessibility id (`tap #need-you`, `wait for #screen-rules`), as `slate/midna.slate` does. A control you add to the main window gets a role, a label and an id with `.node(…)` (`src/ui/a11y.rs`). Run `scripts/slate.sh test` after a change to the main window. Only the first main window is hidden: a drive that opens Settings, a pop-out or another window shows that one on screen. Slate's repo is private, so the workspace builds a stand-in that never hides (`crates/slate-stub`); only `scripts/slate.sh` builds the real one, and it needs your GitHub access to slate.
 
 ## Test what you touched
 

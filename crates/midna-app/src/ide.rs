@@ -8,6 +8,7 @@ use crate::actions::{Kind, overlay, overlay_context};
 use crate::app::{MainWindow, Menu};
 use crate::icons::Icon;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde_json::json;
@@ -567,6 +568,7 @@ pub fn button(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
     let open = m.menu == Menu::Ide;
     let main = div()
         .id("tb-ide")
+        .node(Role::Button, "tb-ide", format!("Open in {}", cur.name))
         .h(px(32.))
         .pl(px(8.))
         .pr(px(4.))
@@ -580,6 +582,8 @@ pub fn button(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
         .child(app_icon(Some(&cur), 18., t));
     let chevron = div()
         .id("tb-ide-menu")
+        .node(Role::Button, "tb-ide-menu", "Open in…")
+        .aria_expanded(open)
         .h(px(32.))
         .w(px(16.))
         .flex()

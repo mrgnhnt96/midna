@@ -8,6 +8,7 @@ use crate::app::{MainWindow, Screen};
 use crate::icons::Icon;
 use crate::model::*;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::{NotifyHistoryItem, NotifyHistoryResult};
@@ -263,7 +264,7 @@ pub fn render(m: &mut MainWindow, t: &Theme, _window: &mut Window, cx: &mut Cont
         .bg(t.panel)
         .border_b_1()
         .border_color(t.line)
-        .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Notifications"))
+        .child(div().id("screen-title").node(Role::Heading, "screen-notifications", "Notifications").text_size(px(15.)).font_weight(FontWeight::BOLD).child("Notifications"))
         .child(div().text_color(t.dim).child(subtitle))
         .child(div().flex_1())
         .child(div().text_color(t.dim).text_size(px(11.5)).child(hint));
@@ -550,6 +551,8 @@ pub fn bell(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> AnyEleme
     };
     div()
         .id("nt-bell")
+        .node(Role::Button, "notifications", tip.clone())
+        .aria_selected(open)
         .flex()
         .flex_none()
         .items_center()

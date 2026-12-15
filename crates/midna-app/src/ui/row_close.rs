@@ -8,6 +8,7 @@
 use crate::app::MainWindow;
 use crate::model::*;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::time::{Duration, Instant};
@@ -163,6 +164,7 @@ pub fn x_button(m: &MainWindow, s: &Session, group: &'static str, t: &Theme, cx:
     let (id, armed) = (s.id.clone(), m.row_close.looks_armed(&s.id));
     div()
         .id(SharedString::from(format!("row-x-{}", s.id)))
+        .node(Role::Button, format!("close-{}", s.id), if armed { "Keep it" } else { "Close terminal" })
         .absolute()
         .top(px(-4.))
         .left(px(-4.))

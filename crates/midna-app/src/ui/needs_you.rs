@@ -12,6 +12,7 @@ use crate::app::{MainWindow, Overlay, Screen};
 use crate::commands;
 use crate::model::*;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use crate::ui::text_input::{FieldChanged, TextField};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -263,7 +264,7 @@ impl Stack {
             drive_check: None,
             stuck: None,
             reply: cx.new(|cx| {
-                let mut f = TextField::new(cx, false, "Other…");
+                let mut f = TextField::new(cx, false, "Other…").named("ny-reply", "Reply");
                 f.wrap = true;
                 f
             }),
@@ -1491,8 +1492,11 @@ fn btn(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>, key:
 
 /// A button without its hover (gpui takes one hover style per element).
 fn plain_btn(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>, key: Option<String>) -> Stateful<Div> {
+    let id = id.into();
+    let label = label.into();
     div()
-        .id(id)
+        .id(id.clone())
+        .node(Role::Button, id.to_string(), label.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -1506,7 +1510,7 @@ fn plain_btn(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>
         .bg(t.panel)
         .text_size(px(13.))
         .font_weight(FontWeight::SEMIBOLD)
-        .child(label.into())
+        .child(label)
         .when_some(key, |d, k| d.child(kbd(t, k)))
 }
 
@@ -1522,7 +1526,9 @@ fn pri(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>, key:
 
 /// A text link (`.lnk`).
 fn lnk(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
-    div().id(id).flex().flex_none().items_center().gap(px(6.)).min_h(px(24.)).px(px(4.)).rounded(px(5.)).text_color(t.accent).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.bg(t.accent_soft)).child(label.into())
+    let id = id.into();
+    let label = label.into();
+    div().id(id.clone()).node(Role::Link, id.to_string(), label.clone()).flex().flex_none().items_center().gap(px(6.)).min_h(px(24.)).px(px(4.)).rounded(px(5.)).text_color(t.accent).font_weight(FontWeight::SEMIBOLD).cursor_pointer().hover(|s| s.bg(t.accent_soft)).child(label)
 }
 
 /// A code block (`.code`): lines of mono text, error lines in red.
@@ -1621,6 +1627,7 @@ pub fn render(m: &mut MainWindow, t: &Theme, window: &mut Window, cx: &mut Conte
 
     div()
         .id("needs-you")
+        .node(Role::Dialog, "needs-you-panel", "Needs you")
         .key_context(overlay_context(Kind::Modal, overlay::NEEDS_YOU))
         .track_focus(&m.stack.focus)
         .on_key_down(cx.listener(on_key))
@@ -1675,6 +1682,7 @@ fn top(t: &Theme, count: usize, small: bool, cx: &mut Context<MainWindow>) -> im
         .child(
             div()
                 .id("ny-back")
+                .node(Role::Button, "ny-back", "Back")
                 .flex()
                 .items_center()
                 .gap(px(8.))
@@ -1693,7 +1701,7 @@ fn top(t: &Theme, count: usize, small: bool, cx: &mut Context<MainWindow>) -> im
 /// The scrolling list: a header per group, then its rows and receipts.
 fn list(m: &MainWindow, t: &Theme, small: bool, w: &mut Window, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let lines = lines(m);
-    let mut v = div().id("ny-list").flex_1().min_h_0().overflow_y_scroll().track_scroll(&m.stack.scroll).flex().flex_col().px(px(if small { 12. } else { 24. })).pt(px(4.)).pb(px(40.));
+    let mut v = div().id("ny-list").node(Role::List, "ny-list", "Needs you").flex_1().min_h_0().overflow_y_scroll().track_scroll(&m.stack.scroll).flex().flex_col().px(px(if small { 12. } else { 24. })).pt(px(4.)).pb(px(40.));
     let mut last: Option<Group> = None;
     for (g, line) in &lines {
         if last != Some(*g) {
@@ -1745,6 +1753,7 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, small: bool, w: &mut Window, cx: &mut
         _ => div().size(px(8.)).rounded_full().bg(t.need),
     };
     let title = super::setting_change::title(n).unwrap_or_else(|| n.title.clone());
+    let name = title.clone();
     let header = n.question.as_ref().map(|q| q.header.clone()).filter(|h| !h.is_empty());
     let local = n.local_only;
     let mut rest = format!(" · {} · {}", row_where(m, r), since_short(&n.created_at));
@@ -1769,6 +1778,7 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, small: bool, w: &mut Window, cx: &mut
     let button = (!open).then(|| {
         div()
             .id(SharedString::from(format!("ny-act-{}", r.key)))
+            .node(Role::Button, format!("ny-act-{}", r.key), label)
             .flex()
             .flex_none()
             .items_center()
@@ -1795,6 +1805,8 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, small: bool, w: &mut Window, cx: &mut
     });
     let head = div()
         .id(SharedString::from(format!("ny-hdr-{}", r.key)))
+        .node(Role::Button, format!("ny-hdr-{}", r.key), title.clone())
+        .aria_expanded(open)
         .flex()
         .items_center()
         .gap(px(10.))
@@ -1823,6 +1835,7 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, small: bool, w: &mut Window, cx: &mut
 
     div()
         .id(SharedString::from(format!("ny-row-{}", r.key)))
+        .node(Role::ListItem, format!("ny-row-{}", r.key), name)
         .relative()
         .w_full()
         .max_w(px(MAX_W))

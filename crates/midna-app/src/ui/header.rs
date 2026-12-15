@@ -5,6 +5,7 @@ use super::{custom_status_label, status_label, terminal_dot, terminal_icon};
 use crate::app::{MainWindow, Menu};
 use crate::icons::Icon;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -36,6 +37,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
                 let sid = s.id.clone();
                 div()
                     .id("header-name")
+                    .node(Role::Heading, "terminal-name", s.name.clone())
                     .text_size(px(15.))
                     .font_weight(FontWeight::BOLD)
                     .whitespace_nowrap()
@@ -154,6 +156,7 @@ fn image_target(m: &MainWindow, cx: &App) -> bool {
 fn tool(t: &Theme, id: &'static str, icon: Icon, text: &'static str, setting: &'static str) -> Stateful<Div> {
     div()
         .id(id)
+        .node(Role::Button, id, text)
         .size(px(32.))
         .rounded(px(7.))
         .flex()
@@ -179,6 +182,7 @@ fn toolbar(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> impl Into
     };
     div()
         .id("header-toolbar")
+        .node(Role::Toolbar, "header-toolbar", "Terminal tools")
         .flex()
         .gap(px(2.))
         .on_mouse_down(
@@ -262,6 +266,7 @@ fn custom_button(m: &MainWindow, path: String, t: &Theme, cx: &mut Context<MainW
     Some(
         div()
             .id(SharedString::from(format!("tb-custom-{path}")))
+            .node(Role::Button, format!("tb-custom-{path}"), tip_text.clone())
             .h(px(32.))
             .px(px(8.))
             .rounded(px(7.))

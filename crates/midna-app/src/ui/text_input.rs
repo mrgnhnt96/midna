@@ -51,6 +51,9 @@ pub struct TextField {
     pub wrap: bool,
     /// Take only the digits 0–9 from typing, pastes and IME commits.
     pub digits: bool,
+    /// Its accessibility id and label (`named`). Without one it's still a text input node,
+    /// named by its placeholder.
+    pub(super) a11y: Option<(SharedString, SharedString)>,
     last_layout: Option<Shaped>,
     last_line_h: Pixels,
     last_bounds: Option<Bounds<Pixels>>,
@@ -74,6 +77,7 @@ impl TextField {
             secret,
             wrap: false,
             digits: false,
+            a11y: None,
             last_layout: None,
             last_line_h: px(0.),
             last_bounds: None,
@@ -84,6 +88,13 @@ impl TextField {
 
     pub fn text(&self) -> &str {
         &self.content
+    }
+
+    /// Gives the field a stable accessibility id and a label, so `slate drive` (and VoiceOver)
+    /// can find it by name.
+    pub fn named(mut self, id: impl Into<SharedString>, label: impl Into<SharedString>) -> Self {
+        self.a11y = Some((id.into(), label.into()));
+        self
     }
 
     /// Replace the whole text (cursor at the end). Starts a fresh undo history: the caller is
@@ -748,6 +759,12 @@ impl Render for TextField {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("text-field")
+            .role(Role::TextInput)
+            .aria_label(self.a11y.as_ref().map_or_else(|| self.placeholder.clone(), |(_, label)| label.clone()))
+            .when_some(self.a11y.as_ref(), |d, (id, _)| d.accessibility_id(id.clone()))
+            .aria_placeholder(self.placeholder.clone())
+            // a secret's text never leaves the field
+            .when(!self.secret, |d| d.aria_value(SharedString::from(self.content.clone())))
             .flex_1()
             .min_w_0()
             .overflow_hidden()

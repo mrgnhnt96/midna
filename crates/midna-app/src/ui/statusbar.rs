@@ -6,6 +6,7 @@ use crate::app::{MainWindow, Menu, Screen};
 use crate::icons::Icon;
 use crate::backend::{Backend, ConnState};
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::sync::Arc;
@@ -162,7 +163,11 @@ fn mark_seen(m: &mut MainWindow, key: &str) {
 /// different things.
 fn link(id: &'static str, key: &'static str, screen: Screen, t: &Theme, cx: &mut Context<MainWindow>) -> Stateful<Div> {
     let fg = t.fg;
-    div().id(id).flex().gap(px(4.)).cursor_pointer().hover(move |s| s.text_color(fg)).on_click(cx.listener(move |m, _, w, cx| {
+    let label = match key {
+        "webhooks" => "Webhooks",
+        _ => "Triggers",
+    };
+    div().id(id).node(Role::Link, format!("status-{id}"), label).flex().gap(px(4.)).cursor_pointer().hover(move |s| s.text_color(fg)).on_click(cx.listener(move |m, _, w, cx| {
         mark_seen(m, key);
         if m.screen != screen {
             m.set_screen(screen, w, cx);
@@ -677,6 +682,7 @@ fn update_item(t: &Theme, _cx: &mut Context<MainWindow>) -> Option<AnyElement> {
     Some(
         div()
             .id("update-ready")
+            .node(Role::Button, "update-ready", text.clone())
             .flex()
             .gap(px(4.))
             .text_color(t.accent)

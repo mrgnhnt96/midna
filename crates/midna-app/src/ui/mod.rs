@@ -1,4 +1,5 @@
 //! Main window rendering, laid out after docs/design/Main.dc.html.
+pub mod a11y;
 pub mod annotate;
 pub mod ax_prompt;
 pub mod badge;

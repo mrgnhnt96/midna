@@ -5,7 +5,13 @@
 #
 #   scripts/slate.sh shoot --out shot.png [--size 1280x800] [--wait 2500]
 #   scripts/slate.sh drive --steps steps.json --out shots/ [--size 1280x800] [--wait 2500]
+#   scripts/slate.sh test [-t name] [--update-baselines] [--out run/]   # the suite in slate/
 #   scripts/slate.sh --home /tmp/mh.XXXX shoot …   # against a temp daemon's home, not the fake
+#
+# `test` runs slate/midna.slate, the suite that drives the main window by its accessibility
+# tree, with its slate.toml and its screenshot baselines (slate/baselines/gpui-macos/); the run
+# and its report.html go to target/slate-run unless --out says. It takes `slate drive`'s
+# options (-t, --tags, --update-baselines, --format verbose, …).
 #
 # Everything after the subcommand goes to `slate` (see its README for the steps file); the app
 # is added after `--`. The app runs on the fake backend (MIDNA_BACKEND=fake) unless --home
@@ -22,7 +28,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 usage() {
-  sed -n '6,8p' "$0" | sed 's/^# *//' >&2
+  sed -n '6,9p' "$0" | sed 's/^# *//' >&2
   exit 2
 }
 
@@ -32,7 +38,13 @@ if [ "${1:-}" = "--home" ]; then
   HOME_DIR="$2"
   shift 2
 fi
-case "${1:-}" in shoot | drive) ;; *) usage ;; esac
+case "${1:-}" in shoot | drive | test) ;; *) usage ;; esac
+if [ "$1" = test ]; then
+  shift
+  out=()
+  case " $* " in *" --out "* | *" --out="*) ;; *) out=(--out "$ROOT/target/slate-run") ;; esac
+  set -- drive --steps "$ROOT/slate/midna.slate" ${out[@]+"${out[@]}"} "$@"
+fi
 
 if [ -n "$HOME_DIR" ]; then
   HOME_DIR="$(cd "$HOME_DIR" && pwd)"

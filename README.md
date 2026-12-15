@@ -54,6 +54,18 @@ Useful dev environment variables:
 
 The `MIDNA_DEBUG_*` UI drivers work in debug builds only. See `docs/STATUS-*.md`.
 
+### The Slate suite
+
+`slate/midna.slate` drives the main window hidden with [Slate](https://github.com/mrgnhnt96/slate), through its accessibility tree: it finds each control by its accessibility id (selecting terminals, folding a project, ⌘K, the needs-you panel, the screens, the collapsed sidebar), dumps the tree and compares the window with `slate/baselines/gpui-macos/`. It runs on the fake backend's sample data and never shows a window. Run it with one command:
+
+```sh
+scripts/slate.sh test                       # every test; run and report.html in target/slate-run
+scripts/slate.sh test -t "command bar"      # only the tests whose name has that in it
+scripts/slate.sh test --update-baselines    # accept a changed window as the new baseline
+```
+
+It builds `midna-app` against the real slate crate and installs the `slate` command at the rev `crates/midna-app/Cargo.toml` pins, so it needs your GitHub access to slate. A control a test should reach needs a role, a label and an accessibility id: `.node(Role::Button, "id", "Label")` from `crates/midna-app/src/ui/a11y.rs`, and `TextField::named` for a text field.
+
 ### Packaged app
 
 ```sh
@@ -113,7 +125,8 @@ docs/
   STATUS-*.md       per-area status (foundation, app, agents, triggers, upgrade, packaging)
   design/           approved screen boards    screens/       screenshots
 packaging/       build-app.sh, make-update.sh, notarize.sh, gen-update-key.sh, e2e/, release-tool/
-scripts/        smoke.sh, release.sh, set-version.sh, setup-toolchain.sh, build-dmg.sh
+scripts/        smoke.sh, release.sh, set-version.sh, setup-toolchain.sh, build-dmg.sh, slate.sh
+slate/          the Slate suite: midna.slate, slate.toml, baselines/gpui-macos/
 site/           midna.mrgnhnt.com: landing page, docs, changelog, download (Astro + Starlight)
 spikes/          proven prototypes the crates grew from
 ```

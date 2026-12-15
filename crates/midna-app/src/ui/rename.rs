@@ -28,7 +28,7 @@ pub fn start(m: &mut MainWindow, session: &str, at: At, window: &mut Window, cx:
         return;
     }
     let Some(name) = m.sessions.iter().find(|s| s.id == session).map(|s| s.name.clone()) else { return };
-    let input = LineInput::new(cx, false, "Terminal name");
+    let input = LineInput::new(cx, false, "Terminal name").named("rename-field", "Terminal name", cx);
     input.set_text(&name, cx);
     input.field.update(cx, |f, cx| f.select_all(cx));
     input.focus.focus(window, cx);
