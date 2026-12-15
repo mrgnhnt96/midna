@@ -572,6 +572,7 @@ pub static VERBS: &[Verb] = &[
                 triggers update <id> [same flags] | enable <id> | disable <id> | remove <id>\n       \
                 triggers set-secret <id>   (human only; reads stdin)\n       \
                 triggers test <id> [--payload FILE|-|JSON] [--event E] [--session ID]\n       \
+                triggers run <id>   (a schedule trigger, now, with its own access)\n       \
                 triggers test <id> --stream NAME --kind KIND [--id ID] [--data JSON|@file|-]",
         summary: "triggers: GitHub/Bitbucket/HTTP (Power Automate) webhooks, or local agent hooks / midna events / idle terminals / schedules, that act",
         details: "Webhook triggers: agents draft freely; they start as needs_secret. Only the human pastes the signing\n\
@@ -628,7 +629,7 @@ pub static VERBS: &[Verb] = &[
                   `midna explain triggers` has the full rules.",
         methods: &[
             "trigger.list", "trigger.add", "trigger.update", "trigger.set_enabled", "trigger.set_secret", "trigger.remove",
-            "trigger.deliveries", "trigger.replay", "trigger.test",
+            "trigger.deliveries", "trigger.replay", "trigger.test", "trigger.run",
         ],
     },
     Verb {

@@ -477,6 +477,7 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "trigger.remove" => trigger::remove(d, ctx, parse(p)?),
         "trigger.replay" => trigger::replay(d, ctx, parse(p)?),
         "trigger.test" => trigger::test(d, parse(p)?),
+        "trigger.run" => trigger::run(d, parse(p)?),
         "secret.list" => secret::list(d, ctx, parse(p)?),
         "secret.set" => secret::set(d, ctx, parse(p)?),
         "secret.replace" => secret::replace(d, ctx, parse(p)?),

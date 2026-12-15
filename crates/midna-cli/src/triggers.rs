@@ -855,6 +855,14 @@ pub fn triggers(a: &Args, out: OutFn) -> Res {
             let v = call("trigger.replay", json!({ "delivery_id": id }))?;
             out(&v, &print_delivery);
         }
+        "run" => {
+            let id = a.need(2, "trigger id")?;
+            let v = call("trigger.run", json!({ "trigger_id": id }))?;
+            out(&v, &|v| match v.as_array().map(Vec::as_slice) {
+                Some([]) | None => println!("ran nothing: no running terminal matched its filters"),
+                Some(dels) => dels.iter().for_each(print_delivery),
+            });
+        }
         "test" => {
             a.check(&["payload", "event", "session", "stream", "kind", "id", "data"])?;
             let id = a.need(2, "trigger id")?;

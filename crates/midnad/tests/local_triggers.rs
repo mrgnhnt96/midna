@@ -617,6 +617,23 @@ fn local_agents_use_the_normal_config_and_a_triggers_own_mode_and_tools() {
     let r = call(&mut h, "policy.check", json!({ "action": { "kind": "tool", "value": slack, "session": started } }));
     assert_eq!((r["decision"].as_str(), r["source"].as_str()), (Some("allow"), Some("launch")), "{r}");
 
+    // Run now (an agent asked to), it starts its agent as the schedule does: same mode and tools.
+    let ran = call(&mut a, "trigger.run", json!({ "trigger_id": t["id"] }));
+    assert_eq!(ran.as_array().map(Vec::len), Some(1), "{ran}");
+    assert_eq!((ran[0]["event"].as_str(), ran[0]["trigger_id"].as_str()), (Some("schedule"), t["id"].as_str()), "{ran}");
+    let sid = wait_for(10, "run-now agent started", || ran[0]["session_started"].as_str().map(str::to_string));
+    let cmd: Vec<String> = serde_json::from_value(session(&mut h, &sid)["command"].clone()).unwrap();
+    assert_eq!(mode(&cmd).as_deref(), Some("auto"), "{cmd:?}");
+    assert!(cmd.windows(2).any(|w| w[0] == "--allowedTools" && w[1] == slack), "{cmd:?}");
+    assert_eq!(session(&mut h, &sid)["allowed_tools"], json!([slack]));
+    // Only schedule triggers, and only when on.
+    let e = call_err(&mut a, "trigger.run", json!({ "trigger_id": "t_nope00" }));
+    assert_eq!(e.code, midna_proto::error::NOT_FOUND);
+    let hooky = call(&mut a, "trigger.add", json!({ "name": "H", "source": "local", "event": "hook.Stop", "action": { "kind": "attention", "message": "x" } }));
+    assert!(call_err(&mut a, "trigger.run", json!({ "trigger_id": hooky["id"] })).message.contains("isn't a schedule"));
+    call(&mut h, "trigger.set_enabled", json!({ "id": plain["id"], "enabled": false }));
+    assert!(call_err(&mut a, "trigger.run", json!({ "trigger_id": plain["id"] })).message.contains("is off"));
+
     // An agent may change the rest, but changing them asks again.
     let mut act = t["action"].clone();
     act["prompt_template"] = json!("Draft today's stand-up");
