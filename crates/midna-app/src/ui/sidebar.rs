@@ -8,6 +8,7 @@ use crate::app::{MainWindow, Menu, Screen};
 use crate::icons::Icon;
 use crate::model::*;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use crate::ui::project_drag::{DraggedProject, Move};
 use crate::ui::row_drag::{DraggedRow, Lifted};
 use crate::ui::sidebar_anim::Frame;
@@ -194,6 +195,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         let label = if btn_look.leaving { "0 need you".to_string() } else if has { format!("{need_n} need you") } else { "Nothing needs you".to_string() };
         div()
             .id("need-you")
+            .node(Role::Button, "need-you", label.clone())
             .relative()
             .overflow_hidden()
             .flex()
@@ -223,6 +225,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
     // Scrolling moves the bars out from under an open peek card: close it.
     let mut list = div()
         .id("sessions")
+        .node(Role::List, "terminals", "Terminals")
         .flex()
         .flex_col()
         .flex_1()
@@ -337,6 +340,8 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         let toggle_key = pid.clone();
         let header = div()
             .id(SharedString::from(format!("group-{gi}")))
+            .node(Role::Button, format!("project-{key}"), g.name.clone())
+            .aria_expanded(!collapsed)
             .flex()
             .items_center()
             .gap(px(6.))
@@ -377,6 +382,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
             .child(
                 div()
                     .id(SharedString::from(format!("group-menu-{gi}")))
+                    .node(Role::Button, format!("project-menu-{key}"), "Project actions")
                     .relative()
                     .size(px(26.))
                     .rounded(px(6.))
@@ -639,6 +645,8 @@ fn background_group(m: &MainWindow, t: &Theme, compact: bool, window: &mut Windo
     let chevron = Icon::Chevron.el(10., t.dim).when(fold > 0., |s| s.with_transformation(Transformation::rotate(radians(-std::f32::consts::FRAC_PI_2 * fold))));
     let header = div()
         .id("group-background")
+        .node(Role::Button, "background", "Background")
+        .aria_expanded(m.background_open)
         .flex()
         .items_center()
         .gap(px(6.))
@@ -754,6 +762,7 @@ fn titlebar_strip() -> Stateful<Div> {
 fn collapse_button(t: &Theme, collapsed: bool) -> Stateful<Div> {
     div()
         .id("sidebar-toggle")
+        .node(Role::Button, "sidebar-toggle", if collapsed { "Expand the sidebar" } else { "Collapse the sidebar" })
         .size(px(28.))
         .flex_none()
         .rounded(px(6.))
@@ -788,7 +797,7 @@ fn rail(m: &MainWindow, t: &Theme, anim: Option<Frame>, cx: &mut Context<MainWin
         k += 1;
         anim.map_or((0., 1.), |f| f.pop(k - 1))
     };
-    let mut list = div().id("rail-sessions").flex().flex_col().items_center().gap(px(2.)).flex_1().min_h_0().py(px(4.)).overflow_y_scroll();
+    let mut list = div().id("rail-sessions").node(Role::List, "terminals", "Terminals").flex().flex_col().items_center().gap(px(2.)).flex_1().min_h_0().py(px(4.)).overflow_y_scroll();
     let mut first = true;
     for g in m.groups() {
         let folded = g.project.is_some_and(|p| m.collapsed.contains(&p.id));
@@ -819,6 +828,9 @@ fn rail(m: &MainWindow, t: &Theme, anim: Option<Frame>, cx: &mut Context<MainWin
     let btn = |id: &'static str, icon: Icon, label: &'static str, setting: &'static str, active: bool| {
         div()
             .id(id)
+            // the same ids as the full sidebar's footer buttons
+            .node(Role::Button, id.replacen("rail-", "nav-", 1), label)
+            .aria_selected(active)
             .size(px(36.))
             .rounded(px(7.))
             .flex()
@@ -846,6 +858,7 @@ fn rail(m: &MainWindow, t: &Theme, anim: Option<Frame>, cx: &mut Context<MainWin
                 div().flex().justify_center().pb(px(6.)).child(
                     div()
                         .id("rail-need-you")
+                        .node(Role::Button, "need-you", format!("{need_n} need you"))
                         .min_w(px(28.))
                         .h(px(24.))
                         .px(px(7.))
@@ -893,6 +906,9 @@ fn rail_row(m: &MainWindow, s: &Session, project: &str, (grow, fade): (f32, f32)
     let tip = if project.is_empty() { name.to_string() } else { format!("{name} · {project}") };
     div()
         .id(SharedString::from(format!("rail-{}", s.id)))
+        // the same id as its row in the full sidebar
+        .node(Role::ListItem, format!("row-{}", s.id), name.clone())
+        .aria_selected(selected)
         .relative()
         .size(px(40.))
         .flex_none()
@@ -1018,6 +1034,8 @@ fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<M
 
     div()
         .id(SharedString::from(format!("row-{}", s.id)))
+        .node(Role::ListItem, format!("row-{}", s.id), s.name.clone())
+        .aria_selected(selected)
         .relative()
         .flex()
         .flex_col()
@@ -1384,6 +1402,7 @@ pub fn open_project_button(m: &MainWindow, t: &Theme, id: &'static str, cx: &mut
 fn ghost_row(t: &Theme, pid: String, agent: bool, cx: &mut Context<MainWindow>) -> Stateful<Div> {
     div()
         .id(SharedString::from(format!("ghost-{pid}")))
+        .node(Role::Button, format!("ghost-{pid}"), if agent { "New agent" } else { "New terminal" })
         .flex()
         .items_center()
         .gap(px(9.))
@@ -1410,6 +1429,7 @@ fn new_button(m: &MainWindow, t: &Theme, gi: usize, pid: Option<String>, menu_ke
     let open = pid.clone();
     div()
         .id(SharedString::from(format!("group-new-{gi}")))
+        .node(Role::Button, format!("project-new-{menu_key}"), if agent { "New agent" } else { "New terminal" })
         .relative()
         .size(px(26.))
         .rounded(px(6.))
@@ -1701,6 +1721,7 @@ pub fn menu_box(t: &Theme) -> Div {
 pub fn menu_item(t: &Theme, id: &str, label: &str, hint: &str, on: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Stateful<Div> {
     div()
         .id(SharedString::from(id.to_string()))
+        .node(Role::MenuItem, id.to_string(), label.to_string())
         .flex()
         .items_center()
         .gap(px(10.))

@@ -2,6 +2,7 @@
 //! effect pills, chips, buttons, the switch, a one-line text input, and local-time labels.
 use crate::model::parse_rfc3339;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -81,8 +82,10 @@ pub fn btn(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>) 
 }
 
 fn btn_base(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+    let (id, label) = (id.into(), label.into());
     div()
-        .id(id)
+        .id(id.clone())
+        .node(Role::Button, id.to_string(), label.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -95,7 +98,7 @@ fn btn_base(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>)
         .text_size(px(12.))
         .whitespace_nowrap()
         .cursor_pointer()
-        .child(label.into())
+        .child(label)
 }
 
 /// `.btn.btn-p`: accent filled.
@@ -105,8 +108,10 @@ pub fn btn_primary(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedS
 
 /// Solid red "Remove" (human-only destructive action).
 pub fn btn_danger(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>, h: f32) -> Stateful<Div> {
+    let (id, label) = (id.into(), label.into());
     div()
-        .id(id)
+        .id(id.clone())
+        .node(Role::Button, id.to_string(), label.clone())
         .flex()
         .flex_none()
         .items_center()
@@ -119,13 +124,17 @@ pub fn btn_danger(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedSt
         .text_size(px(12.))
         .cursor_pointer()
         .hover(|s| s.opacity(0.9))
-        .child(label.into())
+        .child(label)
 }
 
-/// `.sw` switch, 30×18.
+/// `.sw` switch, 30×18. Its accessibility label is its id until the caller gives one with
+/// `.aria_label(…)`.
 pub fn switch(t: &Theme, id: impl Into<ElementId>, on: bool) -> Stateful<Div> {
+    let id = id.into();
     div()
-        .id(id)
+        .id(id.clone())
+        .node(Role::Switch, id.to_string(), id.to_string())
+        .aria_toggled(if on { Toggled::True } else { Toggled::False })
         .relative()
         .flex_none()
         .w(px(30.))
@@ -173,6 +182,18 @@ impl LineInput {
         let field = cx.new(|cx| super::text_input::TextField::new(cx, secret, placeholder));
         let focus = field.read(cx).focus.clone();
         LineInput { field, focus }
+    }
+
+    /// Gives the field a stable accessibility id and a label (see [`TextField::named`]).
+    ///
+    /// [`TextField::named`]: super::text_input::TextField::named
+    pub fn named(self, id: impl Into<SharedString>, label: impl Into<SharedString>, cx: &mut App) -> LineInput {
+        let (id, label) = (id.into(), label.into());
+        self.field.update(cx, |f, cx| {
+            f.a11y = Some((id, label));
+            cx.notify();
+        });
+        self
     }
 
     /// A field that takes only the digits 0–9.
@@ -376,6 +397,7 @@ mod tests {
 pub fn back_btn(t: &Theme, id: &'static str, main: WeakEntity<crate::app::MainWindow>) -> Stateful<Div> {
     div()
         .id(id)
+        .node(Role::Button, id, "Back to terminal")
         .flex_none()
         .px(px(10.))
         .py(px(5.))

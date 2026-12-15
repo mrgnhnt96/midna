@@ -20,6 +20,7 @@ use crate::icons::Icon;
 use crate::theme::Theme;
 use crate::ui::close_anim::{self, Highlight};
 use crate::ui::summary;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::ROOT_PROJECT_ID;
@@ -266,6 +267,8 @@ fn heading(m: &MainWindow, t: &Theme, n: usize, turn: f32, stuck: bool, cx: &mut
     };
     div()
         .id(group.clone())
+        .node(Role::Button, if stuck { "summaries-stuck" } else { "summaries" }, "Summaries")
+        .when(!stuck, |d| d.aria_expanded(!m.summary.shelf_folded))
         .group(group.clone())
         .flex()
         .items_center()

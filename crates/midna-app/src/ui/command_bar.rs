@@ -8,6 +8,7 @@ use crate::commands::{self, CmdIcon, Command, Run};
 use crate::icons::Icon;
 use crate::model::*;
 use crate::theme::{Theme, ThemeMode};
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use serde_json::{Value, json};
@@ -55,7 +56,7 @@ struct OnMac {
 
 impl Palette {
     pub fn new(cx: &mut App) -> Palette {
-        let input = cx.new(|cx| super::text_input::TextField::new(cx, false, "Type a command, or ask an agent…"));
+        let input = cx.new(|cx| super::text_input::TextField::new(cx, false, "Type a command, or ask an agent…").named("command-input", "Command"));
         let focus = input.read(cx).focus.clone();
         Palette { input, focus, query: String::new(), sel: 0, armed: None, scroll: ScrollHandle::new(), policy: HashMap::new(), user: vec![], prompts: None, macs: vec![] }
     }
@@ -819,7 +820,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
         .child(kbd(t, "esc"));
 
     // ---- list
-    let mut list = div().id("cmd-list").flex().flex_col().max_h(px(470.)).overflow_y_scroll().track_scroll(&m.palette.scroll).p(px(6.));
+    let mut list = div().id("cmd-list").node(Role::List, "command-list", "Commands").flex().flex_col().max_h(px(470.)).overflow_y_scroll().track_scroll(&m.palette.scroll).p(px(6.));
     if empty {
         list = list.child(div().px(px(10.)).pt(px(4.)).pb(px(2.)).text_size(px(12.)).text_color(t.dim).child("Run a command, or type anything else to hand it to an agent."));
     }
@@ -854,7 +855,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
     let scope_name = if root { "root".to_string() } else { project_name.clone() };
     let ask_box = (!empty && !folders && !prompts_mode && mac_agent.is_none()).then(|| {
         let seg = |id: &'static str, on: bool| {
-            let d = div().id(id).flex().items_center().gap(px(6.)).h(px(24.)).px(px(10.)).rounded(px(6.)).text_size(px(12.)).cursor_pointer();
+            let d = div().id(id).role(Role::RadioButton).accessibility_id(id).aria_label(match id { "ask-claude" => "Claude", "ask-codex" => "Codex", "ask-root" => "Root", _ => "This project" }).aria_selected(on).flex().items_center().gap(px(6.)).h(px(24.)).px(px(10.)).rounded(px(6.)).text_size(px(12.)).cursor_pointer();
             if on { d.bg(t.accent).text_color(t.accent_fg).font_weight(FontWeight::BOLD) } else { d.text_color(t.dim) }
         };
         let group = || div().flex().p(px(2.)).border_1().border_color(t.line).rounded(px(8.)).bg(t.panel);
@@ -888,6 +889,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
             .child(
                 div()
                     .id("ask-run")
+                    .node(Role::Button, "ask-run", "Ask an agent")
                     .flex()
                     .items_center()
                     .gap(px(12.))
@@ -944,6 +946,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
             d = d.child(
                 div()
                     .id(("try", i))
+                    .node(Role::Button, format!("try-{i}"), text.clone())
                     .flex()
                     .items_center()
                     .h(px(26.))
@@ -1005,6 +1008,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
 
     let dialog = div()
         .id("command-bar")
+        .node(Role::Dialog, "command-bar", "Command bar")
         .key_context(overlay_context(Kind::Popover, overlay::COMMAND_BAR))
         .on_key_down(cx.listener(on_key))
         .on_action(cx.listener(|m, _: &crate::actions::Dismiss, w, cx| {
@@ -1087,6 +1091,8 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<
     let cmd = c.clone();
     let line = div()
         .id(("cmd-row", n))
+        .node(Role::ListItem, format!("cmd-{}", c.id), c.title.clone())
+        .aria_selected(on)
         .flex()
         .flex_col()
         .gap(px(1.))
@@ -1184,6 +1190,7 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<
             .child(
                 div()
                     .id("confirm-run")
+                    .node(Role::Button, "confirm-run", "Confirm")
                     .flex()
                     .items_center()
                     .h(px(28.))
@@ -1199,6 +1206,7 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<
             .child(
                 div()
                     .id("confirm-cancel")
+                    .node(Role::Button, "confirm-cancel", "Cancel")
                     .flex()
                     .items_center()
                     .h(px(28.))

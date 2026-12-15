@@ -8,6 +8,7 @@ use crate::actions::{Kind, overlay, overlay_context};
 use crate::app::{MainWindow, Menu};
 use crate::icons::Icon;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use crate::model::AgentKind;
@@ -292,6 +293,8 @@ pub fn button(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option
     let color = if open || fresh { t.accent } else { t.dim };
     let el = div()
         .id("tb-links")
+        .node(Role::Button, "tb-links", tip.clone())
+        .aria_expanded(open)
         .flex()
         .items_center()
         .gap(px(6.))

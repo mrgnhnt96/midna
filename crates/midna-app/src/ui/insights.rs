@@ -9,6 +9,7 @@ use crate::app::{MainWindow, Screen};
 use crate::backend::Backend;
 use crate::model::{Event, Project, Session, parse_list, parse_rfc3339};
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use crate::ui::charts::{self, ChartData, ChartState, Series, Unit};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -529,7 +530,7 @@ impl InsightsView {
             .pr(px(10.))
             .border_b_1()
             .border_color(t.line)
-            .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Insights"))
+            .child(div().id("screen-title").node(Role::Heading, "screen-insights", "Insights").text_size(px(15.)).font_weight(FontWeight::BOLD).child("Insights"))
             .child(seg)
             .child(div().text_size(px(12.)).text_color(t.dim).child(format!("deltas {}", self.range.vs())))
             .child(div().flex_1())

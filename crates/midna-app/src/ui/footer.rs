@@ -8,6 +8,7 @@ use crate::actions::*;
 use crate::app::{MainWindow, Menu, Screen};
 use crate::model::Today;
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use crate::icons::Icon;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -209,6 +210,7 @@ fn card(m: &MainWindow, t: &Theme, stats: &[String], cx: &mut Context<MainWindow
     }
     div()
         .id("today")
+        .node(Role::Button, "today", "Insights")
         .flex()
         .flex_col()
         .gap(px(8.))
@@ -228,6 +230,7 @@ fn card(m: &MainWindow, t: &Theme, stats: &[String], cx: &mut Context<MainWindow
 fn compact_card(m: &MainWindow, t: &Theme, stats: &[String], cx: &mut Context<MainWindow>) -> Stateful<Div> {
     let mut row = div()
         .id("today")
+        .node(Role::Button, "today", "Insights")
         .h(px(28.))
         .px(px(8.))
         .flex()
@@ -266,6 +269,8 @@ fn button_row(m: &MainWindow, t: &Theme, buttons: &[String], compact: bool, cx: 
         let open = flag.as_ref().map(|f| f.stream.clone());
         let btn = div()
             .id(SharedString::from(format!("btn-{b}")))
+            .node(Role::Button, format!("nav-{b}"), label)
+            .aria_selected(on)
             .flex()
             .items_center()
             .justify_center()

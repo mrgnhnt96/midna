@@ -19,6 +19,7 @@ use crate::backend::{Backend, BackendEvent, ConnState};
 use crate::icons::Icon;
 use crate::model::{Actor, parse_list, parse_rfc3339};
 use crate::theme::Theme;
+use crate::ui::a11y::Node as _;
 use midna_proto::kinds;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -822,6 +823,8 @@ impl TriggersView {
             let label = if secs == 0 { "None".to_string() } else { cooldown_text(secs) };
             div()
                 .id(SharedString::from(format!("trig-cooldown-{secs}")))
+                .node(Role::RadioButton, format!("trig-cooldown-{secs}"), format!("Cooldown: {label}"))
+                .aria_selected(on)
                 .flex()
                 .flex_none()
                 .items_center()
@@ -1024,7 +1027,7 @@ impl TriggersView {
             .border_b_1()
             .border_color(t.line)
             .child(Icon::Triggers.el(16., t.accent))
-            .child(div().text_size(px(15.)).font_weight(FontWeight::BOLD).child("Triggers"))
+            .child(div().id("screen-title").node(Role::Heading, "screen-triggers", "Triggers").text_size(px(15.)).font_weight(FontWeight::BOLD).child("Triggers"))
             .child(div().text_color(t.dim).child(count))
             .child(div().flex_1())
             .child(kit::btn(t, "trig-new-schedule", "New schedule").on_click(cx.listener(|v, _, window, cx| v.open_editor(None, None, Some(window), cx))))
@@ -1338,6 +1341,8 @@ impl TriggersView {
             let on = self.tab == which;
             div()
                 .id(id)
+                .node(Role::Tab, id, label)
+                .aria_selected(on)
                 .flex()
                 .items_center()
                 .gap(px(6.))
@@ -1370,7 +1375,7 @@ impl TriggersView {
     fn render_list(&self, t: &Theme, n: &Names, sel: Option<String>, streams: &[midna_proto::StreamStatus], cx: &mut Context<Self>) -> impl IntoElement + use<> {
         let pending: Vec<&TriggerItem> = self.triggers.iter().filter(|t| t.pending().is_some()).collect();
         let active: Vec<&TriggerItem> = self.triggers.iter().filter(|t| t.pending().is_none()).collect();
-        let mut list = div().id("trig-list").flex().flex_col().flex_1().min_h_0().overflow_y_scroll();
+        let mut list = div().id("trig-list").node(Role::List, "trig-list", "Triggers").flex().flex_col().flex_1().min_h_0().overflow_y_scroll();
         if !streams.is_empty() {
             list = list.child(self.render_stream_rows(t, streams, cx));
         }
@@ -1398,7 +1403,7 @@ impl TriggersView {
                 list = list.child(
                     row_bg(
                         sel.as_deref() == Some(tr.id.as_str()),
-                        div().id(SharedString::from(format!("trig-p-{}", tr.id))).flex().gap(px(10.)).pl(px(14.)).pr(px(16.)).py(px(9.)).cursor_pointer().hover(|s| s.bg(t.raised)),
+                        div().id(SharedString::from(format!("trig-p-{}", tr.id))).node(Role::ListItem, format!("trig-p-{}", tr.id), tr.name.clone()).aria_selected(sel.as_deref() == Some(tr.id.as_str())).flex().gap(px(10.)).pl(px(14.)).pr(px(16.)).py(px(9.)).cursor_pointer().hover(|s| s.bg(t.raised)),
                     )
                     .on_click(cx.listener(move |v, _, _, cx| {
                         v.selected = Some(id.clone());
@@ -1438,7 +1443,7 @@ impl TriggersView {
             list = list.child(
                 row_bg(
                     sel.as_deref() == Some(tr.id.as_str()),
-                    div().id(SharedString::from(format!("trig-a-{}", tr.id))).flex().items_center().gap(px(10.)).pl(px(14.)).cursor_pointer().hover(|s| s.bg(t.raised)),
+                    div().id(SharedString::from(format!("trig-a-{}", tr.id))).node(Role::ListItem, format!("trig-a-{}", tr.id), tr.name.clone()).aria_selected(sel.as_deref() == Some(tr.id.as_str())).flex().items_center().gap(px(10.)).pl(px(14.)).cursor_pointer().hover(|s| s.bg(t.raised)),
                 )
                 .on_click(cx.listener(move |v, _, _, cx| {
                     v.selected = Some(id.clone());
@@ -1447,7 +1452,7 @@ impl TriggersView {
                     v.replacing = None;
                     cx.notify();
                 }))
-                .child(kit::switch(t, SharedString::from(format!("trig-sw-{}", tr.id)), on).on_click(cx.listener(move |v, _, _, cx| {
+                .child(kit::switch(t, SharedString::from(format!("trig-sw-{}", tr.id)), on).aria_label(format!("Turn {} on or off", tr.name)).on_click(cx.listener(move |v, _, _, cx| {
                     cx.stop_propagation();
                     v.set_enabled(id2.clone(), !on, cx);
                 })))
@@ -1592,7 +1597,7 @@ impl TriggersView {
             })
             .when(pending.is_none(), |d| {
                 d.child(div().text_size(px(12.)).text_color(t.dim).child(s.last_text()))
-                    .child(kit::switch(t, "trig-detail-sw", on).on_click(cx.listener(move |v, _, _, cx| v.set_enabled(id_sw.clone(), !on, cx))))
+                    .child(kit::switch(t, "trig-detail-sw", on).aria_label("On").on_click(cx.listener(move |v, _, _, cx| v.set_enabled(id_sw.clone(), !on, cx))))
                     .child(div().min_w(px(22.)).font_weight(FontWeight::BOLD).child(if on { "On" } else { "Off" }))
             });
         let callout = |body: Div| super::border_w(div().mt(px(16.)).px(px(16.)).py(px(14.)).rounded(px(10.)).bg(t.need_soft).child(body), 1.5).border_color(t.need);

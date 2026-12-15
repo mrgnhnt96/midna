@@ -1,0 +1,151 @@
+// midna's main window, driven by its accessibility tree: every step finds a control by its
+// accessibility id (crates/midna-app/src/ui/a11y.rs), never by where it is on screen, and waits
+// for what it expects instead of for a fixed time. The app runs on the fake backend's sample
+// data (crates/midna-app/src/backend/fake.rs), hidden.
+//
+//   scripts/slate.sh test
+
+alias terminals = #terminals
+alias zonai = #project-p_zonai1
+alias api = #"row-a1f00001"
+alias migrate = #"row-a1f00002"
+
+before each {
+  wait for terminals within 15s
+}
+
+test "the main window's controls are nodes" @tree {
+  tree "main"
+  expect count(listitem in terminals) >= 6
+  expect #need-you
+  expect #sidebar-toggle
+  expect zonai
+  expect #project-menu-p_zonai1
+  expect #project-new-p_zonai1
+  // dotfiles is pinned with no terminals, so it shows the dashed "New agent" row
+  expect #"ghost-p_dotfiles1"
+  expect #summaries
+  expect #background
+  expect #today
+  expect #nav-triggers
+  expect #nav-rules
+  expect #nav-settings
+  expect #notifications
+  expect #terminal-name
+  expect #header-toolbar
+  expect #tb-ide
+  expect #tb-ide-menu
+  expect #tb-more
+  // migrate, selected at start, has an approval waiting
+  expect #approve
+  expect #approve-more
+  expect #deny
+  compare "main-window" tolerance 12 allow 0.5%
+}
+
+test "selecting a terminal" @flows {
+  wait for text(#terminal-name) == "migrate" within 3s
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+  expect #approve is hidden
+  tap migrate
+  wait for text(#terminal-name) == "migrate" within 3s
+  wait for #approve within 3s
+}
+
+test "folding a project" @flows {
+  expect api is visible
+  tap zonai
+  wait for api is hidden within 3s
+  tap zonai
+  wait for api is visible within 3s
+}
+
+test "the command bar" @flows {
+  press cmd-k
+  wait for #command-bar within 3s
+  wait for #command-input is focused within 3s
+  expect #command-list
+  type "open rules" into #command-input
+  wait for text(#command-input) == "open rules" within 3s
+  wait for #"cmd-open.rules" within 3s
+  tree "command-bar"
+  tap #"cmd-open.rules"
+  wait for #command-bar is hidden within 3s
+  wait for #screen-rules within 3s
+}
+
+test "closing the command bar" @flows {
+  press cmd-k
+  wait for #command-input is focused within 3s
+  press escape
+  wait for #command-bar is hidden within 3s
+}
+
+test "the needs-you panel" @flows {
+  tap #need-you
+  wait for #needs-you-panel within 3s
+  wait for count(listitem in #ny-list) >= 1 within 3s
+  tree "needs-you"
+  tap #ny-back
+  wait for #needs-you-panel is hidden within 3s
+}
+
+test "the screens" @flows {
+  tap #nav-rules
+  wait for #screen-rules within 3s
+  tap #nav-triggers
+  wait for #screen-triggers within 3s
+  tap #today
+  wait for #screen-insights within 3s
+  tap #notifications
+  wait for #screen-notifications within 3s
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+}
+
+test "the rules screen" @flows {
+  tap #nav-rules
+  wait for #screen-rules within 3s
+  tree "rules"
+  type "git push --force origin main" into #rules-test-field
+  wait for text(#rules-test-field) == "git push --force origin main" within 3s
+  tap #rules-back
+  wait for #screen-rules is hidden within 3s
+  expect text(#terminal-name) == "migrate"
+}
+
+test "the triggers screen" @flows {
+  tap #nav-triggers
+  wait for #screen-triggers within 3s
+  // the fake backend has three triggers, each a row with an on/off switch
+  wait for count(listitem in #trig-list) >= 3 within 3s
+  expect count(switch in #trig-list) >= 3
+  expect #trig-tab-triggers
+  expect #trig-tab-crons
+  tree "triggers"
+  tap #trig-back
+  wait for #screen-triggers is hidden within 3s
+}
+
+test "the approve menu" @flows {
+  tap #approve-more
+  wait for menuitem "Approve once" within 3s
+  expect menuitem "Always approve"
+  // choosing a way to approve answers the request and takes the menu and the banner away
+  tap menuitem "Approve for 1 hour"
+  wait for menuitem "Approve once" is hidden within 3s
+  wait for #approve is hidden within 3s
+}
+
+test "collapsing the sidebar" @flows {
+  tap #sidebar-toggle
+  wait for text(#sidebar-toggle) == "Expand the sidebar" within 3s
+  // the rail shows the same rows and buttons under the same ids
+  wait for api within 3s
+  expect #nav-rules
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+  tap #sidebar-toggle
+  wait for text(#sidebar-toggle) == "Collapse the sidebar" within 3s
+}
