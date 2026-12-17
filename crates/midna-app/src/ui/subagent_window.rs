@@ -6,6 +6,7 @@
 use crate::app::MainWindow;
 use crate::backend::Backend;
 use crate::icons::Icon;
+use crate::ui::a11y::Node;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::{Subagent, SubagentLog, SubagentLogEntry, time};
@@ -223,6 +224,7 @@ impl Render for SubagentWindow {
             .child(
                 div()
                     .id("show-parent")
+                    .node(Role::Button, "show-parent", "Show parent terminal")
                     .text_color(t.accent)
                     .cursor_pointer()
                     .hover(|s| s.text_color(t.fg))

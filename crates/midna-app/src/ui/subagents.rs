@@ -219,6 +219,7 @@ fn row(t: &Theme, a: Subagent, i: usize, selected: bool, running: bool, cx: &mut
     let opened = a.clone();
     div()
         .id(SharedString::from(format!("subagent-{}", a.id)))
+        .node(Role::Button, format!("subagent-{}", a.id), title.clone())
         .flex()
         .items_center()
         .gap(px(10.))

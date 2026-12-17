@@ -1,6 +1,7 @@
 //! Hidden runs for agents (Slate, https://github.com/mrgnhnt96/slate): `slate shoot` and
-//! `slate drive` launch the app with `SLATE=1`, and the first main window opens below the
-//! desktop, never focused, while the app stays an accessory app that is never frontmost.
+//! `slate drive` launch the app with `SLATE=1`, and every window opens below the desktop, never
+//! focused (pop-outs and subagent windows too), while the app stays an accessory app that is
+//! never frontmost. The first main window is the one Slate drives unless a step names another.
 //! `scripts/slate.sh` runs them against this checkout's build; every other build links a
 //! stand-in that never hides (`crates/slate-stub`), since slate is private.
 //!
@@ -28,7 +29,7 @@ pub fn window_options(options: WindowOptions, cx: &App) -> WindowOptions {
     if enabled() { slate::window_options(options, cx) } else { options }
 }
 
-/// Hides the first main window and has Slate shoot or drive it. Later windows are left alone.
+/// Has Slate shoot or drive the first main window. Slate hides the others on its own.
 pub fn attach(window: &mut Window, cx: &mut App) {
     static ATTACHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if enabled() && !ATTACHED.swap(true, std::sync::atomic::Ordering::SeqCst) {
