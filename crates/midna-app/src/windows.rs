@@ -736,6 +736,10 @@ pub fn window_at(screen: Point<Pixels>, me: EntityId, my_bounds: Bounds<Pixels>,
     // Front to back, so overlapping windows resolve to the one you see.
     let stack = cx.window_stack().unwrap_or_else(|| mains.iter().map(|m| m.handle).collect());
     for h in stack {
+        // The drag's own layer covers the display, blind to the mouse.
+        if crate::ui::drag_overlay::is_layer(h, cx) {
+            continue;
+        }
         if let Some(m) = mains.iter().find(|m| m.handle == h) {
             let bounds = if m.id == me { Some(my_bounds) } else { h.update(cx, |_, w, _| w.bounds()).ok() };
             if bounds.is_some_and(|b| b.contains(&screen)) {
@@ -785,6 +789,11 @@ pub fn display_at(screen: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
     cx.displays().into_iter().map(|d| d.bounds()).find(|b| b.contains(&screen))
 }
 
+/// The room for windows on the display `screen` is on: less the menu bar and the Dock.
+pub fn area_at(screen: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
+    cx.displays().into_iter().find(|d| d.bounds().contains(&screen)).map(|d| d.visible_bounds())
+}
+
 /// The other main windows on screen showing `me`'s Mac, most recently used first.
 pub fn others(me: EntityId, cx: &App) -> Vec<(EntityId, WeakEntity<MainWindow>)> {
     let Some(reg) = cx.try_global::<Windows>().map(|w| w.0.clone()) else { return vec![] };
@@ -826,16 +835,23 @@ pub fn close(id: EntityId, cx: &mut App) {
     remove(&t, cx);
 }
 
-/// Where a new window for terminals pulled out of a window (`src`) at `pt` goes: as big as
-/// the window they left (at least the smallest a main window gets), growing away from it on
-/// the side they left by (`left`), its near edge just past the pointer, kept on `display`.
-pub fn new_rect(pt: Point<Pixels>, left: bool, display: Bounds<Pixels>, src: Size<Pixels>) -> Bounds<Pixels> {
-    let (dx, dy, dw, dh) = (f32::from(display.origin.x), f32::from(display.origin.y), f32::from(display.size.width), f32::from(display.size.height));
-    let w = f32::from(src.width).max(MIN_W).min(dw);
-    let h = f32::from(src.height).max(MIN_H).min(dh);
-    let x = if left { f32::from(pt.x) + 24. - w } else { f32::from(pt.x) - 24. };
-    let y = f32::from(pt.y) - 60.;
-    Bounds::new(point(px(x.clamp(dx, dx + dw - w)), px(y.clamp(dy, dy + dh - h))), size(px(w), px(h)))
+/// Where a new window for terminals pulled out of a window at `pt` goes (design A's `newRect`
+/// on the "Move terminals between windows" canvas), on `area`, the display's room for windows:
+/// as wide as the room on the side they left by (`left`) allows, 18% to 30% of the display's
+/// width, and 55% of its height, never smaller than a main window gets. Its near edge is 24px
+/// past the pointer, growing away from the window they left, its top 60px above the pointer,
+/// kept on the display. The drag's outline (`ui::drag_overlay`) draws this same rect.
+pub fn new_rect(pt: Point<Pixels>, left: bool, area: Bounds<Pixels>) -> Bounds<Pixels> {
+    let (ax, ay, aw, ah) = (f32::from(area.origin.x), f32::from(area.origin.y), f32::from(area.size.width), f32::from(area.size.height));
+    let (x, y) = (f32::from(pt.x), f32::from(pt.y));
+    let (mx, my) = (aw * 0.005, ah * 0.01);
+    let room = if left { x + 24. - ax - mx } else { ax + aw - mx - (x - 24.) };
+    let w = room.clamp(aw * 0.18, aw * 0.3).max(MIN_W).min(aw);
+    let h = (ah * 0.55).max(MIN_H).min(ah);
+    let x = if left { x + 24. - w } else { x - 24. };
+    let x = x.min(ax + aw - w - mx).max(ax + mx.min(aw - w));
+    let y = (y - 60.).min(ay + ah - h - my).max(ay + my.min(ah - h));
+    Bounds::new(point(px(x), px(y)), size(px(w), px(h)))
 }
 
 /// The smallest a main window gets.
@@ -1146,18 +1162,32 @@ mod tests {
 
     #[test]
     fn a_new_window_grows_away_from_the_side_it_left_by() {
-        let d = Bounds::new(point(px(0.), px(25.)), size(px(1440.), px(875.)));
-        let src = size(px(900.), px(600.));
-        let r = new_rect(point(px(1300.), px(300.)), false, d, src);
-        assert_eq!(r.size, src, "it keeps the size of the window it came from");
-        assert_eq!(r.right(), d.right(), "pulled out the right, it opens right of the pointer, kept on the display");
-        let l = new_rect(point(px(100.), px(300.)), true, d, src);
-        assert_eq!(l.left(), d.left());
-        let mid = new_rect(point(px(1000.), px(300.)), true, d, src);
-        assert_eq!(mid.right(), px(1024.), "left of the pointer, growing leftward");
-        assert_eq!(mid.top(), px(240.));
-        let small = new_rect(point(px(700.), px(300.)), false, d, size(px(300.), px(200.)));
-        assert_eq!(small.size, size(px(MIN_W), px(MIN_H)), "never smaller than a new window");
+        // A 2560 x 1415 room under the menu bar: 30% is 768 wide, 55% is 778 tall.
+        let d = Bounds::new(point(px(0.), px(25.)), size(px(2560.), px(1415.)));
+        let r = new_rect(point(px(1200.), px(600.)), false, d);
+        assert_eq!(r.size, size(px(768.), px(778.25)), "30% of the width, 55% of the height");
+        assert_eq!((r.left(), r.top()), (px(1176.), px(540.)), "its edge 24px left of the pointer, its top 60px above");
+        let l = new_rect(point(px(1200.), px(600.)), true, d);
+        assert_eq!(l.right(), px(1224.), "pulled out the left, it grows leftward from 24px past the pointer");
+        // Pulled out the right with less room there: as wide as the room, kept on the display.
+        let near = new_rect(point(px(1850.), px(600.)), false, d);
+        assert_eq!(near.size.width, px(2560. - 12.8 - 1826.), "as wide as the room on that side");
+        assert_eq!(near.left(), px(1826.));
+        let edge = new_rect(point(px(2500.), px(1400.)), false, d);
+        assert_eq!(edge.size.width, px(MIN_W), "18% of 2560 is under the smallest width");
+        assert_eq!(edge.right(), px(2560. - 12.8), "kept on the display");
+        assert_eq!(edge.bottom(), px(25. + 1415. - 14.15));
+    }
+
+    #[test]
+    fn a_new_window_is_never_smaller_than_a_main_window_gets() {
+        let d = Bounds::new(point(px(0.), px(25.)), size(px(1512.), px(920.)));
+        let r = new_rect(point(px(700.), px(300.)), false, d);
+        assert_eq!(r.size, size(px(MIN_W), px(506.)), "30% of 1512 is under the smallest width");
+        let tiny = Bounds::new(point(px(0.), px(0.)), size(px(1000.), px(600.)));
+        let t = new_rect(point(px(990.), px(500.)), false, tiny);
+        assert_eq!(t.size, size(px(MIN_W), px(MIN_H)));
+        assert_eq!(t.right(), px(995.), "kept on the display");
     }
 
     fn moved(ids: &[&str]) -> Moved {

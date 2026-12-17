@@ -473,7 +473,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         // here and draws over the group (below); its neighbours glide aside (`ui::row_drag`).
         let row_el = |s: &Session, cx: &mut Context<MainWindow>| -> AnyElement {
             if let Some(l) = m.row_drag.lifted(&s.id) {
-                return measured(m, &s.id, div().flex_none().h(px(l.h)).into_any_element());
+                return measured(m, &s.id, div().flex_none().h(px(l.h * l.room)).into_any_element());
             }
             let el = measured(m, &s.id, host(s, cx));
             let el = match (m.close_anim.opening(&s.id), m.close_anim.arrival(&s.id)) {
@@ -514,7 +514,7 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         let mut group = group.children(slot_at.filter(|a| a.0 >= n_all).map(|a| slot(a.1)));
         // Drawn last, so they ride over their neighbours.
         for (s, l) in lifted {
-            group = group.child(lifted_el(&l, host(s, cx)));
+            group = group.children(lifted_el(&l, t, || host(s, cx)));
         }
         // A project that just turned up (an agent opened its first terminal) unfolds whole, and
         // one whose last terminal closed folds away whole.
@@ -682,7 +682,7 @@ fn background_group(m: &MainWindow, t: &Theme, compact: bool, window: &mut Windo
     // Measured like the project list's rows, for a drag (`ui::row_drag`).
     let row_el = |s: &Session, cx: &mut Context<MainWindow>| -> AnyElement {
         match m.row_drag.lifted(&s.id) {
-            Some(l) => measured(m, &s.id, div().flex_none().h(px(l.h)).into_any_element()),
+            Some(l) => measured(m, &s.id, div().flex_none().h(px(l.h * l.room)).into_any_element()),
             None => shifted(m, &s.id, measured(m, &s.id, row(m, s, t, compact, cx).into_any_element())),
         }
     };
@@ -699,7 +699,7 @@ fn background_group(m: &MainWindow, t: &Theme, compact: bool, window: &mut Windo
     // A background row dragged here from another window joins at the end (`ui::window_move`).
     group = group.children(crate::ui::window_move::hint(m).filter(|h| h.group == BACKGROUND).map(|h| crate::ui::window_move::slot(t, h.h * crate::ui::window_move::opened(&h))));
     for (s, l) in lifted {
-        group = group.child(lifted_el(&l, row(m, s, t, compact, cx).into_any_element()));
+        group = group.children(lifted_el(&l, t, || row(m, s, t, compact, cx).into_any_element()));
     }
     let group = measured(m, &crate::ui::close_anim::group_key(BACKGROUND), group.into_any_element());
     let rows = div().id("background-rows").flex().flex_col().max_h(px(BACKGROUND_MAX_H)).overflow_y_scroll().child(group);
@@ -984,22 +984,13 @@ fn attention_text(status: &Status, state: StatusState, need_title: Option<&str>)
         .unwrap_or_else(|| if status.state == StatusState::Failed { "failed".into() } else { "needs you".into() })
 }
 
-fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
-    let selected = m.selected.as_deref() == Some(&s.id);
-    // Part of a multi-selection but not the terminal on screen.
-    let marked = !selected && m.marked.len() > 1 && m.is_marked(&s.id);
-    let id = s.id.clone();
-    let (drag, press_id) = (DraggedRow { id: s.id.clone() }, s.id.clone());
-    // Lifted by a drag (this is the copy that follows the pointer), or pressed and about to be.
-    let lift = m.row_drag.lifted(&s.id);
-    let pressed = m.row_drag.pressed(&s.id);
-    let dragging = m.row_drag.dragging();
-    let out_label = m.row_drag.out_label(&s.id);
+/// A row's second line, its text and color, and the icon a custom status brings: a trigger's
+/// custom status (or a ui.status.looks label) in its color, else what a terminal waiting on
+/// you or failed is waiting on. None in compact rows.
+fn status_line(m: &MainWindow, s: &Session, t: &Theme, compact: bool) -> (Option<(String, Hsla)>, Option<Icon>) {
     let state = m.effective_state(s);
     let attention = matches!(state, StatusState::NeedsYou | StatusState::Failed);
     let custom = super::status_label(m, s);
-    // A trigger's custom status (or a ui.status.looks label) replaces the built-in second
-    // line: its label in its color.
     // Another Mac's link down: no ages ("· 3m"), they'd count from a state that's gone stale.
     let stale = m.remote_down().is_some();
     let custom_line = custom.as_ref().filter(|_| !compact).map(|c| {
@@ -1019,6 +1010,72 @@ fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<M
         let text = if since.is_empty() || stale { text } else { format!("{text} · {since}") };
         (text, if stale { t.dim } else if state == StatusState::Failed { t.err } else { t.need })
     }));
+    (line2, custom_icon)
+}
+
+/// A row as it floats under the pointer out of its window (`ui::drag_overlay`): its dot, name,
+/// segments and agent's icon, and its second line. It takes no input.
+pub fn float_row(m: &MainWindow, s: &Session, t: &Theme, cx: &App) -> Div {
+    let compact = m.compact();
+    let (line2, icon) = status_line(m, s, t, compact);
+    let segs = m.row_segments.get(&s.id).cloned().unwrap_or_default();
+    let stale = m.remote_down().is_some();
+    div()
+        .flex()
+        .flex_col()
+        .gap(px(2.))
+        .w_full()
+        .px(px(14.))
+        .py(px(if compact { 5. } else { 8. }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(9.))
+                .child(div().w(px(12.)).flex_none().flex().items_center().child(match stale {
+                    true => div().size(px(8.)).flex_none().rounded_full().bg(t.dim),
+                    false => super::terminal_dot(m, t, s, 8.),
+                }))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(8.))
+                        .flex_1()
+                        .min_w_0()
+                        .child(div().font_weight(FontWeight::MEDIUM).truncate().child(crate::ui::rename::shown_name(m, &s.id, &s.name, cx)))
+                        .when(!segs.is_empty(), |d| d.child(div().ml_auto().flex_none().child(segments(&segs, t, 10.5, cx)))),
+                )
+                .child(div().flex_none().size(px(14.)).child(super::terminal_icon(m, t, s, 14., t.dim))),
+        )
+        .when_some(line2, |d, (text, color)| {
+            d.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(5.))
+                    .pl(px(21.))
+                    .text_size(px(12.))
+                    .text_color(color)
+                    .children(icon.map(|i| i.el(12., color)))
+                    .child(div().min_w_0().truncate().child(one_line(&text))),
+            )
+        })
+}
+
+fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
+    let selected = m.selected.as_deref() == Some(&s.id);
+    // Part of a multi-selection but not the terminal on screen.
+    let marked = !selected && m.marked.len() > 1 && m.is_marked(&s.id);
+    let id = s.id.clone();
+    let (drag, press_id) = (DraggedRow { id: s.id.clone() }, s.id.clone());
+    // Lifted by a drag (this is the copy that follows the pointer), or pressed and about to be.
+    let lift = m.row_drag.lifted(&s.id);
+    let pressed = m.row_drag.pressed(&s.id);
+    let dragging = m.row_drag.dragging();
+    let state = m.effective_state(s);
+    let (line2, custom_icon) = status_line(m, s, t, compact);
+    let stale = m.remote_down().is_some();
     let look = m.need_anim.row(&s.id, state == StatusState::NeedsYou);
     // Handled: the reason line says what you did while it folds away.
     let line2 = line2.or_else(|| look.leaving.as_ref().filter(|_| !compact).map(|l| (l.text.clone(), crate::ui::need_anim::outcome_color(t, l.tone))));
@@ -1107,16 +1164,14 @@ fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<M
                         .when(!segs.is_empty(), |d| d.child(div().ml_auto().flex_none().child(segments(&segs, t, 10.5, cx)))),
                 )
                 .when(crate::ui::popout::is_popped(&s.id, cx), |d| d.child(Icon::PopOut.el(12., t.dim)))
-                // Pulled out the side: where letting go takes it, in place of the agent's icon.
-                .when_some(out_label, |d, l| d.child(div().flex_none().text_size(px(11.)).font_weight(FontWeight::SEMIBOLD).text_color(t.accent).child(l)))
-                .when(out_label.is_none(), |d| d.child(
+                .child(
                     div()
                         .relative()
                         .flex_none()
                         .size(px(14.))
                         .child(div().when(!armed, |d| d.group_hover(ROW_GROUP, |s| s.opacity(0.))).when(armed, |d| d.opacity(0.)).child(super::terminal_icon(m, t, s, 14., t.dim)))
                         .child(crate::ui::row_close::x_button(m, s, ROW_GROUP, t, cx)),
-                )),
+                ),
         )
         .when_some(line2, |d, (text, color)| {
             let unfold = look.line;
@@ -1129,7 +1184,7 @@ fn row(m: &MainWindow, s: &Session, t: &Theme, compact: bool, cx: &mut Context<M
                     .when(unfold < 1., |d| d.h(px(crate::ui::need_anim::LINE_H * unfold)).opacity(unfold).overflow_hidden())
                     .text_size(px(12.))
                     .text_color(color)
-                    .children(custom_icon.filter(|_| custom.is_some()).map(|i| i.el(12., color)))
+                    .children(custom_icon.map(|i| i.el(12., color)))
                     .child(div().min_w_0().truncate().child(one_line(&text))),
             )
         })
@@ -1273,9 +1328,18 @@ fn shifted(m: &MainWindow, id: &str, el: AnyElement) -> AnyElement {
     }
 }
 
-/// A lifted row (`host`) where the drag holds it, over its group.
-fn lifted_el(l: &Lifted, host: AnyElement) -> AnyElement {
-    div().absolute().left(px(4.)).right(px(4.)).top(px(l.top)).child(host).into_any_element()
+/// A lifted row (`host`) where the drag holds it, over its group. Floating out of the window
+/// (`ui::drag_overlay`), the row isn't drawn here: while a drop puts it back, its place is held,
+/// tinted with an accent bar (design A's `.slot.held`); once it's out, nothing.
+fn lifted_el(l: &Lifted, t: &Theme, host: impl FnOnce() -> AnyElement) -> Option<AnyElement> {
+    if l.held {
+        let slot = div().size_full().bg(t.accent.opacity(0.07)).child(div().absolute().left_0().top_0().bottom_0().w(px(2.)).bg(t.accent));
+        return Some(div().absolute().left_0().right_0().top(px(l.top)).h(px(l.h)).child(slot).into_any_element());
+    }
+    if l.float {
+        return None;
+    }
+    Some(div().absolute().left(px(4.)).right(px(4.)).top(px(l.top)).child(host()).into_any_element())
 }
 
 /// A group while a row is dragged: the other projects dim; the one dragged in is tinted, with
@@ -1339,7 +1403,7 @@ fn grow_in((grow, drop): (f32, f32), full: Option<f32>, measure: std::rc::Rc<std
 
 /// Script segments (`script.run`): gap between segments, a single space when `join`.
 /// `icon` is `dot` or any `Icon::from_name` name (branch, worktree, pr, check, cross, …).
-pub fn segments(segs: &[Segment], t: &Theme, mono_size: f32, _cx: &mut Context<MainWindow>) -> Div {
+pub fn segments(segs: &[Segment], t: &Theme, mono_size: f32, _cx: &App) -> Div {
     let mut out = div().flex().items_center().gap(px(14.)).whitespace_nowrap();
     let mut cur: Option<Div> = None;
     for (i, seg) in segs.iter().enumerate() {

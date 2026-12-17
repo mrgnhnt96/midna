@@ -11,6 +11,7 @@ pub mod charts;
 pub mod close_anim;
 pub mod close_window;
 pub mod command_bar;
+pub mod drag_overlay;
 pub mod fold_peek;
 pub mod footer;
 pub mod header;
@@ -416,6 +417,8 @@ impl Render for MainWindow {
                 div().absolute().top(px(56.)).right(px(12.)).flex().flex_col().items_end().gap(px(10.)).children(ax_prompt::render(self, &t, cx)).children(toast::render(self, &t, cx)),
             )
             .children(close_hold::render(self, &t, cx))
+            // The dev preset's row dragged out of the window: its layer draws here, for screenshots.
+            .children(drag_overlay::in_window(self, &t, cx))
             .when_some(self.toast.clone(), |d, (msg, _)| d.child(toast(&t, msg).bottom(px(40.))))
             .children(shelf::undo_toast(self, &t, cx))
             // A row dragged from another window would land here: a ring round the window.

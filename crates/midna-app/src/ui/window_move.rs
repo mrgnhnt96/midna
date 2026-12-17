@@ -129,10 +129,10 @@ pub fn send(m: &mut MainWindow, ids: Vec<String>, to: Dest, window: &mut Window,
 
 /// A new window beside the one at `b`, on its right (its left when there's more room there).
 fn beside(b: Bounds<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
-    let d = crate::windows::display_at(b.center(), cx)?;
+    let d = crate::windows::area_at(b.center(), cx)?;
     let left = b.left() - d.left() > d.right() - b.right();
     let pt = if left { point(b.left(), b.top() + px(60.)) } else { point(b.right(), b.top() + px(60.)) };
-    Some(crate::windows::new_rect(pt, left, d, b.size))
+    Some(crate::windows::new_rect(pt, left, d))
 }
 
 /// `ids`, just arrived in `m`, go to place `index` among their project's rows (the order saves).

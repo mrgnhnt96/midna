@@ -169,8 +169,8 @@ fn main() {
         }
         let b = backend.clone();
         cx.on_window_closed(move |cx, _| {
-            // The badge alone doesn't keep midna running.
-            if cx.windows().into_iter().all(|w| ui::badge::is_badge(w, cx)) {
+            // The badge (or a drag's layer) alone doesn't keep midna running.
+            if cx.windows().into_iter().all(|w| ui::badge::is_badge(w, cx) || ui::drag_overlay::is_layer(w, cx)) {
                 backend::fake::shutdown(&*b);
                 cx.quit();
             }

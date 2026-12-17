@@ -8,14 +8,16 @@
 //! felt, and the other projects dim. Held near the list's top or bottom edge, the list scrolls.
 //! Released, the order commits and the rows settle into place; Esc puts it back.
 //!
-//! Over another main window of the same Mac, the row lets go of the project: the gap closes,
-//! the row reads "↗ Move to window", and that window opens a slot at the place under the
-//! pointer (`ui::window_move`). A clear sideways pull out of the window (80px past its left or
-//! right edge, level with the window), or the pointer held against the screen's left or right
-//! edge, held 250ms, reads "↗ New window": released, the row moves to a new window that grows
-//! away from this one on that side. Over another Mac's window it stays: a terminal stays on its
-//! Mac. A move that leaves this window empty closes it (while another is open): it dims and
-//! says so until the row is let go.
+//! Off the sidebar, the row floats under the pointer, over every window and the desktop, held
+//! where it was grabbed (design A on the "Move terminals between windows" canvas,
+//! design/window-drag; `ui::drag_overlay`). Off the window, its place in the list stays open,
+//! tinted, while the drop would put it back. Over another main window of the same Mac, the row lets go of the
+//! project: its gap closes and that window opens a slot at the place under the pointer
+//! (`ui::window_move`). Anywhere beside the window and level with it, or against the screen's
+//! left or right edge, held 250ms, a dashed outline shows where a new window opens (growing
+//! away from this one on that side, `windows::new_rect`): released, the row moves there. Over
+//! another Mac's window it stays: a terminal stays on its Mac. A move that leaves this window
+//! empty closes it (while another is open): it dims and says so until the row is let go.
 //!
 //! A selected row of a multi-selection (⌘-click / ⇧-click) brings its project's other selected
 //! rows: they gather under it as one block. The row menu and ⇧⌥⌘↑ / ⇧⌥⌘↓ move rows without a drag.
@@ -38,9 +40,7 @@ const CANCEL_MS: f32 = 200.;
 const RING_MS: f32 = 260.;
 /// Within this of the list's top or bottom edge, the list scrolls under the drag.
 const EDGE: f32 = 36.;
-/// Past the window's left or right edge by this much, level with it: a new window.
-const OUT: f32 = 80.;
-/// ...held for this long.
+/// Beside the window, level with it, held this long: a new window.
 const DWELL: Duration = Duration::from_millis(250);
 /// The pointer within this of the screen's left or right edge: held there, a new window.
 const PINNED: f32 = 3.;
@@ -119,6 +119,19 @@ struct Live {
     out_since: Option<Instant>,
     /// Pulled out by the left side (a new window grows to the left).
     left: bool,
+    /// Where the row was grabbed, from its top-left corner, scaled to the floating row's width.
+    grab: Point<Pixels>,
+    /// The row floats under the pointer (`ui::drag_overlay`): off the sidebar.
+    float: bool,
+    /// Off the window, where a drop puts it back: its place in the list shows, tinted.
+    held: bool,
+    /// The dragged rows' room in the list: 1 while they'd land here, closing to 0 once they leave.
+    room: Glide,
+    /// The dev preset's drag (`debug`): out (true) or held out of the window (false), whatever
+    /// is under the pointer.
+    forced: Option<bool>,
+    /// The window's theme, for the floating row drawn in a window of its own.
+    theme: Theme,
     /// Another main window of the same Mac under the pointer, and the place there.
     target: Option<(EntityId, usize)>,
     /// Another Mac's window under the pointer: released there, nothing moves.
@@ -221,11 +234,26 @@ fn reorder(sorted: &[String], new: &[String]) -> Vec<String> {
     sorted.iter().map(|id| if new.contains(id) { next.next().cloned().unwrap_or_else(|| id.clone()) } else { id.clone() }).collect()
 }
 
-/// A clear sideways pull out of the window: past its left or right edge by `OUT`, level with it.
-/// Anywhere above or below it is just a long reach: the row holds the furthest place.
-fn sideways(pos: Point<Pixels>, viewport: Size<Pixels>) -> bool {
+/// The pointer beside the window, level with it: left of it (true) or right. Anywhere above or
+/// below it is just a long reach: the row holds the furthest place.
+fn beside(pos: Point<Pixels>, viewport: Size<Pixels>) -> Option<bool> {
     let (x, y) = (f32::from(pos.x), f32::from(pos.y));
-    (0. ..=f32::from(viewport.height)).contains(&y) && (x < -OUT || x > f32::from(viewport.width) + OUT)
+    let level = (0. ..=f32::from(viewport.height)).contains(&y);
+    if !level {
+        None
+    } else if x < 0. {
+        Some(true)
+    } else if x > f32::from(viewport.width) {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// The pointer inside the window.
+fn inside(pos: Point<Pixels>, viewport: Size<Pixels>) -> bool {
+    let (x, y) = (f32::from(pos.x), f32::from(pos.y));
+    (0. ..=f32::from(viewport.width)).contains(&x) && (0. ..=f32::from(viewport.height)).contains(&y)
 }
 
 /// How a lifted row draws (`RowDrag::lifted`).
@@ -235,6 +263,24 @@ pub struct Lifted {
     pub h: f32,
     pub edge: bool,
     pub out: bool,
+    /// It floats under the pointer out of the window (`ui::drag_overlay`): here it draws only
+    /// its tinted place while it would land back in it (`held`), nothing once it's out.
+    pub float: bool,
+    pub held: bool,
+    /// Its room in the list, 0 to 1: closing once it's out.
+    pub room: f32,
+}
+
+/// What floats under the pointer while a row is dragged out of its window (`ui::drag_overlay`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Floating {
+    pub id: String,
+    /// The floating row's top-left corner, on screen (in the window for the dev preset).
+    pub at: Point<Pixels>,
+    /// The pointer, on screen.
+    pub pointer: Point<Pixels>,
+    /// Where a new window would open.
+    pub ghost: Option<Bounds<Pixels>>,
 }
 
 impl RowDrag {
@@ -261,20 +307,39 @@ impl RowDrag {
     pub fn lifted(&self, id: &str) -> Option<Lifted> {
         let l = self.live.as_ref()?;
         let (top, h) = *l.plan.geo.get(id).filter(|_| l.plan.moving.iter().any(|m| m == id))?;
-        let gather = self.glides.get(id).map_or(0., |g| g.value(Instant::now()));
-        Some(Lifted { top: top - l.group_top + l.dy + gather, h, edge: l.edge, out: l.out })
+        let now = Instant::now();
+        let gather = self.glides.get(id).map_or(0., |g| g.value(now));
+        let held = l.held;
+        // Held out of the window, its tinted place is where it would land.
+        let top = if held { l.plan.layout(l.p).get(id).copied().unwrap_or(top) - l.group_top } else { top - l.group_top + l.dy + gather };
+        Some(Lifted { top, h, edge: l.edge, out: l.out, float: l.float, held, room: l.room.value(now) })
+    }
+
+    /// What floats under the pointer, while the row is out of its window.
+    pub fn floating(&self, cx: &App) -> Option<Floating> {
+        let l = self.live.as_ref().filter(|l| l.float)?;
+        // The dev preset's drag stands the window in for the screen.
+        let (screen, area) = match l.forced {
+            Some(_) => (l.pos, Some(Bounds::new(point(px(0.), px(0.)), l.viewport))),
+            None => (l.bounds.origin + l.pos, crate::windows::area_at(l.bounds.origin + l.pos, cx)),
+        };
+        let ghost = area.filter(|_| l.out && l.target.is_none() && !l.foreign).map(|a| crate::windows::new_rect(screen, l.left, a));
+        Some(Floating { id: l.id.clone(), at: screen - l.grab, pointer: screen, ghost })
+    }
+
+    /// The dragged window's theme.
+    pub fn theme(&self) -> Option<&Theme> {
+        self.live.as_ref().map(|l| &l.theme)
+    }
+
+    /// The dev preset's drag: its layer draws in the window, for screenshots (`ui::drag_overlay`).
+    pub fn forced(&self) -> bool {
+        self.live.as_ref().is_some_and(|l| l.forced.is_some())
     }
 
     /// Released where it is, the rows leave this window empty and it closes: it dims and says so.
     pub fn closes(&self) -> bool {
         self.live.as_ref().is_some_and(|l| l.closes)
-    }
-
-    /// The row the drag holds, pulled out the side: it reads "↗ New window" (or the window it
-    /// would move to).
-    pub fn out_label(&self, id: &str) -> Option<&'static str> {
-        let l = self.live.as_ref().filter(|l| l.out && l.id == id)?;
-        Some(if l.target.is_some() { "↗ Move to window" } else { "↗ New window" })
     }
 
     /// How far `id` sits from its place: gliding apart for a drag, or settling after one.
@@ -289,7 +354,7 @@ impl RowDrag {
     /// Something is moving: the sidebar draws again next frame.
     pub fn animating(&self) -> bool {
         let now = Instant::now();
-        self.glides.values().any(|g| !g.done(now)) || self.ring.as_ref().is_some_and(|(_, at)| at.elapsed().as_secs_f32() * 1000. < RING_MS)
+        self.glides.values().any(|g| !g.done(now)) || self.live.as_ref().is_some_and(|l| !l.room.done(now)) || self.ring.as_ref().is_some_and(|(_, at)| at.elapsed().as_secs_f32() * 1000. < RING_MS)
     }
 
     fn aim(&mut self, id: &str, to: f32, ms: f32, now: Instant) {
@@ -410,6 +475,10 @@ fn lift(m: &mut MainWindow, id: &str, at: Point<Pixels>, window: &mut Window, cx
         m.row_drag.glides.insert(id.to_string(), Glide { from: own, to: own, at: now, ms: 0. });
     }
     m.row_drag.press = None;
+    // Grabbed here on the row: the floating row (narrower than the sidebar) holds it at the same spot.
+    let row_top = plan.geo.get(id).map_or(press_y, |g| g.0);
+    let k = crate::ui::drag_overlay::FLOAT_W / m.sidebar_width.max(1.);
+    let grab = point(px(f32::from(at.x).max(0.) * k), px(press_y - row_top));
     m.row_drag.live = Some(Live {
         group,
         id: id.to_string(),
@@ -427,6 +496,12 @@ fn lift(m: &mut MainWindow, id: &str, at: Point<Pixels>, window: &mut Window, cx
         out: false,
         out_since: None,
         left: false,
+        grab,
+        float: false,
+        held: false,
+        room: Glide { from: 1., to: 1., at: now, ms: 0. },
+        forced: None,
+        theme: crate::theme::of(window, cx).clone(),
         target: None,
         foreign: false,
         closes: false,
@@ -489,27 +564,51 @@ fn layout(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     let down = m.row_drag.live.as_ref().map_or(0., |l| scrolled(m, l.in_list));
     let me = m.id;
     let Some((screen, bounds, group, out_ids)) = m.row_drag.live.as_ref().map(|l| (l.bounds.origin + l.pos, l.bounds, l.group.clone(), l.out_ids.clone())) else { return };
-    let over = crate::windows::window_at(screen, me, bounds, cx).filter(|w| *w != me);
+    let raw = crate::windows::window_at(screen, me, bounds, cx);
+    let over = raw.filter(|w| *w != me);
     let same = over.filter(|w| crate::windows::same_mac(me, *w, cx));
     let target = same.and_then(|w| crate::windows::aim(w, &group, screen, cx).map(|a| (w, a)));
     let edge_side = crate::windows::display_at(screen, cx).and_then(|d| pinned(screen, d));
     let leaves = crate::ui::window_move::closes(m, &out_ids);
+    let sidebar_w = if m.sidebar_collapsed { crate::ui::sidebar::RAIL_WIDTH } else { m.sidebar_width };
     let Some(l) = m.row_drag.live.as_mut() else { return };
     let now = Instant::now();
     let (dy, edge) = l.plan.clamp(f32::from(l.pos.y) + down - l.press_y);
-    let pulled = over.is_none() && (sideways(l.pos, l.viewport) || edge_side.is_some());
-    if !pulled {
-        l.out_since = None;
-    } else if l.out_since.is_none() {
-        l.out_since = Some(now);
-        l.left = edge_side.unwrap_or(f32::from(l.pos.x) < 0.);
+    // Over this window, only the screen's edge pulls it out; off it, anywhere beside it, level.
+    let (over, same, target) = if l.forced.is_some() { (None, None, None) } else { (over, same, target) };
+    let side = if l.forced.is_some() {
+        Some(l.left)
+    } else if raw == Some(me) {
+        edge_side
+    } else if over.is_none() {
+        beside(l.pos, l.viewport).or(edge_side)
+    } else {
+        None
+    };
+    match side {
+        None => l.out_since = None,
+        Some(left) if l.out_since.is_none() => {
+            l.out_since = Some(now);
+            l.left = left;
+        }
+        Some(_) => {}
     }
     let out = target.is_some() || l.out_since.is_some_and(|at| now.duration_since(at) >= DWELL);
+    let out = l.forced.unwrap_or(out);
     l.out = out;
+    let in_window = l.forced.is_none() && inside(l.pos, l.viewport);
+    l.float = out || !in_window || f32::from(l.pos.x) > sidebar_w;
+    l.held = !out && !in_window;
+    let room = if out { 0. } else { 1. };
+    if (l.room.to - room).abs() > 0.01 {
+        let ms = if crate::ui::queue::reduce_motion() { 0. } else { GLIDE_MS };
+        l.room = Glide { from: l.room.value(now), to: room, at: now, ms };
+    }
     l.target = target.map(|(w, (i, _))| (w, i));
     l.foreign = over.is_some() && same.is_none();
     l.closes = out && leaves;
-    if !out {
+    // Off the window, it keeps the place it had.
+    if !out && in_window {
         l.dy = dy;
     }
     l.edge = edge && !out;
@@ -523,23 +622,42 @@ fn layout(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     // The window under the pointer opens a slot where the row would land.
     let hint = target.map(|(window, (index, adds))| crate::windows::DropHint { window, group, index, adds, h, since: now });
     crate::windows::set_drop_hint(hint, cx);
+    crate::ui::drag_overlay::sync(m, cx);
     cx.notify();
 }
 
-/// Dev (screenshots: Slate can't hold a button down): `MIDNA_DEBUG_ROW_DRAG=<n>:<dy>[:out]`
-/// lifts the sidebar's `n`th row (from 0, in sidebar order) once it's laid out, moved `dy`
-/// points; `out` pulls it out the window's left side, past the dwell.
-fn debug_preset() -> Option<(usize, f32, bool)> {
+/// How the dev preset's drag sits (`debug_preset`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Preset {
+    /// In its project, moved.
+    In,
+    /// Out of the window, where a drop puts it back (its place held).
+    Held,
+    /// Pulled out the right, past the dwell: a new window.
+    Out,
+}
+
+/// Dev (screenshots: Slate can't hold a button down):
+/// `MIDNA_DEBUG_ROW_DRAG=<n>:<dy>[:out|:held]` lifts the sidebar's `n`th row (from 0, in
+/// sidebar order) once it's laid out, moved `dy` points. `out` pulls it out the window's right
+/// side past the dwell, `held` holds it out of the window where a drop puts it back. The window
+/// stands in for the screen: the floating row and the new window's outline draw in it.
+fn debug_preset() -> Option<(usize, f32, Preset)> {
     let v = crate::dev::var("MIDNA_DEBUG_ROW_DRAG").ok()?;
     let mut parts = v.split(':');
     let n = parts.next()?.trim().parse().ok()?;
     let dy = parts.next().map_or(Some(0.), |d| d.trim().parse().ok())?;
-    Some((n, dy, parts.next().is_some_and(|o| o.trim() == "out")))
+    let how = match parts.next().map(str::trim) {
+        Some("out") => Preset::Out,
+        Some("held") => Preset::Held,
+        _ => Preset::In,
+    };
+    Some((n, dy, how))
 }
 
 /// Sets up the dev preset's drag (`debug_preset`) once its row has been laid out.
 pub fn debug(m: &MainWindow, window: &mut Window, cx: &mut Context<MainWindow>) {
-    let Some((n, dy, out)) = debug_preset().filter(|_| !m.row_drag.debugged.get()) else { return };
+    let Some((n, dy, how)) = debug_preset().filter(|_| !m.row_drag.debugged.get()) else { return };
     let Some(id) = m.ordered_sessions().get(n).map(|s| s.id.clone()) else { return };
     let Some((y, h)) = m.close_anim.rows.borrow().get(&id).copied() else { return };
     m.row_drag.debugged.set(true);
@@ -548,10 +666,17 @@ pub fn debug(m: &MainWindow, window: &mut Window, cx: &mut Context<MainWindow>) 
         if !lift(m, &id, at, window, cx) {
             return;
         }
-        let now = Instant::now();
         if let Some(l) = m.row_drag.live.as_mut() {
-            l.pos = if out { point(px(-OUT - 40.), at.y + px(dy)) } else { at + point(px(0.), px(dy)) };
-            l.out_since = out.then(|| now.checked_sub(DWELL).unwrap_or(now));
+            let w = f32::from(l.viewport.width);
+            // Out of the sidebar, over the pane: left of the window's middle when out, so the
+            // new window's outline has room to its right.
+            l.pos = match how {
+                Preset::In => at + point(px(0.), px(dy)),
+                Preset::Held => point(px(w * 0.62), at.y + px(dy)),
+                Preset::Out => point(px(w * 0.36), at.y + px(dy)),
+            };
+            l.forced = (how != Preset::In).then_some(how == Preset::Out);
+            l.left = false;
         }
         layout(m, cx);
     });
@@ -584,6 +709,7 @@ pub fn release(m: &mut MainWindow, pos: Point<Pixels>, window: &mut Window, cx: 
 fn finish(m: &mut MainWindow, pos: Option<Point<Pixels>>, window: &mut Window, cx: &mut Context<MainWindow>) {
     let Some(l) = m.row_drag.live.take() else { return };
     m.row_drag.ticker = None;
+    crate::ui::drag_overlay::sync(m, cx);
     crate::windows::set_drop_hint(None, cx);
     let now = Instant::now();
     // Where each row shows now, from the top of the content.
@@ -662,7 +788,8 @@ fn go_out(m: &mut MainWindow, l: &Live, window: &mut Window, cx: &mut Context<Ma
         return send(m, ids, Dest::Window(w, (!background).then_some(index)), window, cx);
     }
     let screen = l.bounds.origin + l.pos;
-    let rect = crate::windows::display_at(screen, cx).map(|d| crate::windows::new_rect(screen, l.left, d, l.bounds.size));
+    // Where the outline showed it.
+    let rect = crate::windows::area_at(screen, cx).map(|a| crate::windows::new_rect(screen, l.left, a));
     let rect = rect.unwrap_or_else(|| Bounds::new(screen - point(px(80.), px(20.)), l.bounds.size));
     send(m, ids, Dest::New(Some(rect)), window, cx);
 }
@@ -800,13 +927,16 @@ mod tests {
     }
 
     #[test]
-    fn only_a_sideways_pull_level_with_the_window_counts_as_out() {
+    fn anywhere_beside_the_window_and_level_with_it_pulls_out_on_that_side() {
         let vp = size(px(800.), px(600.));
-        assert!(sideways(point(px(-81.), px(300.)), vp));
-        assert!(sideways(point(px(881.), px(10.)), vp));
-        assert!(!sideways(point(px(-79.), px(300.)), vp));
-        assert!(!sideways(point(px(-200.), px(-10.)), vp));
-        assert!(!sideways(point(px(400.), px(900.)), vp));
+        assert_eq!(beside(point(px(-1.), px(300.)), vp), Some(true));
+        assert_eq!(beside(point(px(-500.), px(0.)), vp), Some(true));
+        assert_eq!(beside(point(px(801.), px(10.)), vp), Some(false));
+        assert_eq!(beside(point(px(400.), px(300.)), vp), None, "over the window");
+        assert_eq!(beside(point(px(-200.), px(-10.)), vp), None, "above it: a long reach");
+        assert_eq!(beside(point(px(900.), px(601.)), vp), None, "below it");
+        assert!(inside(point(px(0.), px(600.)), vp));
+        assert!(!inside(point(px(-1.), px(300.)), vp));
     }
 
     #[test]
