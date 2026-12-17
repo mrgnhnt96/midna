@@ -239,17 +239,17 @@ pub fn open_session_with(d: &Arc<Daemon>, ctx: &Ctx, p: SessionOpenParams, prefa
             None => root(),
         },
     };
-    // on_default_branch: the repo's checkout that already has main/master out, in that
-    // checkout's project (a worktree project's tab moves to its main checkout's).
+    // on_default_branch: the repo's main checkout, in its project (a worktree project's tab
+    // moves to its main checkout's), even when a linked worktree has main out.
     let target = (p.on_default_branch && p.cwd.is_none() && project.id != ROOT_PROJECT_ID)
-        .then(|| crate::worktrees::default_branch_checkout(&project.path))
+        .then(|| crate::worktrees::main_checkout_folder(&project.path))
         .flatten()
         .filter(|t| *t != project.path);
     let cwd = target.clone().or_else(|| p.cwd.clone()).unwrap_or_else(|| project.path.clone());
     let project = target.and_then(|t| super::project::containing(d, &t)).unwrap_or(project);
-    // Before the shell starts, so its first prompt already shows the new branch.
+    // Before the shell starts, so its first prompt already shows a current default branch.
     if p.switch_to_default_branch && p.cwd.is_none() && project.id != ROOT_PROJECT_ID {
-        crate::worktrees::switch_idle_main_checkout(d, &cwd);
+        crate::worktrees::freshen_main_checkout(d, &cwd);
     }
     let sid = hex_id(8);
     let mut env = session_env(d, &sid, &project.id);

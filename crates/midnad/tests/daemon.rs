@@ -694,7 +694,7 @@ fn script_parts_show_the_worktree_and_branch() {
 }
 
 #[test]
-fn on_default_branch_opens_in_the_checkout_that_has_main_out() {
+fn on_default_branch_opens_in_the_main_checkout() {
     let d = TestDaemon::start();
     let mut h = d.human();
     let git = |cwd: &std::path::Path, args: &[&str]| {
@@ -721,21 +721,28 @@ fn on_default_branch_opens_in_the_checkout_that_has_main_out() {
     // Off, it stays in the worktree.
     let s = open(&mut h, &wt, false);
     assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&d.home.join("repo-wt-fix")), "{s}");
-    // The main checkout on a feature branch and a worktree on main: the worktree, and nobody's
-    // branch moves.
+    // The main checkout on a feature branch and a worktree on main: still the main checkout
+    // (worktrees belong to agents and tasks), and nobody's branch moves.
     git(&main, &["checkout", "-q", "-b", "feat"]);
     git(&d.home.join("repo-wt-fix"), &["checkout", "-q", "main"]);
     let s = open(&mut h, &repo, true);
-    assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&d.home.join("repo-wt-fix")), "{s}");
+    assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&main), "{s}");
+    let s = open(&mut h, &wt, true);
+    assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&main), "{s}");
     assert_eq!(git(&main, &["branch", "--show-current"]), "feat");
+    assert_eq!(git(&d.home.join("repo-wt-fix"), &["branch", "--show-current"]), "main");
     // A project in a subfolder keeps its subfolder.
     let sub = call(&mut h, "project.add", json!({ "path": main.join("app") }))["id"].clone();
     let s = open(&mut h, &sub, true);
-    assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&d.home.join("repo-wt-fix/app")), "{s}");
+    assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&main.join("app")), "{s}");
+    // So does a worktree project's subfolder, in the main checkout.
+    let wt_sub = call(&mut h, "project.add", json!({ "path": d.home.join("repo-wt-fix/app") }))["id"].clone();
+    let s = open(&mut h, &wt_sub, true);
+    assert_eq!(real(s["cwd"].as_str().unwrap().as_ref()), real(&main.join("app")), "{s}");
 }
 
 #[test]
-fn switch_to_default_branch_moves_only_an_idle_clean_main_checkout() {
+fn switch_to_default_branch_moves_a_main_checkout_nothing_works_in() {
     let d = TestDaemon::start();
     let mut h = d.human();
     let git = |cwd: &std::path::Path, args: &[&str]| {
@@ -762,6 +769,7 @@ fn switch_to_default_branch_moves_only_an_idle_clean_main_checkout() {
         call(h, "session.close", json!({ "id": id, "force": true }));
     };
     let branch = || git(&main, &["branch", "--show-current"]);
+    let settle = || std::thread::sleep(std::time::Duration::from_millis(500));
     // Off: nothing moves.
     let s = open(&mut h, &repo, false);
     close(&mut h, &s);
@@ -776,18 +784,93 @@ fn switch_to_default_branch_moves_only_an_idle_clean_main_checkout() {
     close(&mut h, &s);
     assert_eq!(branch(), "feat");
     git(&main, &["checkout", "-q", "x"]);
-    // Another terminal working in it keeps it.
-    let other = open(&mut h, &repo, false);
-    std::thread::sleep(std::time::Duration::from_millis(300));
+    // A command running in a shell there keeps it.
+    let running = open(&mut h, &repo, false);
+    settle();
+    call(&mut h, "session.input", json!({ "id": running, "text": "sleep 60", "enter": true }));
+    settle();
     let s = open(&mut h, &repo, true);
     close(&mut h, &s);
     assert_eq!(branch(), "feat");
-    close(&mut h, &other);
-    // Idle and clean: switched before the tab opens.
+    close(&mut h, &running);
+    // So does an agent mid-turn there; once its turn ends, it doesn't.
+    let agent = open(&mut h, &repo, false);
+    settle();
+    let hook = |id: &Value, ev: &str| {
+        call(&mut d.agent(id.as_str()), "agent.hook", json!({ "agent": "claude", "event": ev, "payload": {} }));
+    };
+    hook(&agent, "UserPromptSubmit");
+    let s = open(&mut h, &repo, true);
+    close(&mut h, &s);
+    assert_eq!(branch(), "feat");
+    hook(&agent, "Stop");
+    // An idle shell and an idle agent there don't keep it: switched before the tab opens.
+    let idle = open(&mut h, &repo, false);
+    settle();
     let s = open(&mut h, &repo, true);
     assert_eq!(branch(), "main");
     close(&mut h, &s);
-    close(&mut h, &in_wt);
+    // A linked worktree with main out: the main checkout stays as it is.
+    git(&main, &["checkout", "-q", "feat"]);
+    git(&main.join(".wt/fix"), &["checkout", "-q", "main"]);
+    let s = open(&mut h, &repo, true);
+    assert_eq!(branch(), "feat");
+    for id in [s, idle, agent, in_wt] {
+        close(&mut h, &id);
+    }
+}
+
+#[test]
+fn switch_to_default_branch_fetches_and_fast_forwards_main() {
+    let d = TestDaemon::start();
+    let mut h = d.human();
+    let git = |cwd: &std::path::Path, args: &[&str]| {
+        let out = std::process::Command::new("git").args(args).current_dir(cwd).env("GIT_CONFIG_GLOBAL", "/dev/null").output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap().trim().to_string()
+    };
+    let commit = |cwd: &std::path::Path, file: &str| {
+        std::fs::write(cwd.join(file), file).unwrap();
+        git(cwd, &["add", "."]);
+        git(cwd, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", file]);
+    };
+    let origin = d.home.join("origin");
+    std::fs::create_dir_all(&origin).unwrap();
+    git(&origin, &["init", "-q", "-b", "main"]);
+    commit(&origin, "a");
+    git(&d.home, &["clone", "-q", "origin", "repo"]);
+    let main = d.home.join("repo");
+    let repo = call(&mut h, "project.add", json!({ "path": main }))["id"].clone();
+    let open = |h: &mut Client| {
+        call(h, "session.open", json!({ "kind": "shell", "project_id": repo, "on_default_branch": true, "switch_to_default_branch": true, "command": ["/bin/sh"] }))["id"].clone()
+    };
+    let close = |h: &mut Client, id: &Value| {
+        call(h, "session.close", json!({ "id": id, "force": true }));
+    };
+    // On main and behind origin: fast-forwarded in place before the tab opens.
+    commit(&origin, "b");
+    let s = open(&mut h);
+    close(&mut h, &s);
+    assert_eq!(git(&main, &["rev-parse", "HEAD"]), git(&origin, &["rev-parse", "HEAD"]));
+    assert!(main.join("b").exists());
+    // On a feature branch with main behind: main moves up, then the checkout switches to it.
+    // midnad fetched this repo moments ago and waits 30s to fetch it again, so fetch here.
+    git(&main, &["checkout", "-q", "-b", "feat"]);
+    commit(&origin, "c");
+    git(&main, &["fetch", "-q", "origin"]);
+    let s = open(&mut h);
+    close(&mut h, &s);
+    assert_eq!(git(&main, &["branch", "--show-current"]), "main");
+    assert_eq!(git(&main, &["rev-parse", "HEAD"]), git(&origin, &["rev-parse", "HEAD"]));
+    assert_eq!(git(&main, &["rev-parse", "feat"]), git(&origin, &["rev-parse", "HEAD~1"]));
+    // A local commit origin doesn't have: left as it is.
+    commit(&main, "local");
+    let mine = git(&main, &["rev-parse", "HEAD"]);
+    commit(&origin, "d");
+    git(&main, &["fetch", "-q", "origin"]);
+    let s = open(&mut h);
+    close(&mut h, &s);
+    assert_eq!(git(&main, &["rev-parse", "HEAD"]), mine);
 }
 
 #[test]

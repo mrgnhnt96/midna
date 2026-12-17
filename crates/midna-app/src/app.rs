@@ -2265,14 +2265,14 @@ impl MainWindow {
         self.open_session_with(project, agent, false, cx);
     }
 
-    /// [`Self::open_session`]; `on_default_branch` opens in the repo's checkout that has main or
-    /// master out (`session.open`'s `on_default_branch`).
+    /// [`Self::open_session`]; `on_default_branch` opens in the repo's main checkout
+    /// (`session.open`'s `on_default_branch`).
     fn open_session_with(&mut self, project: Option<String>, agent: Option<AgentKind>, on_default_branch: bool, cx: &mut Context<Self>) {
         self.open_new_tab(project, agent, on_default_branch, false, cx);
     }
 
-    /// [`Self::open_session_with`]; `switch_to_main` lets the daemon switch an idle main
-    /// checkout to main/master first (`session.open`'s `switch_to_default_branch`).
+    /// [`Self::open_session_with`]; `switch_to_main` lets the daemon fetch main/master and bring
+    /// an idle main checkout onto it first (`session.open`'s `switch_to_default_branch`).
     fn open_new_tab(&mut self, project: Option<String>, agent: Option<AgentKind>, on_default_branch: bool, switch_to_main: bool, cx: &mut Context<Self>) {
         let mut p = json!({"kind": if agent.is_some() { "agent" } else { "shell" }});
         if on_default_branch {
@@ -2342,12 +2342,12 @@ impl MainWindow {
         self.open_session(Some(pid), agent, cx);
     }
 
-    /// Whether ⌘T and the new-agent shortcut open on the repo's main/master checkout (`projects.new_terminal_in`).
+    /// Whether ⌘T and the new-agent shortcut open in the repo's main checkout (`projects.new_terminal_in`, main by default).
     fn new_terminal_on_main(&self) -> bool {
-        self.setting_str("projects.new_terminal_in").as_deref() == Some("main")
+        self.setting_str("projects.new_terminal_in").as_deref() != Some("project")
     }
 
-    /// Whether ⌘T and the new-agent shortcut may switch an idle main checkout to main/master (`projects.switch_to_main`).
+    /// Whether ⌘T and the new-agent shortcut may bring an idle main checkout onto a current main/master (`projects.switch_to_main`).
     fn new_terminal_switches_to_main(&self) -> bool {
         self.settings.get("projects.switch_to_main").and_then(Value::as_bool).unwrap_or(true)
     }
