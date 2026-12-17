@@ -30,7 +30,12 @@ const FIRST_TICK: Duration = Duration::from_secs(90);
 const GIT: Duration = Duration::from_secs(10);
 
 #[derive(Default)]
-pub struct Runtime(Mutex<Book>);
+pub struct Runtime {
+    book: Mutex<Book>,
+    /// Main checkout -> when [`freshen_main_checkout`] last fetched it. Its lock also runs one
+    /// freshen at a time.
+    fetched: Mutex<BTreeMap<String, std::time::Instant>>,
+}
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 struct Book {
@@ -48,7 +53,7 @@ struct Book {
 
 impl Runtime {
     fn book(&self, home: &Path) -> MutexGuard<'_, Book> {
-        let mut b = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let mut b = self.book.lock().unwrap_or_else(|e| e.into_inner());
         if !b.loaded {
             *b = std::fs::read(file(home)).ok().and_then(|v| serde_json::from_slice(&v).ok()).unwrap_or_default();
             b.loaded = true;
@@ -141,73 +146,159 @@ pub fn main_checkout(cwd: &str) -> Option<String> {
     parse_list(&out).into_iter().next().filter(|e| !e.bare).map(|e| e.path)
 }
 
-/// Where the repo `path` is in has its default branch out: the checkout on origin's HEAD branch
-/// (else main, else master), or the main checkout when none is. Nothing is checked out. `path`'s
-/// folder inside its checkout carries over when the target has it too. None outside git or in a
-/// bare repo.
-pub fn default_branch_checkout(path: &str) -> Option<String> {
-    let list = parse_list(&git(path, &["worktree", "list", "--porcelain"])?);
-    let origin = git(path, &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
-    let at = pick_default_branch(&list, origin.as_deref().map(str::trim))?;
+/// The repo `path` is in's main checkout, never a linked worktree (those belong to agents and
+/// tasks), whatever branch each has out. Nothing is checked out. `path`'s folder inside its
+/// checkout carries over when the main checkout has it too. None outside git or in a bare repo.
+pub fn main_checkout_folder(path: &str) -> Option<String> {
+    let main = main_checkout(path)?;
     let top = git(path, &["rev-parse", "--show-toplevel"]);
     // git prints real paths (/private/tmp for /tmp).
     let real = std::fs::canonicalize(path).ok()?;
     let sub = top.and_then(|t| real.strip_prefix(t.trim()).ok().map(Path::to_path_buf)).filter(|r| !r.as_os_str().is_empty());
-    let nested = sub.map(|r| Path::new(&at.path).join(r)).filter(|p| p.is_dir());
-    Some(nested.map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|| at.path.clone()))
+    let nested = sub.map(|r| Path::new(&main).join(r)).filter(|p| p.is_dir());
+    Some(nested.map(|p| p.to_string_lossy().into_owned()).unwrap_or(main))
 }
 
-/// The entry of `list` on the default branch (`origin_head` is `origin/<branch>`, when known),
-/// else the main checkout.
-fn pick_default_branch<'a>(list: &'a [Entry], origin_head: Option<&str>) -> Option<&'a Entry> {
-    let main = list.first().filter(|e| !e.bare)?;
-    let wanted = origin_head.and_then(|o| o.strip_prefix("origin/")).into_iter().chain(["main", "master"]);
-    Some(wanted.into_iter().find_map(|b| list.iter().find(|e| !e.bare && e.branch == b)).unwrap_or(main))
-}
+/// How long a fetch of origin's default branch may take before the tab opens without it.
+const FETCH: Duration = Duration::from_secs(4);
+/// A repo fetched this recently isn't fetched again for the next tab.
+const REFETCH: Duration = Duration::from_secs(30);
 
 /// `projects.switch_to_main`: a new tab is about to open in `cwd`. When that is the repo's main
-/// checkout (never a linked worktree, those are agents'), it is on another branch, its tree is
-/// clean, no checkout has the default branch out and no other live terminal works in it,
-/// `git switch` it to the default branch. Some(branch) when it switched.
-pub fn switch_idle_main_checkout(d: &Daemon, cwd: &str) -> Option<String> {
+/// checkout (never a linked worktree, those are agents'), fetch origin's default branch (short
+/// timeout; a failure just goes on) and bring the checkout onto a current default branch:
+/// - no checkout has it out: move the branch ref forward (fast-forward only);
+/// - a linked worktree has it out: leave everything as it is;
+/// - nothing works in the main checkout (no agent Working or NeedsYou or with background work
+///   in flight, no command running in a shell there): `git switch` it to the default branch when its tree is clean, then
+///   `git merge --ff-only` when its tracked files are clean and no merge, rebase or cherry-pick
+///   is under way.
+///
+/// Quiet: whatever it skips, the tab opens as it is. Some(branch) when it switched.
+pub fn freshen_main_checkout(d: &Daemon, cwd: &str) -> Option<String> {
+    // One at a time: two quick ⌘T's would race on the index and fetch twice.
+    let mut fetched = d.worktrees.fetched.lock().unwrap_or_else(|e| e.into_inner());
     let list = parse_list(&git(cwd, &["worktree", "list", "--porcelain"])?);
-    let origin = git(cwd, &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
-    let has = |b: &str| git(cwd, &["rev-parse", "--verify", "--quiet", &format!("refs/heads/{b}")]).is_some();
     let real = |p: &str| std::fs::canonicalize(p).ok();
-    let here = real(cwd)?;
-    let main = list.first().filter(|e| !e.bare)?;
+    let main = list.first().filter(|e| !e.bare)?.clone();
+    let main_real = real(&main.path)?;
     let others: Vec<PathBuf> = list[1..].iter().filter_map(|e| real(&e.path)).collect();
-    let in_main = |p: &Path| real(&main.path).is_some_and(|m| p.starts_with(&m)) && !others.iter().any(|o| p.starts_with(o));
-    if !in_main(&here) {
+    let in_main = |p: &Path| p.starts_with(&main_real) && !others.iter().any(|o| p.starts_with(o));
+    if !in_main(&real(cwd)?) {
         return None;
     }
-    let branch = switch_target(&list, origin.as_deref().map(str::trim), has)?;
-    if !git(&main.path, &["status", "--porcelain"])?.trim().is_empty() {
-        return None;
+    let origin = git(&main.path, &["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+    let has = |r: &str| git(&main.path, &["rev-parse", "--verify", "--quiet", r]).is_some();
+    let branch = default_branch(origin.as_deref().map(str::trim), |b| has(&format!("refs/heads/{b}")))?;
+    let due = fetched.get(&main.path).is_none_or(|t| t.elapsed() >= REFETCH);
+    if due {
+        let env = [("GIT_TERMINAL_PROMPT".to_string(), "0".to_string())];
+        let _ = run_cmd(&["git", "fetch", "--quiet", "--no-tags", "origin", &branch], &main.path, FETCH, None, &env);
+        fetched.insert(main.path.clone(), std::time::Instant::now());
+    }
+    let upstream = format!("refs/remotes/origin/{branch}");
+    let upstream = has(&upstream).then_some(upstream);
+    match list.iter().position(|e| e.branch == branch) {
+        None => {
+            if let Some(up) = &upstream {
+                fast_forward_ref(&main.path, &branch, up);
+            }
+        }
+        Some(0) => {}
+        Some(_) => return None,
     }
     let busy = {
         let core = d.core();
-        core.state.sessions.iter().filter_map(|s| core.rt.get(&s.id).map(|r| crate::git::work_cwd(s, Some(r.pid)))).filter_map(|c| real(&c)).any(|c| in_main(&c))
+        core.state
+            .sessions
+            .iter()
+            .filter_map(|s| core.rt.get(&s.id).map(|r| (s, r)))
+            .filter(|(s, r)| real(&crate::git::work_cwd(s, Some(r.pid))).is_some_and(|c| in_main(&c)))
+            .any(|(s, r)| {
+                let fg = unsafe { libc::tcgetpgrp(r.fd.0) };
+                // An agent typed at a shell's prompt (the hooks report it) is that shell's foreground.
+                let fg_agent = s.agent_info.is_some() && fg > 0 && crate::procs::command_line(fg).is_some_and(|c| is_agent_command(&c));
+                let in_flight = s.agent_info.as_ref().is_some_and(|i| !i.in_flight().is_empty());
+                holds_checkout(s.status.state, in_flight, runs_a_command(s.kind, s.agent.is_some() || fg_agent, fg, r.pid))
+            })
     };
     if busy {
         return None;
     }
-    git(&main.path, &["switch", "--quiet", &branch]).map(|_| branch)
+    let mut switched = None;
+    if main.branch != branch {
+        let clean = git(&main.path, &["status", "--porcelain"]).is_some_and(|s| s.trim().is_empty());
+        if main.branch.is_empty() || !clean || git(&main.path, &["switch", "--quiet", &branch]).is_none() {
+            return None;
+        }
+        switched = Some(branch.clone());
+    }
+    if let Some(up) = &upstream {
+        fast_forward_checkout(&main.path, up);
+    }
+    switched
 }
 
-/// The default branch to switch `list`'s main checkout to, or None to leave it: it's detached
-/// or already on it, or a checkout has it out (git refuses that), or no such local branch
-/// (`has`). The default is origin's HEAD branch when known, else main, else master.
-fn switch_target(list: &[Entry], origin_head: Option<&str>, has: impl Fn(&str) -> bool) -> Option<String> {
-    let main = list.first().filter(|e| !e.bare && !e.branch.is_empty())?;
-    let wanted: Vec<&str> = match origin_head.and_then(|o| o.strip_prefix("origin/")) {
-        Some(b) => vec![b],
-        None => vec!["main", "master"],
-    };
-    if wanted.iter().any(|b| list.iter().any(|e| e.branch == *b)) {
-        return None;
+/// The repo's default branch, when it is a local branch (`has`): origin's HEAD branch when known
+/// (`origin_head` is `origin/<branch>`), else main, else master.
+fn default_branch(origin_head: Option<&str>, has: impl Fn(&str) -> bool) -> Option<String> {
+    match origin_head.and_then(|o| o.strip_prefix("origin/")) {
+        Some(b) => has(b).then(|| b.to_string()),
+        None => ["main", "master"].into_iter().find(|b| has(b)).map(str::to_string),
     }
-    wanted.into_iter().find(|b| has(b)).map(str::to_string).filter(|b| *b != main.branch)
+}
+
+/// Whether a live terminal in the main checkout keeps midna from switching or fast-forwarding
+/// it: an agent mid-turn (Working, or NeedsYou: a pending approval or question is still part of
+/// the turn), an agent's background work still running after its turn (`in_flight`: shells,
+/// subagents), or a command running in it ([`runs_a_command`]). Idle shells and idle, done or
+/// failed agents with nothing in flight don't.
+fn holds_checkout(state: StatusState, in_flight: bool, runs_a_command: bool) -> bool {
+    matches!(state, StatusState::Working | StatusState::NeedsYou) || in_flight || runs_a_command
+}
+
+/// Whether a command line runs Claude Code or Codex: their own binary, or node running their package.
+fn is_agent_command(cmd: &str) -> bool {
+    let mut words = cmd.split_whitespace();
+    let Some(bin) = words.next() else { return false };
+    let base = bin.rsplit('/').next().unwrap_or(bin);
+    if matches!(base, "claude" | "codex") {
+        return true;
+    }
+    matches!(base, "node" | "bun") && words.next().is_some_and(|w| w.contains("/@anthropic-ai/claude-code/") || w.contains("/@openai/codex/"))
+}
+
+/// Whether a terminal runs something other than a shell at its prompt: a command in a shell's
+/// foreground (`fg`, the tty's foreground process group, isn't the shell `pid`), or a monitor's
+/// own command. An agent's status says whether it works, so its process doesn't count.
+fn runs_a_command(kind: SessionKind, agent: bool, fg: i32, pid: i32) -> bool {
+    match kind {
+        _ if agent => false,
+        SessionKind::Agent => false,
+        SessionKind::Monitor => true,
+        SessionKind::Shell => fg > 0 && fg != pid,
+    }
+}
+
+/// Move `refs/heads/<branch>` (out in no checkout) up to `upstream` when that is a fast-forward.
+fn fast_forward_ref(repo: &str, branch: &str, upstream: &str) -> bool {
+    let local = format!("refs/heads/{branch}");
+    let (Some(old), Some(new)) = (git(repo, &["rev-parse", "--verify", "--quiet", &local]), git(repo, &["rev-parse", "--verify", "--quiet", upstream])) else { return false };
+    let (old, new) = (old.trim(), new.trim());
+    if old == new || git(repo, &["merge-base", "--is-ancestor", old, new]).is_none() {
+        return false;
+    }
+    git(repo, &["update-ref", "-m", &format!("midna: fast-forward to {upstream}"), &local, new, old]).is_some()
+}
+
+/// `git merge --ff-only upstream` in `checkout` when its tracked files are clean and no merge,
+/// rebase, cherry-pick or revert is under way. Untracked files it would overwrite make git refuse.
+fn fast_forward_checkout(checkout: &str, upstream: &str) -> bool {
+    let clean = git(checkout, &["status", "--porcelain", "--untracked-files=no"]).is_some_and(|s| s.trim().is_empty());
+    let Some(dir) = git(checkout, &["rev-parse", "--absolute-git-dir"]) else { return false };
+    let dir = Path::new(dir.trim());
+    let under_way = ["MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply"].iter().any(|f| dir.join(f).exists());
+    clean && !under_way && git(checkout, &["merge", "--ff-only", "--quiet", upstream]).is_some()
 }
 
 /// Newest mtime (unix) of the worktree's own git files: HEAD moves on checkout/commit, the index
@@ -404,35 +495,148 @@ mod tests {
     }
 
     #[test]
-    fn default_branch_checkout_never_moves_a_branch() {
-        let e = |path: &str, branch: &str| Entry { path: path.into(), branch: branch.into(), ..Default::default() };
-        let pick = |list: &[Entry], origin: Option<&str>| pick_default_branch(list, origin).map(|e| e.path.clone());
-        // The main checkout on a feature branch, a worktree on main: the worktree.
-        let list = [e("/r", "feat/x"), e("/r-wt", "main")];
-        assert_eq!(pick(&list, None).as_deref(), Some("/r-wt"));
-        // origin's HEAD wins over main/master.
-        let list = [e("/r", "main"), e("/r-dev", "develop")];
-        assert_eq!(pick(&list, Some("origin/develop")).as_deref(), Some("/r-dev"));
-        assert_eq!(pick(&[e("/r", "feat"), e("/r-m", "master")], None).as_deref(), Some("/r-m"));
-        // Nothing on it: the main checkout, as it is.
-        assert_eq!(pick(&[e("/r", "feat"), e("/r-wt", "fix")], None).as_deref(), Some("/r"));
-        assert_eq!(pick(&[Entry { bare: true, ..e("/r.git", "") }], None), None);
+    fn default_branch_prefers_origins_head() {
+        let all = |_: &str| true;
+        assert_eq!(default_branch(None, all).as_deref(), Some("main"));
+        assert_eq!(default_branch(None, |b| b == "master").as_deref(), Some("master"));
+        assert_eq!(default_branch(Some("origin/develop"), all).as_deref(), Some("develop"));
+        // origin's HEAD isn't a local branch: none, even with main there.
+        assert_eq!(default_branch(Some("origin/develop"), |b| b == "main"), None);
+        assert_eq!(default_branch(None, |_| false), None);
     }
 
     #[test]
-    fn switch_target_only_when_no_checkout_has_the_default_branch() {
-        let e = |path: &str, branch: &str| Entry { path: path.into(), branch: branch.into(), ..Default::default() };
-        let all = |_: &str| true;
-        assert_eq!(switch_target(&[e("/r", "feat"), e("/r-wt", "fix")], None, all).as_deref(), Some("main"));
-        assert_eq!(switch_target(&[e("/r", "feat")], None, |b| b == "master").as_deref(), Some("master"));
-        assert_eq!(switch_target(&[e("/r", "feat")], Some("origin/develop"), all).as_deref(), Some("develop"));
-        // origin's HEAD isn't a local branch: leave it, even with main there.
-        assert_eq!(switch_target(&[e("/r", "feat")], Some("origin/develop"), |b| b == "main"), None);
-        // Already on it, or a worktree has it out.
-        assert_eq!(switch_target(&[e("/r", "main")], None, all), None);
-        assert_eq!(switch_target(&[e("/r", "feat"), e("/r-wt", "main")], None, all), None);
-        // Detached (mid-rebase, bisect) or bare.
-        assert_eq!(switch_target(&[e("/r", "")], None, all), None);
-        assert_eq!(switch_target(&[Entry { bare: true, ..e("/r.git", "") }], None, all), None);
+    fn only_a_mid_turn_agent_or_a_running_command_holds_the_checkout() {
+        use StatusState::*;
+        assert!(holds_checkout(Working, false, false));
+        assert!(holds_checkout(NeedsYou, false, false));
+        for s in [Idle, Done, Failed, Exited] {
+            assert!(!holds_checkout(s, false, false), "{s:?}");
+            assert!(holds_checkout(s, true, false), "{s:?} with background work in flight");
+            assert!(holds_checkout(s, false, true), "{s:?} with a command running");
+        }
+        // A shell at its prompt is its tty's foreground; vim or a dev server in it isn't.
+        assert!(!runs_a_command(SessionKind::Shell, false, 100, 100));
+        assert!(runs_a_command(SessionKind::Shell, false, 200, 100));
+        assert!(!runs_a_command(SessionKind::Shell, false, -1, 100));
+        assert!(runs_a_command(SessionKind::Monitor, false, 100, 100));
+        // An agent's process (or one adopted in a shell) answers through its status instead.
+        assert!(!runs_a_command(SessionKind::Agent, true, 200, 100));
+        assert!(!runs_a_command(SessionKind::Shell, true, 200, 100));
+    }
+
+    #[test]
+    fn agent_commands() {
+        for c in ["claude", "/Users/me/.local/bin/claude --resume abc", "codex resume x", "node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js", "node /usr/lib/node_modules/@openai/codex/bin/codex.js"] {
+            assert!(is_agent_command(c), "{c}");
+        }
+        for c in ["vim claude.md", "npm run dev", "cargo test -p claude", "less /tmp/codex"] {
+            assert!(!is_agent_command(c), "{c}");
+        }
+    }
+
+    /// A repo with a commit on main, cloned; `ahead` puts `n` new commits on the origin's main.
+    struct Repos {
+        dir: PathBuf,
+    }
+
+    impl Repos {
+        fn new(name: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("midna-ff-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(dir.join("origin")).unwrap();
+            let r = Repos { dir };
+            r.git("origin", &["init", "-q", "-b", "main"]);
+            r.commit("origin", "a");
+            r.git(".", &["clone", "-q", "origin", "clone"]);
+            r
+        }
+        fn path(&self, sub: &str) -> String {
+            self.dir.join(sub).to_string_lossy().into_owned()
+        }
+        fn git(&self, sub: &str, args: &[&str]) -> String {
+            let out = std::process::Command::new("git").args(args).current_dir(self.dir.join(sub)).env("GIT_CONFIG_GLOBAL", "/dev/null").output().unwrap();
+            assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+            String::from_utf8(out.stdout).unwrap().trim().to_string()
+        }
+        fn commit(&self, sub: &str, file: &str) {
+            std::fs::write(self.dir.join(sub).join(file), file).unwrap();
+            self.git(sub, &["add", "."]);
+            self.git(sub, &["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", file]);
+        }
+        fn ahead(&self) {
+            self.commit("origin", "b");
+            self.git("clone", &["fetch", "-q", "origin"]);
+        }
+        fn rev(&self, r: &str) -> String {
+            self.git("clone", &["rev-parse", r])
+        }
+    }
+
+    impl Drop for Repos {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.dir);
+        }
+    }
+
+    #[test]
+    fn fast_forward_ref_moves_a_branch_no_checkout_has_out() {
+        let r = Repos::new("ref");
+        r.git("clone", &["switch", "-q", "-c", "feat"]);
+        r.ahead();
+        assert!(fast_forward_ref(&r.path("clone"), "main", "refs/remotes/origin/main"));
+        assert_eq!(r.rev("main"), r.rev("origin/main"));
+        assert_eq!(r.git("clone", &["branch", "--show-current"]), "feat");
+        // Up to date: nothing to do.
+        assert!(!fast_forward_ref(&r.path("clone"), "main", "refs/remotes/origin/main"));
+    }
+
+    #[test]
+    fn fast_forward_ref_never_moves_a_diverged_branch() {
+        let r = Repos::new("ref-diverged");
+        r.git("clone", &["switch", "-q", "-c", "feat"]);
+        r.git("clone", &["switch", "-q", "main"]);
+        r.commit("clone", "local");
+        r.git("clone", &["switch", "-q", "feat"]);
+        r.ahead();
+        let before = r.rev("main");
+        assert!(!fast_forward_ref(&r.path("clone"), "main", "refs/remotes/origin/main"));
+        assert_eq!(r.rev("main"), before);
+    }
+
+    #[test]
+    fn fast_forward_checkout_merges_in_place_when_clean() {
+        let r = Repos::new("in-place");
+        r.ahead();
+        std::fs::write(r.dir.join("clone/untracked"), "x").unwrap();
+        assert!(fast_forward_checkout(&r.path("clone"), "refs/remotes/origin/main"));
+        assert_eq!(r.rev("HEAD"), r.rev("origin/main"));
+        assert!(r.dir.join("clone/b").exists());
+    }
+
+    #[test]
+    fn fast_forward_checkout_skips_dirty_diverged_and_mid_merge() {
+        // Uncommitted changes to a tracked file.
+        let r = Repos::new("dirty");
+        r.ahead();
+        let before = r.rev("HEAD");
+        std::fs::write(r.dir.join("clone/a"), "changed").unwrap();
+        assert!(!fast_forward_checkout(&r.path("clone"), "refs/remotes/origin/main"));
+        assert_eq!(r.rev("HEAD"), before);
+        assert_eq!(std::fs::read_to_string(r.dir.join("clone/a")).unwrap(), "changed");
+        // A local commit origin doesn't have: not a fast-forward.
+        let r = Repos::new("diverged");
+        r.commit("clone", "local");
+        r.ahead();
+        let before = r.rev("HEAD");
+        assert!(!fast_forward_checkout(&r.path("clone"), "refs/remotes/origin/main"));
+        assert_eq!(r.rev("HEAD"), before);
+        // A merge under way.
+        let r = Repos::new("merging");
+        r.ahead();
+        let head = r.rev("HEAD");
+        std::fs::write(r.dir.join("clone/.git/MERGE_HEAD"), format!("{head}\n")).unwrap();
+        assert!(!fast_forward_checkout(&r.path("clone"), "refs/remotes/origin/main"));
+        assert_eq!(r.rev("HEAD"), head);
     }
 }

@@ -1029,16 +1029,19 @@ pub struct SessionOpenParams {
     /// open a terminal for one job.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub close_on_exit: bool,
-    /// Open in the project repo's checkout that already has its default branch (main or master)
-    /// out: the main checkout, or a linked worktree on it. Never checks a branch out, so another
-    /// agent's worktree keeps its branch. No checkout on it: the main checkout. Outside git, or
-    /// with `cwd`: ignored. The app's ⌘T sets this when `projects.new_terminal_in` is `main`.
+    /// Open in the project repo's main checkout, never a linked worktree (even one that has the
+    /// default branch out: worktrees belong to agents and tasks). Checks nothing out by itself.
+    /// Outside git, or with `cwd`: ignored. The app's ⌘T sets this when
+    /// `projects.new_terminal_in` is `main`.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub on_default_branch: bool,
-    /// When it opens in the repo's main checkout and that is on another branch, `git switch` it
-    /// to the default branch first, if its tree is clean, no checkout has that branch out and no
-    /// other live terminal works in it. Never a linked worktree. With `cwd`: ignored. The app's
-    /// ⌘T sets this when `projects.switch_to_main` is on.
+    /// When it opens in the repo's main checkout, first fetch origin's default branch (a few
+    /// seconds at most; a failure is ignored) and bring the checkout onto it, up to date: switch
+    /// it there when its tree is clean, then fast-forward it when its tracked files are clean and
+    /// no merge or rebase is under way. A default branch no checkout has out is fast-forwarded in
+    /// place. Skipped, quietly, when a linked worktree has the default branch out, or an agent in
+    /// the checkout is Working or NeedsYou, or a shell there runs a command. Never a linked
+    /// worktree. With `cwd`: ignored. The app's ⌘T sets this when `projects.switch_to_main` is on.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub switch_to_default_branch: bool,
     /// Start its process at this nice value, 0 (normal) to 20 (lowest); everything it starts
