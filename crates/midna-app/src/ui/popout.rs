@@ -8,6 +8,7 @@ use crate::actions::CTX_MAIN;
 use crate::app::MainWindow;
 use crate::icons::Icon;
 use crate::terminal::TerminalView;
+use crate::ui::a11y::Node;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use std::collections::HashMap;
@@ -93,6 +94,8 @@ impl Render for PopOut {
         let on = self.on_top;
         let pill = div()
             .id("keep-on-top")
+            .node(Role::Button, "keep-on-top", "Keep on top")
+            .aria_selected(on)
             .px(px(8.))
             .h(px(18.))
             .flex()
@@ -107,6 +110,7 @@ impl Render for PopOut {
             .on_click(cx.listener(move |p, _, w, cx| p.set_on_top(!on, w, cx)));
         let dock = div()
             .id("dock")
+            .node(Role::Button, "dock", "Back to main window")
             .size(px(20.))
             .flex()
             .items_center()

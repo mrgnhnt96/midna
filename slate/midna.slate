@@ -149,3 +149,48 @@ test "collapsing the sidebar" @flows {
   tap #sidebar-toggle
   wait for text(#sidebar-toggle) == "Collapse the sidebar" within 3s
 }
+
+test "a popped-out terminal has its own window" @windows {
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+  tap #tb-popout
+  wait for window "midna · a1f00001" within 3s
+  in window "midna · a1f00001" {
+    wait for #dock within 3s
+    expect #keep-on-top is visible
+    // the main window's controls aren't in this one
+    expect count(#need-you) == 0
+    tree "popout-tree"
+    shot "popout"
+    // its own key docks it, which closes it
+    press cmd-shift-o
+  }
+  wait for window "midna · a1f00001" to close within 3s
+  wait for text(#terminal-name) == "api" within 3s
+
+  // and so does its dock button
+  tap #tb-popout
+  wait for window "midna · a1f00001" within 3s
+  in window "midna · a1f00001" {
+    tap #dock
+  }
+  wait for window "midna · a1f00001" to close within 3s
+}
+
+test "a subagent has its own window" @windows {
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+  tap #tb-subagents
+  wait for #subagent-a0000000000000001 within 3s
+  tap #subagent-a0000000000000001
+  wait for window "Map SubagentStart payload fields · api" within 3s
+  in window "Map SubagentStart payload fields · api" {
+    wait for #show-parent within 3s
+    expect count(#need-you) == 0
+    tree "subagent-tree"
+    shot "subagent"
+    close window
+  }
+  wait for window "Map SubagentStart payload fields · api" to close within 3s
+  expect #terminals is visible
+}
