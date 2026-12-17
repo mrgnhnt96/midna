@@ -376,7 +376,7 @@ pub(crate) fn ns_window(window: &Window) -> Option<objc2::rc::Retained<objc2_app
     view.window()
 }
 
-fn ns_view_ptr(window: &Window) -> Option<*mut objc2::runtime::AnyObject> {
+pub(crate) fn ns_view_ptr(window: &Window) -> Option<*mut objc2::runtime::AnyObject> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let handle = HasWindowHandle::window_handle(window).ok()?;
     let RawWindowHandle::AppKit(h) = handle.as_raw() else { return None };
@@ -409,21 +409,21 @@ fn click_through(window: &Window) {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct CGPoint {
-    x: f64,
-    y: f64,
+pub(crate) struct CGPoint {
+    pub x: f64,
+    pub y: f64,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct CGSize {
-    width: f64,
-    height: f64,
+pub(crate) struct CGSize {
+    pub width: f64,
+    pub height: f64,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct CGRect {
-    origin: CGPoint,
-    size: CGSize,
+pub(crate) struct CGRect {
+    pub origin: CGPoint,
+    pub size: CGSize,
 }
 unsafe impl objc2::Encode for CGPoint {
     const ENCODING: objc2::Encoding = objc2::Encoding::Struct("CGPoint", &[f64::ENCODING, f64::ENCODING]);

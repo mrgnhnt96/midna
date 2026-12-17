@@ -194,6 +194,9 @@ pub struct MainWindow {
     pub need_anim: crate::ui::need_anim::NeedAnim,
     /// Closed rows folding away and the pane sliding to the next terminal (`ui::close_anim`).
     pub close_anim: crate::ui::close_anim::CloseAnim,
+    /// A row dragged in from another window: its slot and the rows it passes gliding to a new
+    /// place (`ui::window_move`).
+    pub drop_glide: std::cell::RefCell<crate::ui::window_move::Glides>,
     /// The sidebar's project list, whose scroll position says which groups it lays out (`ui::sidebar`).
     pub sidebar_scroll: ScrollHandle,
     /// A sidebar row's ✕ and the confirm line it opens (`ui::row_close`).
@@ -493,6 +496,7 @@ impl MainWindow {
             fold_shown: Default::default(),
             need_anim: Default::default(),
             close_anim: Default::default(),
+            drop_glide: Default::default(),
             sidebar_scroll: ScrollHandle::new(),
             row_close: Default::default(),
             fold_heights: Default::default(),
@@ -2539,6 +2543,7 @@ impl MainWindow {
         if !self.close_confirmed(&id, &name, busy, "Press ⌘W", cx) {
             return;
         }
+        let names = [name];
         crate::sounds::play("closed");
         let next = neighbour(&self.sidebar_rows(Some(&id), cx), &id, |_| true);
         crate::ui::close_anim::start(self, std::slice::from_ref(&id), next.as_deref(), cx);
@@ -2547,6 +2552,7 @@ impl MainWindow {
         self.menu = Menu::None;
         self.sessions_floor = self.refresh_seq + 1;
         self.rpc("session.close", json!({ "id": id, "force": true }), cx, |m, _, _, cx| m.sessions_changed(cx));
+        crate::ui::window_move::closed_terminals(self, &names, cx);
         cx.notify();
     }
 
@@ -2554,9 +2560,9 @@ impl MainWindow {
     /// needed (its confirm line already said what's running). The one on screen hands the
     /// selection to its neighbour, like ⌘W; any other folds away and the selection stays.
     pub fn close_row(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.sessions.iter().any(|s| s.id == id) {
+        let Some(names) = self.sessions.iter().find(|s| s.id == id).map(|s| [s.name.clone()]) else {
             return;
-        }
+        };
         crate::sounds::play("closed");
         let shown = self.selected.as_deref() == Some(id);
         let next = if shown { neighbour(&self.sidebar_rows(Some(id), cx), id, |_| true) } else { None };
@@ -2573,6 +2579,7 @@ impl MainWindow {
         self.menu = Menu::None;
         self.sessions_floor = self.refresh_seq + 1;
         self.rpc("session.close", json!({ "id": id, "force": true }), cx, |m, _, _, cx| m.sessions_changed(cx));
+        crate::ui::window_move::closed_terminals(self, &names, cx);
         cx.notify();
     }
 
@@ -2647,6 +2654,7 @@ impl MainWindow {
             return false;
         }
         self.close_armed = None;
+        let names: Vec<String> = self.sessions.iter().filter(|s| ids.contains(&s.id)).map(|s| s.name.clone()).collect();
         let order: Vec<String> = self.ordered_sessions().iter().map(|s| s.id.clone()).filter(|s| !crate::ui::popout::is_popped(s, cx)).collect();
         let last = order.iter().rposition(|x| ids.contains(x)).unwrap_or(0);
         let next = order[last..].iter().chain(order[..last].iter().rev()).find(|x| !ids.contains(x)).cloned();
@@ -2669,6 +2677,7 @@ impl MainWindow {
             crate::ui::split::forget(self, &id, window, cx);
             self.rpc("session.close", json!({ "id": id, "force": true }), cx, |m, _, _, cx| m.sessions_changed(cx));
         }
+        crate::ui::window_move::closed_terminals(self, &names, cx);
         cx.notify();
         true
     }
@@ -2908,6 +2917,12 @@ impl MainWindow {
             .on_action(cx.listener(|m, _: &PrevTerminal, w, cx| m.select_step(-1, w, cx)))
             .on_action(cx.listener(|m, _: &MoveTerminalUp, _, cx| crate::ui::row_drag::step_selected(m, crate::ui::row_drag::Step::Up, cx)))
             .on_action(cx.listener(|m, _: &MoveTerminalDown, _, cx| crate::ui::row_drag::step_selected(m, crate::ui::row_drag::Step::Down, cx)))
+            .on_action(cx.listener(|m, _: &MoveToNewWindow, w, cx| {
+                if let Some(id) = m.selected.clone() {
+                    let ids = crate::ui::window_move::moving(m, &id);
+                    crate::ui::window_move::send(m, ids, crate::ui::window_move::Dest::New(None), w, cx);
+                }
+            }))
             .on_action(cx.listener(|m, _: &TerminalBack, w, cx| m.history_step(false, w, cx)))
             .on_action(cx.listener(|m, _: &TerminalForward, w, cx| m.history_step(true, w, cx)))
             .on_action(cx.listener(|m, _: &RenameSession, w, cx| {

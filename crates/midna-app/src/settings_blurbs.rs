@@ -185,6 +185,7 @@ pub(super) fn shortcut_title(setting: &str) -> String {
         "keys.prev_terminal" => "Previous terminal",
         "keys.move_terminal_up" => "Move terminal up",
         "keys.move_terminal_down" => "Move terminal down",
+        "keys.move_to_new_window" => "Move terminal to a new window",
         "keys.terminal_back" => "Back to the last terminal",
         "keys.terminal_forward" => "Forward again",
         "keys.project_menu" => "Open the project's … menu",

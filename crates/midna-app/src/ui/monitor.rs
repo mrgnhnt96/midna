@@ -412,7 +412,7 @@ pub fn row_menu(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWin
     // To another window (`ui::window_move`); Undo in the toast there puts it back.
     use crate::ui::window_move::{Dest, send, targets};
     let nid = id.clone();
-    list = list.child(sep(t)).child(super::sidebar::menu_item(t, &format!("row-menu-new-window-{id}"), "Move to New Window", "", cx.listener(move |m, _: &ClickEvent, w, cx| {
+    list = list.child(sep(t)).child(super::sidebar::menu_item(t, &format!("row-menu-new-window-{id}"), "Move to New Window", &m.key_label("keys.move_to_new_window"), cx.listener(move |m, _: &ClickEvent, w, cx| {
         m.menu = Menu::None;
         let ids = crate::ui::window_move::moving(m, &nid);
         send(m, ids, Dest::New(None), w, cx);

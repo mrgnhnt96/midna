@@ -45,6 +45,7 @@ pub mod settings;
 pub mod setting_change;
 pub mod project_drag;
 pub mod row_drag;
+pub mod window_anim;
 pub mod window_move;
 pub mod sidebar;
 pub mod share;
@@ -274,6 +275,7 @@ impl Render for MainWindow {
             return crate::composer::register(MainWindow::register_actions(root, cx), cx);
         }
         twilight::sync_lights(self, window);
+        crate::windows::shows_now(self.id, window_move::base_name(self), self.shown_name(), cx);
         crate::composer::sync(self, window, cx);
         self.close_anim.prune();
         let sidebar_anim = sidebar_anim::frame(self, window);

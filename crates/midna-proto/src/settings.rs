@@ -937,6 +937,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("keys.prev_terminal", KB, S("cmd-alt-up"), "keys", false, "Select the previous terminal in the sidebar (past the first: the last)."),
     s!("keys.move_terminal_up", KB, S("cmd-alt-shift-up"), "keys", false, "Move the selected terminal (or the selected rows) up one place in its project."),
     s!("keys.move_terminal_down", KB, S("cmd-alt-shift-down"), "keys", false, "Move the selected terminal (or the selected rows) down one place in its project."),
+    s!("keys.move_to_new_window", KB, S("cmd-alt-n"), "keys", false, "Move the selected terminal (or the selected rows) to a new main window, beside this one."),
     s!("keys.terminal_back", KB, S("cmd-alt-left"), "keys", false, "Go back to the terminal you were on before this one, like a browser's back button."),
     s!("keys.terminal_forward", KB, S("cmd-alt-right"), "keys", false, "Go forward again to the terminal you went back from."),
     s!("keys.project_menu", KB, S("cmd-alt-p"), "keys", false, "Open the current project's … menu in the sidebar."),

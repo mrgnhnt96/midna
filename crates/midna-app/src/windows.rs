@@ -29,6 +29,12 @@ struct Main {
     entity: WeakEntity<MainWindow>,
     handle: AnyWindowHandle,
     ns: Option<objc2::rc::Retained<objc2_app_kit::NSWindow>>,
+    /// Opened as the Nth main window (duplicate names are numbered in this order).
+    born: u64,
+    /// What it shows (`window_move::base_name`), and the Mac name it shows (`shown_name`).
+    name: (String, Option<String>),
+    /// The title macOS has for it now.
+    titled: SharedString,
 }
 
 /// Which Mac each main window shows, most recently focused first, and the window each
@@ -240,6 +246,8 @@ pub struct Registry {
     local_name: Option<String>,
     /// The name this Mac's windows show now (see `shown_name`).
     local_shown: Option<String>,
+    /// Main windows opened so far (`Main::born`).
+    born: u64,
 }
 
 impl std::ops::Deref for Registry {
@@ -276,6 +284,14 @@ impl Registry {
 
     fn main(&self, id: EntityId) -> Option<Main> {
         self.mains.get(&id).cloned()
+    }
+
+    /// Each main window's name (`window_name`), by id.
+    fn names(&self) -> HashMap<EntityId, String> {
+        let mut mains: Vec<&Main> = self.mains.values().collect();
+        mains.sort_by_key(|m| m.born);
+        let names = numbered(&mains.iter().map(|m| m.name.clone()).collect::<Vec<_>>());
+        mains.iter().map(|m| m.id).zip(names).collect()
     }
 
 
@@ -331,7 +347,9 @@ pub fn register(entity: WeakEntity<MainWindow>, id: EntityId, mac: MacId, window
     // This Mac has a window on screen again: the hidden one goes, its terminals to this one.
     let hidden = r.places.hidden.filter(|_| mac.is_none()).and_then(|h| r.main(h));
     r.places.opened(id, mac);
-    r.mains.insert(id, Main { id, entity, handle, ns });
+    r.born += 1;
+    let born = r.born;
+    r.mains.insert(id, Main { id, entity, handle, ns, born, name: (EMPTY.into(), None), titled: SharedString::default() });
     drop(r);
     if let Some(h) = hidden {
         cx.defer(move |cx| remove(&h, cx));
@@ -343,24 +361,82 @@ pub fn register(entity: WeakEntity<MainWindow>, id: EntityId, mac: MacId, window
 }
 
 /// Another Mac's window opened or closed, or this Mac's name changed: this Mac's windows show
-/// its name, or stop showing it, in their plate, status bar and title.
+/// its name, or stop showing it, in their plate and status bar (and, once they draw again,
+/// their title). Then every window's title follows its name (`retitle`).
 fn sync_names(cx: &mut App) {
     let reg = shared(cx);
-    let name = {
+    let changed = {
         let mut r = reg.borrow_mut();
         let now = r.shown_name(None);
-        if r.local_shown == now {
-            return;
+        r.local_shown != now && {
+            r.local_shown = now;
+            true
         }
-        r.local_shown = now.clone();
-        now
     };
-    let mains = reg.borrow().ordered();
-    let title = title(name.as_deref());
-    for (m, _) in mains.into_iter().filter(|(_, mac)| mac.is_none()) {
-        let _ = m.handle.update(cx, |_, window, _| window.set_window_title(&title));
-        let _ = m.entity.update(cx, |_, cx| cx.notify());
+    if changed {
+        let mains = reg.borrow().ordered();
+        for (m, _) in mains.into_iter().filter(|(_, mac)| mac.is_none()) {
+            let _ = m.entity.update(cx, |_, cx| cx.notify());
+        }
     }
+    retitle(cx);
+}
+
+/// Each main window's macOS title (Mission Control, ⌘`, the Window menu's list) follows its
+/// name, numbered among the others.
+fn retitle(cx: &mut App) {
+    let reg = shared(cx);
+    let names = reg.borrow().names();
+    let mut changed = Vec::new();
+    for (id, name) in names {
+        let mut r = reg.borrow_mut();
+        let Some(m) = r.mains.get_mut(&id) else { continue };
+        let t = title(&name, m.name.1.as_deref());
+        if m.titled != t {
+            m.titled = t.clone();
+            changed.push((m.handle, t));
+        }
+    }
+    for (h, t) in changed {
+        let _ = h.update(cx, |_, window, _| window.set_window_title(&t));
+    }
+}
+
+/// Main window `id` shows `name` now (`window_move::base_name`), beside the Mac name it shows
+/// (`shown_name`): every window's title follows when that's new.
+pub fn shows_now(id: EntityId, name: String, mac: Option<String>, cx: &mut App) {
+    let reg = shared(cx);
+    let changed = reg.borrow_mut().mains.get_mut(&id).is_some_and(|m| m.name != (name.clone(), mac.clone()) && {
+        m.name = (name, mac);
+        true
+    });
+    if changed {
+        cx.defer(retitle);
+    }
+}
+
+/// Main window `id`'s name: what it shows, numbered when another window shows the same
+/// ("Empty window 2").
+pub fn window_name(id: EntityId, cx: &App) -> Option<String> {
+    let reg = cx.try_global::<Windows>()?.0.clone();
+    let names = reg.borrow().names();
+    names.get(&id).cloned()
+}
+
+/// What a window with nothing in it is called.
+pub const EMPTY: &str = "Empty window";
+
+/// Window names (what each shows, and its Mac's name), oldest window first: the second and later
+/// windows with the same name get its number ("Empty window 2").
+fn numbered(names: &[(String, Option<String>)]) -> Vec<String> {
+    names
+        .iter()
+        .enumerate()
+        .map(|(i, n)| match names[..i].iter().filter(|o| *o == n).count() {
+            0 => n.0.clone(),
+            k => format!("{} {}", n.0, k + 1),
+        })
+        .collect()
 }
 
 /// This Mac's name, from its daemon (`peers.list`).
@@ -823,16 +899,28 @@ pub fn reopened(old: EntityId, new: EntityId, cx: &mut App) {
     shared(cx).borrow_mut().reopened(old, new)
 }
 
-/// Main window `id` is open (not closed since).
+/// Main window `id` is open (not closed, nor closing).
 pub fn is_open(id: EntityId, cx: &mut App) -> bool {
-    shared(cx).borrow().mains.contains_key(&id)
+    let reg = shared(cx);
+    let r = reg.borrow();
+    r.mains.contains_key(&id) && !r.leaving.contains(&id)
 }
 
-/// Close main window `id` (its last terminal moved away): it leaves the saved layout.
+/// Close main window `id` (a move or a closed terminal left it empty): it leaves the saved
+/// layout, fades out (`ui::window_anim`) and goes.
 pub fn close(id: EntityId, cx: &mut App) {
     let Some(t) = shared(cx).borrow().main(id) else { return };
     leaving(id, cx);
-    remove(&t, cx);
+    let fades = t.handle.update(cx, |_, window, _| crate::ui::window_anim::close(window)).unwrap_or(false);
+    if !fades {
+        remove(&t, cx);
+        return;
+    }
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(crate::ui::window_anim::CLOSE_AFTER).await;
+        let _ = cx.update(|cx| remove(&t, cx));
+    })
+    .detach();
 }
 
 /// Where a new window for terminals pulled out of a window at `pt` goes (design A's `newRect`
@@ -949,12 +1037,12 @@ pub fn reapply_mac_themes(cx: &mut App) {
     }
 }
 
-/// The title macOS shows for a window (Mission Control, ⌘`, the Window menu), from the name
-/// it shows (`shown_name`): another Mac's window is named for it, and this Mac's beside one.
-pub fn title(name: Option<&str>) -> SharedString {
-    match name {
-        Some(n) => format!("{n} — Midna").into(),
-        None => "midna".into(),
+/// The title macOS shows for a window (Mission Control, ⌘`, the Window menu): its name, and the
+/// Mac name it shows (`shown_name`; another Mac's window always, this Mac's beside one).
+pub fn title(name: &str, mac: Option<&str>) -> SharedString {
+    match mac {
+        Some(m) => format!("{name} · {m}").into(),
+        None => name.to_string().into(),
     }
 }
 
@@ -967,7 +1055,7 @@ pub fn open(backend: Arc<dyn Backend>, bounds: Option<Bounds<Pixels>>, cx: &mut 
     let name = shared(cx).borrow().shown_name(backend.mac());
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(TitlebarOptions { title: Some(title(name.as_deref())), appears_transparent: true, traffic_light_position: Some(point(px(16.), px(16.))) }),
+        titlebar: Some(TitlebarOptions { title: Some(title(EMPTY, name.as_deref())), appears_transparent: true, traffic_light_position: Some(point(px(16.), px(16.))) }),
         window_min_size: Some(size(px(MIN_W), px(MIN_H))),
         app_id: Some("com.mrgnhnt.midna".into()),
         // Keep rendering daemon updates at full rate while the window is in the background.
@@ -981,9 +1069,15 @@ pub fn open(backend: Arc<dyn Backend>, bounds: Option<Bounds<Pixels>>, cx: &mut 
         ..Default::default()
     };
     let opts = crate::hidden::window_options(opts, cx);
+    // Beside another window it scales in (`ui::window_anim`); the launch's first has its own.
+    let beside = !shared(cx).borrow().mains.is_empty();
     cx.open_window(opts, |window, cx| {
         crate::hidden::attach(window, cx);
-        cx.new(|cx| MainWindow::new(backend, window, cx))
+        let m = cx.new(|cx| MainWindow::new(backend, window, cx));
+        if beside {
+            crate::ui::window_anim::open(window);
+        }
+        m
     })
     .ok()
 }
@@ -995,7 +1089,7 @@ pub fn id_of(handle: WindowHandle<MainWindow>, cx: &mut App) -> Option<EntityId>
 
 #[cfg(test)]
 mod tests {
-    use super::{MIN_H, MIN_W, MacId, Moved, Places, Registry, Saved, SavedMac, UNDO_DEPTH, my_macs, new_rect, shown_name, title};
+    use super::{MIN_H, MIN_W, MacId, Moved, Places, Registry, Saved, SavedMac, UNDO_DEPTH, my_macs, new_rect, numbered, shown_name, title};
     use crate::backend::{Backend, Mac};
     use gpui_kit::{Bounds, point, px, size};
     use std::sync::Arc;
@@ -1142,8 +1236,15 @@ mod tests {
     fn another_macs_window_is_named_for_it() {
         let m = Mac { peer: MINI.into(), name: "Morgan's Mac mini".into() };
         let name = shown_name(Some(&m), true, Some("Work MacBook Pro"));
-        assert_eq!(title(name.as_deref()), "Morgan's Mac mini — Midna");
-        assert_eq!(title(None), "midna");
+        assert_eq!(title("api — zonai +2", name.as_deref()), "api — zonai +2 · Morgan's Mac mini");
+        assert_eq!(title("api — zonai +2", None), "api — zonai +2");
+    }
+
+    #[test]
+    fn windows_showing_the_same_name_are_numbered_oldest_first() {
+        let n = |s: &str, mac: Option<&str>| (s.to_string(), mac.map(str::to_string));
+        let names = [n("Empty window", None), n("api — zonai", None), n("Empty window", None), n("Empty window", Some("Studio")), n("Empty window", None)];
+        assert_eq!(numbered(&names), ["Empty window", "api — zonai", "Empty window 2", "Empty window", "Empty window 3"]);
     }
 
     #[test]

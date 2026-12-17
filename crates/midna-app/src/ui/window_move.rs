@@ -9,9 +9,15 @@
 //! Window" and "Move to window ›" make the same moves without a drag.
 //!
 //! The window a move leaves empty closes, while another window is open (never the last one);
-//! during the drag it dims and says so. A toast at the bottom of the receiving window's sidebar
-//! offers Undo (⌘Z while it shows), which brings the terminals back, reopening their window
-//! where it was. Closing a terminal has no Undo.
+//! during the drag it dims and says so (`ui::window_anim` fades it out, and scales a new one
+//! in). A toast at the bottom of the receiving window's sidebar offers Undo (⌘Z while it
+//! shows), which brings the terminals back, reopening their window where it was; there's no
+//! Undo for a move once its toast has gone. Closing a terminal shows a toast without Undo,
+//! "<name> closed", and when that left its window empty, the window closes too and the toast
+//! shows in the window that comes to the front.
+//!
+//! As the pointer moves the slot to another place among the rows, the slot and the rows it
+//! passes glide there (`Glides`), as they do in the design.
 use crate::app::MainWindow;
 use crate::icons::Icon;
 use crate::model::Session;
@@ -23,8 +29,74 @@ use std::time::{Duration, Instant};
 
 /// How long the toast stays.
 const TOAST_FOR: Duration = Duration::from_secs(8);
-/// The slot (and a heading sliding in) opening.
+/// The slot (and a heading sliding in) opening, and gliding to another place.
 const SLIDE_MS: f32 = 160.;
+
+/// The design's motion: `cubic-bezier(.2,.8,.2,1)`.
+fn ease(t: f32) -> f32 {
+    crate::ui::setup_screen::bezier(0.2, 0.8, 0.2, 1., t.clamp(0., 1.))
+}
+
+/// The drop slot and the rows it passed gliding from where they were drawn to their new places
+/// (design: the rows and slot are FLIPped, `transform 160ms cubic-bezier(.2,.8,.2,1)`).
+#[derive(Default)]
+pub struct Glides {
+    /// The place they're laid out for: the group, the slot's index among its rows.
+    at: Option<(String, usize)>,
+    rows: std::collections::HashMap<String, (f32, Instant)>,
+    slot: Option<(f32, Instant)>,
+}
+
+fn glide_value((from, at): (f32, Instant), now: Instant) -> f32 {
+    from * (1. - ease(now.saturating_duration_since(at).as_secs_f32() * 1000. / SLIDE_MS))
+}
+
+impl Glides {
+    /// The slot is now at `index` among `rows` (ids with their heights) in `group`: when it
+    /// was elsewhere in the same group, the rows between start where they were drawn (a slot
+    /// of height `h` away) and the slot starts where it was, and all ease to their places.
+    pub fn aim(&mut self, group: Option<&str>, index: usize, rows: &[(String, f32)], h: f32, now: Instant) {
+        let was = std::mem::replace(&mut self.at, group.map(|g| (g.to_string(), index)));
+        self.rows.retain(|_, g| glide_value(*g, now).abs() >= 0.01);
+        self.slot = self.slot.filter(|g| glide_value(*g, now).abs() >= 0.01);
+        let from = match was {
+            Some((g, from)) if Some(g.as_str()) == group => from,
+            _ => {
+                (self.rows.clear(), self.slot = None);
+                return;
+            }
+        };
+        if from == index || crate::ui::queue::reduce_motion() {
+            return;
+        }
+        let (lo, hi) = (from.min(index), from.max(index).min(rows.len()));
+        let down = index > from;
+        let mut passed = 0.;
+        for (id, rh) in rows.get(lo..hi).unwrap_or_default() {
+            passed += rh;
+            let now_at = self.rows.get(id).map_or(0., |g| glide_value(*g, now));
+            self.rows.insert(id.clone(), (now_at + if down { h } else { -h }, now));
+        }
+        let now_at = self.slot.map_or(0., |g| glide_value(g, now));
+        self.slot = Some((now_at + if down { -passed } else { passed }, now));
+    }
+
+    /// How far row `id` is drawn from its place.
+    pub fn row(&self, id: &str, now: Instant) -> f32 {
+        self.rows.get(id).map_or(0., |g| glide_value(*g, now))
+    }
+
+    /// How far the slot is drawn from its place.
+    pub fn slot(&self, now: Instant) -> f32 {
+        self.slot.map_or(0., |g| glide_value(g, now))
+    }
+
+    /// Still gliding.
+    pub fn moving(&self, now: Instant) -> bool {
+        let busy = |g: &(f32, Instant)| now.saturating_duration_since(g.1).as_secs_f32() * 1000. < SLIDE_MS;
+        self.rows.values().any(busy) || self.slot.as_ref().is_some_and(busy)
+    }
+}
 
 /// Where moved terminals go.
 pub enum Dest {
@@ -147,6 +219,28 @@ fn place(m: &mut MainWindow, ids: &[String], index: usize, cx: &mut Context<Main
     crate::ui::row_drag::save_order(m, &new, cx);
 }
 
+/// Terminals just closed in `m` (`ids`, by their names in `names`): a toast says so, with no
+/// Undo. When that left `m` empty while another window of its Mac is open, `m` closes too and
+/// the toast shows in that window, brought forward.
+pub fn closed_terminals(m: &mut MainWindow, names: &[String], cx: &mut Context<MainWindow>) {
+    let Some(first) = names.first() else { return };
+    let (what, its) = if names.len() == 1 { (first.clone(), "its") } else { (format!("{} terminals", names.len()), "their") };
+    let empty = !m.sessions.iter().any(|s| m.shows(&s.id));
+    let next = crate::windows::others(m.id, cx).first().map(|w| w.0).filter(|_| empty && m.windows.borrow().mac_has_other(m.id));
+    let Some(to) = next else {
+        show_toast(m, format!("{what} closed"), None, cx);
+        return;
+    };
+    let (from, msg) = (m.id, format!("{what} closed; {its} empty window closed"));
+    cx.defer(move |cx| {
+        crate::windows::close(from, cx);
+        crate::windows::update_main(to, cx, |tm, w, cx| {
+            w.activate_window();
+            show_toast(tm, msg, None, cx);
+        });
+    });
+}
+
 fn show_toast(m: &mut MainWindow, msg: String, undo: Option<u64>, cx: &mut Context<MainWindow>) {
     m.move_toast = Some(MoveToast { msg, at: Instant::now(), undo });
     cx.spawn(async move |this, cx| {
@@ -165,8 +259,10 @@ fn show_toast(m: &mut MainWindow, msg: String, undo: Option<u64>, cx: &mut Conte
 /// The toast on screen, if any.
 fn live_toast(m: &MainWindow) -> Option<MoveToast> {
     m.move_toast.clone().filter(|t| t.at.elapsed() < TOAST_FOR).or_else(|| {
+        // A closed terminal's toast ("… closed") has no Undo.
         let msg = crate::dev::var("MIDNA_DEBUG_MOVE_TOAST").ok()?;
-        Some(MoveToast { msg, at: Instant::now(), undo: Some(0) })
+        let undo = (!msg.ends_with(" closed")).then_some(0);
+        Some(MoveToast { msg, at: Instant::now(), undo })
     })
 }
 
@@ -275,10 +371,10 @@ pub fn toast(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option<
     )
 }
 
-/// What the row menu calls another window: the terminal it shows, its project and how many
-/// more it has ("api — zonai +2"), or "Empty window".
+/// A window's name: the terminal it shows (else its first), its project and how many more it
+/// has ("api — zonai +2"), or "Empty window".
 fn window_label(sel: Option<(&str, Option<&str>)>, n: usize) -> String {
-    let Some((name, project)) = sel else { return "Empty window".into() };
+    let Some((name, project)) = sel else { return crate::windows::EMPTY.into() };
     let mut out = name.to_string();
     if let Some(p) = project {
         out = format!("{out} — {p}");
@@ -289,8 +385,16 @@ fn window_label(sel: Option<(&str, Option<&str>)>, n: usize) -> String {
     out
 }
 
-/// The row menu's "Move to window ›" items for `s`: each other window of this Mac, named by
-/// what it shows, and whether `s`'s project joins its own there or adds it.
+/// What `m` is named for (`window_label`), before `windows::window_name` numbers it.
+pub fn base_name(m: &MainWindow) -> String {
+    let shown: Vec<&Session> = m.sessions.iter().filter(|x| m.shows(&x.id)).collect();
+    let sel = m.selected_session().filter(|x| m.shows(&x.id)).or(shown.first().copied());
+    let pname = |x: &Session| x.project_id.as_deref().and_then(|p| m.projects.iter().find(|q| q.id == p)).map(|p| p.name.as_str());
+    window_label(sel.map(|x| (x.name.as_str(), pname(x))), shown.len())
+}
+
+/// The row menu's "Move to window" items for `s`: each other window of this Mac by its name,
+/// and whether `s`'s project joins its own there or adds it.
 pub fn targets(m: &MainWindow, s: &Session, cx: &App) -> Vec<(gpui_kit::EntityId, String)> {
     let project = s.project_id.as_deref().and_then(|p| m.projects.iter().find(|x| x.id == p));
     crate::windows::others(m.id, cx)
@@ -298,12 +402,9 @@ pub fn targets(m: &MainWindow, s: &Session, cx: &App) -> Vec<(gpui_kit::EntityId
         .filter_map(|(id, e)| {
             let e = e.upgrade()?;
             let o = e.read(cx);
-            let shown: Vec<&Session> = o.sessions.iter().filter(|x| o.shows(&x.id)).collect();
-            let sel = o.selected_session().filter(|x| o.shows(&x.id)).or(shown.first().copied());
-            let pname = |x: &Session| x.project_id.as_deref().and_then(|p| o.projects.iter().find(|q| q.id == p)).map(|p| p.name.as_str());
-            let mut label = window_label(sel.map(|x| (x.name.as_str(), pname(x))), shown.len());
+            let mut label = crate::windows::window_name(id, cx).unwrap_or_else(|| base_name(o));
             if let Some(p) = project {
-                let joins = shown.iter().any(|x| x.project_id.as_deref() == Some(p.id.as_str()));
+                let joins = o.sessions.iter().any(|x| o.shows(&x.id) && x.project_id.as_deref() == Some(p.id.as_str()));
                 label = format!("{label}  ({} {})", if joins { "joins" } else { "adds" }, p.name);
             }
             Some((id, label))
@@ -331,18 +432,29 @@ pub fn opened(h: &DropHint) -> f32 {
     if crate::ui::queue::reduce_motion() {
         return 1.;
     }
-    let t = (h.since.elapsed().as_secs_f32() * 1000. / SLIDE_MS).min(1.);
-    1. - (1. - t).powi(3)
+    ease(h.since.elapsed().as_secs_f32() * 1000. / SLIDE_MS)
 }
 
-/// The slot a dragged row would land in, `h` tall: a soft accent with a bar on its left.
-pub fn slot(t: &Theme, h: f32) -> AnyElement {
-    div().flex_none().h(px(h)).mx(px(6.)).rounded(px(7.)).bg(t.accent.opacity(0.12)).border_l_2().border_color(t.accent).into_any_element()
+/// The slot a dragged row would land in, `h` tall: a soft accent with a bar on its left. Its
+/// room opens to `e` (0 to 1) of that, the rows under it easing aside, and it's drawn `dy`
+/// from its place while it glides to a new one.
+pub fn slot(t: &Theme, h: f32, e: f32, dy: f32) -> AnyElement {
+    let box_ = div().flex_none().h(px(h)).mx(px(6.)).rounded(px(7.)).bg(t.accent.opacity(0.12)).border_l_2().border_color(t.accent);
+    let box_ = if dy.abs() < 0.01 { box_ } else { box_.relative().top(px(dy)) };
+    if e >= 1. {
+        return box_.into_any_element();
+    }
+    div().flex_none().h(px(h * e)).overflow_hidden().child(box_).into_any_element()
 }
 
-/// The heading of a project the window doesn't show yet, sliding in with the slot under it:
-/// in the accent, marked "new here".
-pub fn new_group(t: &Theme, name: &str, h: f32, e: f32, gap: f32) -> AnyElement {
+/// The heading of a project the window doesn't show yet, with the slot under it: in the
+/// accent, marked "new here". Its room opens to `e` of its height (the rows under it easing
+/// aside) while the heading fades in from 4px up (design `.hd.new`: 160ms, ease-out).
+pub fn new_group(t: &Theme, name: &str, h: f32, since: Instant, gap: f32) -> AnyElement {
+    let ms = if crate::ui::queue::reduce_motion() { SLIDE_MS } else { since.elapsed().as_secs_f32() * 1000. };
+    let e = ease(ms / SLIDE_MS);
+    // CSS `ease-out`.
+    let fade = crate::ui::setup_screen::bezier(0., 0., 0.58, 1., (ms / SLIDE_MS).min(1.));
     let tag = div().px(px(6.)).py(px(1.)).rounded(px(4.)).bg(t.accent_soft).text_color(t.accent).text_size(px(10.5)).font_weight(FontWeight::BOLD).child("new here");
     let header = div()
         .flex()
@@ -355,17 +467,15 @@ pub fn new_group(t: &Theme, name: &str, h: f32, e: f32, gap: f32) -> AnyElement 
         .child(Icon::Chevron.el(10., t.accent))
         .child(super::caps_label(t, name).text_color(t.accent).min_w_0().truncate())
         .child(div().flex_1())
-        .child(tag);
-    div()
-        .flex_none()
-        .flex()
-        .flex_col()
-        .overflow_hidden()
-        .h(px((32. + h + gap) * e))
-        .opacity(e)
-        .child(header)
-        .child(slot(t, h))
-        .into_any_element()
+        .child(tag)
+        .opacity(fade)
+        .relative()
+        .top(px(-4. * (1. - fade)));
+    let room = div().flex_none().flex().flex_col().pb(px(gap)).child(header).child(slot(t, h, 1., 0.));
+    if e >= 1. {
+        return room.into_any_element();
+    }
+    div().flex_none().h(px((32. + h + gap) * e)).overflow_hidden().child(room).into_any_element()
 }
 
 
@@ -373,6 +483,51 @@ pub fn new_group(t: &Theme, name: &str, h: f32, e: f32, gap: f32) -> AnyElement 
 mod tests {
     use super::*;
     use ::core::prelude::v1::test;
+
+    fn rows() -> Vec<(String, f32)> {
+        ["a", "b", "c", "d"].iter().map(|r| (r.to_string(), 30.)).collect()
+    }
+
+    #[test]
+    fn the_slot_and_the_rows_it_passes_glide_to_their_new_places() {
+        let (mut g, t0) = (Glides::default(), Instant::now());
+        g.aim(Some("p"), 0, &rows(), 34., t0);
+        assert!(!g.moving(t0), "a slot that just appeared opens; nothing glides");
+        // Down past b and c: they start a slot lower (where they were drawn), the slot 60 up.
+        g.aim(Some("p"), 2, &rows(), 34., t0);
+        assert_eq!((g.row("a", t0), g.row("b", t0), g.row("c", t0)), (34., 34., 0.));
+        assert_eq!(g.slot(t0), -60.);
+        // Eased by cubic-bezier(.2,.8,.2,1): most of the way in the first half.
+        let mid = t0 + Duration::from_millis(80);
+        assert!(g.row("a", mid) < 34. * 0.2 && g.row("a", mid) > 0.);
+        let end = t0 + Duration::from_millis(160);
+        assert!(!g.moving(end) && g.row("a", end).abs() < 0.01 && g.slot(end).abs() < 0.01);
+    }
+
+    #[test]
+    fn a_glide_turned_back_starts_from_where_it_is_drawn() {
+        let (mut g, t0) = (Glides::default(), Instant::now());
+        g.aim(Some("p"), 1, &rows(), 34., t0);
+        g.aim(Some("p"), 2, &rows(), 34., t0);
+        let mid = t0 + Duration::from_millis(40);
+        let (b, slot) = (g.row("b", mid), g.slot(mid));
+        // Back up past b again: b goes on from where it's drawn, now a slot further up.
+        g.aim(Some("p"), 1, &rows(), 34., mid);
+        assert!((g.row("b", mid) - (b - 34.)).abs() < 1e-3);
+        assert!((g.slot(mid) - (slot + 30.)).abs() < 1e-3);
+    }
+
+    #[test]
+    fn another_group_or_no_slot_stops_the_glides() {
+        let (mut g, t0) = (Glides::default(), Instant::now());
+        g.aim(Some("p"), 0, &rows(), 34., t0);
+        g.aim(Some("p"), 3, &rows(), 34., t0);
+        g.aim(Some("q"), 3, &rows(), 34., t0);
+        assert!(!g.moving(t0) && g.row("a", t0) == 0. && g.slot(t0) == 0.);
+        g.aim(Some("q"), 1, &rows(), 34., t0);
+        g.aim(None, 0, &[], 0., t0);
+        assert!(!g.moving(t0));
+    }
 
     #[test]
     fn the_place_is_after_every_row_whose_middle_is_above() {
