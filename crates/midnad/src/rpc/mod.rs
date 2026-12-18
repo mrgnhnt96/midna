@@ -527,6 +527,8 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "keep_awake.wake_setup" => crate::wake::setup(d, ctx, parse(p)?),
         "window.list" => window::list(d),
         "window.command" => window::command(d, ctx, parse(p)?),
+        "window.used" => window::used(d, ctx),
+        "window.shown" => window::shown(d, ctx, parse(p)?),
         "agent.hook" => agent::hook(d, ctx, parse(p)?),
         "script.run" => script::run(d, parse(p)?),
         "script.click" => script::click(d, parse(p)?),
@@ -600,6 +602,9 @@ fn human_only_refusal(d: &Daemon, ctx: &Ctx, method: &str, params: &Value) -> Rp
     }
     if method == "session.close_hold" {
         return RpcError::human_only("session.close_hold is the midna app's answer to a held close");
+    }
+    if matches!(method, "window.used" | "window.shown") {
+        return RpcError::human_only(format!("{method} is the midna app saying where the human is; agents use session.focus"));
     }
     if method == "links.actions.approve" {
         return RpcError::human_only("links.actions.approve is the human's answer to the approval links.actions.register raised");

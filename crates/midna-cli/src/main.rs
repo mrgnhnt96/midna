@@ -493,7 +493,7 @@ fn run(a: &Args) -> Res {
         "focus" => {
             let id = a.need(1, "terminal id")?;
             let v = call("session.focus", json!({ "id": id }))?;
-            out(&v, &|v| if v["delivered"].as_u64() == Some(0) { eprintln!("(the midna GUI is not running)") });
+            out(&v, &print_shown);
             Ok(())
         }
         "attention" => {
@@ -558,7 +558,10 @@ fn run(a: &Args) -> Res {
         "window" => {
             a.need(1, "window action")?;
             let v = call("window.command", window_params(&a.pos[1..]))?;
-            out(&v, &|v| println!("delivered to {} GUI window(s)", v["delivered"]));
+            out(&v, &|v| match v["shown"].is_boolean() {
+                true => print_shown(v),
+                false => println!("delivered to {} GUI window(s)", v["delivered"]),
+            });
             Ok(())
         }
         "hook" => hook::run(a),
@@ -2007,6 +2010,18 @@ fn projects(a: &Args, out: OutFn) -> Res {
         other => return Err(Fail::Usage(format!("unknown projects subcommand `{other}`"))),
     }
     Ok(())
+}
+
+/// Where a focus, split or opened screen showed, or that it didn't.
+fn print_shown(v: &Value) {
+    let mac = v["mac"].as_str();
+    match (v["delivered"].as_u64(), v["shown"].as_bool(), mac) {
+        (Some(0), ..) => eprintln!("(not shown: the midna GUI is not running)"),
+        (_, Some(true), Some(mac)) => println!("shown on {mac}"),
+        (_, Some(false), Some(mac)) => eprintln!("(not shown: the window on {mac} couldn't show it)"),
+        (_, Some(false), None) => eprintln!("(not shown: no midna window answered)"),
+        _ => {}
+    }
 }
 
 /// `window <action> [target] [value]` as `window.command` params. `window split close` takes

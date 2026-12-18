@@ -458,7 +458,8 @@ pub static VERBS: &[Verb] = &[
         aliases: &[],
         usage: "focus <id>",
         summary: "bring a terminal to the front in the GUI",
-        details: "Always allowed. Prints a note when the GUI isn't running.",
+        details: "Always allowed. It shows on the Mac the human used last (one driving this Mac counts), and prints\n\
+                  which, or a note when no window showed it.",
         methods: &["session.focus"],
     },
     // ---------------------------------------------------------------- the human
@@ -1171,7 +1172,7 @@ mod tests {
             "stream.attach", "script.run", "script.click", "updates.report", "session.clear", "themes.report", "notify.respond",
             "clock.sleeps", "session.answer_question", "session.close_hold", "links.served_by", "links.preview", "links.open", "links.actions.approve", "links.patterns.approve",
             // The app's own: only it may open or close a drive link.
-            "drive.open", "drive.close", "drive.list",
+            "drive.open", "drive.close", "drive.list", "window.used", "window.shown",
             // Only the person driving from another Mac, through that Mac's app.
             "session.send_image",
         ];

@@ -123,6 +123,7 @@ impl Render for PopOut {
             .on_click(cx.listener(|p, _, w, cx| p.dock(w, cx)));
         div()
             .key_context(CTX_MAIN)
+            .capture_any_mouse_down(|_, _, cx| crate::used::now(cx))
             .on_action(|_: &crate::actions::CloseWindow, window, _| window.remove_window())
             // the pop-out key toggles: here it docks back into the main window
             .on_action(cx.listener(|p, _: &crate::actions::PopOut, w, cx| p.dock(w, cx)))

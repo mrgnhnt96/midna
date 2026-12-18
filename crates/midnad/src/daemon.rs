@@ -209,6 +209,8 @@ pub struct Daemon {
     pub trust: Mutex<crate::trust::Memory>,
     /// Closes waiting on the app's countdown (`close_hold.rs`). Not persisted.
     pub holds: crate::close_hold::Holds,
+    /// Which Mac the human used last, and the window commands waiting on an app (`front.rs`). Not persisted.
+    pub fronts: crate::front::Fronts,
     next_conn: AtomicU64,
     pub next_gen: AtomicU64,
     /// Webhook receiver, secrets and delivery-path runtime state.
@@ -306,6 +308,7 @@ impl Daemon {
             ends: Default::default(),
             trust: Default::default(),
             holds: Default::default(),
+            fronts: Default::default(),
             next_conn: AtomicU64::new(1),
             next_gen: AtomicU64::new(1),
             webhooks: crate::webhooks::Runtime::new(&cfg),
@@ -415,6 +418,21 @@ impl Daemon {
         let mut g = self.gui.lock().unwrap_or_else(|e| e.into_inner());
         g.retain(|(_, tx, _)| tx.send(Out::Line(line.clone())).is_ok());
         g.len() as u32
+    }
+
+    /// [`Self::gui_send`] to one Mac's connections only (None: this Mac's own app).
+    pub fn gui_send_to(&self, mac: &Option<String>, method: &str, params: Value) -> u32 {
+        let line = json!({ "jsonrpc": "2.0", "method": method, "params": params }).to_string();
+        let mut sent = 0;
+        self.gui.lock().unwrap_or_else(|e| e.into_inner()).retain(|(_, tx, peer)| {
+            if peer != mac {
+                return true;
+            }
+            let ok = tx.send(Out::Line(line.clone())).is_ok();
+            sent += ok as u32;
+            ok
+        });
+        sent
     }
 
     /// The Macs whose apps listen (None: this Mac's own), each once however many connections

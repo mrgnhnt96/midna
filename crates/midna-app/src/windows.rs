@@ -795,6 +795,21 @@ pub fn on_screen(session: &str, window: &Window, me: EntityId, my_selected: Opti
     }
 }
 
+/// Each Mac with a main window here: its backend, and how its connection stands.
+pub fn backends(cx: &mut App) -> Vec<(std::sync::Arc<dyn crate::backend::Backend>, crate::backend::ConnState)> {
+    let reg = shared(cx);
+    let mut seen: Vec<MacId> = vec![];
+    let mut out = vec![];
+    for (m, mac) in reg.borrow().ordered() {
+        if let Some(e) = m.entity.upgrade().filter(|_| !seen.contains(&mac)) {
+            let w = e.read(cx);
+            out.push((w.backend.clone(), w.conn.clone()));
+            seen.push(mac);
+        }
+    }
+    out
+}
+
 /// A daemon `window.command` for main window `id` (the one showing its target).
 pub fn command(id: EntityId, v: serde_json::Value, cx: &mut App) {
     let reg = shared(cx);

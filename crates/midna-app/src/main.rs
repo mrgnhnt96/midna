@@ -56,6 +56,7 @@ mod terminal;
 mod theme;
 mod ui;
 mod updater;
+mod used;
 mod windows;
 
 use actions::*;
@@ -122,6 +123,7 @@ fn main() {
         cx.on_action(move |_: &PairMac, cx| settings_window::open_nearby(b.clone(), cx));
         // The Window menu's Macs come from peers.list and drive.list (and follow pairing and
         // the links, see `MainWindow`).
+        used::init(cx);
         macs::set_menus(cx);
         macs::refresh(backend.clone(), cx);
         // This Mac's picks for its other Macs' windows (Settings → Nearby).

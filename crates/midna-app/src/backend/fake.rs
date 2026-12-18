@@ -1468,7 +1468,7 @@ impl Backend for FakeBackend {
                 json!({ "closed": rec })
             }
             "summary.resume" => json!({ "session": { "id": "a1f0000c" } }),
-            "session.focus" => json!({ "ok": true }),
+            "session.focus" | "window.used" | "window.shown" => json!({ "ok": true }),
             // The prompts a fake agent was sent: a couple, the newest a few minutes ago.
             "session.prompts" => {
                 let id = p("id").unwrap_or_default();

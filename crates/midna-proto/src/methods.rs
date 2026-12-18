@@ -2304,6 +2304,30 @@ pub struct WindowCommandResult {
     pub ok: bool,
     /// How many GUI connections received the command (0 = GUI not running).
     pub delivered: u32,
+    /// front, split and open_screen (and session.focus): whether a window showed it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<bool>,
+    /// The name of the Mac whose app answered: the one the human used last (absent when none did).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mac: Option<String>,
+}
+
+/// The app's answer to a `window.command` notification that carried an `ask`.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct WindowShownParams {
+    /// The `ask` it carried.
+    pub ask: u64,
+    pub state: ShownState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ShownState {
+    /// The terminal was only just opened: it shows once the window's list has it.
+    Coming,
+    Shown,
+    /// The window couldn't show it (the terminal isn't there).
+    Failed,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
