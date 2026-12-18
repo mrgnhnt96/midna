@@ -960,7 +960,7 @@ pub static VERBS: &[Verb] = &[
                   `wake` (keep_awake.wake) also wakes a sleeping Mac 2 minutes before the next work due inside the\n\
                   hours (a schedule trigger, a message queued --at a time, an agent's wakeup) and holds it until the\n\
                   work runs. `wake setup` asks for an admin password once to install a helper that can only schedule\n\
-                  midna's own wakes; `wake remove` takes it out. A closed lid keeps a laptop asleep.",
+                  midna's own wakes; `wake remove` takes it out. It never wakes a Mac whose lid is closed.",
         methods: &["keep_awake.status", "keep_awake.set", "keep_awake.wake_setup"],
     },
     Verb {

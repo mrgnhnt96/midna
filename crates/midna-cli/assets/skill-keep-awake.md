@@ -13,8 +13,8 @@ It is off until the human (or an agent they asked) turns it on.
   macOS to wake the Mac 2 minutes before the next work due inside the hours (a schedule
   trigger, a message queued `--at` a time, an agent's wakeup) and holds it until that work runs,
   so a 7 AM trigger runs on a Mac that slept all night. It needs a one-time admin grant,
-  `midna keep-awake wake setup` (human only: macOS asks for their password). A closed lid still
-  keeps a laptop asleep. To start work at a time while they're away: a schedule trigger at that
+  `midna keep-awake wake setup` (human only: macOS asks for their password). It never wakes a
+  Mac whose lid is closed; that work waits until the lid opens. To start work at a time while they're away: a schedule trigger at that
   time, hours that include it, and wake on.
 - The same through RPC (`midna call`, MCP `keep_awake_status` / `keep_awake_set`), the contract
   other tools build on:

@@ -231,11 +231,12 @@ fn tick_with(d: &Daemon, force: bool) -> KeepAwakeStatus {
     let window = ka::open_at(&p, today.as_ref(), now);
     let change = ka::next_change(&p, today.as_ref(), now);
     // keep_awake.wake: the next work due inside the hours. Close to it (the Mac woke for it)
-    // keep-awake holds even before the hours open, so it can run.
-    let due = if s.enabled && s.wake { crate::wake::next_due(d, &p, today.as_ref(), now) } else { None };
+    // keep-awake holds even before the hours open, so it can run. Not with the lid closed.
+    let wakes = s.enabled && s.wake && !crate::wake::lid_closed(d);
+    let due = if wakes { crate::wake::next_due(d, &p, today.as_ref(), now) } else { None };
     let woke = due.as_ref().map(|(t, _)| *t).filter(|t| t - now <= crate::wake::LEAD + 60);
     // Once it ran, stay up while what it started works (and lingers), then let the Mac sleep.
-    let woken = s.enabled && s.wake && d.keep_awake.inner().woken;
+    let woken = wakes && d.keep_awake.inner().woken;
     let (hold, horizon) = match (window, woke) {
         (Err(_), Some(t)) => (Ok(()), t + 60),
         (Err(_), None) if woken => (Ok(()), now + 60),

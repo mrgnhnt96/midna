@@ -244,6 +244,7 @@ fn background(d: &Arc<Daemon>) {
     crate::resume::start(d);
     crate::clock::start(d);
     crate::keep_awake::start(d);
+    crate::wake::start(d);
     crate::nearby::start(d);
     crate::guard::start(d);
     crate::admit::start(d);

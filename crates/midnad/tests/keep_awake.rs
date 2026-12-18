@@ -282,3 +282,55 @@ fn a_wake_trigger_wakes_the_mac_outside_the_hours() {
     let e = call_err(&mut h, "trigger.add", json!({ "name": "x", "source": "local", "event": "idle", "filter": { "idle_minutes": 5, "wake": true }, "action": { "kind": "attention", "message": "x" } }));
     assert!(e.message.contains("wake only apply"), "{}", e.message);
 }
+
+/// With the lid closed midnad never wakes the Mac: the wake is cancelled before it sleeps, none
+/// is scheduled, work due doesn't hold it outside the hours, and it all comes back with the lid.
+#[test]
+fn a_closed_lid_is_never_woken() {
+    let d = TestDaemon::start();
+    let dm = d.daemon();
+    midnad::wake::set_fake(&dm);
+    let mut h = d.human();
+    call(&mut h, "keep_awake.wake_setup", json!({}));
+    let now = time::now_unix();
+    let hm = |t: i64| {
+        let (.., h, m, _) = time::local_parts(t);
+        format!("{h:02}:{m:02}")
+    };
+    let opens = (now / 3600 + 6) * 3600;
+    call(&mut h, "keep_awake.set", json!({ "on": true, "start": hm(opens), "end": hm(opens + 2 * 3600), "days": "daily", "linger_mins": 0 }));
+    let at = |t: i64| {
+        let (.., hr, mi, _) = time::local_parts(t);
+        json!({ "cron": format!("{mi} {hr} * * *"), "wake": true })
+    };
+    let due = (now / 60 + 60) * 60;
+    let t = call(&mut h, "trigger.add", json!({ "name": "Nightly", "source": "local", "event": "schedule", "filter": at(due), "action": { "kind": "attention", "message": "go" }, "enabled": true }));
+    assert_eq!(status(&mut h)["wake"]["next"].as_str().and_then(time::parse_rfc3339), Some(due - 120));
+    let wakes = || midnad::wake::fake_calls(&dm).iter().filter(|c| c.starts_with("wake ")).count();
+    let cancels = || midnad::wake::fake_calls(&dm).iter().filter(|c| c.starts_with("cancel ")).count();
+
+    // Sleeping with the lid open keeps the wake; closing it takes the wake back.
+    midnad::wake::before_sleep(&dm);
+    assert_eq!((wakes(), cancels()), (1, 0));
+    midnad::wake::set_lid(&dm, true);
+    midnad::wake::before_sleep(&dm);
+    assert_eq!((wakes(), cancels()), (1, 1));
+    let s = status(&mut h);
+    assert!(s["wake"]["next"].is_null() && s["wake"]["reason"].is_null(), "{s}");
+    assert_eq!(s["wake"]["line"], "Not waking the Mac while its lid is closed");
+    assert_eq!((wakes(), cancels()), (1, 1));
+
+    // Open again, it's scheduled again; a tick alone also cancels it on a closed lid.
+    midnad::wake::set_lid(&dm, false);
+    assert_eq!(status(&mut h)["wake"]["next"].as_str().and_then(time::parse_rfc3339), Some(due - 120));
+    midnad::wake::set_lid(&dm, true);
+    assert!(status(&mut h)["wake"]["next"].is_null());
+    assert_eq!((wakes(), cancels()), (2, 2));
+
+    // Work about to run holds the Mac outside the hours only with the lid open.
+    call(&mut h, "trigger.update", json!({ "id": t["id"], "filter": at((time::now_unix() / 60 + 2) * 60) }));
+    let s = status(&mut h);
+    assert_eq!((s["held"].as_bool(), s["reason"].as_str()), (Some(false), Some("outside_hours")), "{s}");
+    midnad::wake::set_lid(&dm, false);
+    assert_eq!(status(&mut h)["held"], true);
+}
