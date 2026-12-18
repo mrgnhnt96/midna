@@ -7,6 +7,9 @@
 //! until the work has run (`soon`). A schedule trigger with `filter.wake` is woken for at any
 //! hour (a nightly 1 AM restart), and keep-awake holds while the work it started goes on.
 //!
+//! Never with the lid closed: none is scheduled then, the one there is gets cancelled before
+//! the Mac sleeps (`before_sleep`), and it comes back once the lid opens.
+//!
 //! Scheduling a wake needs root (`pmset schedule wake`). `keep_awake.wake_setup` (human only)
 //! asks for an administrator's password once and installs a root-owned helper,
 //! `/Library/PrivilegedHelperTools/<home name>.wake`, that takes only `wake|cancel
@@ -67,6 +70,7 @@ struct Asking {
 #[derive(Default, Clone)]
 struct Fake {
     installed: bool,
+    lid_closed: bool,
     calls: Vec<String>,
 }
 
@@ -94,6 +98,44 @@ pub fn set_fake(d: &Daemon) {
 #[doc(hidden)]
 pub fn fake_calls(d: &Daemon) -> Vec<String> {
     d.wake.inner().fake.as_ref().map(|f| f.calls.clone()).unwrap_or_default()
+}
+
+/// Tests: close or open the lid (after `set_fake`).
+#[doc(hidden)]
+pub fn set_lid(d: &Daemon, closed: bool) {
+    if let Some(f) = d.wake.inner().fake.as_mut() {
+        f.lid_closed = closed;
+    }
+}
+
+// ------------------------------------------------------------------ the lid
+
+/// The laptop's lid is closed (never, for a daemon inside another process).
+pub fn lid_closed(d: &Daemon) -> bool {
+    lid(d, &d.wake.inner())
+}
+
+fn lid(d: &Daemon, i: &Inner) -> bool {
+    i.fake.as_ref().map_or_else(|| d.cfg.owns_process && crate::lid::closed(), |f| f.lid_closed)
+}
+
+/// Watch for the Mac going to sleep, when this daemon may schedule wakes at all.
+pub fn start(d: &std::sync::Arc<Daemon>) {
+    if d.cfg.owns_process && ident(d).is_some() {
+        crate::lid::watch(d);
+    }
+}
+
+/// The Mac is about to sleep: with the lid closed, take our wake back first.
+pub fn before_sleep(d: &Daemon) {
+    if !lid_closed(d) || !d.wake.inner().ready {
+        return;
+    }
+    if let Some(id) = ident(d) {
+        cancel_all(d, &id);
+        // Read them again next time, in case a cancel failed.
+        d.wake.inner().synced_at = None;
+    }
 }
 
 // ------------------------------------------------------------------ what to wake for
@@ -209,9 +251,12 @@ pub fn sync(d: &Daemon, on: bool, want: Option<&(i64, String)>, now: i64) -> Kee
         i.synced_at = Some(Instant::now());
     }
     i.ours.retain(|w| *w > now);
+    // Read under the lock, so a tick that began with the lid open can't put back what
+    // `before_sleep` cancelled.
+    let shut = lid(d, &i);
     // Within the lead it's too late to wake for it: we're awake, and keep-awake holds.
     // pmset takes whole minutes.
-    let wake_at = if on { want.map(|(t, _)| (t - LEAD).div_euclid(60) * 60).filter(|w| *w > now + 30) } else { None };
+    let wake_at = if on && !shut { want.map(|(t, _)| (t - LEAD).div_euclid(60) * 60).filter(|w| *w > now + 30) } else { None };
     let retry_ok = i.failed_at.is_none_or(|at| at.elapsed() >= RETRY);
     let stale: Vec<i64> = i.ours.iter().copied().filter(|w| Some(*w) != wake_at).collect();
     let missing = wake_at.filter(|w| !i.ours.contains(w));
@@ -236,9 +281,10 @@ pub fn sync(d: &Daemon, on: bool, want: Option<&(i64, String)>, now: i64) -> Kee
     let error = i.error.clone();
     drop(i);
     let at = |t: i64| crate::keep_awake::when(t, now);
-    let reason = want.map(|(t, what)| format!("{what} at {}", at(*t)));
+    let reason = want.filter(|_| !shut).map(|(t, what)| format!("{what} at {}", at(*t)));
     let line = match (on, next, &reason) {
         (false, ..) => "Off (midna keep-awake wake on)".to_string(),
+        (true, None, _) if shut => "Not waking the Mac while its lid is closed".to_string(),
         (true, Some(w), Some(r)) => format!("Waking the Mac {} for {r}", at(w)),
         (true, Some(w), None) => format!("Waking the Mac {}", at(w)),
         (true, None, Some(r)) if want.is_some_and(|(t, _)| t - LEAD <= now + 30) => format!("Awake for {r}"),
@@ -292,7 +338,7 @@ fn helper(i: &mut Inner, id: &str, verb: &str, w: i64) -> Result<(), String> {
     Err(if err.is_empty() { format!("{verb} failed ({})", out.status) } else { err })
 }
 
-/// Cancel every wake of ours (before the grant is removed).
+/// Cancel every wake of ours (before the grant is removed, or the Mac sleeps on a closed lid).
 fn cancel_all(d: &Daemon, id: &str) {
     let mut i = d.wake.inner();
     if i.fake.is_none()

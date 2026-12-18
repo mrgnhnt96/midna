@@ -501,7 +501,7 @@ const TOPICS: &[(&str, &str)] = &[
         while the work it started goes on plus keep_awake.linger_mins; status.wake says what it \
         wakes for and when. It needs a one-time admin grant (keep_awake.wake_setup, `midna keep-awake wake setup`, human \
         only): a root-owned helper that can only schedule or cancel this midna's own wakes, run through sudo without a \
-        password. A closed lid still keeps a laptop asleep."),
+        password. It never wakes a Mac whose lid is closed."),
     ("windows", "`midna focus <id>`, `midna window front|open_screen <screen>` and `midna window split` need no \
         setting. pop_out, keep_on_top, snap and close need the human-only setting agents.may_move_windows. All of them \
         are policy-checked as `window` actions, so a rule can still deny one."),
