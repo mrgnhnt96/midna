@@ -1,4 +1,5 @@
-//! window.* and session.focus: the daemon forwards commands to connected GUI clients.
+//! window.* and session.focus: the daemon forwards commands to connected GUI clients. The ones
+//! that show the human something go to the Mac they're at (`front.rs`).
 use super::{Ctx, R, ok};
 use crate::daemon::Daemon;
 use midna_proto::*;
@@ -42,10 +43,36 @@ pub fn command(d: &Arc<Daemon>, ctx: &Ctx, p: WindowCommandParams) -> R {
             }
             d.mark_dirty();
         }
-    let params = json!({ "action": p.action, "target": p.target, "value": p.value, "by": ctx.actor() });
-    let delivered = d.gui_send("window.command", params.clone());
+    let mut params = json!({ "action": p.action, "target": p.target, "value": p.value, "by": ctx.actor() });
+    let mut res = WindowCommandResult { ok: true, delivered: 0, shown: None, mac: None };
+    if gentle {
+        let actor = ctx.actor();
+        let caller = (ctx.app || actor.peer.is_some()).then_some(actor.peer);
+        let o = crate::front::show(d, &params, caller);
+        res.delivered = o.delivered;
+        res.shown = Some(o.answer.as_ref().is_some_and(|(_, shown)| *shown));
+        res.mac = o.answer.map(|(mac, _)| match mac {
+            Some(fp) => crate::nearby::share::peer_name(d, &fp),
+            None => crate::nearby::display_name(d),
+        });
+        params["shown"] = json!(res.shown);
+        params["mac"] = json!(res.mac);
+    } else {
+        res.delivered = d.gui_send("window.command", params.clone());
+    }
     d.emit(kinds::WINDOW_COMMAND, ctx.actor(), target_session.as_ref().map(|s| s.project_id.clone()), target_session.map(|s| s.id), params);
-    ok(WindowCommandResult { ok: true, delivered })
+    ok(res)
+}
+
+/// `window.used`: the human clicked, typed in or switched to the app on the calling Mac.
+pub fn used(d: &Daemon, ctx: &Ctx) -> R {
+    d.fronts.used(ctx.actor().peer);
+    ok(OkResult { ok: true })
+}
+
+/// `window.shown`: the app's answer to a `window.command` that carried an `ask`.
+pub fn shown(d: &Daemon, ctx: &Ctx, p: WindowShownParams) -> R {
+    ok(OkResult { ok: d.fronts.answer(p.ask, &ctx.actor().peer, p.state) })
 }
 
 pub fn focus(d: &Arc<Daemon>, ctx: &Ctx, p: IdParams) -> R {

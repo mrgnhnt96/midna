@@ -304,8 +304,9 @@ pub struct MainWindow {
     /// and one fetched before a terminal opened or closed must not undo it.
     refresh_seq: u64,
     sessions_floor: u64,
-    /// A `front` command's terminal that `sessions` doesn't list yet (see `front_terminal`).
-    front_waiting: Option<String>,
+    /// A `front` command's terminal that `sessions` doesn't list yet (see `front_terminal`), and the
+    /// `ask` to answer once it shows.
+    front_waiting: Option<(String, Option<u64>)>,
     /// A project to open once `session.list` next answers (`open_at`).
     open_waiting: Option<String>,
     /// Another Mac's item to show once this window onto it has its terminals and items: its
@@ -434,6 +435,7 @@ impl MainWindow {
         cx.observe_window_activation(window, |m, window, cx| {
             if window.is_window_active() {
                 crate::windows::focused(m.id, cx);
+                crate::used::switched_to(cx);
                 if let Some(s) = m.selected.as_deref() {
                     crate::notify::clear(s);
                 }
@@ -1032,10 +1034,11 @@ impl MainWindow {
                     self.request_refresh(what, cx);
                 }
             }
-            // Only from this Mac's daemon (the `window.command` notification, never the event,
-            // which every window gets and a reconnect replays): another Mac's window raising
-            // midna here would pull focus while you work on that Mac.
-            BackendEvent::WindowCommand(v) if self.is_home() && !self.remote() => {
+            // The `window.command` notification, never the event, which every window gets and a
+            // reconnect replays. Another Mac's window takes only one with an `ask`: that Mac sent
+            // it here because this is the Mac you're using (`used.rs`). Anything else it raised
+            // would pull focus while you work on that Mac.
+            BackendEvent::WindowCommand(v) if self.is_home() && (!self.remote() || v.get("ask").is_some()) => {
                 // A command about one terminal goes to the window it shows in.
                 let mac = self.mac_id();
                 let target = v.get("target").and_then(|t| t.as_str()).and_then(|t| self.windows.borrow().place(&mac, t)).filter(|w| *w != self.id);
@@ -1198,13 +1201,16 @@ impl MainWindow {
         let action = v.get("action").and_then(|a| a.as_str()).unwrap_or("");
         let target = v.get("target").and_then(|a| a.as_str()).map(str::to_string);
         let value = v.get("value").and_then(|a| a.as_str()).unwrap_or("");
+        let ask = v.get("ask").and_then(|a| a.as_u64());
+        crate::lifecycle::log(&format!("window.command {action} {} from {}", target.as_deref().unwrap_or(value), self.backend.mac().map_or("this Mac", |m| &m.name)));
         match action {
             "front" => {
                 // Like a clicked notification: midna becomes the frontmost app, showing the terminal.
                 cx.activate(true);
                 window.activate_window();
-                if let Some(t) = target {
-                    self.front_terminal(t, window, cx);
+                match target {
+                    Some(t) => self.front_terminal(t, ask, window, cx),
+                    None => crate::used::answer(&self.backend, ask, "shown"),
                 }
             }
             "open_screen" => {
@@ -1229,11 +1235,17 @@ impl MainWindow {
                 if value == "settings" {
                     crate::ui::settings::open(self.backend.clone(), cx);
                 }
+                crate::used::answer(&self.backend, ask, "shown");
             }
             "split" => match value {
-                "close" => crate::ui::split::hide(self, window, cx),
+                "close" => {
+                    crate::ui::split::hide(self, window, cx);
+                    crate::used::answer(&self.backend, ask, "shown");
+                }
                 _ => {
-                    if let Some(t) = target.filter(|t| self.sessions.iter().any(|s| &s.id == t)) {
+                    let target = target.filter(|t| self.sessions.iter().any(|s| &s.id == t));
+                    crate::used::answer(&self.backend, ask, if target.is_some() && self.selected.is_some() { "shown" } else { "failed" });
+                    if let Some(t) = target {
                         if self.selected.as_deref() == Some(t.as_str()) {
                             self.toast("That terminal is already in the main pane.", cx);
                         } else {
@@ -1254,18 +1266,27 @@ impl MainWindow {
 
     /// Show terminal `id` for a `front` command. `session.focus` right after `session.open` beats
     /// the refresh that lists the new terminal, so the window it'll land in waits for a list
-    /// started from here on: that one has it, or it's gone and the wait ends with it.
-    fn front_terminal(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+    /// started from here on: that one has it, or it's gone and the wait ends with it. `ask` is
+    /// answered either way (`used::answer`).
+    fn front_terminal(&mut self, id: String, ask: Option<u64>, window: &mut Window, cx: &mut Context<Self>) {
+        // A newer command takes over from one still waiting.
+        if let Some((_, old)) = self.front_waiting.take() {
+            crate::used::answer(&self.backend, old, "failed");
+        }
         if self.sessions.iter().any(|s| s.id == id) {
-            self.front_waiting = None;
             if self.screen != Screen::Terminal {
                 self.set_screen(Screen::Terminal, window, cx);
             }
             self.select(id, window, cx);
+            crate::used::answer(&self.backend, ask, "shown");
         } else if self.shows(&id) {
-            self.front_waiting = Some(id);
+            self.front_waiting = Some((id, ask));
             self.sessions_floor = self.refresh_seq + 1;
             self.request_refresh(refresh::SESSIONS, cx);
+            crate::used::answer(&self.backend, ask, "coming");
+        } else {
+            crate::lifecycle::log(&format!("window.command front {id}: not in this window"));
+            crate::used::answer(&self.backend, ask, "failed");
         }
     }
 
@@ -1515,7 +1536,13 @@ impl MainWindow {
                     crate::windows::save_soon(cx);
                 }
             }
-            fronted = listed(self.front_waiting.take(), &self.sessions);
+            if let Some((id, ask)) = self.front_waiting.take() {
+                fronted = listed(Some(id.clone()), &self.sessions).map(|id| (id, ask));
+                if fronted.is_none() {
+                    crate::lifecycle::log(&format!("window.command front {id}: no such terminal"));
+                    crate::used::answer(&self.backend, ask, "failed");
+                }
+            }
             open_at = self.open_waiting.take();
             let live = &self.sessions;
             self.marked.retain(|id| live.iter().any(|s| &s.id == id));
@@ -1589,8 +1616,8 @@ impl MainWindow {
         if let Some(rows) = r.rows {
             merge_rows(&mut self.row_segments, rows, r.rows_all, &self.sessions);
         }
-        if let Some(id) = fronted {
-            self.front_terminal(id, window, cx);
+        if let Some((id, ask)) = fronted {
+            self.front_terminal(id, ask, window, cx);
         }
         if let Some(path) = open_at {
             self.add_project(path, false, window, cx);

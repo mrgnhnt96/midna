@@ -176,7 +176,7 @@ fn kept_bytes(it: &ShareItem) -> u64 {
     }
 }
 
-fn peer_name(d: &Daemon, fp: &str) -> String {
+pub(crate) fn peer_name(d: &Daemon, fp: &str) -> String {
     let mut i = d.nearby.inner();
     let stored = i.store(&d.cfg.home).get(fp).map(|s| s.name.clone());
     stored.or_else(|| i.peers.get(fp).map(|p| p.name.clone())).unwrap_or_else(|| nb::short_fingerprint(fp))

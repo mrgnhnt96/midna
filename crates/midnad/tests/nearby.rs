@@ -2281,6 +2281,62 @@ fn driving(svc: &str) -> (TestDaemon, TestDaemon, String, String, String) {
     (a, b, fa, fb, socket)
 }
 
+/// The next `window.command` `sub` hears.
+fn next_command(sub: &mut midna_proto::client::Subscription) -> Value {
+    loop {
+        if let midna_proto::client::Notification::WindowCommand(v) = sub.next_notification().unwrap() {
+            return v;
+        }
+    }
+}
+
+#[test]
+fn a_focus_shows_on_the_mac_the_human_used_last() {
+    let svc = service();
+    let (_a, b, _fa, _fb, socket) = driving(&svc);
+    let mut hb = b.human();
+    let tab = call(&mut hb, "session.open", json!({ "kind": "shell", "cwd": "/tmp" }))["id"].as_str().unwrap().to_string();
+    let mut here = b.human().subscribe(None).unwrap();
+    let mut there = Client::connect(&socket).unwrap();
+    let mut far = Client::connect(&socket).unwrap().subscribe(None).unwrap();
+    // B's agent focuses its terminal, and the app `at` answers: (what it was sent, the result).
+    let focus = |at: &mut midna_proto::client::Subscription, says: &mut Client, states: &[&str]| {
+        let (mut agent, id) = (b.agent(Some(&tab)), tab.clone());
+        let asked = std::thread::spawn(move || call(&mut agent, "session.focus", json!({ "id": id })));
+        let cmd = next_command(at);
+        for s in states {
+            assert_eq!(call(says, "window.shown", json!({ "ask": cmd["ask"], "state": s }))["ok"], true, "{s}: {cmd}");
+        }
+        (cmd, asked.join().unwrap())
+    };
+
+    // Nobody has said where they are: B's own app, never A's, which may only be listening.
+    let (cmd, r) = focus(&mut here, &mut hb, &["shown"]);
+    assert_eq!((cmd["action"].as_str(), cmd["target"].as_str()), (Some("front"), Some(tab.as_str())));
+    assert_eq!((r["shown"].as_bool(), r["mac"].as_str(), r["delivered"].as_u64()), (Some(true), Some("Bravo"), Some(1)), "{r}");
+
+    // At A, driving B: it shows there, and the first one A hears is this one.
+    call(&mut there, "window.used", json!({}));
+    let (second, r) = focus(&mut far, &mut there, &["coming", "shown"]);
+    assert_ne!(second["ask"], cmd["ask"], "A wasn't sent the first");
+    assert_eq!((r["shown"].as_bool(), r["delivered"].as_u64()), (Some(true), Some(1)), "{r}");
+    assert_ne!(r["mac"], "Bravo", "{r}");
+    // It couldn't: said so, and B's own app isn't asked instead.
+    let (_, r) = focus(&mut far, &mut there, &["failed"]);
+    assert_eq!((r["shown"].as_bool(), r["delivered"].as_u64()), (Some(false), Some(1)), "{r}");
+
+    // A says nothing (its window closed): B's app is asked after it.
+    let (third, r) = focus(&mut here, &mut hb, &["shown"]);
+    assert_eq!((r["shown"].as_bool(), r["mac"].as_str(), r["delivered"].as_u64()), (Some(true), Some("Bravo"), Some(2)), "{r}");
+    assert!(third["ask"].as_u64() > second["ask"].as_u64());
+    // Back at B.
+    call(&mut hb, "window.used", json!({}));
+    let (_, r) = focus(&mut here, &mut hb, &["shown"]);
+    assert_eq!((r["mac"].as_str(), r["delivered"].as_u64()), (Some("Bravo"), Some(1)), "{r}");
+    // An agent can't say where the human is.
+    assert_eq!(call_err(&mut b.agent(Some(&tab)), "window.used", json!({})).code, HUMAN_ONLY);
+}
+
 /// `method(params)` over the link is refused as local-only, in B's name, never deferred.
 fn at_bravo(c: &mut Client, method: &str, params: Value) {
     let e = call_err(c, method, params);

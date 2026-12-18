@@ -514,7 +514,7 @@ fn window_commands_reach_gui_and_are_gated() {
     let e = call_err(&mut a, "window.command", json!({ "action": "keep_on_top", "target": sid, "value": true }));
     assert_eq!(e.code, REFUSED);
     let r = call(&mut a, "session.focus", json!({ "id": sid }));
-    assert_eq!(r["delivered"], 1);
+    assert_eq!((r["delivered"].as_u64(), r["shown"].as_bool()), (Some(1), Some(false)), "no app answered: {r}");
     let cmd = loop {
         if let midna_proto::client::Notification::WindowCommand(v) = gui.next_notification().unwrap() {
             break v;

@@ -525,7 +525,9 @@ fn build() -> Vec<MethodSpec> {
              its tool calls and the first line of each result. Read from `from` = 0, then pass the last `next` to \
              follow it while `running`."),
         m::<IdParams, WindowCommandResult>("session.focus").mutating().d(
-            "Bring a terminal to the front in the midna GUI (emits window.command front). Always allowed; use it to show the human something you want them to see."),
+            "Bring a terminal to the front in the midna GUI (emits window.command front). Always allowed; use it to show the human something you want them to see. \
+             It shows on the Mac they used last, which may be another of theirs driving this one: `mac` names it, and `shown` \
+             is false when no window showed it."),
         // stream
         m::<StreamAttachParams, OkResult>("stream.attach").d(
             "Turn this connection into a binary frame stream for a terminal (GUI renderers). After the {ok:true} line the \
@@ -940,10 +942,15 @@ fn build() -> Vec<MethodSpec> {
         // window
         m::<NoParams, WindowList>("window.list").d("Whether the midna GUI is connected (window commands only reach a running GUI) and which terminals are kept on top."),
         m::<WindowCommandParams, WindowCommandResult>("window.command").mutating().d(
-            "Ask the GUI to act on a window: front, keep_on_top, pop_out, snap, close, open_screen, split. split shows \
+            "Ask the GUI to act on a window (front, split and open_screen go to the Mac the human used last; `mac` and `shown` say how that went): front, keep_on_top, pop_out, snap, close, open_screen, split. split shows \
              terminal `target` beside the selected one in the main window (value: side|stacked; close folds the split, the \
              terminal keeps running). Agents need setting agents.may_move_windows for keep_on_top, pop_out, snap and close; \
              front, open_screen and split are always allowed (still policy-checked as `window` actions, e.g. `split <id>`)."),
+        m::<NoParams, OkResult>("window.used").human().d(
+            "The app saying the human just clicked, typed in or switched to it, so front, split and open_screen go to the Mac they're at."),
+        m::<WindowShownParams, OkResult>("window.shown").human().d(
+            "The app's answer to a window.command that carried an `ask`: shown, failed, or coming (the terminal just opened and isn't \
+             listed there yet). ok=false when nothing waits on it any more."),
         // ui
         m::<NoParams, UiCommandsList>("ui.commands.list").d(
             "List the user commands in the human's ⌘K palette ($MIDNA_HOME/commands.json): each has a title, keywords and \

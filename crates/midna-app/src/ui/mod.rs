@@ -359,6 +359,7 @@ impl Render for MainWindow {
             .id("midna-main")
             .key_context(CTX_MAIN)
             .track_focus(&self.focus)
+            .capture_any_mouse_down(|_, _, cx| crate::used::now(cx))
             .size_full()
             .flex()
             .flex_col()

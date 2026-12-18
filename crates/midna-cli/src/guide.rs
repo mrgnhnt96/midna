@@ -503,7 +503,7 @@ const TOPICS: &[(&str, &str)] = &[
         only): a root-owned helper that can only schedule or cancel this midna's own wakes, run through sudo without a \
         password. It never wakes a Mac whose lid is closed."),
     ("windows", "`midna focus <id>`, `midna window front|open_screen <screen>` and `midna window split` need no \
-        setting. pop_out, keep_on_top, snap and close need the human-only setting agents.may_move_windows. All of them \
+        setting. They show on the Mac the human used last, even one driving this Mac, and say which. pop_out, keep_on_top, snap and close need the human-only setting agents.may_move_windows. All of them \
         are policy-checked as `window` actions, so a rule can still deny one."),
     ("human-only", "Human only: removing rules, setting webhook secrets, removing stored secrets (or replacing the human's), enabling webhook triggers, human-only settings, \
         project.remove, daemon.stop/upgrade, webhooks.configure, giving or revoking a monitor grant (`midna monitor grant|revoke`), \
