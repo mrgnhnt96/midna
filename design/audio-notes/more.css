@@ -37,3 +37,7 @@
 .stage.im { display: grid; place-items: center; padding: 28px 24px; min-height: 0; } .sheetimg { position: relative; width: min(100%, 110cqh); aspect-ratio: 300/190; cursor: crosshair; touch-action: none; user-select: none; } .sheetimg .pg { width: 100%; height: 100%; display: block; border-radius: 4px; box-shadow: 0 1px 8px rgb(0 0 0/.3); }
 .sheetimg .pin { position: absolute; width: 24px; height: 24px; margin: -12px 0 0 -12px; z-index: 2; } .sheetimg .pin .bd { box-shadow: 0 0 0 2px #fff, 0 2px 6px rgb(0 0 0/.35); } .sheetimg .pin.on .bd { outline: 2px solid #1d2130; outline-offset: 2px; } .bx { position: absolute; border: 2px dashed #6237a0; background: rgb(98 55 160/.1); pointer-events: none; } .bx.on { background: rgb(98 55 160/.2); }
 @container screen (width < 840px) { .app { grid-template-columns: minmax(0,1fr); } .main, .status { grid-column: 1; min-width: 0; } .tray .tt { flex: 1 1 200px; min-width: 0; } }
+.ov, .ov .win, .ov .win.full { cursor: ew-resize; }
+.ov { margin-top: 16px; } .ov, .ov .win, .ov .win.full { cursor: default; }
+.ov .eg { top: -15px; bottom: auto; width: 16px; height: 14px; border-radius: 4px; } .ov .eg.l { left: -16px; } .ov .eg.r { right: -16px; } .ov .eg::before { width: 10px; height: 10px; border-radius: 3px; }
+.ov .pos { width: 2px; margin-left: -1px; z-index: 1; } .ov .pos::before { content: ""; position: absolute; top: -3px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--fg); }

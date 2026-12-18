@@ -47,3 +47,9 @@ it starts. Format: ultrahand `shared/learning/README.md`.
 - **Why:** On the file-path chip the owner asked "Can we show a preview here?", "We don't care about the 'claude reads it from this path'", "There is no way to edit the path" and "How do you know that I am done with it?"
 - **Applies to:** desktop
 - **From:** the owner's notes on the File paths in an agent's prompt canvas
+
+## L8 · scrubbing · 2026-12-18
+- **Rule:** On anything with a timeline, a click and drag on the whole-clip overview scrubs the playhead across everything, at every zoom. It's never a strip that only pans, or one that does nothing at Fit.
+- **Why:** The overview strip only moved the zoom window, so at Fit a drag did nothing. The owner said "I should be able to click and drag to slowly scrub across everything."
+- **Applies to:** desktop
+- **From:** the owner's note on the Audio in the attach sheet canvas
