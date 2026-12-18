@@ -1,0 +1,16 @@
+{
+  "title": "Audio in the attach sheet",
+  "initialPreset": "macbook",
+  "limits": { "minWidth": 640, "minHeight": 480, "maxWidth": 2560, "maxHeight": 1440 },
+  "states": [
+    { "id": "marked", "label": "Clip with notes" },
+    { "id": "several", "label": "An image and two clips" },
+    { "id": "transcribing", "label": "Transcript still being made" },
+    { "id": "nospeech", "label": "No speech in the clip" },
+    { "id": "failed", "label": "Transcript failed" },
+    { "id": "recording", "label": "Recording" },
+    { "id": "empty", "label": "Nothing added yet" },
+    { "id": "unreadable", "label": "File can't be opened" },
+    { "id": "nomic", "label": "Microphone is off for Midna" }
+  ]
+}

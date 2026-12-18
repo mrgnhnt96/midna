@@ -1,0 +1,8 @@
+{
+  "section": "the audio area of the sheet",
+  "concepts": [
+    { "id": "a", "label": "Waveform first", "position": "The waveform takes the image's place: click to pin a moment, drag to mark a range. The transcript sits under it; notes stay in the right rail", "screen": "a/screen.html" },
+    { "id": "b", "label": "Transcript first", "position": "The words take the image's place: click a word or drag across words to note them. The waveform is a thin scrubber; notes stay in the right rail", "screen": "b/screen.html" },
+    { "id": "c", "label": "One timeline", "position": "The clip runs down the page, one phrase per row with its slice of waveform, and each note sits under the phrase it's about. No right rail", "screen": "c/screen.html" }
+  ]
+}
