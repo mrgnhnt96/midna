@@ -120,10 +120,15 @@ Midna.app/Contents/
   stay, for when the hand-off fails and midnad serves from `Contents/MacOS`. macOS checks a
   program inside the bundle under Midna.app's id; the loose `bin/current/midnad` isn't checked.
 - **Signing** is inside-out: `midnad` (identifier `com.mrgnhnt.midna.daemon`), `midna`
-  (`com.mrgnhnt.midna.cli`), then the bundle. Hardened runtime, secure timestamp,
-  `packaging/entitlements.plist` (deliberately empty). The identity is the first "Developer ID
+  (`com.mrgnhnt.midna.cli`), `midna-transcribe` (`com.mrgnhnt.midna.transcribe`), then the
+  bundle. Hardened runtime, secure timestamp. The app has `packaging/entitlements-app.plist` (the
+  microphone, for recording); everything else has `packaging/entitlements.plist` (deliberately
+  empty). The identity is the first "Developer ID
   Application" certificate in the keychain (team U2G2XV3688), else ad-hoc. `MIDNA_SIGN_IDENTITY`
   picks one, `--adhoc` forces ad-hoc, and `MIDNA_SIGN_TIMESTAMP=0` signs offline.
+- **macOS 26 SDK**: `midna-transcribe` (`packaging/transcribe`) needs it to build. `build-app.sh`
+  uses the chosen Xcode when it's new enough, else the newest in `/Applications`, and stops when
+  there is none. The app itself still runs from macOS 12.
 - **TCC**: grants (Accessibility) are keyed to the designated requirement, which is the same
   for every Developer ID build, so they survive updates. An ad-hoc build's requirement is its
   hash, so each ad-hoc build is a new app to TCC.

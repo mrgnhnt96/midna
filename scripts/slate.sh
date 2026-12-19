@@ -44,6 +44,8 @@ if [ "$1" = test ]; then
   out=()
   case " $* " in *" --out "* | *" --out="*) ;; *) out=(--out "$ROOT/target/slate-run") ;; esac
   set -- drive --steps "$ROOT/slate/midna.slate" ${out[@]+"${out[@]}"} "$@"
+  # The suite's clips get no real transcript, and recording never asks for the microphone.
+  export MIDNA_FAKE_TRANSCRIPT="${MIDNA_FAKE_TRANSCRIPT:-none}" MIDNA_FAKE_MIC="${MIDNA_FAKE_MIC:-on}"
 fi
 
 if [ -n "$HOME_DIR" ]; then

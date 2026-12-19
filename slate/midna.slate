@@ -177,6 +177,66 @@ test "a popped-out terminal has its own window" @windows {
   wait for window "midna · a1f00001" to close within 3s
 }
 
+// the attach sheet with a clip: slate/tone.wav is 4 s of sound
+test "notes on a clip" @flows {
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+  tap #tb-image
+  wait for #annot-record within 3s
+  drop "tone.wav" on #annot-record
+  wait for #annot-wave within 5s
+  expect count(#annot-note-1) == 0
+
+  // a click pins a moment, a drag marks a range
+  click #annot-wave
+  type "Here"
+  press enter
+  wait for #annot-pin-1 within 3s
+  press n
+  type "And here"
+  press enter
+  wait for #annot-note-2 within 3s
+  press backspace
+  wait for count(#annot-note-2) == 0 within 3s
+  press cmd-z
+  wait for #annot-note-2 within 3s
+
+  // zooming shows the window on the overview, with its two edges
+  press cmd-=
+  wait for #annot-edge-left within 3s
+  press cmd-0
+  wait for count(#annot-edge-left) == 0 within 3s
+
+  // it goes in with the next message, and opens again from the tray
+  press cmd-enter
+  wait for #tray-edit within 3s
+  shot "clip-tray"
+  tap #tray-edit
+  wait for #annot-wave within 3s
+  tap #annot-thumb-remove-1
+  wait for #annot-paste within 3s
+  press escape
+  wait for count(#annot-record) == 0 within 3s
+}
+
+test "recording a clip" @flows {
+  tap api
+  wait for text(#terminal-name) == "api" within 3s
+  tap #tb-image
+  wait for #annot-record within 3s
+  press cmd-shift-r
+  wait for #annot-rec-stop within 3s
+  tap #annot-rec-mark
+  wait 1500ms
+  tap #annot-rec-stop
+  wait for #annot-wave within 5s
+  expect #annot-pin-1
+  tap #annot-thumb-remove-1
+  wait for #annot-paste within 3s
+  press escape
+  wait for count(#annot-record) == 0 within 3s
+}
+
 test "a subagent has its own window" @windows {
   tap api
   wait for text(#terminal-name) == "api" within 3s

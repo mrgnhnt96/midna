@@ -127,6 +127,9 @@ pub enum Icon {
     Spinner,
     /// An empty circle: a step still to come.
     Ring,
+    /// Audio in the attach sheet (`ui/annotate.rs`): the microphone, and a waveform.
+    Mic,
+    Audio,
     /// A file that's gone: the warning chip of a path in an agent's input (`terminal/path_chips.rs`).
     Warning,
 }
@@ -217,6 +220,8 @@ impl Icon {
             Icon::Copy => "icons/copy.svg",
             Icon::Spinner => "icons/spinner.svg",
             Icon::Ring => "icons/ring.svg",
+            Icon::Mic => "icons/mic.svg",
+            Icon::Audio => "icons/audio.svg",
             Icon::Warning => "icons/warning.svg",
         }
     }
@@ -450,6 +455,12 @@ fn source(path: &str) -> Option<&'static str> {
         }
         "icons/image.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.4" stroke-linejoin="round"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><circle cx="5.5" cy="6.2" r="1.3"/><path d="m14.5 10.5-3.5-3.5-7.5 6.5"/></svg>"##
+        }
+        "icons/mic.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="4" height="7" rx="2"/><path d="M3.5 7.5a4.5 4.5 0 0 0 9 0M8 12v2"/></svg>"##
+        }
+        "icons/audio.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round"><path d="M2 7v2M5 4v8M8 2v12M11 5v6M14 7v2"/></svg>"##
         }
         "icons/trash.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.8 9h6.4l.8-9"/></svg>"##

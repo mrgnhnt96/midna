@@ -1,22 +1,35 @@
-//! The image sheet (design: "D · Sheet + image strip") and the "added, not sent yet" tray
-//! under the terminal. State and behavior live in `crate::annotate`; this draws `AnnotateView`.
-use crate::actions::{Kind, overlay, overlay_context};
-use crate::annotate::{self as an, AnnotateView, Mark, Outbox};
+//! The attach sheet (design: design/audio-notes) and the "added, not sent yet" tray under the
+//! terminal. State and behavior live in `crate::annotate`; this draws `AnnotateView`, and
+//! `clip.rs` draws its audio.
+mod clip;
+
+use crate::actions::{overlay, overlay_context};
+use crate::annotate::{self as an, AnnotateView, Kind, Mark, MenuOf, Outbox, Pane};
 use crate::icons::Icon;
 use crate::theme::{Theme, ThemeMode};
+use crate::ui::a11y::Node;
+use crate::ui::header::{tip, tip_fixed};
+use crate::ui::sidebar::{menu_box, menu_item};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-const STRIP_W: f32 = 128.;
-const THUMB_W: f32 = 104.;
-const THUMB_H: f32 = 65.;
 const RAIL_W: f32 = 300.;
-const RAIL_W_NARROW: f32 = 220.;
-/// Below this window width (a pop-out) the sheet tightens: less margin, a narrower notes rail.
+/// Below this window width (a pop-out) the sheet has less margin and a shorter hint.
 const NARROW: f32 = 960.;
+/// Below this one, the waveform and the notes tighten.
+const TIGHT: f32 = 840.;
+/// Below this one, so do the items.
+const TIGHTER: f32 = 768.;
+/// Below this window height, what's shown scrolls as one.
+const SHORT: f32 = 620.;
 
-fn narrow(window: &Window) -> bool {
-    f32::from(window.viewport_size().width) < NARROW
+fn width(window: &Window) -> f32 {
+    window.viewport_size().width.into()
+}
+
+/// The space around the sheet.
+fn scrim_pad(window: &Window) -> f32 {
+    if width(window) < NARROW { 12. } else { 36. }
 }
 
 fn kbd(t: &Theme, s: impl Into<SharedString>, on_accent: bool) -> Div {
@@ -34,6 +47,7 @@ fn button(t: &Theme, id: &'static str, label: &str, primary: bool) -> Stateful<D
     let raised = t.raised;
     let d = div()
         .id(id)
+        .node(Role::Button, id, label.to_string())
         .flex()
         .flex_none()
         .items_center()
@@ -51,8 +65,64 @@ fn button(t: &Theme, id: &'static str, label: &str, primary: bool) -> Stateful<D
     }
 }
 
-/// Numbered note badge.
-fn badge(t: &Theme, n: usize, size: f32) -> Div {
+/// A small, quiet button. The caller fills it in.
+fn small(t: &Theme, id: &'static str, label: &str) -> Stateful<Div> {
+    let (raised, fg) = (t.raised, t.fg);
+    div()
+        .id(id)
+        .node(Role::Button, id, label.to_string())
+        .flex()
+        .flex_none()
+        .items_center()
+        .gap(px(8.))
+        .min_h(px(30.))
+        .px(px(10.))
+        .rounded(px(8.))
+        .border_1()
+        .border_color(t.line)
+        .text_size(px(12.))
+        .text_color(t.dim)
+        .whitespace_nowrap()
+        .cursor_pointer()
+        .hover(move |s| s.bg(raised).text_color(fg))
+}
+
+/// −, how far in it is (a click fits it), and +. `ends` is whether it's all the way out and all
+/// the way in; `on` gets -1, 0 (fit) or 1.
+fn zoom_bar(t: &Theme, label: String, ends: (bool, bool), fit: &'static str, cx: &mut Context<AnnotateView>, on: impl Fn(&mut AnnotateView, i8, &mut Context<AnnotateView>) + Copy + 'static) -> Div {
+    let part = |id: &'static str, name: &'static str, keys: &'static str, way: i8, off: bool, cx: &mut Context<AnnotateView>| {
+        let (raised, fg) = (t.raised, t.fg);
+        div()
+            .id(id)
+            .node(Role::Button, id, name)
+            .flex()
+            .items_center()
+            .justify_center()
+            .h(px(28.))
+            .min_w(px(30.))
+            .px(px(8.))
+            .cursor_pointer()
+            .when(off, |d| d.opacity(0.5).cursor_default())
+            .when(!off, |d| d.hover(move |s| s.bg(raised).text_color(fg)))
+            .tooltip(tip_fixed(name, keys))
+            .on_click(cx.listener(move |v, _, _, cx| on(v, way, cx)))
+    };
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .rounded(px(8.))
+        .border_1()
+        .border_color(t.line)
+        .bg(t.bg)
+        .text_color(t.dim)
+        .child(part("annot-zoom-out", "Zoom out", "⌘−", -1, ends.0, cx).rounded_l(px(7.)).child("−"))
+        .child(part("annot-zoom-fit", fit, "⌘0", 0, false, cx).min_w(px(64.)).border_l_1().border_r_1().border_color(t.line).font_family(t.mono_font.clone()).text_size(px(12.)).text_color(t.fg).child(label))
+        .child(part("annot-zoom-in", "Zoom in", "⌘+", 1, ends.1, cx).rounded_r(px(7.)).child("+"))
+}
+
+/// Note badge: its number, or `1–3` on a pin for several.
+fn badge(t: &Theme, n: impl ToString, size: f32) -> Div {
     div()
         .size(px(size))
         .flex_none()
@@ -74,6 +144,8 @@ fn area_badge(t: &Theme, n: usize, size: f32) -> Div {
 
 impl Render for AnnotateView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.clip_frame(window, cx);
+        self.keep_in_view(f32::from(window.viewport_size().height) < SHORT, cx);
         let t = crate::theme::of(window, cx).clone();
         sheet(self, &t, window, cx)
     }
@@ -81,9 +153,39 @@ impl Render for AnnotateView {
 
 fn sheet(a: &AnnotateView, t: &Theme, window: &mut Window, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
     let scrim = if t.mode == ThemeMode::Dark { hsla(228. / 360., 0.33, 0.03, 0.62) } else { hsla(228. / 360., 0.23, 0.15, 0.32) };
-    let has_images = a.draft(cx).is_some_and(|d| !d.shots.is_empty());
+    let d = a.draft(cx);
+    let (any, attached) = (d.is_some_and(|d| !d.items.is_empty()), d.is_some_and(|d| d.attached));
+    let recording = a.recording.is_some();
+    let showing = any && !recording && a.pane == Pane::Items;
     let attach_key = crate::actions::label(cx, "keys.approve");
 
+    let hint = div().flex().items_center().min_h(px(17.)).text_size(px(12.)).text_color(t.dim);
+    let hint = match &a.said {
+        Some(said) => hint.child(div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(said.clone())).child(
+            div()
+                .id("annot-undo")
+                .node(Role::Button, "annot-undo", "Undo")
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(px(4.))
+                .h(px(24.))
+                .my(px(-4.))
+                .px(px(4.))
+                .text_color(t.fg)
+                .underline()
+                .cursor_pointer()
+                .on_click(cx.listener(|v, _, w, cx| {
+                    v.undo(false, w, cx);
+                }))
+                .child("Undo")
+                .child(kbd(t, "⌘Z", false)),
+        ),
+        None if !showing => hint,
+        None if a.clip(cx).is_none() => hint.child("Click to pin a note, drag to mark an area."),
+        None if width(window) < NARROW => hint.child("Click: note · Drag: range · Ruler or strip: scrub"),
+        None => hint.child("Click to pin a note, drag to mark a range. Drag the ruler or the strip below it to scrub."),
+    };
     let header = div()
         .flex()
         .flex_none()
@@ -94,45 +196,48 @@ fn sheet(a: &AnnotateView, t: &Theme, window: &mut Window, cx: &mut Context<Anno
         .pr(px(16.))
         .border_b_1()
         .border_color(t.line)
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_w_0()
-                .child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child("Add image"))
-                .child(div().text_size(px(12.)).text_color(t.dim).child("Click to pin a note, drag to box an area.")),
-        )
-        .child(button(t, "annot-close", "Close", false).child(kbd(t, "esc", false)).on_click(cx.listener(|v, _, w, cx| v.close(w, cx))))
-        .child(
-            button(t, "annot-attach", "Add to chat", true)
-                .when(!has_images, |d| d.opacity(0.5))
-                .child(kbd(t, attach_key, true))
-                .on_click(cx.listener(|v, _, w, cx| v.attach(w, cx))),
-        );
+        .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child("Add image or audio")).child(hint))
+        .map(|h| {
+            // Attached already, so every change is in: all there is to do is leave.
+            if attached {
+                return h.child(button(t, "annot-close", "Done", true).child(kbd(t, "esc", true)).on_click(cx.listener(|v, _, w, cx| v.close(w, cx))));
+            }
+            h.child(button(t, "annot-close", "Close", false).child(kbd(t, "esc", false)).on_click(cx.listener(|v, _, w, cx| v.close(w, cx)))).child(
+                button(t, "annot-attach", "Add to chat", true)
+                    .when(!showing, |d| d.opacity(0.5).cursor_default())
+                    .child(kbd(t, attach_key, true))
+                    .on_click(cx.listener(|v, _, w, cx| v.attach(w, cx))),
+            )
+        });
 
-    let body: AnyElement = if has_images {
-        div().flex().flex_1().min_h_0().child(strip(a, t, cx)).child(stage(a, t, cx)).child(rail(a, t, narrow(window), cx)).into_any_element()
-    } else {
-        empty(a, t, cx).into_any_element()
+    let middle = match &a.pane {
+        _ if recording => clip::recording(a, t, cx),
+        Pane::NoMic => no_mic(t, cx),
+        Pane::Unreadable(name) => unreadable(name, t, cx),
+        Pane::Items if !any => empty(a, t, cx),
+        Pane::Items => match a.clip(cx).cloned() {
+            Some(c) => clip::stage(a, &c, t, window, cx),
+            None => stage(a, t, cx),
+        },
     };
+    let body = div()
+        .flex()
+        .flex_1()
+        .min_h_0()
+        .when(any || recording, |d| d.child(strip(a, t, width(window) < TIGHTER, cx)))
+        .child(middle)
+        .when(showing, |d| d.child(rail(a, t, window, cx)));
 
     let dialog = div()
         .id("annotate")
-        .key_context(overlay_context(Kind::Modal, overlay::ANNOTATE))
+        .key_context(overlay_context(crate::actions::Kind::Modal, overlay::ANNOTATE))
         .track_focus(&a.focus)
         .capture_key_down(cx.listener(AnnotateView::capture_key))
         .on_key_down(cx.listener(AnnotateView::on_key))
-        .on_action(cx.listener(|v, _: &crate::actions::Dismiss, w, cx| {
-            if v.editing.is_some() {
-                v.commit(w, cx);
-            } else {
-                v.close(w, cx);
-            }
-        }))
+        .on_action(cx.listener(|v, _: &crate::actions::Dismiss, w, cx| v.escape(w, cx)))
         .on_action(cx.listener(|v, _: &an::RemoveImage, w, cx| {
-            if v.draft(cx).is_some_and(|d| !d.shots.is_empty()) {
-                v.remove_image(v.cur, w, cx);
+            if v.draft(cx).is_some_and(|d| !d.items.is_empty()) {
+                v.remove_item(v.cur, w, cx);
             } else {
                 v.close(w, cx);
             }
@@ -168,77 +273,127 @@ fn sheet(a: &AnnotateView, t: &Theme, window: &mut Window, cx: &mut Context<Anno
         .size_full()
         .flex()
         .justify_center()
-        .p(px(if narrow(window) { 12. } else { 36. }))
+        .p(px(scrim_pad(window)))
         .bg(scrim)
         // the terminal under it isn't hovered, so a file dragged over the sheet stays here
         .occlude()
         .on_mouse_down(MouseButton::Left, cx.listener(|v, _, w, cx| v.close(w, cx)))
         .child(dialog)
+        .children(menu(a, t, cx))
 }
 
-fn empty(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
-    let loading = a.loading > 0;
-    div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .items_center()
-        .justify_center()
-        .gap(px(14.))
-        .bg(t.term)
-        .child(Icon::Image.el(56., t.accent))
-        .child(div().text_size(px(20.)).font_weight(FontWeight::BOLD).child(if loading { "Reading image…" } else { "Paste, choose, or drop an image" }))
+/// The middle of the sheet when it isn't an image or a clip: a few centred lines.
+fn middle(t: &Theme) -> Div {
+    div().flex().flex_col().flex_1().min_w_0().items_center().justify_center().gap(px(16.)).p(px(24.)).text_center().bg(t.term)
+}
+
+fn buttons() -> Div {
+    div().flex().flex_wrap().justify_center().gap(px(10.))
+}
+
+fn big(text: impl Into<SharedString>) -> Div {
+    div().text_size(px(20.)).line_height(px(26.)).font_weight(FontWeight::BOLD).child(text.into())
+}
+
+/// Paste, choose or record: every way in but dropping.
+fn ways_in(t: &Theme, cx: &mut Context<AnnotateView>) -> Div {
+    buttons()
+        .child(button(t, "annot-paste", "Paste", false).child(kbd(t, "⌘V", false)).on_click(cx.listener(|v, _, w, cx| v.paste(w, cx))))
+        .child(button(t, "annot-choose", "Choose file…", false).on_click(cx.listener(|v, _, w, cx| v.pick_files(w, cx))))
         .child(
-            div()
-                .flex()
-                .gap(px(10.))
-                .child(button(t, "annot-paste", "Paste image", false).child(kbd(t, "⌘V", false)).on_click(cx.listener(|v, _, w, cx| v.paste(w, cx))))
-                .child(button(t, "annot-choose", "Choose file…", false).on_click(cx.listener(|v, _, w, cx| v.pick_files(w, cx)))),
+            button(t, "annot-record", "", false)
+                .aria_label("Record")
+                .child(Icon::Mic.el(16., t.err))
+                .child("Record")
+                .child(kbd(t, "⇧⌘R", false))
+                .on_click(cx.listener(|v, _, w, cx| v.record(w, cx))),
         )
-        .child(div().text_size(px(12.)).text_color(t.dim).child("PNG, JPEG, HEIC, TIFF, and other macOS image formats"))
 }
 
-// ------------------------------------------------------------------ left: the image strip
+fn empty(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
+    middle(t)
+        .child(Icon::Audio.el(56., t.accent))
+        .child(big(if a.loading > 0 { "Reading…" } else { "Paste, choose or drop an image or audio" }))
+        .child(ways_in(t, cx))
+        .into_any_element()
+}
 
-fn strip(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
-    let shots = a.draft(cx).map(|d| d.shots.clone()).unwrap_or_default();
-    let mut col = div().id("annot-strip").flex().flex_col().flex_none().w(px(STRIP_W)).h_full().gap(px(14.)).px(px(12.)).py(px(16.)).border_r_1().border_color(t.line).overflow_y_scroll();
-    for (i, s) in shots.iter().enumerate() {
-        let on = i == a.cur;
-        let count = s.notes.iter().filter(|n| !n.text.trim().is_empty()).count();
+fn unreadable(name: &str, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
+    middle(t)
+        .child(big(format!("{name} can't be opened")))
+        .child(div().text_color(t.dim).child("It isn't an image or audio format that macOS can read."))
+        .child(ways_in(t, cx))
+        .into_any_element()
+}
+
+const PANE_MIC: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
+
+fn no_mic(t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
+    middle(t)
+        .child(Icon::Mic.el(56., t.accent))
+        .child(big("Midna can't use the microphone"))
+        .child(div().text_color(t.dim).child("Turn it on in System Settings › Privacy & Security › Microphone, then record again."))
+        .child(
+            buttons()
+                .child(button(t, "annot-mic-settings", "Open System Settings", false).on_click(|_, _, cx| cx.open_url(PANE_MIC)))
+                .child(button(t, "annot-mic-back", "Back", false).on_click(cx.listener(|v, _, _, cx| {
+                    v.pane = Pane::Items;
+                    cx.notify();
+                }))),
+        )
+        .into_any_element()
+}
+
+// ------------------------------------------------------------------ left: the items
+
+/// An item's picture: the image, or the clip's waveform in `wave`.
+fn picture(kind: &Kind, wave: Hsla, pad: (f32, f32)) -> AnyElement {
+    match kind {
+        Kind::Image { image, .. } => img(image.clone()).size_full().object_fit(ObjectFit::Cover).into_any_element(),
+        Kind::Clip(c) => div().size_full().px(px(pad.0)).py(px(pad.1)).child(clip::mini(c, wave)).into_any_element(),
+    }
+}
+
+fn strip(a: &AnnotateView, t: &Theme, tight: bool, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
+    let items = a.draft(cx).map(|d| d.items.clone()).unwrap_or_default();
+    let recording = a.recording.is_some();
+    let (strip_w, thumb_w, thumb_h, side) = if tight { (84., 62., 44., 10.) } else { (128., 104., 65., 12.) };
+    let frame = |on: bool| div().w(px(thumb_w)).h(px(thumb_h)).rounded(px(6.)).overflow_hidden().bg(t.term).border_2().border_color(if on { t.accent } else { t.line });
+    let name = |on: bool, s: String| div().w_full().text_center().text_size(px(11.)).text_color(if on { t.fg } else { t.dim }).overflow_hidden().text_ellipsis().whitespace_nowrap().child(s);
+    let mut col = div().id("annot-strip").flex().flex_col().flex_none().w(px(strip_w)).h_full().gap(px(12.)).px(px(side)).py(px(16.)).border_r_1().border_color(t.line).overflow_y_scroll();
+    for (i, s) in items.iter().enumerate() {
+        let on = i == a.cur && !recording;
+        let count = s.notes.len();
         col = col.child(
             div()
                 .id(("annot-thumb", i))
+                .node(Role::Button, format!("annot-thumb-{}", i + 1), s.name.clone())
                 .relative()
                 .flex()
                 .flex_col()
                 .flex_none()
+                .w(px(thumb_w))
                 .gap(px(4.))
                 .group("annot-thumb")
-                .cursor_pointer()
-                .on_click(cx.listener(move |v, _, w, cx| v.select_image(i, w, cx)))
-                .child(
-                    div()
-                        .w(px(THUMB_W))
-                        .h(px(THUMB_H))
-                        .rounded(px(6.))
-                        .overflow_hidden()
-                        .bg(t.term)
-                        .border_2()
-                        .border_color(if on { t.accent } else { t.line })
-                        .child(img(s.image.clone()).size_full().object_fit(ObjectFit::Cover)),
-                )
-                .child(div().text_size(px(11.)).text_color(if on { t.fg } else { t.dim }).overflow_hidden().text_ellipsis().whitespace_nowrap().child(s.name.clone()))
+                .when(recording, |d| d.opacity(0.5))
+                .when(!recording, |d| {
+                    d.cursor_pointer().on_click(cx.listener(move |v, _, w, cx| v.select_item(i, w, cx))).on_mouse_down(
+                        MouseButton::Right,
+                        cx.listener(move |v, ev: &MouseDownEvent, w, cx| v.open_menu(MenuOf::Item(i), ev.position, w, cx)),
+                    )
+                })
+                .child(frame(on).child(picture(&s.kind, if on { t.accent } else { t.dim }, (8., 12.))))
+                .child(name(on, s.name.clone()))
                 .when(count > 0, |d| {
                     d.child(
                         div()
                             .absolute()
                             .top(px(-6.))
                             .right(px(-4.))
-                            .min_w(px(18.))
-                            .h(px(18.))
+                            .min_w(px(20.))
+                            .h(px(20.))
                             .px(px(4.))
-                            .rounded(px(9.))
+                            .rounded(px(10.))
                             .flex()
                             .items_center()
                             .justify_center()
@@ -250,41 +405,58 @@ fn strip(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl In
                 })
                 // Always in the tree, shown on hover by style: an on_hover flag drops to false
                 // as the mouse moves with the button down, so the ✕ vanished mid-click.
-                .child(
-                    div()
-                        .id(("annot-thumb-remove", i))
-                        .when(!on, |d| d.opacity(0.).group_hover("annot-thumb", |s| s.opacity(1.)))
-                        .absolute()
-                        .top(px(4.))
-                        .left(px(4.))
-                        .size(px(20.))
-                        .rounded_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(hsla(0., 0., 0., 0.6))
-                        .cursor_pointer()
-                        .tooltip(crate::ui::header::tip("Remove image"))
-                        .on_click(cx.listener(move |v, _, w, cx| {
-                            cx.stop_propagation();
-                            v.remove_image(i, w, cx);
-                        }))
-                        .child(Icon::Cross.el(11., white())),
-                ),
+                .when(!recording, |d| {
+                    d.child(
+                        div()
+                            .id(("annot-thumb-remove", i))
+                            .node(Role::Button, format!("annot-thumb-remove-{}", i + 1), format!("Remove {}", s.name))
+                            .when(!on, |d| d.opacity(0.).group_hover("annot-thumb", |s| s.opacity(1.)))
+                            .absolute()
+                            .top(px(-8.))
+                            .left(px(-8.))
+                            .size(px(24.))
+                            .rounded_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .bg(t.raised)
+                            .border_1()
+                            .border_color(t.line)
+                            .cursor_pointer()
+                            .tooltip(tip(format!("Remove {}", s.name)))
+                            .on_click(cx.listener(move |v, _, w, cx| {
+                                cx.stop_propagation();
+                                v.remove_item(i, w, cx);
+                            }))
+                            .child(Icon::Cross.el(11., t.fg)),
+                    )
+                }),
         );
     }
-    let raised = t.raised;
-    col.child(
+    if recording {
+        return col.child(
+            div()
+                .flex()
+                .flex_col()
+                .flex_none()
+                .w(px(thumb_w))
+                .gap(px(4.))
+                .child(frame(true).child(div().size_full().px(px(8.)).py(px(12.)).children(clip::live_mini(a, t.err).map(|c| c.size_full()))))
+                .child(name(true, "Recording…".into())),
+        );
+    }
+    let add = |id: &'static str, label: &'static str| {
+        let (raised, fg) = (t.raised, t.fg);
         div()
-            .id("annot-add")
+            .id(id)
+            .node(Role::Button, id, label)
             .flex()
             .flex_col()
             .flex_none()
             .items_center()
             .justify_center()
-            .gap(px(2.))
-            .w(px(THUMB_W))
-            .h(px(THUMB_H))
+            .w(px(thumb_w))
+            .h(px(56.))
             .rounded(px(6.))
             .border_1()
             .border_dashed()
@@ -292,66 +464,44 @@ fn strip(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl In
             .text_size(px(11.))
             .text_color(t.dim)
             .cursor_pointer()
-            .hover(move |s| s.bg(raised))
+            .hover(move |s| s.bg(raised).text_color(fg))
+    };
+    col.child(
+        add("annot-add", "Add file")
+            .tooltip(tip("Choose a file, or paste or drop one here"))
             .on_click(cx.listener(|v, _, w, cx| v.pick_files(w, cx)))
-            .child(Icon::Plus.el(14., t.dim))
-            .child(if a.loading > 0 { "Reading…" } else { "Paste or drop" })
-            .child(kbd(t, "⌘V", false)),
+            .child(Icon::Plus.el(16., t.dim))
+            .child(if a.loading > 0 { "Reading…" } else { "Add file…" }),
+    )
+    .child(
+        add("annot-strip-record", "Record")
+            .on_click(cx.listener(|v, _, w, cx| v.record(w, cx)))
+            .child(Icon::Mic.el(16., t.err))
+            .child("Record"),
     )
 }
 
 // ------------------------------------------------------------------ middle: the image
 
-fn stage(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
-    let Some(shot) = a.shot(cx).cloned() else {
+fn stage(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
+    let Some((shot, Kind::Image { image: picture, w, h })) = a.item(cx).map(|s| (s.clone(), s.kind.clone())) else {
         return div().flex_1().into_any_element();
     };
     let scale = a.current_scale(cx);
-    let (dw, dh) = ((shot.w as f32 * scale).max(1.), (shot.h as f32 * scale).max(1.));
+    let (dw, dh) = ((w as f32 * scale).max(1.), (h as f32 * scale).max(1.));
 
-    let zbtn = |id: &'static str, label: &'static str, by: Option<f32>| {
-        let raised = t.raised;
-        div()
-            .id(id)
-            .flex()
-            .items_center()
-            .justify_center()
-            .h(px(30.))
-            .min_w(px(30.))
-            .px(px(8.))
-            .cursor_pointer()
-            .hover(move |s| s.bg(raised))
-            .on_click(cx.listener(move |v, _, _, cx| v.zoom(by, cx)))
-            .child(label)
-    };
     let zoom_label = match a.zoom {
         None => "Fit".to_string(),
         Some(z) => format!("{:.0}%", z * 100.),
     };
-    let toolbar = div()
-        .flex()
-        .flex_none()
-        .items_center()
-        .child(div().flex_1())
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .rounded(px(8.))
-                .border_1()
-                .border_color(t.line)
-                .bg(t.bg)
-                .text_color(t.dim)
-                .child(zbtn("annot-zoom-out", "−", Some(0.8)))
-                .child(
-                    div()
-                        .border_l_1()
-                        .border_r_1()
-                        .border_color(t.line)
-                        .child(zbtn("annot-zoom-fit", "", None).font_family(t.mono_font.clone()).text_size(px(12.)).text_color(t.fg).child(zoom_label)),
-                )
-                .child(zbtn("annot-zoom-in", "+", Some(1.25))),
-        );
+    let toolbar = div().flex().flex_none().items_center().child(div().flex_1()).child(zoom_bar(t, zoom_label, (false, false), "Fit the image", cx, |v, way, cx| {
+        let by = match way {
+            0 => None,
+            w if w > 0 => Some(1.25),
+            _ => Some(0.8),
+        };
+        v.zoom(by, cx)
+    }));
 
     // ---- the image with its marks
     let mut marks: Vec<AnyElement> = vec![];
@@ -392,6 +542,13 @@ fn stage(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl In
                         }
                     }),
                 )
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |v, ev: &MouseDownEvent, w, cx| {
+                        cx.stop_propagation();
+                        v.open_menu(MenuOf::Note(i), ev.position, w, cx);
+                    }),
+                )
                 .child(badge(t, i + 1, size).border_2().border_color(if selected { t.accent_fg } else { white() }).shadow(vec![drop()]))
                 .into_any_element(),
         );
@@ -422,7 +579,7 @@ fn stage(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> impl In
                 }
             }),
         )
-        .child(img(shot.image.clone()).size_full())
+        .child(img(picture).size_full())
         .child(
             canvas(
                 move |b, _, _| stage_cell.set(Some(b)),
@@ -548,100 +705,116 @@ fn drop() -> BoxShadow {
 
 // ------------------------------------------------------------------ right: notes
 
-fn rail(a: &AnnotateView, t: &Theme, narrow: bool, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
-    let Some(shot) = a.shot(cx).cloned() else {
+fn rail(a: &AnnotateView, t: &Theme, window: &Window, cx: &mut Context<AnnotateView>) -> impl IntoElement + use<> {
+    let Some(item) = a.item(cx).cloned() else {
         return div().into_any_element();
     };
-    let mut list = div().id("annot-notes").flex().flex_col().flex_1().min_h_0().gap(px(6.)).px(px(12.)).overflow_y_scroll();
-    if shot.notes.is_empty() {
-        list = list.child(div().px(px(6.)).py(px(4.)).text_color(t.dim).child("Click the image to pin a note, or drag to box an area."));
+    let (tight, on_clip) = (width(window) < TIGHT, item.clip().is_some());
+    let mut list = div().id("annot-notes").flex().flex_col().flex_1().min_h_0().gap(px(6.)).px(px(if tight { 6. } else { 12. })).overflow_y_scroll().track_scroll(&a.notes_scroll);
+    if item.notes.is_empty() {
+        let how = if on_clip { "Click the waveform to pin a note, or drag to mark a range." } else { "Click the image to pin a note, or drag to mark an area." };
+        list = list.child(div().px(px(6.)).py(px(4.)).text_color(t.dim).child(how));
     }
-    for (i, n) in shot.notes.iter().enumerate() {
+    for (i, n) in item.notes.iter().enumerate() {
         let editing = a.editing == Some(i);
         let selected = editing || a.sel == Some(i);
-        let raised = t.raised;
-        let text: AnyElement = if editing {
-            div().flex().flex_col().gap(px(6.)).child(div().min_h(px(20.)).child(a.field.clone())).child(
+        let (raised, fg, bg) = (t.raised, t.fg, t.bg);
+        let text = div().id(("annot-note-text", i)).min_h(px(24.)).cursor_text();
+        let text = if editing {
+            // A click in the field is the field's own.
+            text.on_click(|_, _, cx| cx.stop_propagation()).child(a.field.clone())
+        } else {
+            let text = text.node(Role::Button, format!("annot-note-text-{}", i + 1), format!("Edit note {}: {}", i + 1, n.text)).on_click(cx.listener(move |v, _, w, cx| {
+                cx.stop_propagation();
+                v.edit(i, w, cx);
+            }));
+            if n.text.trim().is_empty() {
+                text.text_color(t.dim).child("No note yet")
+            } else {
+                // Wrapped as the field wraps it, so the words stay put when the field leaves.
+                text.child(crate::ui::text_input::wrap_text(n.text.clone()))
+            }
+        };
+        let play = on_clip.then(|| {
+            div().flex().child(
                 div()
+                    .id(("annot-note-play", i))
+                    .node(Role::Button, format!("annot-note-play-{}", i + 1), format!("Play {}", clip::at(&n.mark)))
                     .flex()
                     .items_center()
-                    .gap(px(8.))
-                    .text_size(px(11.))
+                    .gap(px(4.))
+                    .min_h(px(24.))
+                    .mt(px(4.))
+                    .ml(px(-4.))
+                    .px(px(4.))
+                    .rounded(px(4.))
+                    .font_family(t.mono_font.clone())
+                    .text_size(px(12.))
                     .text_color(t.dim)
-                    .child(div().flex_1())
-                    .child(
-                        div()
-                            .id(("annot-note-remove", i))
-                            .cursor_pointer()
-                            .tooltip(crate::ui::header::tip_fixed("Remove note", "⌫"))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_click(cx.listener(move |v, _, w, cx| {
-                                v.editing = None;
-                                v.remove_note(i, cx);
-                                v.focus.focus(w, cx);
-                            }))
-                            .child(Icon::Trash.el(14., t.dim)),
-                    ),
+                    .whitespace_nowrap()
+                    .cursor_pointer()
+                    .hover(move |s| s.text_color(fg).bg(bg))
+                    .tooltip(tip("Play this part"))
+                    .on_click(cx.listener(move |v, _, w, cx| {
+                        cx.stop_propagation();
+                        v.play_part(i, w, cx);
+                    }))
+                    .child(Icon::PlayFill.el(10., t.dim))
+                    .child(clip::at(&n.mark)),
             )
-            .into_any_element()
-        } else if n.text.trim().is_empty() {
-            div().text_color(t.dim).child("No note yet").into_any_element()
-        } else {
-            // Wrapped as the field wraps it, so the words stay put when the field leaves.
-            div().child(crate::ui::text_input::wrap_text(n.text.clone())).into_any_element()
-        };
-        let num = if matches!(n.mark, Mark::Area { .. }) { area_badge(t, i + 1, 22.) } else { badge(t, i + 1, 22.) };
+        });
+        let num = if matches!(n.mark, Mark::Area { .. } | Mark::Range { .. }) { area_badge(t, i + 1, 20.) } else { badge(t, i + 1, 20.) };
         list = list.child(
             div()
                 .id(("annot-note", i))
+                .node(Role::ListItem, format!("annot-note-{}", i + 1), format!("Note {}", i + 1))
                 .flex()
                 .flex_none()
-                .gap(px(10.))
-                .p(px(10.))
+                .gap(px(if tight { 8. } else { 10. }))
+                .px(px(if tight { 6. } else { 10. }))
+                .py(px(if tight { 8. } else { 10. }))
                 .rounded(px(8.))
-                .cursor_pointer()
                 .map(|d| if selected { d.bg(t.raised).border_1().border_color(t.accent) } else { d.border_1().border_color(transparent_black()).hover(move |s| s.bg(raised)) })
-                // Not the sheet's click-away: `edit` finishes the other note and keeps the numbering.
+                // Not the sheet's click-away: `pick` finishes the other note and keeps the numbering.
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |v, _, w, cx| v.edit(i, w, cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |v, ev: &MouseDownEvent, w, cx| {
+                        cx.stop_propagation();
+                        v.open_menu(MenuOf::Note(i), ev.position, w, cx);
+                    }),
+                )
+                .on_click(cx.listener(move |v, _, w, cx| {
+                    v.pick(i, w, cx);
+                }))
                 .group("annot-note")
                 .child(num)
-                .child(div().flex().flex_col().flex_1().min_w_0().gap(px(2.)).child(text))
-                // The note being edited has its own trash under the field; it keeps an empty column
-                // the trash's width, so the text wraps the same when the field leaves. Always in
-                // the tree, shown on hover by style, like the thumbnails' ✕.
-                .when(editing, |d| d.child(div().flex_none().w(px(14.))))
-                .when(!editing, |d| {
-                    d.child(
-                        div()
-                            .id(("annot-note-trash", i))
-                            .flex_none()
-                            .self_center()
-                            .opacity(0.)
-                            .group_hover("annot-note", |s| s.opacity(1.))
-                            .cursor_pointer()
-                            .tooltip(crate::ui::header::tip("Remove note"))
-                            .on_click(cx.listener(move |v, _, _, cx| {
-                                cx.stop_propagation();
-                                v.remove_note(i, cx);
-                            }))
-                            .child(Icon::Trash.el(14., t.dim)),
-                    )
-                }),
+                .child(div().flex().flex_col().flex_1().min_w_0().child(text).children(play))
+                // Always in the tree, shown on hover by style, like the thumbnails' ✕.
+                .child(
+                    div()
+                        .id(("annot-note-trash", i))
+                        .node(Role::Button, format!("annot-note-trash-{}", i + 1), format!("Remove note {}", i + 1))
+                        .flex()
+                        .flex_none()
+                        .items_center()
+                        .justify_center()
+                        .size(px(24.))
+                        .when(!selected, |d| d.opacity(0.).group_hover("annot-note", |s| s.opacity(1.)))
+                        .cursor_pointer()
+                        .tooltip(tip_fixed("Remove note", "⌫"))
+                        .on_click(cx.listener(move |v, _, w, cx| {
+                            cx.stop_propagation();
+                            v.remove_note(i, w, cx);
+                        }))
+                        .child(Icon::Trash.el(14., t.dim)),
+                ),
         );
     }
 
     let d = a.draft(cx).cloned().unwrap_or_default();
-    let summary = format!("Sends as · {} image{}, {} note{}", d.shots.len(), if d.shots.len() == 1 { "" } else { "s" }, d.note_count(), if d.note_count() == 1 { "" } else { "s" });
     let open = a.show_text;
     let preview = open.then(|| {
-        let shots: Vec<(&str, &[an::Note])> = d.shots.iter().map(|s| (s.name.as_str(), s.notes.as_slice())).collect();
-        let mut text = d.shots.iter().map(|s| format!("[{}]", s.name)).collect::<Vec<_>>().join("\n");
-        let notes = an::notes_text(&shots);
-        if !notes.is_empty() {
-            text.push_str("\n\n");
-            text.push_str(&notes);
-        }
         div()
             .id("annot-sends-text")
             .max_h(px(220.))
@@ -652,13 +825,13 @@ fn rail(a: &AnnotateView, t: &Theme, narrow: bool, cx: &mut Context<AnnotateView
             .text_size(px(11.))
             .line_height(px(17.))
             .text_color(t.dim)
-            .child(text)
+            .child(d.preview())
     });
     let sends = div()
         .flex()
         .flex_col()
         .flex_none()
-        .m(px(12.))
+        .m(px(if tight { 8. } else { 12. }))
         .rounded(px(8.))
         .border_1()
         .border_color(t.line)
@@ -666,8 +839,10 @@ fn rail(a: &AnnotateView, t: &Theme, narrow: bool, cx: &mut Context<AnnotateView
         .child(
             div()
                 .id("annot-sends")
+                .node(Role::Button, "annot-sends", "Sends as")
+                .aria_expanded(open)
                 .flex()
-                .items_center()
+                .items_start()
                 .gap(px(6.))
                 .px(px(12.))
                 .py(px(10.))
@@ -678,34 +853,91 @@ fn rail(a: &AnnotateView, t: &Theme, narrow: bool, cx: &mut Context<AnnotateView
                     v.show_text = !v.show_text;
                     cx.notify();
                 }))
-                .child(div().child(if open { "▾" } else { "▸" }))
-                .child(summary),
+                .child(div().flex_none().child(if open { "▾" } else { "▸" }))
+                .child(div().flex_1().min_w_0().child(format!("Sends as · {}", d.counts().join(", ")))),
         )
         .children(preview);
 
-    let count = shot.notes.len();
     div()
         .flex()
         .flex_col()
         .flex_none()
-        .w(px(if narrow { RAIL_W_NARROW } else { RAIL_W }))
+        .w(px(if tight { 200. } else { RAIL_W }))
         .h_full()
         .border_l_1()
         .border_color(t.line)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .px(px(18.))
-                .pt(px(14.))
-                .pb(px(8.))
-                .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(crate::ui::caps_label(t, &format!("Image {}", a.cur + 1))))
-                .child(crate::ui::caps_label(t, &format!("{count} note{}", if count == 1 { "" } else { "s" }))),
-        )
+        .child(div().px(px(18.)).pt(px(14.)).pb(px(8.)).child(crate::ui::caps_label(t, "Notes")))
         .child(list)
         .child(sends)
         .into_any_element()
+}
+
+// ------------------------------------------------------------------ the right-click menus
+
+type Run = Box<dyn Fn(&mut AnnotateView, &mut Window, &mut Context<AnnotateView>)>;
+
+fn menu(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> Option<AnyElement> {
+    let (of, at) = a.menu?;
+    // Label, keys, whether it can be chosen, and what it does. None is a line between them.
+    let item = |label: String, keys: &'static str, on: bool, run: Run| Some((label, keys, on, run));
+    let items = match of {
+        MenuOf::Wave(s) => {
+            let v = a.deck.view;
+            let time = an::clip::clock_tenths(s);
+            vec![
+                item(format!("Play from {time}"), "", true, Box::new(move |v, _, cx| v.play_from(s, cx))),
+                item(format!("Add note at {time}"), "", true, Box::new(move |v, w, cx| v.note_at(s, None, w, cx))),
+                None,
+                item("Zoom in".into(), "⌘+", !v.closest(), Box::new(move |v, _, cx| v.zoom_clip(Some(an::clip::ZOOM_STEP), Some(s), cx))),
+                item("Zoom out".into(), "⌘−", !v.fits(), Box::new(move |v, _, cx| v.zoom_clip(Some(1. / an::clip::ZOOM_STEP), Some(s), cx))),
+                item("Fit the whole clip".into(), "⌘0", !v.fits(), Box::new(|v, _, cx| v.zoom_clip(None, None, cx))),
+            ]
+        }
+        MenuOf::Note(i) if a.clip(cx).is_some() => vec![
+            item("Play this part".into(), "", true, Box::new(move |v, w, cx| v.play_part(i, w, cx))),
+            item("Zoom to this part".into(), "Z", true, Box::new(move |v, _, cx| v.zoom_to_note(Some(i), cx))),
+            None,
+            item("Set start to playhead".into(), "I", true, Box::new(|v, w, cx| v.set_edge(true, w, cx))),
+            item("Set end to playhead".into(), "O", true, Box::new(|v, w, cx| v.set_edge(false, w, cx))),
+            None,
+            item("Remove note".into(), "⌫", true, Box::new(move |v, w, cx| v.remove_note(i, w, cx))),
+        ],
+        MenuOf::Note(i) => vec![
+            item("Edit note".into(), "↩", true, Box::new(move |v, w, cx| v.edit(i, w, cx))),
+            item("Remove note".into(), "⌫", true, Box::new(move |v, w, cx| v.remove_note(i, w, cx))),
+        ],
+        MenuOf::Item(i) => vec![
+            item("Open".into(), "", i != a.cur, Box::new(move |v, w, cx| v.select_item(i, w, cx))),
+            item("Remove from the sheet".into(), "", true, Box::new(move |v, w, cx| v.remove_item(i, w, cx))),
+        ],
+    };
+    let mut list = menu_box(t).id("annot-menu").occlude().on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+    for (n, it) in items.into_iter().enumerate() {
+        let Some((label, keys, on, run)) = it else {
+            list = list.child(div().h(px(1.)).my(px(4.)).bg(t.line));
+            continue;
+        };
+        let view = cx.entity();
+        let row = menu_item(t, &format!("annot-menu-{n}"), &label, keys, move |_, w, cx| {
+            if on {
+                view.update(cx, |v, cx| {
+                    v.menu = None;
+                    run(v, w, cx);
+                    cx.notify();
+                });
+            }
+        });
+        list = list.child(row.when(!on, |d| d.opacity(0.5).cursor_default()));
+    }
+    let away = |v: &mut AnnotateView, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<AnnotateView>| {
+        cx.stop_propagation();
+        v.menu = None;
+        cx.notify();
+    };
+    // A press anywhere else only puts the menu away.
+    let under = div().id("annot-menu-away").absolute().top_0().left_0().size_full().occlude().on_mouse_down(MouseButton::Left, cx.listener(away)).on_mouse_down(MouseButton::Right, cx.listener(away));
+    let list = deferred(anchored().position(at).snap_to_window_with_margin(px(8.)).child(list)).with_priority(1);
+    Some(under.child(list).into_any_element())
 }
 
 // ------------------------------------------------------------------ the tray
@@ -720,11 +952,15 @@ pub fn tray<V: 'static>(
     done: impl Fn(&mut V, &mut Window, &mut Context<V>) + 'static,
 ) -> Option<AnyElement> {
     let out = cx.try_global::<Outbox>()?.0.get(id)?.clone();
-    let n = out.paths.len();
-    let title = format!("{n} image{} · {} note{}", if n == 1 { "" } else { "s" }, out.notes, if out.notes == 1 { "" } else { "s" });
+    let held = an::is_held(id, cx);
+    let when = match (out.writing, held) {
+        (true, true) => "Sends as soon as the transcript is ready.",
+        (true, false) => "Still writing the transcript. ↩ sends as soon as it's ready.",
+        _ => "Goes in with your next ↩. Nothing has been typed into the terminal yet.",
+    };
     let mut thumbs = div().flex().flex_none().gap(px(6.));
-    for (i, im) in out.thumbs.iter().take(4).enumerate() {
-        thumbs = thumbs.child(div().id(("tray-thumb", i)).w(px(64.)).h(px(40.)).rounded(px(4.)).overflow_hidden().border_1().border_color(t.line).child(img(im.clone()).size_full().object_fit(ObjectFit::Cover)));
+    for (i, kind) in out.thumbs.iter().take(4).enumerate() {
+        thumbs = thumbs.child(div().id(("tray-thumb", i)).w(px(64.)).h(px(40.)).rounded(px(4.)).overflow_hidden().border_1().border_color(t.line).bg(t.term).child(picture(kind, t.accent, (5., 8.))));
     }
     let (eid, rid) = (id.to_string(), id.to_string());
     Some(
@@ -749,12 +985,13 @@ pub fn tray<V: 'static>(
                     .flex_col()
                     .flex_1()
                     .min_w_0()
-                    .child(div().font_weight(FontWeight::BOLD).child(title))
-                    .child(div().text_size(px(12.)).text_color(t.dim).child("Goes in with your next ↩. Nothing has been typed into the terminal yet.")),
+                    .child(div().font_weight(FontWeight::BOLD).child(out.title))
+                    .child(div().text_size(px(12.)).text_color(t.dim).child(when)),
             )
             .child(
                 div()
                     .id("tray-edit")
+                    .node(Role::Button, "tray-edit", "Edit")
                     .flex()
                     .flex_none()
                     .items_center()

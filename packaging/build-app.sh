@@ -105,6 +105,24 @@ mkdir -p "$APPEX/Contents/MacOS"
   -target "$(uname -m)-apple-macos12.0" -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain \
   -o "$APPEX/Contents/MacOS/MidnaFinderSync" packaging/finder-sync/FinderSync.swift
 
+# The attach sheet's transcripts (packaging/transcribe). Apple's on-device transcriber came with
+# macOS 26, so its source needs that SDK, though it runs (and says "too old") from 12. When the
+# chosen Xcode is older, a newer one beside it builds just this.
+sdk_major() { DEVELOPER_DIR="$1" /usr/bin/xcrun --sdk macosx --show-sdk-version 2>/dev/null | cut -d. -f1; }
+XCODE="$(/usr/bin/env -u DEVELOPER_DIR /usr/bin/xcode-select -p)"
+XCODE="${DEVELOPER_DIR:-$XCODE}"
+if [ "$(sdk_major "$XCODE")" -lt 26 ] 2>/dev/null || [ -z "$(sdk_major "$XCODE")" ]; then
+  XCODE=""
+  for x in $(ls -d /Applications/Xcode*.app/Contents/Developer 2>/dev/null | sort -Vr); do
+    v="$(sdk_major "$x")"
+    if [ -n "$v" ] && [ "$v" -ge 26 ]; then XCODE="$x"; break; fi
+  done
+fi
+[ -n "$XCODE" ] || { echo "build-app.sh: midna-transcribe needs the macOS 26 SDK (Xcode 26 or newer)" >&2; exit 1; }
+echo "==> midna-transcribe ($XCODE)"
+DEVELOPER_DIR="$XCODE" /usr/bin/xcrun --sdk macosx swiftc -O -module-name MidnaTranscribe -parse-as-library \
+  -target "$(uname -m)-apple-macos12.0" -o "$APP/Contents/MacOS/midna-transcribe" packaging/transcribe/Transcribe.swift
+
 env_dict() {  # <dict> body for EXTRA_ENV (+ any fixed pairs given as args)
   local kv
   for kv in "$@" ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do
@@ -173,6 +191,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>© Morgan Hunt</string>
   <key>NSAccessibilityUsageDescription</key><string>Midna uses Accessibility so Kass dictation can read and edit what you type in a terminal, and so agents can arrange midna's windows when you allow it.</string>
   <key>NSAppleEventsUsageDescription</key><string>Programs you run in midna terminals may ask to control other apps; macOS asks on their behalf.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Midna records audio only when you press Record, to attach it to an agent's next message.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Midna looks for other Midnas on your network so you can send things between your Macs. You choose who can find this Mac in Settings › General › Nearby.</string>
   <key>NSBonjourServices</key><array>$BONJOUR</array>
   <key>KassDictationHandshake</key><true/>
@@ -242,11 +261,13 @@ fi
 SIGN=(/usr/bin/codesign --force --sign "$IDENTITY" --options runtime)
 if [ "$IDENTITY" != "-" ] && [ "${MIDNA_SIGN_TIMESTAMP:-1}" != 0 ]; then SIGN+=(--timestamp); else SIGN+=(--timestamp=none); fi
 "${SIGN[@]}" --entitlements packaging/finder-sync/entitlements.plist "$APPEX"
+APP_SIGN=("${SIGN[@]}" --entitlements packaging/entitlements-app.plist)
 SIGN+=(--entitlements packaging/entitlements.plist)
 echo "==> signing as: $( [ "$IDENTITY" = "-" ] && echo "ad-hoc (no Developer ID certificate)" || echo "$IDENTITY")"
 "${SIGN[@]}" -i "$BUNDLE_ID.daemon" "$APP/Contents/MacOS/midnad"
 "${SIGN[@]}" -i "$BUNDLE_ID.cli" "$APP/Contents/MacOS/midna"
-"${SIGN[@]}" "$APP"
+"${SIGN[@]}" -i "$BUNDLE_ID.transcribe" "$APP/Contents/MacOS/midna-transcribe"
+"${APP_SIGN[@]}" "$APP"
 /usr/bin/codesign --verify --deep --strict "$APP"
 echo "==> built $APP ($VERSION, $(du -sh "$APP" | cut -f1))"
 /usr/sbin/spctl -a -t exec -vv "$APP" 2>&1 | sed 's/^/    gatekeeper: /' || true

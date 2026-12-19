@@ -1909,16 +1909,42 @@ impl TerminalView {
         }
     }
 
+    /// ↩ with something attached whose transcript is still being written: the ↩ waits for it.
+    fn hold_attachment(&mut self, enter: &KeyMsg, cx: &mut Context<Self>) -> bool {
+        if !crate::annotate::is_writing(&self.session_id, cx) {
+            return false;
+        }
+        if !crate::annotate::is_held(&self.session_id, cx) {
+            let ready = crate::annotate::hold(self.session_id.clone(), cx);
+            let enter = enter.clone();
+            let (backend, id, bpaste) = (self.backend.clone(), self.session_id.clone(), self.bracketed_paste());
+            cx.spawn(async move |this, cx| {
+                if !ready.await || this.update(cx, |t, cx| t.deliver_attachment(&enter, cx)).is_ok() {
+                    return;
+                }
+                // Another terminal has been selected since, so this view of it is gone.
+                if let Err(e) = cx.update(|cx| crate::composer::deliver(backend, id, "", bpaste, cx)).await {
+                    eprintln!("midna-app: a held attachment wasn't sent: {e}");
+                }
+            })
+            .detach();
+        }
+        true
+    }
+
     /// ↩ with an image attachment waiting (`annotate.rs`): paste each image path, then a
     /// newline and the notes, then press ↩. Spaced out so the app handles each paste. Claude Code
     /// reads each pasted image before it shows `[Image #N]`, which takes seconds for a big one,
     /// and a paste or ↩ that lands meanwhile loses the image, so in Claude each image waits for
     /// its chip ([`image_chips`]).
     fn deliver_attachment(&mut self, enter: &KeyMsg, cx: &mut Context<Self>) -> bool {
+        if self.hold_attachment(enter, cx) {
+            return true;
+        }
         let Some(stream) = self.stream.borrow().clone() else {
             return false;
         };
-        let Some(out) = crate::annotate::take(&self.session_id, cx) else {
+        let Some(out) = crate::annotate::take(&self.session_id, cx).map(|o| if self.remote_mac().is_some() { o.for_other_mac() } else { o }) else {
             return false;
         };
         let mut images = if self.agent_kind() == Some("claude") { out.paths.len() } else { 0 };
@@ -2039,7 +2065,7 @@ impl TerminalView {
     /// ⌘V's clipboard, once read (`with_clipboard`).
     fn paste_item(&mut self, item: Option<ClipboardItem>, window: &mut Window, cx: &mut Context<Self>) {
         let Some(item) = item else { return };
-        if self.find.is_none() && crate::annotate::item_is_image(&item) {
+        if self.find.is_none() && crate::annotate::item_is_media(&item) {
             // An image (a screenshot, or image files copied in Messages or Finder): open the image
             // sheet with it, or paste it inline. The sheet is for agents; any other app gets the file.
             if IMAGE_PASTE_INLINE.load(Ordering::Relaxed) || !self.is_agent() {
@@ -2053,7 +2079,7 @@ impl TerminalView {
         // A pasted path to an image file (copied from Finder or a shell) opens the sheet, like
         // dropping that file. Elsewhere it's just text, so the path pastes as is.
         if self.find.is_none() && self.is_agent() && !IMAGE_PASTE_INLINE.load(Ordering::Relaxed) {
-            let paths = crate::annotate::pasted_image_paths(&text);
+            let paths = crate::annotate::pasted_media_paths(&text);
             if !paths.is_empty() {
                 window.dispatch_action(Box::new(crate::annotate::DropImages { session: self.session_id.clone(), paths }), cx);
                 return;

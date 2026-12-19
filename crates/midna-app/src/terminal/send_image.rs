@@ -7,7 +7,8 @@
 //! and pastes its own path, waiting for Claude's `[Image #N]`, before the notes and ↩ follow.
 //! That Mac takes it only from the person driving (never from an agent or a script there or
 //! here) and only an image under `SEND_IMAGE_MAX_BYTES`; anything bigger is turned down here
-//! first. Dropped files that aren't images stay here, with a short reason.
+//! first. Dropped files that aren't images stay here, with a short reason, and so does audio
+//! pasted inline (from the sheet, its notes and transcript go without the file).
 use super::TerminalView;
 use crate::annotate::Source;
 use crate::backend::Backend;
@@ -21,7 +22,7 @@ fn size(n: usize) -> String {
     if n < 1024 * 1024 { format!("{} KB", n.div_ceil(1024)) } else { format!("{:.1} MB", n as f64 / (1024.0 * 1024.0)) }
 }
 
-/// Why dropped files that aren't images weren't sent.
+/// Why files that aren't images weren't sent.
 pub(super) fn refusal(others: &[PathBuf], mac: &str) -> String {
     let what = match others {
         [one] => one.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "That file".into()),
@@ -66,6 +67,11 @@ impl TerminalView {
     /// each path is pasted.
     pub fn send_images(&mut self, sources: Vec<Source>, cx: &mut Context<Self>) {
         let Some(mac) = self.remote_mac() else { return };
+        let (audio, sources): (Vec<_>, Vec<_>) = sources.into_iter().partition(|s| matches!(s, Source::Path(p) if crate::annotate::looks_like_audio(p)));
+        if !audio.is_empty() {
+            let files: Vec<PathBuf> = audio.into_iter().filter_map(|s| if let Source::Path(p) = s { Some(p) } else { None }).collect();
+            self.say(refusal(&files, &mac), cx);
+        }
         if sources.is_empty() {
             return;
         }
@@ -201,6 +207,12 @@ mod tests {
             assert!(sent(&t).is_empty());
             let said = view.read_with(cx, |v, _| v.notice.as_ref().map(|n| n.0.clone()));
             assert!(said.is_some_and(|s| s.starts_with("Couldn't read notes")));
+
+            view.update(cx, |v, cx| v.send_images(vec![Source::Path("/x/talk.m4a".into()), Source::Bytes { name: "a".into(), bytes: png() }], cx));
+            cx.run_until_parked();
+            assert_eq!(sent(&t).len(), 1, "the image goes, the audio stays");
+            let said = view.read_with(cx, |v, _| v.notice.as_ref().map(|n| n.0.clone()));
+            assert_eq!(said.as_deref(), Some("Only images can be sent to Bravo. talk.m4a stayed on this Mac."));
 
             let here = there(None);
             let view = open(here.clone(), cx);

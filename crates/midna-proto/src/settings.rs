@@ -921,7 +921,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("keys.composer", KB, S("cmd-shift-d"), "keys", false,
         "Open the composer under the terminal to type or paste a long prompt; enter sends it to the terminal, esc cancels."),
     s!("keys.add_image", KB, S("cmd-i"), "keys", false,
-        "Add images with numbered notes to the selected terminal's next message (pasted in when you press enter there)."),
+        "Add images or audio, with notes, to the selected terminal's next message (pasted in when you press enter there)."),
     s!("keys.prev_prompt", KB, S(""), "keys", false, "In an agent terminal, scroll to the previous prompt you sent. Unbound by default."),
     s!("keys.next_prompt", KB, S(""), "keys", false, "In an agent terminal, scroll to the next prompt you sent (past the last: back to live). Unbound by default."),
     s!("keys.prompts", KB, S("cmd-p"), "keys", false, "List the prompts you sent the selected agent terminal, to search and jump to one."),
