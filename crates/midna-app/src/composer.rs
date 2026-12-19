@@ -31,7 +31,7 @@
 mod paste;
 
 use crate::app::{MainWindow, Overlay, Screen};
-use crate::backend::ConnState;
+use crate::backend::{Backend, ConnState};
 use crate::kass::{self, KassEvent};
 use crate::theme::Theme;
 use gpui_kit::prelude::*;
@@ -48,7 +48,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::ptr::NonNull;
 use std::rc::Rc;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 actions!(
@@ -543,30 +543,45 @@ fn submit(m: &mut MainWindow, text: String, window: &mut Window, cx: &mut Contex
     }
     // Images attached to this terminal (`annotate.rs`) wait for its next ↩, which this send
     // replaces: they go with the text, or one of the two would be left behind.
-    let out = crate::annotate::take(&id, cx);
-    let data = encode(&with_notes(&text, out.as_ref().map_or("", |o| o.text.as_str())), bpaste);
-    let paths: Vec<std::path::PathBuf> = out.map(|o| o.paths).unwrap_or_default();
-    if let Some(mac) = m.backend.mac().map(|m| m.name.clone()).filter(|_| !paths.is_empty()) {
-        // Another Mac's terminal: these paths mean nothing there. Each image goes there first
-        // and that Mac pastes its own path, then the text follows.
-        let backend = m.backend.clone();
+    // One with a transcript still being written goes when that's done, and so does the text.
+    if crate::annotate::is_writing(&id, cx) {
+        let ready = crate::annotate::hold(id.clone(), cx);
         cx.spawn(async move |this, cx| {
-            let res = cx
-                .background_executor()
-                .spawn(async move {
-                    crate::terminal::send_image::send_there(&*backend, &id, &paths, &mac)?;
-                    backend.call("session.input", json!({"id": id, "text": data, "enter": true})).map(drop).map_err(|e| format!("session.input failed: {e:#}"))
-                })
-                .await;
-            if let Err(e) = res {
-                let _ = this.update(cx, |m, cx| m.toast(e, cx));
-            }
+            ready.await;
+            let _ = this.update(cx, |m, cx| send(m, id, &text, bpaste, cx));
         })
         .detach();
         return;
     }
-    let images: Vec<String> = paths.iter().map(|p| p.display().to_string()).collect();
-    m.rpc("session.input", json!({"id": id, "text": data, "enter": true, "images": images}), cx, |_, _, _, _| {});
+    send(m, id, &text, bpaste, cx);
+}
+
+/// Type `text`, with what's attached to terminal `id`, and press ↩ there.
+fn send(m: &mut MainWindow, id: String, text: &str, bpaste: bool, cx: &mut Context<MainWindow>) {
+    let sent = deliver(m.backend.clone(), id, text, bpaste, cx);
+    cx.spawn(async move |this, cx| {
+        if let Err(e) = sent.await {
+            let _ = this.update(cx, |m, cx| m.toast(e, cx));
+        }
+    })
+    .detach();
+}
+
+/// [`send`], for a terminal no window has to be showing. Err says why it didn't go.
+pub fn deliver(backend: Arc<dyn Backend>, id: String, text: &str, bpaste: bool, cx: &mut App) -> Task<Result<(), String>> {
+    let mac = backend.mac().map(|m| m.name.clone());
+    let out = crate::annotate::take(&id, cx).map(|o| if mac.is_some() { o.for_other_mac() } else { o }).unwrap_or_default();
+    let data = encode(&with_notes(text, &out.text), bpaste);
+    cx.background_executor().spawn(async move {
+        let mut input = json!({"id": id, "text": data, "enter": true});
+        match mac {
+            // Another Mac's terminal: these paths mean nothing there. Each image goes there first
+            // and that Mac pastes its own path, then the text follows.
+            Some(mac) => crate::terminal::send_image::send_there(&*backend, &id, &out.paths, &mac)?,
+            None => input["images"] = json!(out.paths),
+        }
+        backend.call("session.input", input).map(drop).map_err(|e| format!("session.input failed: {e:#}"))
+    })
 }
 
 /// The text, then an attachment's notes on their own line.
@@ -757,7 +772,7 @@ pub fn register<E: InteractiveElement>(el: E, cx: &mut Context<MainWindow>) -> E
 /// sheet with it (its images go with the composer's text when it's sent, `submit`); with
 /// `terminal.image_paste` inline, or any other target, type its file path. False = paste as text.
 fn paste_image(m: &mut MainWindow, item: &ClipboardItem, window: &mut Window, cx: &mut Context<MainWindow>) -> bool {
-    if !crate::annotate::item_is_image(item) {
+    if !crate::annotate::item_is_media(item) {
         return false;
     }
     let sources = crate::annotate::item_sources(item);

@@ -1,14 +1,15 @@
-//! Image annotations: attach screenshots with numbered notes to an agent's next message
-//! (design: the "D · Sheet + image strip" and "Added, not sent yet" boards).
+//! Attach images and audio clips with numbered notes to an agent's next message (design: the
+//! "D · Sheet + image strip" and "Added, not sent yet" boards, and `design/audio-notes`). What
+//! only clips do is in [`clip`].
 //!
 //! ⌘I (`keys.add_image`), the header's image button, ⌘V of a bare image in a terminal, or
-//! image files dropped on a terminal open the sheet for that terminal. `terminal.image_paste` =
-//! inline makes ⌘V paste the image's path instead, as ⌘⇧V (`keys.paste_image_inline`) always
-//! does. Dragging image files over a pane focuses it, and holding them over a sidebar row
-//! selects that terminal. Each
-//! terminal has one draft: a list of images, each with notes that are a pin (click) or an area
-//! (drag), stored as fractions of the image so they survive zooming. Closing the sheet keeps
-//! the draft; "Add to chat" (⌘↩) attaches it.
+//! image or audio files dropped on a terminal open the sheet for that terminal.
+//! `terminal.image_paste` = inline makes ⌘V paste the file's path instead, as ⌘⇧V
+//! (`keys.paste_image_inline`) always does. Dragging such files over a pane focuses it, and
+//! holding them over a sidebar row selects that terminal. Each terminal has one draft: a list of
+//! images and clips, each with notes. An image's notes are a pin (click) or an area (drag),
+//! stored as fractions of the image so they survive zooming. Closing the sheet keeps the draft;
+//! "Add to chat" (⌘↩) attaches it.
 //!
 //! The sheet is its own view (`AnnotateView`), so any window can host one: the main window and
 //! each pop-out do. Drafts live in the [`Drafts`] global, so a terminal's draft follows it
@@ -18,7 +19,8 @@
 //! (an app global, so a split or pop-out of the same terminal sees it too) and the tray under
 //! the terminal offers Edit (⌘E) and Remove. The next plain ↩ in that terminal delivers it:
 //! each image's path as its own paste (Claude Code turns a pasted image path into
-//! `[Image #N]`), then a newline (Ctrl+J), then the notes as one paste, then the ↩ itself.
+//! `[Image #N]`), then a newline (Ctrl+J), then the notes and the clips as one paste, then the ↩
+//! itself. That ↩ waits for a transcript still being written.
 //! The composer's send (Kass, `composer.rs`) takes it too: the images, then its text and notes.
 //!
 //! Images are normalized into `$TMPDIR/midna-images/`: PNG, JPEG, GIF and WebP are kept as
@@ -30,11 +32,14 @@ use crate::ui::text_input::{FieldChanged, TextField};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::frame::ClientMsg;
+pub use clip::{Clip, Deck, Recording, looks_like_audio};
 use std::cell::Cell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
+
+pub mod clip;
 
 actions!(
     midna,
@@ -61,11 +66,13 @@ pub struct DropImages {
     pub paths: Vec<PathBuf>,
 }
 
-/// Where a note points, as fractions (0..1) of the image's width and height.
+/// Where a note points: fractions (0..1) of an image's width and height, or seconds into a clip.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Mark {
     Pin { x: f32, y: f32 },
     Area { x0: f32, y0: f32, x1: f32, y1: f32 },
+    Moment(f64),
+    Range { a: f64, b: f64 },
 }
 
 impl Mark {
@@ -74,19 +81,38 @@ impl Mark {
         Mark::Area { x0: a.0.min(b.0), y0: a.1.min(b.1), x1: a.0.max(b.0), y1: a.1.max(b.1) }
     }
 
-    /// Where the note's number badge sits.
+    /// From one time to another, in any order. Too short to be a range, it's a moment.
+    pub fn range(a: f64, b: f64) -> Mark {
+        let (a, b) = (a.min(b), a.max(b));
+        if b - a < clip::RANGE_MIN { Mark::Moment(a) } else { Mark::Range { a, b } }
+    }
+
+    /// When it starts in a clip, and when a range ends. None on an image.
+    pub fn time(&self) -> Option<(f64, Option<f64>)> {
+        match *self {
+            Mark::Moment(t) => Some((t, None)),
+            Mark::Range { a, b } => Some((a, Some(b))),
+            Mark::Pin { .. } | Mark::Area { .. } => None,
+        }
+    }
+
+    /// Where the note's number badge sits on an image.
     pub fn anchor(&self) -> (f32, f32) {
         match *self {
             Mark::Pin { x, y } => (x, y),
             Mark::Area { x0, y0, .. } => (x0, y0),
+            Mark::Moment(_) | Mark::Range { .. } => (0., 0.),
         }
     }
 
     /// `[x=12, y=15]`, or `[x=34-54, y=69-78]` for an area: percentages from the top-left.
+    /// In a clip, `[0:09.3]` or `[0:19.0-0:27.0]`.
     pub fn label(&self) -> String {
         match *self {
             Mark::Pin { x, y } => format!("[x={}, y={}]", pct(x), pct(y)),
             Mark::Area { x0, y0, x1, y1 } => format!("[x={}-{}, y={}-{}]", pct(x0), pct(x1), pct(y0), pct(y1)),
+            Mark::Moment(t) => format!("[{}]", clip::clock_tenths(t)),
+            Mark::Range { a, b } => format!("[{}-{}]", clip::clock_tenths(a), clip::clock_tenths(b)),
         }
     }
 }
@@ -95,75 +121,124 @@ fn pct(v: f32) -> i32 {
     (v.clamp(0., 1.) * 100.).round() as i32
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     pub mark: Mark,
     pub text: String,
 }
 
+/// An image or a clip in the sheet's strip.
 #[derive(Clone)]
-pub struct Shot {
+pub struct Item {
     pub name: String,
-    /// The normalized file that gets pasted.
+    /// The file the agent is pointed at: a normalized image, or the clip where it already was.
     pub path: PathBuf,
-    pub image: Arc<Image>,
-    pub w: u32,
-    pub h: u32,
+    pub kind: Kind,
     pub notes: Vec<Note>,
 }
 
-impl Shot {
-    fn written(&self) -> usize {
-        self.notes.iter().filter(|n| !n.text.trim().is_empty()).count()
+#[derive(Clone)]
+pub enum Kind {
+    Image { image: Arc<Image>, w: u32, h: u32 },
+    Clip(Clip),
+}
+
+impl Item {
+    pub fn clip(&self) -> Option<&Clip> {
+        match &self.kind {
+            Kind::Clip(c) => Some(c),
+            Kind::Image { .. } => None,
+        }
+    }
+
+    /// An image's size in its own pixels.
+    pub fn size(&self) -> Option<(f32, f32)> {
+        match self.kind {
+            Kind::Image { w, h, .. } => Some((w as f32, h as f32)),
+            Kind::Clip(_) => None,
+        }
+    }
+
+    /// The notes that get sent: those with words, and on a clip the bare marks too.
+    pub fn sent_notes(&self) -> usize {
+        self.notes.iter().filter(|n| self.clip().is_some() || !n.text.trim().is_empty()).count()
     }
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct Draft {
-    pub shots: Vec<Shot>,
+    pub items: Vec<Item>,
     /// "Add to chat" was pressed: the draft is in the [`Outbox`].
     pub attached: bool,
+    /// A sheet is open on it.
+    editing: bool,
+    /// Its ↩ was pressed and is waiting for a transcript.
+    held: bool,
+    /// Tells this draft from the terminal's next one, so undo can't bring back what was sent.
+    id: u64,
+}
+
+impl Default for Draft {
+    fn default() -> Draft {
+        static IDS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        Draft { items: vec![], attached: false, editing: false, held: false, id: IDS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) }
+    }
 }
 
 impl Draft {
-    pub fn note_count(&self) -> usize {
-        self.shots.iter().map(Shot::written).sum()
+    /// "1 image", "2 clips", "3 notes", "transcript": what it holds.
+    pub fn counts(&self) -> Vec<String> {
+        let many = |n: usize, what: &str| (n > 0).then(|| format!("{n} {what}{}", if n == 1 { "" } else { "s" }));
+        let clips: Vec<&Clip> = self.items.iter().filter_map(Item::clip).collect();
+        let scripts = clips.iter().filter(|c| matches!(c.transcript(), crate::audio::Transcript::Lines(_) | crate::audio::Transcript::Writing)).count();
+        let notes = self.items.iter().map(Item::sent_notes).sum();
+        [
+            many(self.items.len() - clips.len(), "image"),
+            many(clips.len(), "clip"),
+            many(notes, "note"),
+            if scripts == 1 { Some("transcript".into()) } else { many(scripts, "transcript") },
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+
+    /// What's typed for it: the images' notes, then each clip.
+    pub fn text(&self) -> String {
+        let images: Vec<(&str, &[Note])> = self.items.iter().filter(|s| s.clip().is_none()).map(|s| (s.name.as_str(), s.notes.as_slice())).collect();
+        let notes = notes_text(&images);
+        let clips = self.items.iter().filter_map(|s| Some(clip::clip_text(s, s.clip()?)));
+        Some(notes).filter(|n| !n.is_empty()).into_iter().chain(clips).collect::<Vec<_>>().join("\n\n———\n\n")
+    }
+
+    /// What the agent gets, as the sheet shows it: each image in brackets, then the text.
+    pub fn preview(&self) -> String {
+        let images = self.items.iter().filter(|s| s.clip().is_none()).map(|s| format!("[{}]", s.name)).collect::<Vec<_>>().join("\n");
+        [images, self.text()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n\n")
     }
 }
 
-/// A note or image the sheet removed, kept so ⌘Z can put it back.
+/// The draft as it was before a change, for ⌘Z (or after it, for ⇧⌘Z).
 #[derive(Clone)]
-pub enum Removed {
-    /// A note, and the image it was on (by path, so removing other images doesn't lose it).
-    Note { session: String, shot: PathBuf, at: usize, note: Note },
-    Image { session: String, at: usize, shot: Shot },
+struct Step {
+    draft: u64,
+    items: Vec<Item>,
+    cur: usize,
 }
 
-impl Removed {
-    fn session(&self) -> &str {
-        match self {
-            Removed::Note { session, .. } | Removed::Image { session, .. } => session,
-        }
+impl Step {
+    /// Whether nothing a person did tells them apart.
+    fn same(&self, other: &Step) -> bool {
+        let key = |s: &Step| s.items.iter().map(|i| (i.path.clone(), i.notes.clone())).collect::<Vec<_>>();
+        key(self) == key(other)
     }
+}
 
-    /// Put it back where it was (or at the end, if that's gone). Returns the image to show
-    /// and the note to select, or None when its image is gone too.
-    pub fn restore(self, d: &mut Draft) -> Option<(usize, Option<usize>)> {
-        match self {
-            Removed::Note { shot, at, note, .. } => {
-                let cur = d.shots.iter().position(|s| s.path == shot)?;
-                let notes = &mut d.shots[cur].notes;
-                let at = at.min(notes.len());
-                notes.insert(at, note);
-                Some((cur, Some(at)))
-            }
-            Removed::Image { at, shot, .. } => {
-                let at = at.min(d.shots.len());
-                d.shots.insert(at, shot);
-                Some((at, None))
-            }
-        }
-    }
+/// A terminal's undo and redo steps, newest last.
+#[derive(Default)]
+struct History {
+    undo: Vec<Step>,
+    redo: Vec<Step>,
 }
 
 /// The notes as they are sent. Notes without text are left out; no written notes, no text.
@@ -188,18 +263,38 @@ pub fn notes_text(shots: &[(&str, &[Note])]) -> String {
 }
 
 /// What an attached draft becomes on the next ↩.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Outgoing {
+    /// The images', each pasted on its own. A clip's is in the text.
     pub paths: Vec<PathBuf>,
     pub text: String,
-    pub notes: usize,
-    pub thumbs: Vec<Arc<Image>>,
+    pub clips: Vec<PathBuf>,
+    /// What the tray says it holds.
+    pub title: String,
+    pub thumbs: Vec<Kind>,
+    /// A transcript is still being written: the ↩ waits for it.
+    pub writing: bool,
 }
 
 impl Outgoing {
     fn of(d: &Draft) -> Outgoing {
-        let shots: Vec<(&str, &[Note])> = d.shots.iter().map(|s| (s.name.as_str(), s.notes.as_slice())).collect();
-        Outgoing { paths: d.shots.iter().map(|s| s.path.clone()).collect(), text: notes_text(&shots), notes: d.note_count(), thumbs: d.shots.iter().map(|s| s.image.clone()).collect() }
+        Outgoing {
+            paths: d.items.iter().filter(|s| s.clip().is_none()).map(|s| s.path.clone()).collect(),
+            text: d.text(),
+            clips: d.items.iter().filter(|s| s.clip().is_some()).map(|s| s.path.clone()).collect(),
+            title: d.counts().join(" · "),
+            thumbs: d.items.iter().map(|s| s.kind.clone()).collect(),
+            writing: d.items.iter().filter_map(Item::clip).any(Clip::writing),
+        }
+    }
+
+    /// What's typed into a terminal on another Mac, where a clip's path would mean nothing:
+    /// its notes and transcript go, the file stays here.
+    pub fn for_other_mac(mut self) -> Outgoing {
+        for p in std::mem::take(&mut self.clips) {
+            self.text = self.text.replace(&format!("\n{}", p.display()), "\n(the file is on another Mac, so there's no path to it here)");
+        }
+        self
     }
 
     /// The steps, in order, that deliver this (the ↩ follows them). The notes start on their
@@ -257,10 +352,66 @@ pub fn remove(id: &str, cx: &mut App) {
     cx.update_global::<Outbox, _>(|o, _| o.0.remove(id));
 }
 
+/// Whether a ↩ in `session` has to wait: its attachment's transcript is still being written.
+pub fn is_writing(session: &str, cx: &App) -> bool {
+    cx.try_global::<Outbox>().and_then(|o| o.0.get(session)).is_some_and(|o| o.writing)
+}
+
+/// Whether a ↩ is already waiting.
+pub fn is_held(session: &str, cx: &App) -> bool {
+    cx.try_global::<Drafts>().and_then(|d| d.0.get(session)).is_some_and(|d| d.held)
+}
+
+/// A ↩ came while a transcript was being written. Done when the attachment can go (true), or
+/// when it was removed meanwhile (false). It doesn't go while its sheet is open again.
+pub fn hold(session: String, cx: &mut App) -> Task<bool> {
+    cx.update_global::<Drafts, _>(|d, _| d.0.get_mut(&session).map(|d| d.held = true));
+    cx.update_global::<Outbox, _>(|_, _| ());
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(std::time::Duration::from_millis(100)).await;
+            let now = cx.update(|cx| {
+                if !is_attached(&session, cx) || !is_held(&session, cx) {
+                    return Some(false);
+                }
+                let editing = cx.global::<Drafts>().0.get(&session).is_some_and(|d| d.editing);
+                (!editing && !is_writing(&session, cx)).then_some(true)
+            });
+            if let Some(ready) = now {
+                return ready;
+            }
+        }
+    })
+}
+
+/// A transcript finished: what's attached gets it, and the sheets and trays follow.
+fn transcripts_changed(cx: &mut App) {
+    let outs: Vec<(String, Outgoing)> = cx.update_global::<Drafts, _>(|d, _| d.0.iter().filter(|(_, d)| d.attached && !d.items.is_empty()).map(|(id, d)| (id.clone(), Outgoing::of(d))).collect());
+    cx.update_global::<Outbox, _>(|o, _| {
+        for (id, out) in outs {
+            if let Some(held) = o.0.get_mut(&id) {
+                *held = out;
+            }
+        }
+    });
+}
+
 /// What the sheet tells its window: it closed (refocus the terminal), or something to say.
 pub enum AnnotateEvent {
     Closed,
     Toast(String),
+}
+
+/// What the sheet shows.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Pane {
+    /// The draft's items, or how to add one when there are none.
+    #[default]
+    Items,
+    /// macOS doesn't let Midna use the microphone.
+    NoMic,
+    /// The file with this name can't be read, and there's nothing else to show.
+    Unreadable(String),
 }
 
 /// The sheet. Each window that shows terminals hosts one.
@@ -291,11 +442,48 @@ pub struct AnnotateView {
     /// The image's bounds and the viewport's, from the last paint.
     pub stage: Rc<Cell<Option<Bounds<Pixels>>>>,
     pub viewport: Rc<Cell<Option<Bounds<Pixels>>>>,
-    /// What ⌘Z puts back, newest last.
-    removed: Vec<Removed>,
+    pub pane: Pane,
+    /// The clip on screen: its playhead and how it's zoomed.
+    pub deck: Deck,
+    /// The waveform's bounds and the strip's below it, from the last paint.
+    pub wave: Rc<Cell<Option<Bounds<Pixels>>>>,
+    pub overview: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// Where each clip's playhead was when another item was shown.
+    heads: HashMap<PathBuf, f64>,
+    pub recording: Option<Recording>,
+    /// The right-click menu on screen: what it's for, and where.
+    pub menu: Option<(MenuOf, Point<Pixels>)>,
+    /// The transcript word under the pointer: its line, and its place there.
+    pub word: Option<(usize, usize)>,
+    pub notes_scroll: ScrollHandle,
+    /// The transcript: its label, then its lines. In a short window all of the clip scrolls as
+    /// one, so the player and the waveform are its first row. Only rows on screen are built: an
+    /// hour of talk is over a thousand lines, and playing draws every frame.
+    pub words_list: ListState,
+    /// What `words_list` is laid out for: the clip, its rows, and whether the window is short.
+    words_for: (PathBuf, usize, bool),
+    /// The note and the transcript line last scrolled to.
+    scrolled: (Option<usize>, usize),
+    /// "Note 2 removed.", shown with Undo until the next thing is done.
+    pub said: Option<String>,
+    /// What ⌘Z and ⇧⌘Z go through, by terminal.
+    history: HashMap<String, History>,
+    /// The draft before the note being edited was touched. One undo step, if it changes.
+    pending: Option<Step>,
+    /// The note being edited was just added: left empty, it was never there.
+    fresh: bool,
 }
 
-/// How many removals ⌘Z can walk back.
+/// What was right-clicked.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MenuOf {
+    /// The waveform, at this many seconds.
+    Wave(f64),
+    Note(usize),
+    Item(usize),
+}
+
+/// How many changes ⌘Z can walk back.
 const UNDO_MAX: usize = 50;
 
 impl EventEmitter<AnnotateEvent> for AnnotateView {}
@@ -303,7 +491,7 @@ impl EventEmitter<AnnotateEvent> for AnnotateView {}
 impl AnnotateView {
     pub fn new(cx: &mut Context<Self>) -> AnnotateView {
         let field = cx.new(|cx| {
-            let mut f = TextField::new(cx, false, "Add a note…");
+            let mut f = TextField::new(cx, false, "Write a note");
             f.wrap = true;
             f
         });
@@ -326,7 +514,22 @@ impl AnnotateView {
             loading: 0,
             stage: Rc::new(Cell::new(None)),
             viewport: Rc::new(Cell::new(None)),
-            removed: Vec::new(),
+            pane: Pane::Items,
+            deck: Deck::default(),
+            wave: Rc::new(Cell::new(None)),
+            overview: Rc::new(Cell::new(None)),
+            heads: HashMap::new(),
+            recording: None,
+            menu: None,
+            word: None,
+            notes_scroll: ScrollHandle::new(),
+            words_list: ListState::new(0, ListAlignment::Top, px(200.)),
+            words_for: (PathBuf::new(), 0, false),
+            scrolled: (None, 0),
+            said: None,
+            history: HashMap::new(),
+            pending: None,
+            fresh: false,
         }
     }
 
@@ -338,8 +541,8 @@ impl AnnotateView {
         cx.try_global::<Drafts>()?.0.get(self.target.as_ref()?)
     }
 
-    pub fn shot<'a>(&self, cx: &'a App) -> Option<&'a Shot> {
-        self.draft(cx)?.shots.get(self.cur)
+    pub fn item<'a>(&self, cx: &'a App) -> Option<&'a Item> {
+        self.draft(cx)?.items.get(self.cur)
     }
 
     fn update_draft<R>(&self, cx: &mut App, f: impl FnOnce(&mut Draft) -> R) -> Option<R> {
@@ -347,9 +550,9 @@ impl AnnotateView {
         cx.update_global::<Drafts, _>(|d, _| d.0.get_mut(&id).map(f))
     }
 
-    fn update_shot<R>(&self, cx: &mut App, f: impl FnOnce(&mut Shot) -> R) -> Option<R> {
+    fn update_item<R>(&self, cx: &mut App, f: impl FnOnce(&mut Item) -> R) -> Option<R> {
         let cur = self.cur;
-        self.update_draft(cx, |d| d.shots.get_mut(cur).map(f)).flatten()
+        self.update_draft(cx, |d| d.items.get_mut(cur).map(f)).flatten()
     }
 
     fn toast(&mut self, msg: impl Into<String>, cx: &mut Context<Self>) {
@@ -364,7 +567,7 @@ impl AnnotateView {
             self.cur = 0;
         }
         self.target = Some(session.clone());
-        let n = cx.update_global::<Drafts, _>(|d, _| d.0.entry(session).or_default().shots.len());
+        let n = cx.update_global::<Drafts, _>(|d, _| d.0.entry(session).or_default().items.len());
         self.cur = self.cur.min(n.saturating_sub(1));
         self.sel = None;
         self.editing = None;
@@ -372,6 +575,10 @@ impl AnnotateView {
         self.zoom = None;
         self.pan = None;
         self.offset = Point::default();
+        self.pane = Pane::Items;
+        self.said = None;
+        self.load_deck(cx);
+        self.update_draft(cx, |d| d.editing = true);
         self.open = true;
         self.focus.focus(window, cx);
         cx.notify();
@@ -381,27 +588,92 @@ impl AnnotateView {
     pub fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.open {
             self.hide(window, cx);
+            if self.draft(cx).is_some_and(|d| !d.attached && !d.items.is_empty()) {
+                let key = crate::actions::label(cx, "keys.add_image");
+                self.toast(format!("Kept as a draft. {key} opens it again."), cx);
+            }
             cx.emit(AnnotateEvent::Closed);
         }
+    }
+
+    /// Esc: put away the menu, else undo the drag, else finish the note, else close.
+    pub fn escape(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.take().is_some() || self.drag.take().is_some() || self.cancel_drag(cx) {
+            cx.notify();
+        } else if let Some((_, offset)) = self.pan.take() {
+            self.offset = offset;
+            cx.notify();
+        } else if self.editing.is_some() {
+            self.commit(window, cx);
+        } else {
+            self.close(window, cx);
+        }
+    }
+
+    pub fn open_menu(&mut self, of: MenuOf, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        let of = match of {
+            // It's the selected note the menu's keys are for.
+            MenuOf::Note(i) => {
+                let picked = if self.clip(cx).is_some() { self.pick(i, window, cx) } else { self.settle(i, window, cx) };
+                let Some(i) = picked else { return };
+                self.sel = Some(i);
+                MenuOf::Note(i)
+            }
+            of => {
+                self.commit(window, cx);
+                of
+            }
+        };
+        self.menu = Some((of, at));
+        cx.notify();
     }
 
     /// The window moved on (another overlay): put the sheet away without telling it.
     pub fn hide(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(window, cx);
+        // A recording under way is kept.
+        self.stop_recording(window, cx);
+        self.leave(cx);
+        self.deck.load(None);
+        self.update_draft(cx, |d| {
+            d.attached &= !d.items.is_empty();
+            d.editing = false;
+        });
         self.open = false;
+        self.menu = None;
         cx.notify();
     }
 
     /// ⌘↩: attach the draft to the terminal's next message.
     pub fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(window, cx);
-        if self.draft(cx).is_none_or(|d| d.shots.is_empty()) {
-            self.toast("Add an image first.", cx);
+        if self.recording.is_some() || self.pane != Pane::Items {
+            return;
+        }
+        if self.draft(cx).is_none_or(|d| d.items.is_empty()) {
+            self.toast("Add an image or audio first.", cx);
             return;
         }
         self.update_draft(cx, |d| d.attached = true);
         self.sync(cx);
         self.close(window, cx);
+    }
+
+    /// Remember where the clip on screen was.
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        if let Some(path) = self.item(cx).filter(|s| s.clip().is_some()).map(|s| s.path.clone()) {
+            self.heads.insert(path, self.deck.t);
+        }
+        self.deck.pause();
+    }
+
+    /// Get the item on screen ready to play, where it was left.
+    fn load_deck(&mut self, cx: &mut Context<Self>) {
+        let item = self.item(cx).cloned();
+        self.deck.load(item.as_ref());
+        if let Some(t) = item.and_then(|i| self.heads.get(&i.path).copied()) {
+            self.deck.t = t.min(self.deck.view.dur);
+        }
     }
 
     /// Keep the outbox in step with an attached draft after an edit.
@@ -411,8 +683,8 @@ impl AnnotateView {
         };
         let out = cx.update_global::<Drafts, _>(|drafts, _| {
             let d = drafts.0.get_mut(&id).filter(|d| d.attached)?;
-            if d.shots.is_empty() {
-                d.attached = false;
+            // Nothing to send for now. It stays attached until the sheet closes, for ⌘Z.
+            if d.items.is_empty() {
                 return Some(None);
             }
             Some(Some(Outgoing::of(d)))
@@ -431,7 +703,7 @@ impl AnnotateView {
             return;
         };
         let text = self.field.read(cx).text().to_string();
-        self.update_shot(cx, |s| {
+        self.update_item(cx, |s| {
             if let Some(n) = s.notes.get_mut(i) {
                 n.text = text;
             }
@@ -440,34 +712,45 @@ impl AnnotateView {
         cx.notify();
     }
 
-    /// Finish editing: an empty note is removed (its index is returned). Focus goes back to the
-    /// sheet.
+    /// Finish editing. An empty note is removed (its index is returned), unless it's a mark on a
+    /// clip that had words before. Focus goes back to the sheet.
     pub fn commit(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<usize> {
         let i = self.editing.take()?;
-        let empty = self.shot(cx).and_then(|s| s.notes.get(i)).is_some_and(|n| n.text.trim().is_empty());
+        let (before, fresh) = (self.pending.take(), std::mem::take(&mut self.fresh));
+        let empty = self.item(cx).and_then(|s| Some((s.notes.get(i)?, s))).is_some_and(|(n, s)| n.text.trim().is_empty() && (fresh || s.clip().is_none()));
         if empty {
-            // A note left empty isn't worth an undo step.
             self.take_note(i, cx);
+        }
+        if let (Some(before), Some(now)) = (before, self.step(cx)) && !before.same(&now) {
+            self.keep_step(before);
         }
         self.focus.focus(window, cx);
         cx.notify();
         empty.then_some(i)
     }
 
+    /// Finish the note being edited, which may remove it and move the ones after it up.
+    /// Returns where note `i` is then.
+    fn settle(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) -> Option<usize> {
+        match self.commit(window, cx) {
+            Some(r) if r == i => None,
+            Some(r) if r < i => Some(i - 1),
+            _ => Some(i),
+        }
+    }
+
     pub fn edit(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing == Some(i) {
             return;
         }
-        // Finishing the note being edited may remove it, moving the ones after it up.
-        let i = match self.commit(window, cx) {
-            Some(r) if r == i => return,
-            Some(r) if r < i => i - 1,
-            _ => i,
-        };
-        let Some(text) = self.shot(cx).and_then(|s| s.notes.get(i)).map(|n| n.text.clone()) else {
+        // On a clip, the playhead goes to the note too.
+        let i = if self.item(cx).is_some_and(|s| s.clip().is_some()) { self.pick(i, window, cx) } else { self.settle(i, window, cx) };
+        let Some((i, text)) = i.and_then(|i| Some((i, self.item(cx)?.notes.get(i)?.text.clone()))) else {
             return;
         };
+        self.said = None;
         self.sel = Some(i);
+        self.pending = self.step(cx);
         // Set the text before `editing`, so the change doesn't write back into the note.
         self.field.update(cx, |f, cx| f.set_text(&text, cx));
         self.editing = Some(i);
@@ -476,18 +759,17 @@ impl AnnotateView {
         cx.notify();
     }
 
-    /// ⌫ and the trash buttons: remove note `i`, which ⌘Z can put back.
-    pub fn remove_note(&mut self, i: usize, cx: &mut Context<Self>) {
-        let (Some(session), Some(shot)) = (self.target.clone(), self.shot(cx).map(|s| s.path.clone())) else {
-            return;
-        };
-        if let Some(note) = self.take_note(i, cx) {
-            self.push_removed(Removed::Note { session, shot, at: i, note });
+    /// ⌫ and the trash buttons: remove note `i`.
+    pub fn remove_note(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(i) = self.settle(i, window, cx) else { return };
+        self.keep(cx);
+        if self.take_note(i, cx).is_some() {
+            self.said = Some(format!("Note {} removed.", i + 1));
         }
     }
 
     fn take_note(&mut self, i: usize, cx: &mut Context<Self>) -> Option<Note> {
-        let note = self.update_shot(cx, |s| (i < s.notes.len()).then(|| s.notes.remove(i))).flatten()?;
+        let note = self.update_item(cx, |s| (i < s.notes.len()).then(|| s.notes.remove(i))).flatten()?;
         self.sel = self.sel.filter(|&s| s != i).map(|s| if s > i { s - 1 } else { s });
         self.editing = self.editing.filter(|&e| e != i).map(|e| if e > i { e - 1 } else { e });
         self.sync(cx);
@@ -495,45 +777,79 @@ impl AnnotateView {
         Some(note)
     }
 
-    fn push_removed(&mut self, r: Removed) {
-        self.removed.push(r);
-        if self.removed.len() > UNDO_MAX {
-            self.removed.remove(0);
-        }
-    }
-
-    /// ⌘Z: put back the last note or image removed from this terminal's draft. Returns
-    /// whether there was one.
-    pub fn undo(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(id) = self.target.clone() else {
-            return false;
-        };
-        self.commit(window, cx);
-        // Newest first; one whose image (or draft) is gone since is dropped.
-        while let Some(pos) = self.removed.iter().rposition(|r| r.session() == id) {
-            let r = self.removed.remove(pos);
-            let Some((cur, note)) = self.update_draft(cx, |d| r.restore(d)).flatten() else {
-                continue;
-            };
-            if cur != self.cur {
-                self.select_image(cur, window, cx);
-            }
-            self.sel = note;
-            self.sync(cx);
-            cx.notify();
-            return true;
-        }
-        false
-    }
-
     fn add_note(&mut self, mark: Mark, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(i) = self.update_shot(cx, |s| {
+        self.commit(window, cx);
+        let before = self.step(cx);
+        self.sel = self.update_item(cx, |s| {
             s.notes.push(Note { mark, text: String::new() });
             s.notes.len() - 1
-        }) else {
-            return;
-        };
+        });
+        self.sort_notes(cx);
+        let Some(i) = self.sel else { return };
         self.edit(i, window, cx);
+        (self.pending, self.fresh) = (before, true);
+    }
+
+    // -------------------------------------------------------------- undo and redo
+
+    /// The draft as it is now.
+    fn step(&self, cx: &App) -> Option<Step> {
+        self.draft(cx).map(|d| Step { draft: d.id, items: d.items.clone(), cur: self.cur })
+    }
+
+    /// Call before a change: ⌘Z comes back to here.
+    fn keep(&mut self, cx: &mut Context<Self>) {
+        if let Some(s) = self.step(cx) {
+            self.keep_step(s);
+        }
+    }
+
+    fn keep_step(&mut self, s: Step) {
+        let Some(id) = self.target.clone() else { return };
+        self.said = None;
+        let h = self.history.entry(id).or_default();
+        // Steps of a draft that has been sent are done with.
+        h.undo.retain(|u| u.draft == s.draft);
+        h.redo.clear();
+        h.undo.push(s);
+        if h.undo.len() > UNDO_MAX {
+            h.undo.remove(0);
+        }
+    }
+
+    /// Whether ⌘Z or ⇧⌘Z (`redo`) has anywhere to go.
+    #[cfg(test)]
+    fn can_undo(&self, redo: bool, cx: &App) -> bool {
+        let Some((h, d)) = self.target.as_ref().and_then(|id| self.history.get(id)).zip(self.draft(cx)) else { return false };
+        if redo { &h.redo } else { &h.undo }.last().is_some_and(|s| s.draft == d.id)
+    }
+
+    /// ⌘Z, or ⇧⌘Z when `redo`: the draft as it was before the last change (or after it again).
+    /// Returns whether there was one.
+    pub fn undo(&mut self, redo: bool, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.recording.is_some() {
+            return false;
+        }
+        self.commit(window, cx);
+        self.deck.pause();
+        let (Some(id), Some(now)) = (self.target.clone(), self.step(cx)) else { return false };
+        let h = self.history.entry(id).or_default();
+        let (from, to) = if redo { (&mut h.redo, &mut h.undo) } else { (&mut h.undo, &mut h.redo) };
+        let Some(s) = from.pop().filter(|s| s.draft == now.draft) else { return false };
+        to.push(now);
+        let shown = self.item(cx).map(|s| s.path.clone());
+        self.leave(cx);
+        self.cur = s.cur.min(s.items.len().saturating_sub(1));
+        self.update_draft(cx, |d| d.items = s.items);
+        self.sel = None;
+        self.said = None;
+        self.pane = Pane::Items;
+        if self.item(cx).map(|s| s.path.clone()) != shown {
+            self.reset_view(cx);
+        }
+        self.sync(cx);
+        cx.notify();
+        true
     }
 
     // -------------------------------------------------------------- pointer on the image
@@ -590,33 +906,77 @@ impl AnnotateView {
 
     // -------------------------------------------------------------- images
 
-    pub fn select_image(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn select_item(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.recording.is_some() {
+            return;
+        }
         self.commit(window, cx);
-        let n = self.draft(cx).map(|d| d.shots.len()).unwrap_or(0);
+        let n = self.draft(cx).map(|d| d.items.len()).unwrap_or(0);
         if i < n {
+            self.leave(cx);
             self.cur = i;
             self.sel = None;
-            self.zoom = None;
-            self.pan = None;
-            self.offset = Point::default();
+            self.said = None;
+            self.pane = Pane::Items;
+            self.reset_view(cx);
         }
         cx.notify();
     }
 
-    pub fn remove_image(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+    /// Scrolls the notes to the selected one, and the transcript to the playhead's line, when
+    /// either changes. Between changes the human scrolls freely.
+    pub fn keep_in_view(&mut self, short: bool, cx: &App) {
+        let t = self.deck.t;
+        let (mut rows, mut line) = (1, 0);
+        let clip = self.item(cx).and_then(|i| Some((i.path.clone(), i.clip()?.transcript())));
+        if let Some((_, crate::audio::Transcript::Lines(lines))) = &clip {
+            (rows, line) = (lines.len(), lines.iter().rposition(|l| l.first().is_some_and(|w| w.t0 <= t)).unwrap_or(0));
+        }
+        let shown = (clip.map(|c| c.0).unwrap_or_default(), rows + 1 + usize::from(short), short);
+        if shown != self.words_for {
+            self.words_list.reset(shown.1);
+            self.words_for = shown;
+            self.scrolled.1 = 0;
+        }
+        // In a short window, following would scroll the waveform away.
+        if line != self.scrolled.1 && !short {
+            reveal(&self.words_list, if line == 0 { 0 } else { line + 1 });
+        }
+        if let Some(i) = self.sel.filter(|_| self.sel != self.scrolled.0) {
+            self.notes_scroll.scroll_to_item(i);
+        }
+        self.scrolled = (self.sel, line);
+    }
+
+    /// Another item is on screen: all of it, and where its playhead was.
+    fn reset_view(&mut self, cx: &mut Context<Self>) {
+        self.zoom = None;
+        self.pan = None;
+        self.offset = Point::default();
+        self.load_deck(cx);
+    }
+
+    pub fn remove_item(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.commit(window, cx);
-        let Some((shot, n)) = self.update_draft(cx, |d| ((i < d.shots.len()).then(|| d.shots.remove(i)), d.shots.len())) else {
+        if self.recording.is_some() || self.draft(cx).is_none_or(|d| i >= d.items.len()) {
+            return;
+        }
+        self.leave(cx);
+        self.keep(cx);
+        let Some((item, n)) = self.update_draft(cx, |d| (d.items.remove(i), d.items.len())) else {
             return;
         };
-        if let (Some(shot), Some(session)) = (shot, self.target.clone()) {
-            self.push_removed(Removed::Image { session, at: i, shot });
-        }
-        // Removing one before the shown image keeps showing the same image.
+        self.said = Some(format!("{} removed.", item.name));
+        // Removing one before the shown item keeps showing the same one.
+        let shown = i == self.cur;
         if i < self.cur {
             self.cur -= 1;
         }
         self.cur = self.cur.min(n.saturating_sub(1));
-        self.sel = None;
+        if shown {
+            self.sel = None;
+            self.reset_view(cx);
+        }
         self.sync(cx);
         cx.notify();
     }
@@ -640,7 +1000,7 @@ impl AnnotateView {
             self.offset = Point::default();
         }
         let new = self.current_scale(cx);
-        if let (Some(vp), Some((w, h))) = (self.viewport.get(), self.shot(cx).map(|s| (s.w as f32, s.h as f32))) {
+        if let (Some(vp), Some((w, h))) = (self.viewport.get(), self.item(cx).and_then(Item::size)) {
             let at = at.unwrap_or(vp.center());
             let off = self.offset;
             let (vw, vh) = (f32::from(vp.size.width), f32::from(vp.size.height));
@@ -658,7 +1018,7 @@ impl AnnotateView {
     /// `o`, kept so the image pans at most [`OVERSCROLL`] of the viewport past its edges (or
     /// past its resting place, when it fits) at the current scale.
     fn clamped(&self, o: Point<Pixels>, cx: &App) -> Point<Pixels> {
-        let Some((w, h)) = self.shot(cx).map(|s| (s.w as f32, s.h as f32)) else {
+        let Some((w, h)) = self.item(cx).and_then(Item::size) else {
             return Point::default();
         };
         let (vw, vh) = self.viewport_size();
@@ -669,7 +1029,7 @@ impl AnnotateView {
     /// Where the image's top-left sits in the viewport: centered when it fits, else after the
     /// padding, then panned.
     pub fn image_origin(&self, cx: &App) -> Point<Pixels> {
-        let Some((w, h)) = self.shot(cx).map(|s| (s.w as f32, s.h as f32)) else {
+        let Some((w, h)) = self.item(cx).and_then(Item::size) else {
             return Point::default();
         };
         let (vw, vh) = self.viewport_size();
@@ -729,18 +1089,18 @@ impl AnnotateView {
 
     /// The scale that fits the whole image in the viewport (at most 2×).
     fn fit_scale(&self, cx: &App) -> f32 {
-        let Some(s) = self.shot(cx) else {
+        let Some((w, h)) = self.item(cx).and_then(Item::size) else {
             return 1.;
         };
         let (vw, vh) = self.viewport_size();
-        fit_scale(s.w, s.h, vw - 2. * STAGE_PAD, vh - 2. * STAGE_PAD)
+        fit_scale(w as u32, h as u32, vw - 2. * STAGE_PAD, vh - 2. * STAGE_PAD)
     }
 
     /// ⌘V in the sheet, or its Paste button.
     pub fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let s = clipboard_sources(cx);
         if s.is_empty() {
-            self.toast("No image on the clipboard.", cx);
+            self.toast("No image or audio on the clipboard.", cx);
         }
         self.add(s, window, cx);
     }
@@ -756,31 +1116,49 @@ impl AnnotateView {
         self.loading += sources.len();
         cx.notify();
         cx.spawn_in(window, async move |this, cx| {
-            let results = cx.background_executor().spawn(async move { sources.into_iter().map(load).collect::<Vec<_>>() }).await;
+            let results = cx.background_executor().spawn(async move { sources.into_iter().map(|s| (s.name(), load(s))).collect::<Vec<_>>() }).await;
             let _ = this.update_in(cx, |v, window, cx| {
                 v.loading = v.loading.saturating_sub(results.len());
-                let mut errors = vec![];
-                let mut shots = vec![];
-                for r in results {
+                let mut bad = vec![];
+                let mut items = vec![];
+                for (name, r) in results {
                     match r {
-                        Ok(s) => shots.push(s),
-                        Err(e) => errors.push(e.to_string()),
+                        Ok(s) => items.push(s),
+                        Err(e) => {
+                            eprintln!("midna-app add to chat: {e}");
+                            bad.push(name);
+                        }
                     }
                 }
-                if !shots.is_empty() {
+                let shown = v.target.as_deref() == Some(&target);
+                if !items.is_empty() {
                     crate::sounds::play("image_added");
+                    for s in &items {
+                        if let Some(c) = s.clip() {
+                            c.transcribe(&s.path, cx);
+                        }
+                    }
+                    if shown {
+                        v.commit(window, cx);
+                        v.keep(cx);
+                    }
                     let first = cx.update_global::<Drafts, _>(|d, _| {
                         let d = d.0.entry(target.clone()).or_default();
-                        d.shots.extend(shots);
-                        d.shots.len() - 1
+                        d.items.extend(items);
+                        d.items.len() - 1
                     });
-                    if v.target.as_deref() == Some(&target) {
-                        v.select_image(first, window, cx);
+                    if shown {
+                        v.select_item(first, window, cx);
                         v.sync(cx);
                     }
                 }
-                if !errors.is_empty() {
-                    v.toast(format!("Couldn't add image: {}", errors.join("; ")), cx);
+                if let Some(name) = bad.first() {
+                    // With nothing else to show, the sheet says it; otherwise what's open stays.
+                    if shown && v.open && v.recording.is_none() && v.draft(cx).is_none_or(|d| d.items.is_empty()) {
+                        v.pane = Pane::Unreadable(name.clone());
+                    } else {
+                        v.toast(format!("Couldn't open {}. It isn't an image or audio format that macOS can read.", bad.join(", ")), cx);
+                    }
                 }
                 cx.notify();
             });
@@ -817,14 +1195,72 @@ impl AnnotateView {
         self.add(sources, window, cx);
     }
 
+    /// The keys for a clip and a recording.
+    fn clip_key(&mut self, ks: &Keystroke, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let shift = ks.modifiers.shift;
+        if self.recording.is_some() {
+            match ks.key.as_str() {
+                "space" => self.stop_recording(window, cx),
+                "n" => self.mark_recording(cx),
+                _ => return false,
+            }
+            return true;
+        }
+        if self.pane != Pane::Items || self.clip(cx).is_none() {
+            return false;
+        }
+        let d = &self.deck;
+        let step = if shift { 5. } else if d.view.z > 4. { 0.1 } else { 1. };
+        let page = if d.view.fits() { 5. } else { d.view.span() / 10. };
+        let to = match ks.key.as_str() {
+            "left" => d.t - step,
+            "right" => d.t + step,
+            "pageup" => d.t + page,
+            "pagedown" => d.t - page,
+            "home" => 0.,
+            "end" => d.view.dur,
+            key => {
+                match key {
+                    "space" => self.play_pause(cx),
+                    "n" => self.note_at(self.deck.t, None, window, cx),
+                    "i" => self.set_edge(true, window, cx),
+                    "o" => self.set_edge(false, window, cx),
+                    "z" => self.zoom_to_note(self.sel, cx),
+                    _ => return false,
+                }
+                return true;
+            }
+        };
+        self.seek(to, cx);
+        true
+    }
+
     /// Keys the sheet handles (those the note field didn't take).
     pub fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let ks = &ev.keystroke;
         let md = &ks.modifiers;
         let in_field = self.field.read(cx).focus.is_focused(window);
-        let n_images = self.draft(cx).map(|d| d.shots.len()).unwrap_or(0);
+        let n_images = self.draft(cx).map(|d| d.items.len()).unwrap_or(0);
+        let on_clip = self.clip(cx).is_some();
         let handled = if md.platform {
             match ks.key.as_str() {
+                "r" if md.shift => {
+                    self.record(window, cx);
+                    true
+                }
+                _ if self.recording.is_some() => false,
+                "=" | "+" if on_clip => {
+                    self.zoom_clip(Some(clip::ZOOM_STEP), None, cx);
+                    true
+                }
+                "-" if on_clip => {
+                    self.zoom_clip(Some(1. / clip::ZOOM_STEP), None, cx);
+                    true
+                }
+                "0" if on_clip => {
+                    self.zoom_clip(None, None, cx);
+                    true
+                }
                 "=" | "+" => {
                     self.zoom(Some(1.25), cx);
                     true
@@ -838,11 +1274,11 @@ impl AnnotateView {
                     true
                 }
                 "up" if self.cur > 0 => {
-                    self.select_image(self.cur - 1, window, cx);
+                    self.select_item(self.cur - 1, window, cx);
                     true
                 }
                 "down" if self.cur + 1 < n_images => {
-                    self.select_image(self.cur + 1, window, cx);
+                    self.select_item(self.cur + 1, window, cx);
                     true
                 }
                 "v" if !in_field => {
@@ -850,7 +1286,7 @@ impl AnnotateView {
                     true
                 }
                 // In the field, ⌘Z undoes typing (the field takes it first).
-                "z" if !in_field && !md.shift => self.undo(window, cx),
+                "z" if !in_field => self.undo(md.shift, window, cx),
                 _ => false,
             }
         } else if in_field {
@@ -862,6 +1298,8 @@ impl AnnotateView {
             }
         } else if md.control || md.alt {
             false
+        } else if self.clip_key(ks, window, cx) {
+            true
         } else {
             match ks.key.as_str() {
                 "enter" => match self.sel {
@@ -873,20 +1311,23 @@ impl AnnotateView {
                 },
                 "backspace" | "delete" => match self.sel {
                     Some(i) => {
-                        self.remove_note(i, cx);
+                        self.remove_note(i, window, cx);
                         true
                     }
                     None => false,
                 },
                 "up" | "down" => {
-                    let n = self.shot(cx).map(|s| s.notes.len()).unwrap_or(0);
+                    let n = self.item(cx).map(|s| s.notes.len()).unwrap_or(0);
                     if n > 0 {
-                        self.sel = Some(match (self.sel, ks.key.as_str()) {
-                            (None, "up") => n - 1,
+                        let i = match (self.sel, ks.key.as_str()) {
                             (None, _) => 0,
                             (Some(i), "up") => i.saturating_sub(1),
                             (Some(i), _) => (i + 1).min(n - 1),
-                        });
+                        };
+                        self.sel = Some(i);
+                        if on_clip {
+                            self.pick(i, window, cx);
+                        }
                     }
                     true
                 }
@@ -908,6 +1349,16 @@ pub const STAGE_PAD: f32 = 16.;
 /// Zooming out stops at half the fit; in, at 8×.
 const ZOOM_OUT_MIN: f32 = 0.5;
 const ZOOM_MAX: f32 = 8.;
+/// Scrolls `list` just far enough to show row `ix`, or to it when the rows between haven't been
+/// measured yet.
+fn reveal(list: &ListState, ix: usize) {
+    if (list.logical_scroll_top().item_ix..=ix).all(|i| list.bounds_for_item(i).is_some()) {
+        list.scroll_to_reveal_item(ix);
+    } else {
+        list.scroll_to(ListOffset { item_ix: ix, offset_in_item: px(0.) });
+    }
+}
+
 /// How far past its edges the image can be scrolled, as a fraction of the viewport.
 const OVERSCROLL: f32 = 0.35;
 /// Pixels per wheel line, and how much zoom a pixel of ⌘-scroll is (a notch ≈ 10%).
@@ -981,7 +1432,7 @@ pub fn is_agent(m: &MainWindow, session: &str) -> bool {
 /// Open the main window's sheet for `session` (the focused pane's when None).
 pub fn open(m: &mut MainWindow, session: Option<String>, window: &mut Window, cx: &mut Context<MainWindow>) -> bool {
     let Some(id) = session.or_else(|| pane_session(m, window, cx)) else {
-        m.toast("Select a terminal to add an image to.", cx);
+        m.toast("Select a terminal to add an image or audio to.", cx);
         return false;
     };
     // A popped-out terminal's sheet opens in its own window.
@@ -1026,10 +1477,10 @@ pub fn row_drop_target(row: Stateful<Div>, m: &MainWindow, session: &str, t: &cr
     }
     let (hover_id, drop_id) = (session.to_string(), session.to_string());
     let tint = t.accent.opacity(0.14);
-    row.drag_over::<ExternalPaths>(move |s, paths, _, _| if image_paths(paths).is_empty() { s } else { s.bg(tint) })
+    row.drag_over::<ExternalPaths>(move |s, paths, _, _| if media_paths(paths).is_empty() { s } else { s.bg(tint) })
         .on_drag_move(cx.listener(move |m, ev: &DragMoveEvent<ExternalPaths>, w, cx| spring(m, &hover_id, ev, w, cx)))
         .on_drop(cx.listener(move |m, paths: &ExternalPaths, w, cx| {
-            let paths = image_paths(paths);
+            let paths = media_paths(paths);
             if !paths.is_empty() {
                 if !crate::ui::popout::is_popped(&drop_id, cx) {
                     m.select_only(drop_id.clone(), w, cx);
@@ -1046,7 +1497,7 @@ fn spring(m: &mut MainWindow, session: &str, ev: &DragMoveEvent<ExternalPaths>, 
     if !bounds.contains(&ev.event.position) || m.overlay != Overlay::None || m.selected.as_deref() == Some(session) || crate::ui::popout::is_popped(session, cx) {
         return;
     }
-    if cx.try_global::<Spring>().and_then(|s| s.0.as_deref()) == Some(session) || image_paths(ev.drag(cx)).is_empty() {
+    if cx.try_global::<Spring>().and_then(|s| s.0.as_deref()) == Some(session) || media_paths(ev.drag(cx)).is_empty() {
         return;
     }
     cx.set_global(Spring(Some(session.to_string())));
@@ -1066,15 +1517,20 @@ fn spring(m: &mut MainWindow, session: &str, ev: &DragMoveEvent<ExternalPaths>, 
     .detach();
 }
 
-/// The image paths among dropped files.
-pub fn image_paths(paths: &ExternalPaths) -> Vec<PathBuf> {
-    paths.paths().iter().filter(|p| looks_like_image(p)).cloned().collect()
+/// Whether the sheet takes the file at `p`, by its name.
+fn looks_like_media(p: &Path) -> bool {
+    looks_like_image(p) || looks_like_audio(p)
 }
 
-/// Dropped files split into (images, everything else), by what's in them: a screenshot without
-/// an extension is an image, a text file named `.png` isn't. Folders are everything else.
+/// The image and audio paths among dropped files.
+pub fn media_paths(paths: &ExternalPaths) -> Vec<PathBuf> {
+    paths.paths().iter().filter(|p| looks_like_media(p)).cloned().collect()
+}
+
+/// Dropped files split into (images and audio, everything else), by what's in them: a screenshot
+/// without an extension is an image, a text file named `.png` isn't. Folders are everything else.
 pub fn sort_dropped(paths: &ExternalPaths) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    paths.paths().iter().cloned().partition(|p| is_image_file(p))
+    paths.paths().iter().cloned().partition(|p| is_image_file(p) || clip::is_audio_file(p))
 }
 
 /// Whether the file at `p` holds an image the sheet can take, from its first bytes; its
@@ -1101,53 +1557,62 @@ fn is_image_bytes(head: &[u8]) -> bool {
     matches!(::image::guess_format(head), Ok(F::Png | F::Jpeg | F::Gif | F::WebP | F::Tiff | F::Bmp))
 }
 
-/// Where an image comes from.
+/// Where an image or clip comes from.
 pub enum Source {
     Bytes { name: String, bytes: Vec<u8> },
     Path(PathBuf),
 }
 
-/// Images on the clipboard: image data, or image files copied in Finder.
+impl Source {
+    fn name(&self) -> String {
+        match self {
+            Source::Bytes { name, .. } => name.clone(),
+            Source::Path(p) => p.file_name().map_or_else(|| "file".into(), |n| n.to_string_lossy().into_owned()),
+        }
+    }
+}
+
+/// Images and audio on the clipboard: image data, or files copied in Finder.
 pub fn clipboard_sources(cx: &App) -> Vec<Source> {
     crate::clipboard::read_now(cx).map_or_else(Vec::new, |item| item_sources(&item))
 }
 
-/// The images in a clipboard item (`clipboard_sources`).
+/// The images and audio files in a clipboard item (`clipboard_sources`).
 pub fn item_sources(item: &ClipboardItem) -> Vec<Source> {
     let mut out = vec![];
     for e in item.entries() {
         match e {
             ClipboardEntry::Image(i) if !i.bytes.is_empty() => out.push(Source::Bytes { name: "pasted image".into(), bytes: i.bytes.clone() }),
-            ClipboardEntry::ExternalPaths(p) => out.extend(p.0.iter().filter(|p| looks_like_image(p)).cloned().map(Source::Path)),
+            ClipboardEntry::ExternalPaths(p) => out.extend(p.0.iter().filter(|p| looks_like_media(p)).cloned().map(Source::Path)),
             _ => {}
         }
     }
     out
 }
 
-/// Whether a clipboard item is an image (so ⌘V in a terminal means "add image").
-/// Image data and no text, or copied files that are all images. A copied image file is the image:
+/// Whether a clipboard item is for the sheet (so ⌘V in a terminal means "add it").
+/// Image data and no text, or copied files that are all images or audio. A copied image file is the image:
 /// Messages and Finder put the file on the clipboard (Finder adds its name as text), and macOS
 /// hands GPUI the file rather than its pixels.
-pub fn item_is_image(item: &ClipboardItem) -> bool {
+pub fn item_is_media(item: &ClipboardItem) -> bool {
     let entries = item.entries();
     let mut files = entries.iter().filter_map(|e| if let ClipboardEntry::ExternalPaths(p) = e { Some(&p.0) } else { None }).flatten().peekable();
     if files.peek().is_some() {
-        return files.all(|p| looks_like_image(p));
+        return files.all(|p| looks_like_media(p));
     }
     let text = entries.iter().any(|e| matches!(e, ClipboardEntry::String(_)));
     !text && entries.iter().any(|e| matches!(e, ClipboardEntry::Image(_)))
 }
 
-/// Pasted text that is only paths to image files on disk (one per line, as a shell or Finder
+/// Pasted text that is only paths to image or audio files on disk (one per line, as a shell or Finder
 /// copies them: bare, quoted, backslash-escaped or `~/`). Empty for anything else, so ordinary
-/// text, a non-image path or a path that doesn't exist pastes as text.
-pub fn pasted_image_paths(text: &str) -> Vec<PathBuf> {
+/// text, another file's path or a path that doesn't exist pastes as text.
+pub fn pasted_media_paths(text: &str) -> Vec<PathBuf> {
     let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     let mut out = vec![];
     for line in &lines {
         let Some(p) = unshell_path(line) else { return vec![] };
-        if !looks_like_image(&p) || !p.is_file() {
+        if !looks_like_media(&p) || !p.is_file() {
             return vec![];
         }
         out.push(p);
@@ -1196,7 +1661,19 @@ fn hash(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3))
 }
 
-fn load(src: Source) -> anyhow::Result<Shot> {
+/// Read what `src` holds: an image, or a clip to play from where it is.
+fn load(src: Source) -> anyhow::Result<Item> {
+    if let Source::Path(p) = &src && (looks_like_audio(p) || !is_image_file(p)) {
+        match crate::audio::read(p) {
+            Some((dur, peaks)) => return Ok(Item { name: src.name(), path: p.clone(), kind: Kind::Clip(Clip::new(dur, peaks)), notes: vec![] }),
+            None if looks_like_audio(p) => anyhow::bail!("{} is not audio macOS can read", src.name()),
+            None => {}
+        }
+    }
+    load_image(src)
+}
+
+fn load_image(src: Source) -> anyhow::Result<Item> {
     let (name, bytes) = match src {
         Source::Bytes { name, bytes } => (name, bytes),
         Source::Path(p) => {
@@ -1249,7 +1726,7 @@ fn load(src: Source) -> anyhow::Result<Shot> {
         None => (format, path, bytes),
     };
     let (w, h) = ::image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format()?.into_dimensions().map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
-    Ok(Shot { name, path, image: Arc::new(Image::from_bytes(format, bytes)), w, h, notes: vec![] })
+    Ok(Item { name, path, kind: Kind::Image { image: Arc::new(Image::from_bytes(format, bytes)), w, h }, notes: vec![] })
 }
 
 /// The longest side an image keeps. Claude scales anything bigger down to this before it
@@ -1288,29 +1765,30 @@ fn fitted(bytes: &[u8], photo: bool) -> Option<(ImageFormat, &'static str, Vec<u
 }
 
 /// Normalize an image into `$TMPDIR/midna-images/` and return the file to paste (⌘V inline).
+/// Audio is pasted from where it is.
 pub fn save(src: Source) -> anyhow::Result<PathBuf> {
-    load(src).map(|s| s.path)
+    if let Source::Path(p) = &src && looks_like_audio(p) {
+        return Ok(p.clone());
+    }
+    load_image(src).map(|s| s.path)
 }
 
-/// Drop converted images older than a day (called at startup).
+/// Drop converted images and recordings older than a day (called at startup).
 pub fn sweep() {
-    let Ok(dir) = images_dir() else {
-        return;
-    };
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return;
-    };
     let day = std::time::Duration::from_secs(24 * 3600);
-    for e in rd.flatten() {
-        if e.metadata().and_then(|md| md.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > day) {
-            let _ = std::fs::remove_file(e.path());
+    for dir in [images_dir(), clip::audio_dir()].into_iter().flatten() {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            if e.metadata().and_then(|md| md.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|age| age > day) {
+                let _ = std::fs::remove_file(e.path());
+            }
         }
     }
 }
 
 /// Dev (`MIDNA_DEBUG_SCREEN=annotate|annotate-tray`): open the sheet on the images in
 /// `MIDNA_DEBUG_IMAGES` (comma-separated paths) with the notes in `MIDNA_DEBUG_NOTES`
-/// (`;`-separated `x,y,text` pins or `x0,y0,x1,y1,text` areas, fractions, on the first image).
+/// (`;`-separated `x,y,text` pins or `x0,y0,x1,y1,text` areas, fractions, on the first image; on a
+/// clip `t,text` or `t-t,text`, seconds).
 /// `annotate-tray` attaches the draft instead, to show the tray. `MIDNA_DEBUG_EDIT=1` edits the
 /// last note.
 pub fn debug(m: &mut MainWindow, screen: &str, window: &mut Window, cx: &mut Context<MainWindow>) {
@@ -1320,15 +1798,26 @@ pub fn debug(m: &mut MainWindow, screen: &str, window: &mut Window, cx: &mut Con
     let Some(target) = m.annot.read(cx).target.clone() else {
         return;
     };
-    let mut shots = vec![];
+    let mut items = vec![];
     for p in crate::dev::var("MIDNA_DEBUG_IMAGES").unwrap_or_default().split(',').filter(|p| !p.is_empty()) {
         match load(Source::Path(PathBuf::from(p))) {
-            Ok(s) => shots.push(s),
+            Ok(s) => items.push(s),
             Err(e) => eprintln!("midna-app debug-annotate: {e}"),
         }
     }
-    if let Some(s) = shots.first_mut() {
+    if let Some(s) = items.first_mut() {
         for spec in crate::dev::var("MIDNA_DEBUG_NOTES").unwrap_or_default().split(';').filter(|n| !n.is_empty()) {
+            if s.clip().is_some() {
+                let Some((at, text)) = spec.split_once(',') else { continue };
+                let t: Vec<f64> = at.split('-').filter_map(|t| t.trim().parse().ok()).collect();
+                let mark = match t[..] {
+                    [t] => Mark::Moment(t),
+                    [a, b] => Mark::range(a, b),
+                    _ => continue,
+                };
+                s.notes.push(Note { mark, text: text.into() });
+                continue;
+            }
             let parts: Vec<&str> = spec.splitn(5, ',').collect();
             let num = |i: usize| parts.get(i).and_then(|v| v.trim().parse::<f32>().ok());
             let note = match (parts.len(), num(0), num(1), num(2), num(3)) {
@@ -1339,9 +1828,15 @@ pub fn debug(m: &mut MainWindow, screen: &str, window: &mut Window, cx: &mut Con
             s.notes.push(note);
         }
     }
-    let notes = shots.first().map(|s| s.notes.len()).unwrap_or(0);
-    cx.update_global::<Drafts, _>(|d, _| d.0.entry(target).or_default().shots.extend(shots));
+    for s in &items {
+        if let Some(c) = s.clip() {
+            c.transcribe(&s.path, cx);
+        }
+    }
+    let notes = items.first().map(|s| s.notes.len()).unwrap_or(0);
+    cx.update_global::<Drafts, _>(|d, _| d.0.entry(target).or_default().items.extend(items));
     m.annot.update(cx, |v, cx| {
+        v.load_deck(cx);
         if screen == "annotate-tray" {
             v.attach(window, cx);
         } else if notes > 0 && crate::dev::var("MIDNA_DEBUG_EDIT").is_ok() {
@@ -1355,9 +1850,10 @@ pub fn debug(m: &mut MainWindow, screen: &str, window: &mut Window, cx: &mut Con
 
 #[cfg(test)]
 mod tests {
-    use super::{ClientMsg, Draft, Mark, Note, OVERSCROLL, Outgoing, Removed, STAGE_PAD, Shot, Source, anchored, fit_scale, is_image_file, item_is_image, lead, load, notes_text, pan_limit, pasted_image_paths};
+    use super::{AnnotateView, Clip, ClientMsg, Draft, Mark, Note, Item, Kind, OVERSCROLL, Outgoing, STAGE_PAD, Source, anchored, fit_scale, is_image_file, item_is_media, lead, load, notes_text, pan_limit, pasted_media_paths};
     use ::core::prelude::v1::test;
-    use gpui_kit::{Image, ImageFormat};
+    use crate::audio::{Peaks, Transcript, Word};
+    use gpui_kit::{AppContext, Context, Entity, Image, ImageFormat, IntoElement, Render, TestAppContext, VisualTestContext, Window, div};
     use std::path::PathBuf;
     use std::sync::Arc;
 
@@ -1382,39 +1878,10 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    fn shot(name: &str, notes: &[&str]) -> Shot {
+    fn item(name: &str, notes: &[&str]) -> Item {
         let notes = notes.iter().map(|t| note(Mark::Pin { x: 0.5, y: 0.5 }, t)).collect();
-        Shot { name: name.into(), path: PathBuf::from(format!("/tmp/{name}")), image: Arc::new(Image::from_bytes(ImageFormat::Png, vec![])), w: 1, h: 1, notes }
-    }
-
-    fn texts(d: &Draft, i: usize) -> Vec<String> {
-        d.shots[i].notes.iter().map(|n| n.text.clone()).collect()
-    }
-
-    #[test]
-    fn undo_puts_a_removed_note_back_on_its_image_even_after_images_move() {
-        let mut d = Draft { shots: vec![shot("a.png", &[]), shot("b.png", &["one", "three"])], attached: false };
-        let r = Removed::Note { session: "s".into(), shot: PathBuf::from("/tmp/b.png"), at: 1, note: note(Mark::Pin { x: 0.1, y: 0.2 }, "two") };
-        d.shots.remove(0);
-        assert_eq!(r.restore(&mut d), Some((0, Some(1))));
-        assert_eq!(texts(&d, 0), ["one", "two", "three"]);
-
-        // Notes removed since: it goes at the end.
-        let r = Removed::Note { session: "s".into(), shot: PathBuf::from("/tmp/b.png"), at: 9, note: note(Mark::Pin { x: 0., y: 0. }, "four") };
-        assert_eq!(r.restore(&mut d), Some((0, Some(3))));
-
-        // Its image is gone: nothing to put it on.
-        let r = Removed::Note { session: "s".into(), shot: PathBuf::from("/tmp/gone.png"), at: 0, note: note(Mark::Pin { x: 0., y: 0. }, "x") };
-        assert_eq!(r.restore(&mut d), None);
-    }
-
-    #[test]
-    fn undo_puts_a_removed_image_back_with_its_notes() {
-        let mut d = Draft { shots: vec![shot("a.png", &[]), shot("c.png", &[])], attached: false };
-        let r = Removed::Image { session: "s".into(), at: 1, shot: shot("b.png", &["kept"]) };
-        assert_eq!(r.restore(&mut d), Some((1, None)));
-        assert_eq!(d.shots.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["a.png", "b.png", "c.png"]);
-        assert_eq!(texts(&d, 1), ["kept"]);
+        let image = Arc::new(Image::from_bytes(ImageFormat::Png, vec![]));
+        Item { name: name.into(), path: PathBuf::from(format!("/tmp/{name}")), kind: Kind::Image { image, w: 1, h: 1 }, notes }
     }
 
     fn note(mark: Mark, text: &str) -> Note {
@@ -1427,7 +1894,7 @@ mod tests {
         let files = |names: &[&str]| ClipboardEntry::ExternalPaths(ExternalPaths(names.iter().map(PathBuf::from).collect()));
         let text = |t: &str| ClipboardEntry::String(ClipboardString::new(t.into()));
         let pixels = || ClipboardEntry::Image(Image::from_bytes(ImageFormat::Png, vec![1]));
-        let is = |entries: Vec<ClipboardEntry>| item_is_image(&ClipboardItem { entries });
+        let is = |entries: Vec<ClipboardEntry>| item_is_media(&ClipboardItem { entries });
         // Messages: the attachment's file (its path has spaces), no text.
         assert!(is(vec![files(&["/Users/me/Library/Messages/Attachments/Screenshot 2026-11-20 at 2.43.20 PM.png"])]));
         // Finder: the files, plus their names as text.
@@ -1436,7 +1903,7 @@ mod tests {
         assert!(!is(vec![files(&["/tmp/a.png", "/tmp/notes.md"])]), "not all images: paste as text");
         assert!(!is(vec![files(&["/tmp/notes.md"]), text("notes.md")]));
         assert!(!is(vec![pixels(), text("caption")]), "image with text stays text");
-        assert!(!is(vec![text("/tmp/a.png")]), "a typed path is left to pasted_image_paths");
+        assert!(!is(vec![text("/tmp/a.png")]), "a typed path is left to pasted_media_paths");
     }
 
     #[test]
@@ -1451,18 +1918,18 @@ mod tests {
         }
         let l = logo.display().to_string();
         let s = shot.display().to_string();
-        assert_eq!(pasted_image_paths(&format!("'{l}'")), vec![logo.clone()]);
-        assert_eq!(pasted_image_paths(&format!(" \"{l}\"\n")), vec![logo.clone()]);
-        assert_eq!(pasted_image_paths(&l.replace(' ', "\\ ").replace('(', "\\(").replace(')', "\\)")), vec![logo.clone()]);
-        assert_eq!(pasted_image_paths(&format!("{s}\n'{l}'")), vec![shot.clone(), logo.clone()]);
+        assert_eq!(pasted_media_paths(&format!("'{l}'")), vec![logo.clone()]);
+        assert_eq!(pasted_media_paths(&format!(" \"{l}\"\n")), vec![logo.clone()]);
+        assert_eq!(pasted_media_paths(&l.replace(' ', "\\ ").replace('(', "\\(").replace(')', "\\)")), vec![logo.clone()]);
+        assert_eq!(pasted_media_paths(&format!("{s}\n'{l}'")), vec![shot.clone(), logo.clone()]);
         // Not only image files, so it's text.
-        assert!(pasted_image_paths(&l).is_empty(), "unquoted spaces are several words");
-        assert!(pasted_image_paths(&notes.display().to_string()).is_empty());
-        assert!(pasted_image_paths(&format!("{s}\n{}", notes.display())).is_empty());
-        assert!(pasted_image_paths(&dir.join("gone.png").display().to_string()).is_empty());
-        assert!(pasted_image_paths("shot.png").is_empty());
-        assert!(pasted_image_paths(&format!("see {s}")).is_empty());
-        assert!(pasted_image_paths("").is_empty());
+        assert!(pasted_media_paths(&l).is_empty(), "unquoted spaces are several words");
+        assert!(pasted_media_paths(&notes.display().to_string()).is_empty());
+        assert!(pasted_media_paths(&format!("{s}\n{}", notes.display())).is_empty());
+        assert!(pasted_media_paths(&dir.join("gone.png").display().to_string()).is_empty());
+        assert!(pasted_media_paths("shot.png").is_empty());
+        assert!(pasted_media_paths(&format!("see {s}")).is_empty());
+        assert!(pasted_media_paths("").is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1498,13 +1965,13 @@ mod tests {
     fn no_written_notes_means_no_text() {
         let a = vec![note(Mark::Pin { x: 0.1, y: 0.1 }, "")];
         assert_eq!(notes_text(&[("a.png", &a)]), "");
-        let o = Outgoing { paths: vec![PathBuf::from("/t/a.png")], text: String::new(), notes: 0, thumbs: vec![] };
+        let o = Outgoing { paths: vec![PathBuf::from("/t/a.png")], ..Default::default() };
         assert_eq!(o.steps(), vec![ClientMsg::Paste("/t/a.png".into())]);
     }
 
     #[test]
     fn steps_are_paths_then_a_newline_then_notes() {
-        let o = Outgoing { paths: vec![PathBuf::from("/t/a.png"), PathBuf::from("/t/b.png")], text: "Annotations".into(), notes: 1, thumbs: vec![] };
+        let o = Outgoing { paths: vec![PathBuf::from("/t/a.png"), PathBuf::from("/t/b.png")], text: "Annotations".into(), ..Default::default() };
         let want = vec![
             ClientMsg::Paste("/t/a.png".into()),
             ClientMsg::Paste("/t/b.png".into()),
@@ -1550,7 +2017,7 @@ mod tests {
         let mut png = vec![];
         ::image::RgbImage::new(3, 2).write_to(&mut std::io::Cursor::new(&mut png), ::image::ImageFormat::Png).unwrap();
         let s = load(Source::Bytes { name: "x".into(), bytes: png }).unwrap();
-        assert_eq!((s.w, s.h), (3, 2));
+        assert_eq!(s.size(), Some((3., 2.)));
         assert!(s.path.exists() && s.path.extension().unwrap() == "png");
         assert!(load(Source::Bytes { name: "junk".into(), bytes: b"not an image".to_vec() }).is_err());
     }
@@ -1560,12 +2027,12 @@ mod tests {
         let mut png = vec![];
         ::image::RgbImage::new(4000, 1000).write_to(&mut std::io::Cursor::new(&mut png), ::image::ImageFormat::Png).unwrap();
         let s = load(Source::Bytes { name: "wide".into(), bytes: png }).unwrap();
-        assert_eq!((s.w, s.h), (2000, 500));
+        assert_eq!(s.size(), Some((2000., 500.)));
         assert_eq!(s.path.extension().unwrap(), "png", "a screenshot stays a PNG");
         let mut jpg = vec![];
         ::image::RgbImage::new(1500, 3000).write_to(&mut std::io::Cursor::new(&mut jpg), ::image::ImageFormat::Jpeg).unwrap();
         let s = load(Source::Bytes { name: "tall".into(), bytes: jpg }).unwrap();
-        assert_eq!((s.w, s.h), (1000, 2000));
+        assert_eq!(s.size(), Some((1000., 2000.)));
         assert_eq!(s.path.extension().unwrap(), "jpg", "a photo stays a JPEG");
         assert_eq!(::image::image_dimensions(&s.path).unwrap(), (1000, 2000));
     }
@@ -1587,11 +2054,114 @@ mod tests {
         // After the signature (8) and IHDR (25).
         let png: Vec<u8> = [&raw[..33], &chunk, &raw[33..]].concat();
         let s = load(Source::Bytes { name: "x".into(), bytes: png }).unwrap();
-        assert_eq!((s.w, s.h), (2, 3));
+        assert_eq!(s.size(), Some((2., 3.)));
         let up = ::image::open(&s.path).unwrap().to_rgb8();
         assert_eq!(up.dimensions(), (2, 3));
         // The stored top-left ends up top-right once turned clockwise.
         assert_eq!(up.get_pixel(1, 0), &::image::Rgb([255, 0, 0]));
+    }
+
+    fn clip(name: &str, notes: Vec<Note>, script: Transcript) -> Item {
+        let c = Clip::new(60., Peaks::default());
+        c.set_transcript(script);
+        Item { name: name.into(), path: PathBuf::from(format!("/tmp/{name}")), kind: Kind::Clip(c), notes }
+    }
+
+    fn said() -> Transcript {
+        let w = |t0, t1, text: &str| Word { t0, t1, text: text.into() };
+        Transcript::Lines(Arc::new(vec![vec![w(0.4, 0.8, "Pay"), w(0.9, 1.3, "now.")], vec![w(9., 9.5, "Nothing.")]]))
+    }
+
+    #[test]
+    fn a_draft_says_what_it_holds_and_sends_it() {
+        let d = Draft { items: vec![item("a.png", &["The total"]), clip("b.m4a", vec![note(Mark::Moment(9.34), "Spins"), note(Mark::Range { a: 19., b: 27. }, "")], said())], ..Default::default() };
+        assert_eq!(d.counts(), ["1 image", "1 clip", "3 notes", "transcript"]);
+        let text = d.text();
+        let (image, audio) = text.split_once("\n\n———\n\n").expect("the image's notes, then the clip");
+        assert!(image.contains("The total"));
+        assert_eq!(audio, "Audio: b.m4a\n/tmp/b.m4a\n\nNotes (times are minutes:seconds into the clip):\n1. [0:09.3] Spins\n2. [0:19.0-0:27.0] (marked, no note)\n\nTranscript:\n[0:00] Pay now.\n[0:09] Nothing.");
+        assert!(d.preview().starts_with("[a.png]\n\n"));
+
+        let o = Outgoing::of(&d);
+        assert_eq!(o.paths, [PathBuf::from("/tmp/a.png")], "a clip's path is in the text");
+        assert!(!o.writing && !o.clone().for_other_mac().text.contains("/tmp/b.m4a"));
+
+        let bare = Draft { items: vec![clip("b.m4a", vec![], Transcript::Writing), clip("c.m4a", vec![], said())], ..Default::default() };
+        assert_eq!(bare.counts(), ["2 clips", "2 transcripts"], "no notes aren't counted, a transcript on its way is");
+        assert!(Outgoing::of(&bare).writing);
+        assert_eq!(Draft { items: vec![clip("b.m4a", vec![], Transcript::NoSpeech)], ..Default::default() }.counts(), ["1 clip"]);
+    }
+
+    struct Blank;
+
+    impl Render for Blank {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    /// A sheet open on two clips, in a window that doesn't draw it.
+    fn sheet(cx: &mut TestAppContext) -> (Entity<AnnotateView>, &mut VisualTestContext) {
+        cx.update(super::init);
+        let (_, cx) = cx.add_window_view(|_, _| Blank);
+        let v = cx.new(AnnotateView::new);
+        v.update_in(cx, |v, w, cx| {
+            v.open("s".into(), w, cx);
+            v.update_draft(cx, |d| d.items = vec![clip("a.m4a", vec![], said()), clip("b.m4a", vec![], said())]);
+            v.load_deck(cx);
+        });
+        (v, cx)
+    }
+
+    /// Pin a note at `t` and write `text` in it, as a click and typing would.
+    fn write(v: &Entity<AnnotateView>, t: f64, text: &str, cx: &mut VisualTestContext) {
+        v.update_in(cx, |v, w, cx| v.note_at(t, None, w, cx));
+        v.update(cx, |v, cx| v.field.update(cx, |f, cx| f.set_text(text, cx)));
+        v.update_in(cx, |v, w, cx| v.commit(w, cx));
+    }
+
+    #[gpui_kit::test]
+    fn undo_goes_back_one_change_at_a_time(cx: &mut TestAppContext) {
+        let (v, cx) = sheet(cx);
+        let marks = |v: &AnnotateView, cx: &gpui_kit::App| v.item(cx).unwrap().notes.iter().map(|n| (n.mark.time().unwrap().0, n.text.clone())).collect::<Vec<_>>();
+        write(&v, 5., "later", cx);
+        write(&v, 2., "sooner", cx);
+        v.update_in(cx, |v, w, cx| {
+            assert_eq!(marks(v, cx), [(2., "sooner".into()), (5., "later".into())], "kept in time order");
+
+            assert!(v.undo(false, w, cx));
+            assert_eq!(marks(v, cx), [(5., "later".into())], "a note and its words are one step");
+            assert!(v.undo(false, w, cx));
+            assert!(marks(v, cx).is_empty() && !v.can_undo(false, cx) && !v.undo(false, w, cx));
+            assert!(v.undo(true, w, cx) && v.undo(true, w, cx));
+            assert_eq!(marks(v, cx).len(), 2);
+
+            v.remove_note(0, w, cx);
+            assert_eq!(marks(v, cx), [(5., "later".into())]);
+            assert!(!v.can_undo(true, cx), "a new change ends the redo");
+            assert!(v.undo(false, w, cx));
+            assert_eq!(marks(v, cx).len(), 2);
+        });
+    }
+
+    #[gpui_kit::test]
+    fn undo_brings_back_a_removed_clip(cx: &mut TestAppContext) {
+        let (v, cx) = sheet(cx);
+        write(&v, 5., "here", cx);
+        v.update_in(cx, |v, w, cx| {
+            v.remove_item(0, w, cx);
+            assert_eq!(v.item(cx).unwrap().name, "b.m4a");
+            assert!(v.undo(false, w, cx));
+            let i = v.item(cx).unwrap();
+            assert_eq!((i.name.as_str(), i.notes.len()), ("a.m4a", 1), "shown again, with its note");
+        });
+    }
+
+    #[gpui_kit::test]
+    fn a_note_left_empty_is_no_change(cx: &mut TestAppContext) {
+        let (v, cx) = sheet(cx);
+        write(&v, 5., " ", cx);
+        v.read_with(cx, |v, cx| assert!(v.item(cx).unwrap().notes.is_empty() && !v.can_undo(false, cx)));
     }
 
     fn crc32(data: &[u8]) -> u32 {
