@@ -7,11 +7,11 @@
 //! [`Deck`] is what the sheet does with the clip on screen: where the playhead is, what the
 //! pointer is dragging. The rest is the sheet's behaviour; `ui/annotate/clip.rs` draws it.
 use super::{AnnotateView, Item, Kind, Mark, Note, Pane, Step};
-use crate::audio::{Peaks, Player, Recorder, Transcriber, Transcript};
+use crate::audio::{Peaks, Player, Recorder, Scrubber, Transcriber, Transcript};
 use gpui_kit::*;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 #[derive(Clone)]
 pub struct Clip {
@@ -270,21 +270,19 @@ pub struct Deck {
     drag: Option<Dragging>,
     /// The time under the pointer.
     pub hover: Option<f64>,
-    /// When the playhead was last scrubbed, for the short sound it makes.
-    scrubbed: Option<Instant>,
+    /// The sound of the playhead being dragged.
+    scrubber: Option<Scrubber>,
     frame: Option<Instant>,
 }
 
 impl Default for Deck {
     fn default() -> Deck {
-        Deck { t: 0., view: View::whole(1.), playing: false, speed: 1., follow: true, until: None, player: None, drag: None, hover: None, scrubbed: None, frame: None }
+        Deck { t: 0., view: View::whole(1.), playing: false, speed: 1., follow: true, until: None, player: None, drag: None, hover: None, scrubber: None, frame: None }
     }
 }
 
 /// How long a moment's note plays for.
 const MOMENT_PLAYS: f64 = 3.;
-/// The sound a scrub makes lasts this long past the last move.
-const SCRUB_SOUND: Duration = Duration::from_millis(120);
 /// Moving less than this (px) is a click.
 const DRAG_MIN: f32 = 4.;
 
@@ -346,21 +344,13 @@ impl Deck {
 
     /// A short sound of where the playhead is, while it's dragged.
     fn scrub_sound(&mut self) {
-        if let Some(p) = &self.player && self.t < self.view.dur - 0.05 {
-            p.seek(self.t);
-            p.play(1.);
-            self.scrubbed = Some(Instant::now());
+        if let Some(s) = &self.scrubber && self.t < self.view.dur - 0.05 {
+            s.at(self.t);
         }
     }
 
     /// Catch up with the player. Returns whether to draw another frame.
     fn tick(&mut self) -> bool {
-        if self.scrubbed.is_some_and(|at| at.elapsed() > SCRUB_SOUND) {
-            self.scrubbed = None;
-            if let Some(p) = &self.player && !self.playing {
-                p.pause();
-            }
-        }
         if self.playing && let Some(p) = &self.player {
             let end = self.until.unwrap_or(self.view.dur);
             let on = p.playing();
@@ -372,7 +362,7 @@ impl Deck {
                 self.view = self.view.panned(self.t);
             }
         }
-        self.playing || self.scrubbed.is_some()
+        self.playing
     }
 }
 
@@ -637,6 +627,7 @@ impl AnnotateView {
         }
         self.deck.drag = Some(Dragging { grab, from: p, at: p, before, was_playing, items });
         if scrub {
+            self.deck.scrubber = self.item(cx).map(|s| Scrubber::new(&s.path));
             self.clip_move(p, cx);
         }
         cx.notify();
@@ -709,6 +700,7 @@ impl AnnotateView {
 
     pub fn clip_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(d) = self.deck.drag.take() else { return };
+        self.deck.scrubber = None;
         match d.grab {
             Grab::Mark { a, b } => self.note_at(a, b.filter(|b| (b - a).abs() >= RANGE_MIN), window, cx),
             Grab::Grip { .. } => {
@@ -734,6 +726,7 @@ impl AnnotateView {
     /// Esc during a drag puts the times, the view and the playhead back as they were.
     pub fn cancel_drag(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(d) = self.deck.drag.take() else { return false };
+        self.deck.scrubber = None;
         if let Some(before) = d.items {
             self.update_draft(cx, |draft| draft.items = before.items);
         }

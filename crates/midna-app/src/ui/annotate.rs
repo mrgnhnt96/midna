@@ -471,15 +471,13 @@ fn strip(a: &AnnotateView, t: &Theme, tight: bool, cx: &mut Context<AnnotateView
             .tooltip(tip("Choose a file, or paste or drop one here"))
             .on_click(cx.listener(|v, _, w, cx| v.pick_files(w, cx)))
             .child(Icon::Plus.el(16., t.dim))
-            .child(if a.loading > 0 { "Reading…" } else { "Add file…" })
-            .child(kbd(t, "⌘V", false)),
+            .child(if a.loading > 0 { "Reading…" } else { "Add file…" }),
     )
     .child(
         add("annot-strip-record", "Record")
             .on_click(cx.listener(|v, _, w, cx| v.record(w, cx)))
             .child(Icon::Mic.el(16., t.err))
-            .child("Record")
-            .child(kbd(t, "⇧⌘R", false)),
+            .child("Record"),
     )
 }
 

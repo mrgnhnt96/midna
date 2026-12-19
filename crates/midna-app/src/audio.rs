@@ -16,8 +16,9 @@ use objc2::{AnyThread, class, msg_send};
 use objc2_avf_audio::{AVAudioFile, AVAudioPCMBuffer, AVAudioPlayer, AVAudioRecorder, AVFormatIDKey, AVNumberOfChannelsKey, AVSampleRateKey};
 use objc2_foundation::{NSDictionary, NSNumber, NSString, NSURL};
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 // AVCaptureDevice (the microphone's permission and name) lives here; AVFAudio has the rest.
 #[link(name = "AVFoundation", kind = "framework")]
@@ -165,6 +166,66 @@ impl Player {
 impl Drop for Player {
     fn drop(&mut self) {
         unsafe { self.0.stop() }
+    }
+}
+
+/// The sound of a clip being scrubbed. Moving a player takes 12 ms or more and pausing it 40, too
+/// long for every move of the pointer, so a thread with a player of its own does it. Dropping
+/// this ends the sound.
+pub struct Scrubber(Sender<f64>);
+
+/// Each place sounds for at least this long, so it can be heard. Places passed meanwhile are skipped.
+const SCRUB_BIT: Duration = Duration::from_millis(80);
+/// The sound goes on this much longer when the pointer stops.
+const SCRUB_TAIL: Duration = Duration::from_millis(60);
+
+impl Scrubber {
+    pub fn new(p: &Path) -> Scrubber {
+        let (tx, rx) = channel();
+        let p = p.to_path_buf();
+        std::thread::spawn(move || {
+            objc2::rc::autoreleasepool(|_| {
+                let Some(player) = Player::open(&p) else { return };
+                scrub(rx, |t| match t {
+                    Some(t) => {
+                        player.seek(t);
+                        player.play(1.);
+                    }
+                    None => player.pause(),
+                });
+            })
+        });
+        Scrubber(tx)
+    }
+
+    /// Sound the clip at `t` seconds. Returns at once.
+    pub fn at(&self, t: f64) {
+        let _ = self.0.send(t);
+    }
+}
+
+/// Give `sound` the newest place each time it's ready for one, and None when they stop coming.
+fn scrub(places: Receiver<f64>, mut sound: impl FnMut(Option<f64>)) {
+    let mut next = places.recv().ok();
+    while let Some(t) = next {
+        sound(Some(places.try_iter().last().unwrap_or(t)));
+        let since = Instant::now();
+        let mut newest = None;
+        loop {
+            let wait = if newest.is_some() { SCRUB_BIT } else { SCRUB_BIT + SCRUB_TAIL };
+            match places.recv_timeout(wait.saturating_sub(since.elapsed())) {
+                Ok(t) => newest = Some(t),
+                Err(RecvTimeoutError::Timeout) => break,
+                Err(RecvTimeoutError::Disconnected) => return,
+            }
+            if since.elapsed() >= SCRUB_BIT {
+                break;
+            }
+        }
+        next = newest.or_else(|| {
+            sound(None);
+            places.recv().ok()
+        });
     }
 }
 
@@ -448,6 +509,34 @@ mod tests {
         for (a, b) in [(0, 1000), (0, 64), (1, 64), (63, 129), (64, 128), (65, 127), (10, 500), (900, 1000), (960, 1000), (500, 500)] {
             assert_eq!(peaks.over(a as f64 / PEAKS_PER_SEC, b as f64 / PEAKS_PER_SEC), loudest(&each[a..b]), "{a}..{b}");
         }
+    }
+
+    #[test]
+    fn scrubbing_sounds_the_newest_place() {
+        let (tx, rx) = channel();
+        let (heard, hears) = channel();
+        let thread = std::thread::spawn(move || {
+            scrub(rx, |t| {
+                // As slow as a real player.
+                std::thread::sleep(Duration::from_millis(12));
+                heard.send(t).unwrap();
+            })
+        });
+        for i in 0..=100 {
+            tx.send(i as f64).unwrap();
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let mut first = vec![];
+        while first.last() != Some(&100.) {
+            first.extend(hears.recv().unwrap());
+        }
+        assert!(first.is_sorted() && first.len() < 50, "most places are skipped: {first:?}");
+        // It stops once the pointer rests, and starts again when it moves on.
+        assert_eq!(hears.recv().unwrap(), None);
+        tx.send(7.).unwrap();
+        assert_eq!(hears.recv().unwrap(), Some(7.));
+        drop(tx);
+        thread.join().unwrap();
     }
 
     #[test]

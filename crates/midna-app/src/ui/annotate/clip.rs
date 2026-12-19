@@ -496,6 +496,8 @@ fn overview(a: &AnnotateView, clip: &Clip, notes: &[Note], t: &Theme, cx: &mut C
     let w = a.overview.get().map_or(600., |b| f32::from(b.size.width));
     let x = |at: f64| (at / v.dur) as f32 * w;
     let (l, r) = (x(v.a), x(v.end()));
+    // A tooltip would cover the strip while the playhead moves along it.
+    let dragging = d.dragging().is_some();
     let edge = |left: bool, cx: &mut Context<AnnotateView>| {
         let id = if left { "annot-edge-left" } else { "annot-edge-right" };
         div()
@@ -510,7 +512,7 @@ fn overview(a: &AnnotateView, clip: &Clip, notes: &[Note], t: &Theme, cx: &mut C
             .items_center()
             .justify_center()
             .cursor_ew_resize()
-            .tooltip(tip("Drag to zoom"))
+            .when(!dragging, |d| d.tooltip(tip("Drag to zoom")))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |v, ev: &MouseDownEvent, w, cx| {
@@ -531,7 +533,7 @@ fn overview(a: &AnnotateView, clip: &Clip, notes: &[Note], t: &Theme, cx: &mut C
         .mt(px(16.))
         .rounded(px(6.))
         .bg(t.panel)
-        .tooltip(tip("Drag to scrub the whole clip"))
+        .when(!dragging, |d| d.tooltip(tip("Drag to scrub the whole clip")))
         .on_mouse_down(MouseButton::Left, cx.listener(|v, ev: &MouseDownEvent, w, cx| v.grab(Grab::Strip, ev.position, w, cx)))
         .on_scroll_wheel(cx.listener(|v, ev: &ScrollWheelEvent, _, cx| {
             if v.clip_wheel(ev, true, cx) {
