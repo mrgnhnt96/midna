@@ -97,7 +97,8 @@ impl SettingsWindow {
         self.focus.focus(window, cx);
         self.recorder = Some(capture(window, cx, |s, ks, _| {
             let text = keystroke_text(ks);
-            if text == "alt-cmd-k" {
+            // The key that started the recording (actions: ⌥⌘K, Ctrl+Alt+K off macOS)
+            if text == midna_proto::wording::os("alt-cmd-k", "ctrl-alt-k") {
                 s.recorder = None;
             } else {
                 s.recorded = vec![text];
@@ -248,7 +249,7 @@ impl SettingsWindow {
                     .text_size(px(12.))
                     .cursor_pointer()
                     .map(|d| if recording { d.border_color(t.accent).bg(t.accent_soft).text_color(t.fg) } else { d.border_color(t.line).bg(t.panel).text_color(t.dim).hover(|s| s.text_color(t.fg)) })
-                    .tooltip(crate::ui::header::tip_fixed(if recording { "Stop recording keys" } else { "Find a shortcut by pressing it" }, "⌥⌘K"))
+                    .tooltip(crate::ui::header::tip_fixed(if recording { "Stop recording keys" } else { "Find a shortcut by pressing it" }, crate::actions::pick("⌥⌘K", "Ctrl+Alt+K")))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener(|s, _, window, cx| s.toggle_recording(window, cx)))
                     .child(Icon::Keyboard.el(14., if recording { t.accent } else { t.dim }))
@@ -276,7 +277,7 @@ impl SettingsWindow {
                     Some(k) => crate::ui::header::key_chip(t, pretty(k).into()).text_size(px(12.)).text_color(t.fg).into_any_element(),
                     None => div().text_size(px(12.)).text_color(t.accent).child("Press keys…").into_any_element(),
                 })
-                .child(div().text_size(px(11.)).text_color(t.dim).whitespace_nowrap().child(if e.keys.is_some() { "↩ save · ⎋ cancel" } else { "⎋ cancel" }))
+                .child(div().text_size(px(11.)).text_color(t.dim).whitespace_nowrap().child(if e.keys.is_some() { os("↩ save · ⎋ cancel", "Enter save · Esc cancel") } else { os("⎋ cancel", "Esc cancel") }))
                 .into_any_element();
         }
         let current = value_text(&self.value(setting));

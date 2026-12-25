@@ -1760,6 +1760,8 @@ mod tests {
         assert_eq!(v["path"], "/Users/me/notes.md");
     }
 
+    /// Unix paths; Nearby isn't on Windows yet.
+    #[cfg(unix)]
     #[test]
     fn one_dropped_file_or_folder_is_sent() {
         use std::path::PathBuf;

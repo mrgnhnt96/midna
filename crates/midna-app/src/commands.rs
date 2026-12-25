@@ -15,6 +15,7 @@
 //! Every command runs through an RPC (or pure GUI navigation), so the daemon's audit log
 //! records what the human ran (`midna events --kind audit`).
 use crate::model::*;
+use midna_proto::wording::os;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -506,7 +507,7 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
             .sub(if slot.is_some() { tilde(&p.path) } else { format!("{} · closed, opens a terminal", tilde(&p.path)) })
             .kw("jump switch project open")
             .project(&p.name)
-            .keys(slot.filter(|i| *i < 9).map(|i| format!("⌘{}", i + 1)).unwrap_or_default());
+            .keys(slot.filter(|i| *i < 9).map(|i| crate::actions::pretty(&format!("{}-{}", crate::actions::pick("cmd", "ctrl"), i + 1))).unwrap_or_default());
         out.push(featured(c, &p.path));
     }
     for c in s.discovered.iter().filter(|c| c.project_id.is_none() && !in_temp_dir(&c.path)) {
@@ -666,10 +667,12 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
     );
     out.push(
         Command::new("secret.add", CmdIcon::New, "Add a secret…", Run::AddSecret)
-            .sub("stored in your Keychain; agents use it as [secret:NAME] without seeing it")
+            .sub(os("stored in your Keychain; agents use it as [secret:NAME] without seeing it", "stored in Credential Manager; agents use it as [secret:NAME] without seeing it"))
             .kw("secret new store keychain token api key password credential env")
             .cli("<command> | midna secret save NAME"),
     );
+    // Nearby isn't on Windows yet (midnad refuses share.*), so its commands are macOS only.
+    #[cfg(target_os = "macos")]
     for (what, title, sub) in [
         ("selection", "Share selection with a nearby Mac…", "sends the focused terminal's selected text to one of your paired Macs"),
         ("clipboard", "Share clipboard with a nearby Mac…", "sends the text or link you copied to one of your paired Macs"),
@@ -682,18 +685,21 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
                 .cli("midna share send <name> <text>"),
         );
     }
+    #[cfg(target_os = "macos")]
     out.push(
         Command::new("share.tab", CmdIcon::Run, "Send this tab to a nearby Mac…", Run::Share { what: "tab".into() })
             .sub("opens there as a new shell in its checkout of this terminal's project, with this tab's scrollback")
             .kw("nearby share send tab terminal scrollback handoff move remote mac peer paired device")
             .cli("midna share send <name> --tab"),
     );
+    #[cfg(target_os = "macos")]
     out.push(
         Command::new("share.file", CmdIcon::Run, "Send a file to a nearby Mac…", Run::Share { what: "file".into() })
             .sub("pick a file or folder; it lands in their downloads folder once they accept it (or drop one on Notifications › Nearby)")
             .kw("nearby share send file folder upload transfer airdrop remote mac peer paired device")
             .cli("midna share send <name> <path>"),
     );
+    #[cfg(target_os = "macos")]
     out.push(
         Command::new("share.agent", CmdIcon::Run, "Ask an agent on a nearby Mac…", Run::Share { what: "agent".into() })
             .sub("starts an agent on one of your paired Macs in its checkout of this terminal's project; its answer comes back")
@@ -702,13 +708,13 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
     );
     out.push(
         Command::new("notify.clear", CmdIcon::Deny, "Clear notifications", Run::Rpc { method: "notify.clear".into(), params: json!({}) })
-            .sub("removes every midna notification from Notification Center")
+            .sub(os("removes every midna notification from Notification Center", "removes every midna notification from Action Center"))
             .kw("notifications banners dismiss remove clear all notification center")
             .cli("midna notify clear"),
     );
     out.push(
         Command::new("report.issue", CmdIcon::Screen, "Report an issue…", Run::ReportIssue)
-            .sub("opens a new GitHub issue with your midna, macOS and Mac details filled in")
+            .sub(os("opens a new GitHub issue with your midna, macOS and Mac details filled in", "opens a new GitHub issue with your midna, Windows and PC details filled in"))
             .kw("bug issue feedback github report problem crash broken file"),
     );
     out.push(
@@ -828,7 +834,7 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
     let current = midna_proto::themes::choose(&theme, "", "", true);
     let themes = crate::theme::cached_themes();
     let name = |id: &str| themes.iter().find(|t| t.id == id).map(|t| t.name.clone()).unwrap_or_else(|| id.to_string());
-    let shown = if theme == "system" { "theme follows macOS".to_string() } else { format!("theme is {}", name(&current)) };
+    let shown = if theme == "system" { os("theme follows macOS", "theme follows Windows").to_string() } else { format!("theme is {}", name(&current)) };
     for t in &themes {
         if theme != "system" && t.id == current {
             continue;
@@ -843,8 +849,8 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
     }
     if theme != "system" {
         out.push(
-            Command::new("theme:system", CmdIcon::Screen, "Theme: follow macOS", Run::Rpc { method: "settings.set".into(), params: json!({"key": "theme", "value": "system"}) })
-                .sub(format!("dark and light themes switch with macOS · {shown}"))
+            Command::new("theme:system", CmdIcon::Screen, os("Theme: follow macOS", "Theme: follow Windows"), Run::Rpc { method: "settings.set".into(), params: json!({"key": "theme", "value": "system"}) })
+                .sub(format!("dark and light themes switch with {} · {shown}", os("macOS", "Windows")))
                 .kw("theme appearance toggle color dark light mode system auto")
                 .cli("midna themes use system"),
         );
@@ -894,7 +900,7 @@ pub fn build(s: &Snapshot) -> Vec<Command> {
                 if s.background_hidden { "Show background terminals in the sidebar" } else { "Hide background terminals from the sidebar" },
                 Run::Screen { screen: "background".into() },
             )
-            .sub(if s.background_hidden { "the folded Background group above Today" } else { "they keep running; find them here in ⌘K" })
+            .sub(if s.background_hidden { "the folded Background group above Today" } else { os("they keep running; find them here in ⌘K", "they keep running; find them here in Ctrl+Shift+K") })
             .kw("background bg hide show sidebar group"),
         );
     }
@@ -1303,6 +1309,7 @@ const TEMP_DIRS: [&str; 6] = ["/tmp", "/private/tmp", "/var/tmp", "/private/var/
 /// Whether `path` is a system temp folder or inside one.
 fn in_temp_dir(path: &str) -> bool {
     TEMP_DIRS.iter().any(|d| path.strip_prefix(d).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')))
+        || (cfg!(windows) && midna_proto::paths::is_under(path, &std::env::temp_dir().to_string_lossy()))
 }
 
 /// Closed projects, most recently opened first, leaving out temp folders. Folders under
@@ -1342,9 +1349,9 @@ pub fn ide_commands(ides: &[crate::ide::Ide], current: Option<&str>, dir: &str, 
 
 /// `path` with `$HOME` shown as `~`.
 pub fn tilde(path: &str) -> String {
-    match std::env::var("HOME") {
-        Ok(h) if !h.is_empty() && (path == h || path.starts_with(&format!("{h}/"))) => format!("~{}", &path[h.len()..]),
-        _ => path.to_string(),
+    match midna_proto::paths::home_var().as_deref().and_then(|h| midna_proto::paths::after(path, h)) {
+        Some(rest) => format!("~{rest}"),
+        None => path.to_string(),
     }
 }
 
@@ -1360,15 +1367,15 @@ pub fn ask_cli(agent: AgentKind, project: Option<&str>, prompt: &str) -> String 
 pub fn path_command(query: &str, home: &str, projects: &[Project]) -> Option<Command> {
     let q = query.trim();
     let path = match q.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{home}{rest}"),
-        _ if q.starts_with('/') => q.to_string(),
+        Some(rest) if rest.is_empty() || rest.starts_with(midna_proto::paths::SEPARATORS) => format!("{home}{rest}"),
+        _ if midna_proto::paths::is_absolute(q) => q.to_string(),
         _ => return None,
     };
-    let path = if path.len() > 1 { path.trim_end_matches('/').to_string() } else { path };
+    let path = midna_proto::paths::trim_end_sep(&path).to_string();
     if !std::path::Path::new(&path).is_dir() {
         return None;
     }
-    let title = match projects.iter().find(|p| p.path == path) {
+    let title = match projects.iter().find(|p| midna_proto::paths::same_path(&p.path, &path)) {
         Some(p) => format!("Open project {}", p.name),
         None => format!("Open {path} as a project"),
     };
@@ -1523,12 +1530,12 @@ pub fn folder_rows(query: &str, home: &str, roots: &[String]) -> Option<Vec<Comm
     };
     let abs = expand(typed);
     let mut out = vec![];
-    let trimmed = if abs.len() > 1 { abs.trim_end_matches('/') } else { abs.as_str() };
-    if (typed.starts_with('/') || typed.starts_with('~')) && std::path::Path::new(trimmed).is_dir() {
+    let trimmed = midna_proto::paths::trim_end_sep(&abs);
+    if (midna_proto::paths::is_absolute(typed) || typed.starts_with('~')) && std::path::Path::new(trimmed).is_dir() {
         let shown = tilde(trimmed);
         let mut c = Command::new(format!("folder.add:{trimmed}"), CmdIcon::Project, format!("Add {shown} as a project folder"), Run::Prefill { text: query.into() })
             .sub("its subfolders show up as projects you can open");
-        if roots.iter().any(|r| expand(r) == trimmed) {
+        if roots.iter().any(|r| midna_proto::paths::same_path(&expand(r), trimmed)) {
             c = c.sub("already a project folder");
         } else {
             let mut all: Vec<String> = roots.to_vec();
@@ -1539,7 +1546,7 @@ pub fn folder_rows(query: &str, home: &str, roots: &[String]) -> Option<Vec<Comm
         out.push(c);
     }
     // list `dir`'s subfolders whose names start with `partial`
-    let (dir, partial) = match abs.rfind('/') {
+    let (dir, partial) = match abs.rfind(midna_proto::paths::SEPARATORS) {
         Some(i) => (abs[..=i].to_string(), abs[i + 1..].to_lowercase()),
         None => return Some(out),
     };
@@ -1548,10 +1555,13 @@ pub fn folder_rows(query: &str, home: &str, roots: &[String]) -> Option<Vec<Comm
         .unwrap_or_default();
     subs.retain(|n| !n.starts_with('.') && n.to_lowercase().starts_with(&partial));
     subs.sort_by_key(|n| n.to_lowercase());
-    let typed_dir = &typed[..typed.rfind('/').map_or(0, |i| i + 1)];
+    let last_sep = typed.rfind(midna_proto::paths::SEPARATORS);
+    let typed_dir = &typed[..last_sep.map_or(0, |i| i + 1)];
+    // the separator the person typed (`C:\x\` on Windows), else /
+    let sep = last_sep.map_or('/', |i| typed.as_bytes()[i] as char);
     for n in subs.into_iter().take(FOLDER_ROWS) {
-        let next = format!("{typed_dir}{n}/");
-        out.push(Command::new(format!("folder.go:{next}"), CmdIcon::Project, next.clone(), Run::Prefill { text: format!("{FOLDER_PREFIX}{next}") }).sub("↩ to look inside"));
+        let next = format!("{typed_dir}{n}{sep}");
+        out.push(Command::new(format!("folder.go:{next}"), CmdIcon::Project, next.clone(), Run::Prefill { text: format!("{FOLDER_PREFIX}{next}") }).sub(os("↩ to look inside", "Enter to look inside")));
     }
     Some(out)
 }
@@ -1656,7 +1666,7 @@ mod tests {
 
     #[test]
     fn typed_paths_offer_to_open_a_project() {
-        let home = std::env::temp_dir().to_string_lossy().trim_end_matches('/').to_string();
+        let home = std::env::temp_dir().to_string_lossy().trim_end_matches(midna_proto::paths::SEPARATORS).to_string();
         let c = path_command("~", &home, &[]).expect("home is a dir");
         assert_eq!(c.run, Some(Run::OpenProject { path: Some(home.clone()) }));
         assert!(path_command("/", &home, &[]).is_some());
@@ -1931,7 +1941,8 @@ mod tests {
             cmds.into_iter().find(|c| c.id == "project:p1").map(|c| (c.sub, c.keys)).unwrap()
         };
         assert_eq!(sub(vec![&bg]), ("/src/api · closed, opens a terminal".to_string(), None));
-        assert_eq!(sub(vec![&bg, &fg]), ("/src/api".to_string(), Some("⌘1".to_string())));
+        let p1 = crate::actions::pretty(crate::actions::pick("cmd-1", "ctrl-1"));
+        assert_eq!(sub(vec![&bg, &fg]), ("/src/api".to_string(), Some(p1)));
     }
 
     #[test]
@@ -1958,7 +1969,7 @@ mod tests {
         assert_eq!(get("new.terminal").keys.as_deref(), Some("⌘T"));
         assert!(get("new.terminal").title.ends_with("in midna"));
         assert!(get("close:s2").danger.is_some());
-        assert_eq!(get("project:p_api").keys.as_deref(), Some("⌘2"));
+        assert_eq!(get("project:p_api").keys, Some(crate::actions::pretty(crate::actions::pick("cmd-2", "ctrl-2"))));
 
         let run = get("run:p_midna:test");
         assert!(run.approval.is_some(), "policy ask becomes a needs-approval badge");

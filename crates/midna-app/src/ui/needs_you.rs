@@ -7,7 +7,7 @@
 //! `MainWindow::needs` (`needs_you.list`, refreshed on `needs_you.*` events).
 //!
 //! Design: design/needs-you/HANDOFF.md.
-use crate::actions::{Kind, overlay, overlay_context};
+use crate::actions::{Kind, glyph_keys, overlay, overlay_context};
 use crate::app::{MainWindow, Overlay, Screen};
 use crate::commands;
 use crate::model::*;
@@ -17,6 +17,7 @@ use crate::ui::text_input::{FieldChanged, TextField};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::nearby::ShareKind;
+use midna_proto::wording::os;
 use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
@@ -1422,8 +1423,8 @@ fn on_key(m: &mut MainWindow, ev: &KeyDownEvent, w: &mut Window, cx: &mut Contex
                 cx.notify();
             }
         }
-        "z" if md.platform && !md.shift && !reply => undo(m, w, cx),
-        "o" if md.platform && !md.shift => {
+        "z" if md.secondary() && !md.shift && !reply => undo(m, w, cx),
+        "o" if md.secondary() && !md.shift => {
             if let Some(r) = &open {
                 open_terminal(m, r, w, cx);
             }
@@ -1922,7 +1923,7 @@ fn body(m: &MainWindow, t: &Theme, r: &Row, small: bool, w: &mut Window, cx: &mu
                 }
             }
             if too_long(n) {
-                b = b.child(div().text_size(px(12.)).text_color(t.dim).child("This one's longer than fits here: answer it in its terminal (⌘O)."));
+                b = b.child(div().text_size(px(12.)).text_color(t.dim).child(os("This one's longer than fits here: answer it in its terminal (⌘O).", "This one's longer than fits here: answer it in its terminal (Ctrl+O).")));
             }
         }
         Shape::Setting => b = b.child(super::setting_change::panel(m, t, n, cx)),
@@ -1996,7 +1997,7 @@ fn answer_body(m: &MainWindow, t: &Theme, r: &Row, w: &mut Window, cx: &mut Cont
             for (i, q) in q.all().enumerate() {
                 b = b.child(para(format!("{}. {}", i + 1, q.text)));
             }
-            b = b.child(div().text_size(px(12.)).text_color(t.dim).child(format!("It asks {} questions at once: answer them in its terminal (⌘O).", q.count())));
+            b = b.child(div().text_size(px(12.)).text_color(t.dim).child(format!("It asks {} questions at once: answer them in its terminal ({}).", q.count(), glyph_keys("⌘O"))));
             return b;
         }
         (Shape::Ask, Some(q)) => {
@@ -2302,7 +2303,7 @@ fn acts(m: &MainWindow, t: &Theme, r: &Row, small: bool, menus: bool, w: &mut Wi
     }
     bar = bar.child(div().flex_1());
     if n.session_id.is_some() && !not_sent {
-        bar = bar.child(btn(t, "ny-open", "Open terminal", Some("⌘O".into())).on_click(k(Act::Term)));
+        bar = bar.child(btn(t, "ny-open", "Open terminal", Some(glyph_keys("⌘O"))).on_click(k(Act::Term)));
     }
     let key = r.key.clone();
     bar.child(
@@ -2339,7 +2340,7 @@ fn row_menu(m: &MainWindow, t: &Theme, r: &Row, at: Point<Pixels>, cx: &mut Cont
                     items.push(Some(("Answer".into(), String::new(), Act::Open)));
                 }
                 if has_term {
-                    items.push(Some(("Open terminal".into(), "⌘O".into(), Act::Term)));
+                    items.push(Some(("Open terminal".into(), glyph_keys("⌘O"), Act::Term)));
                 }
                 items.push(Some(("Copy question".into(), String::new(), Act::Copy)));
                 items.push(None);
@@ -2351,7 +2352,7 @@ fn row_menu(m: &MainWindow, t: &Theme, r: &Row, at: Point<Pixels>, cx: &mut Cont
             Shape::Exit => {
                 items.push(Some(("Restart".into(), approve_key.clone(), Act::Primary)));
                 if has_term {
-                    items.push(Some(("Open terminal".into(), "⌘O".into(), Act::Term)));
+                    items.push(Some(("Open terminal".into(), glyph_keys("⌘O"), Act::Term)));
                 }
                 items.push(Some(("Copy output".into(), String::new(), Act::Copy)));
                 items.push(None);
@@ -2372,7 +2373,7 @@ fn row_menu(m: &MainWindow, t: &Theme, r: &Row, at: Point<Pixels>, cx: &mut Cont
                 }
                 items.push(None);
                 if has_term {
-                    items.push(Some(("Open terminal".into(), "⌘O".into(), Act::Term)));
+                    items.push(Some(("Open terminal".into(), glyph_keys("⌘O"), Act::Term)));
                 }
                 if matches!(r.shape, Shape::Perm | Shape::Policy | Shape::Run) {
                     items.push(Some((if r.shape == Shape::Policy { "Copy request" } else { "Copy command" }.into(), String::new(), Act::Copy)));
@@ -2431,7 +2432,7 @@ fn receipt_line(m: &MainWindow, t: &Theme, i: usize, cx: &mut Context<MainWindow
         .child(div().flex_none().text_color(t.ok).font_weight(FontWeight::BOLD).child("✓"))
         .child(div().flex_1().min_w_0().max_h(px(40.)).overflow_hidden().child(StyledText::new(SharedString::from(text)).with_highlights(bold)))
         .when(r.hold.is_some(), |d| {
-            d.child(lnk(t, SharedString::from(format!("ny-undo-{i}")), "Undo").child(kbd(t, "⌘Z")).on_click(cx.listener(move |m, _, w, cx| undo_at(m, i, w, cx))))
+            d.child(lnk(t, SharedString::from(format!("ny-undo-{i}")), "Undo").child(kbd(t, glyph_keys("⌘Z"))).on_click(cx.listener(move |m, _, w, cx| undo_at(m, i, w, cx))))
         })
         .when_some(sid, |d, sid| d.child(lnk(t, SharedString::from(format!("ny-rterm-{i}")), "Open terminal").on_click(cx.listener(move |m, _, w, cx| go_to_terminal(m, sid.clone(), w, cx)))))
 }

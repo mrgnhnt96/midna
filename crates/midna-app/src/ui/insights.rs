@@ -13,6 +13,7 @@ use crate::ui::a11y::Node as _;
 use crate::ui::charts::{self, ChartData, ChartState, Series, Unit};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -594,7 +595,10 @@ impl InsightsView {
                     div()
                         .text_color(t.dim)
                         .text_center()
-                        .child("Charts fill in as agents work: turns, messages, spend, time spent working and waiting on you. Start an agent with ⌘T, or ask one from ⌘K."),
+                        .child(os(
+                            "Charts fill in as agents work: turns, messages, spend, time spent working and waiting on you. Start an agent with ⌘T, or ask one from ⌘K.",
+                            "Charts fill in as agents work: turns, messages, spend, time spent working and waiting on you. Start an agent with Ctrl+Shift+T, or ask one from Ctrl+Shift+K.",
+                        )),
                 )
                 .child(buttons)
                 .child(div().mt(px(4.)).font_family(t.mono_font.clone()).text_size(px(11.5)).text_color(t.dim).child(format!("midna insights --range {}", self.range.wire()))),
@@ -742,7 +746,10 @@ fn now_unix() -> i64 {
 fn local_tm(secs: i64) -> libc::tm {
     let t: libc::time_t = secs as libc::time_t;
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    #[cfg(unix)]
     unsafe { libc::localtime_r(&t, &mut tm) };
+    #[cfg(windows)]
+    unsafe { libc::localtime_s(&mut tm, &t) };
     tm
 }
 

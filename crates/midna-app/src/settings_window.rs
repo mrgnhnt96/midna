@@ -18,6 +18,7 @@ use crate::ui::tooltip::sentences;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::settings::{SETTINGS, SettingKind};
+use midna_proto::wording::os;
 use serde_json::{Value, json};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -149,8 +150,22 @@ enum Sec {
     System,
 }
 
+#[cfg(target_os = "macos")]
 const SECS: [Sec; 11] =
     [Sec::General, Sec::Appearance, Sec::Terminal, Sec::Shortcuts, Sec::Agents, Sec::Limits, Sec::Notifications, Sec::Sounds, Sec::Nearby, Sec::Webhooks, Sec::System];
+/// Nearby isn't on Windows yet (midnad refuses it), so it has no section there.
+#[cfg(not(target_os = "macos"))]
+const SECS: [Sec; 10] = [Sec::General, Sec::Appearance, Sec::Terminal, Sec::Shortcuts, Sec::Agents, Sec::Limits, Sec::Notifications, Sec::Sounds, Sec::Webhooks, Sec::System];
+
+/// Rows for what only macOS has, left out elsewhere: Finder's “Open in Midna”, a Force Touch
+/// trackpad's haptics, waking for scheduled work, noticing a kernel panic, Kass (a macOS app)
+/// and the Accessibility grant (Kass and window moves; Windows has no such grant).
+const MAC_ONLY: &[&str] = &["finder.quick_action", "ui.haptics", "keep_awake.wake", "guard.panic_hold", "@kass", "kass.auto_send", "@accessibility"];
+
+/// Whether `LAYOUT`'s item has a row on this platform.
+fn shown_here(item: &str) -> bool {
+    cfg!(target_os = "macos") || !MAC_ONLY.contains(&item)
+}
 
 impl Sec {
     fn label(self) -> &'static str {
@@ -171,7 +186,7 @@ impl Sec {
 
     fn about(self) -> &'static str {
         match self {
-            Sec::General => "Updates, the ⌘K Ask box, and where projects open.",
+            Sec::General => os("Updates, the ⌘K Ask box, and where projects open.", "Updates, the Ctrl+Shift+K Ask box, and where projects open."),
             Sec::Appearance => "Theme, density and what the bars show.",
             Sec::Terminal => "How terminals behave under your hands.",
             Sec::Shortcuts => "Click a shortcut's keys, then press new ones. Right-click for more.",
@@ -181,7 +196,7 @@ impl Sec {
             Sec::Sounds => "What each notification and action sounds like.",
             Sec::Nearby => "Other Midnas on this network: who can find this Mac, and the devices it's paired with.",
             Sec::Webhooks => "How GitHub, Bitbucket and HTTP (Power Automate) events reach midna to start triggers.",
-            Sec::System => "macOS permissions, the daemon, and starting over.",
+            Sec::System => os("macOS permissions, the daemon, and starting over.", "Permissions, the daemon, and starting over."),
         }
     }
 
@@ -217,7 +232,7 @@ impl Sec {
 /// kind); see `special_rows`. A test checks every catalog setting has a place.
 const LAYOUT: &[(Sec, &str, &[&str])] = &[
     (Sec::General, "Updates", &["@update", "updates.channel"]),
-    (Sec::General, "⌘K Ask an agent", &["ui.ask.agent", "ui.ask.scope"]),
+    (Sec::General, os("⌘K Ask an agent", "Ctrl+Shift+K Ask an agent"), &["ui.ask.agent", "ui.ask.scope"]),
     (Sec::General, "Projects and windows", &["projects.roots", "projects.empty_opens", "projects.new_terminal_in", "projects.switch_to_main", "summary.keep_days", "ide.app", "ide.rules", "windows.close_with_terminals", "finder.quick_action"]),
     (Sec::Appearance, "Theme", &["theme", "theme.dark", "theme.light", "theme.colors", "density", "ui.haptics"]),
     (Sec::Appearance, "Bars", &["ui.header.script", "ui.header.buttons", "ui.row.script", "ui.status.script", "ui.status.items", "ui.status.looks", "ui.status.background_ring", "git.refresh_secs"]),
@@ -234,7 +249,7 @@ const LAYOUT: &[(Sec, &str, &[&str])] = &[
     (Sec::Agents, "Lifecycle", &["agents.restart_on_update", "agents.restart_idle_secs", "agents.adopt_typed", "agents.shell_on_exit", "agents.resume_after_sleep", "agents.resume_after_network", "agents.resume_after_limit", "agents.resume_after_sleep_prompt"]),
     (
         Sec::Agents,
-        "Keep the Mac awake",
+        os("Keep the Mac awake", "Keep the PC awake"),
         &["@keep_awake", "keep_awake.enabled", "keep_awake.mode", "keep_awake.start", "keep_awake.days", "keep_awake.min_battery", "keep_awake.linger_mins", "keep_awake.wake"],
     ),
     (
@@ -275,7 +290,7 @@ const LAYOUT: &[(Sec, &str, &[&str])] = &[
     (Sec::Nearby, "My other Macs' windows here", &["@nearby_looks"]),
     (Sec::Webhooks, "Delivery", &["webhooks.path", "webhooks.port", "webhooks.relay_url"]),
     (Sec::Webhooks, "Triggers", &["triggers.agent_mode"]),
-    (Sec::System, "macOS", &["@accessibility", "@notifications", "@login"]),
+    (Sec::System, os("macOS", "Windows"), &["@accessibility", "@notifications", "@login"]),
     (Sec::System, "midna", &["@version", "@daemon"]),
     (Sec::System, "Reset", &["@reset_settings", "@reset_midna"]),
 ];
@@ -620,7 +635,7 @@ impl SettingsWindow {
 
     /// Every notification kind, built in then yours: (key, name).
     fn kinds(&self) -> Vec<(String, String)> {
-        let builtin = midna_proto::notify::CATEGORIES.iter().map(|c| (c.key.to_string(), c.label.to_string()));
+        let builtin = midna_proto::notify::CATEGORIES.iter().filter(|c| midna_proto::notify::available(c.key)).map(|c| (c.key.to_string(), c.label.to_string()));
         builtin.chain(self.custom.iter().map(|k| (k.key.clone(), k.label.clone()))).collect()
     }
 
@@ -1122,8 +1137,8 @@ fn presets(key: &str) -> Option<&'static [(i64, &'static str)]> {
 pub(crate) fn label_for(key: &str) -> String {
     match key {
         "theme" => "Theme",
-        "theme.dark" => "When macOS is dark",
-        "theme.light" => "When macOS is light",
+        "theme.dark" => os("When macOS is dark", "When Windows is dark"),
+        "theme.light" => os("When macOS is light", "When Windows is light"),
         "theme.colors" => "Color overrides",
         "density" => "Sidebar density",
         "ui.header.script" => "Terminal header line",
@@ -1131,8 +1146,8 @@ pub(crate) fn label_for(key: &str) -> String {
         "ui.status.script" => "Status bar line",
         "ui.status.items" => "Status bar items",
         "updates.channel" => "Channel",
-        "ui.ask.agent" => "⌘K “Ask an agent” uses",
-        "ui.ask.scope" => "⌘K “Ask an agent” starts in",
+        "ui.ask.agent" => os("⌘K “Ask an agent” uses", "Ctrl+Shift+K “Ask an agent” uses"),
+        "ui.ask.scope" => os("⌘K “Ask an agent” starts in", "Ctrl+Shift+K “Ask an agent” starts in"),
         "webhooks.path" => "Delivery path",
         "webhooks.port" => "Local port",
         "webhooks.relay_url" => "Relay URL",
@@ -1151,7 +1166,7 @@ pub(crate) fn label_for(key: &str) -> String {
         "nearby.visibility" => "Who can find this Mac",
         "nearby.name" => "Name other Midnas see",
         "nearby.downloads" => "Save received files in",
-        "keep_awake.enabled" => "Keep the Mac awake for agents",
+        "keep_awake.enabled" => os("Keep the Mac awake for agents", "Keep the PC awake for agents"),
         "keep_awake.mode" => "When",
         "keep_awake.start" => "From",
         "keep_awake.end" => "Until",
@@ -1159,11 +1174,11 @@ pub(crate) fn label_for(key: &str) -> String {
         "keep_awake.hours" => "Days with their own hours",
         "keep_awake.min_battery" => "Stop on battery below",
         "keep_awake.linger_mins" => "Keep holding after the work",
-        "keep_awake.wake" => "Wake the Mac for scheduled work",
+        "keep_awake.wake" => os("Wake the Mac for scheduled work", "Wake the PC for scheduled work"),
         "system.busy_load" => "Wait to update at load per core (%)",
         "system.busy_cpu" => "Busy at CPU use (%)",
         "guard.agent_nice" => "Agents' priority (nice)",
-        "guard.background_agents" => "Slow agents' work down while the Mac is busy",
+        "guard.background_agents" => os("Slow agents' work down while the Mac is busy", "Slow agents' work down while the PC is busy"),
         "guard.busy_gate" => "Make agents wait to start heavy work while busy",
         "guard.max_subagents" => "Most subagents an agent runs at once",
         "guard.build_slots" => "Most builds and tests at once",
@@ -1172,9 +1187,9 @@ pub(crate) fn label_for(key: &str) -> String {
         "guard.hold_agents_at" => "Hold new agents at load per core (%)",
         "system.busy_memory" => "Short of memory at pressure",
         "guard.panic_hold" => "After a kernel panic, hold agents until I've looked",
-        "guard.memory_alert" => "Tell me when the Mac is short of memory",
-        "guard.overload_alert" => "Offer to pause terminals hogging the Mac",
-        "guard.overload_secs" => "After the Mac is busy for (seconds)",
+        "guard.memory_alert" => os("Tell me when the Mac is short of memory", "Tell me when the PC is short of memory"),
+        "guard.overload_alert" => os("Offer to pause terminals hogging the Mac", "Offer to pause terminals hogging the PC"),
+        "guard.overload_secs" => os("After the Mac is busy for (seconds)", "After the PC is busy for (seconds)"),
         "guard.loop_max_hours" => "Stop agents' poll loops after (hours)",
         "worktrees.auto_clean_hours" => "Remove idle git worktrees after (hours)",
         "daemon.restart_window" => "Restart the background service nightly between",
@@ -1198,7 +1213,7 @@ pub(crate) fn label_for(key: &str) -> String {
         "summary.keep_days" => "Summary keeps closed terminals (days)",
         "ide.app" => "Open in IDE",
         "ide.rules" => "IDE per folder or file",
-        "finder.quick_action" => "Finder “Open in Midna”",
+        "finder.quick_action" => os("Finder “Open in Midna”", "File Explorer “Open in Midna”"),
         "ui.haptics" => "Haptics",
         "ui.header.buttons" => "Terminal header buttons",
         "sidebar.footer.stats" => "Footer stats",
@@ -1212,7 +1227,7 @@ pub(crate) fn label_for(key: &str) -> String {
         "insights.colors.waiting" => "Blocked on you color",
         "ui.status.looks" => "Status looks",
         "ui.status.background_ring" => "Background work ring",
-        "terminal.option_as_meta" => "Option as Meta",
+        "terminal.option_as_meta" => os("Option as Meta", "Alt as Meta"),
         "agents.restart_on_update" => "After an agent update",
         "agents.restart_idle_secs" => "Idle before a restart",
         "agents.adopt_typed" => "Adopt agents typed in a shell",
@@ -1227,10 +1242,10 @@ pub(crate) fn label_for(key: &str) -> String {
         "terminal.auto_name_updates" => "As the work changes",
         "terminal.link_preview" => "Link previews",
         "terminal.prompt_bar" => "Prompt bar",
-        "terminal.cmd_enter_sends" => "⌘↩ to send",
+        "terminal.cmd_enter_sends" => os("⌘↩ to send", "Ctrl+Enter to send"),
         "terminal.preview_path_click" => "Clicking a preview's path",
         "terminal.pr_status" => "PR and Actions run status",
-        "terminal.image_paste" => "⌘V of an image",
+        "terminal.image_paste" => os("⌘V of an image", "Ctrl+V of an image"),
         "terminal.link_patterns" => "Link patterns",
         "notify.enabled" => "Show notifications",
         "notify.turn_done_min_secs" => "“Agent finished” after",
@@ -1292,12 +1307,12 @@ pub(crate) fn option_label(key: &str, v: &str) -> String {
         ("terminal.auto_name_updates", "follow") => "Keep renaming".into(),
         ("terminal.auto_name_updates", "first") => "Name once".into(),
         ("terminal.link_preview", "hover") => "On hover".into(),
-        ("terminal.link_preview", "cmd") => "On ⌘-hover".into(),
+        ("terminal.link_preview", "cmd") => os("On ⌘-hover", "On Ctrl-hover").into(),
         ("terminal.prompt_bar", "scrolled") => "When scrolled back".into(),
         ("terminal.prompt_bar", "always") => "Always".into(),
         ("cleanup.sessions", "agents") => "Agent terminals".into(),
         ("cleanup.sessions", "all") => "All terminals".into(),
-        ("terminal.preview_path_click", "reveal") => "Reveal in Finder".into(),
+        ("terminal.preview_path_click", "reveal") => os("Reveal in Finder", "Reveal in File Explorer").into(),
         ("terminal.preview_path_click", "ide") => "Open in IDE".into(),
         ("terminal.preview_path_click", "copy") => "Copy path".into(),
         ("terminal.image_paste", "sheet") => "Open the image sheet".into(),
@@ -1350,6 +1365,14 @@ fn capitalize(s: &str) -> String {
 }
 
 /// AXIsProcessTrusted: whether midna may use Accessibility (Kass input editing, window moves).
+/// Off macOS there's no such grant to ask for.
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn accessibility_trusted() -> bool {
+    true
+}
+
+/// AXIsProcessTrusted: whether midna may use Accessibility (Kass input editing, window moves).
+#[cfg(target_os = "macos")]
 pub(crate) fn accessibility_trusted() -> bool {
     #[link(name = "ApplicationServices", kind = "framework")]
     unsafe extern "C" {
@@ -1374,7 +1397,7 @@ impl SettingsWindow {
             SettingKind::Enum { options, .. } => {
                 let mut opts: Vec<(String, String)> = options.iter().map(|o| (o.to_string(), option_label(key, o))).collect();
                 if !options.contains(&text.as_str()) {
-                    opts.push((text.clone(), text.rsplit('/').next().unwrap_or(&text).to_string()));
+                    opts.push((text.clone(), midna_proto::paths::base_name(&text).to_string()));
                 }
                 Control::Seg { key: key.into(), options: opts, current: text.clone() }
             }
@@ -1425,7 +1448,7 @@ impl SettingsWindow {
             "theme.light" => Some(false),
             _ => None,
         };
-        let first = (key == "theme").then(|| ("system".to_string(), "Follow macOS".to_string()));
+        let first = (key == "theme").then(|| ("system".to_string(), os("Follow macOS", "Follow Windows").to_string()));
         let k = key.clone();
         self.theme_chips(t, format!("theme-{key}"), &current, first, only, Rc::new(move |s, id, cx| s.set(&k, json!(id), cx)), cx)
     }
@@ -1512,8 +1535,8 @@ impl SettingsWindow {
             Some("stale") => (t.need, "Global · out of date".into(), t.need, detail.unwrap_or_else(|| format!("midna's entries in {path} are out of date."))
                 + " Until reinstalled, midna adds its hooks to the agents it starts.", Some(("Reinstall", false))),
             Some("not_installed") => (t.fg, "Per terminal".into(), t.fg, per_terminal.into(), Some(("Install", false))),
-            Some("error") => (t.err, format!("Can't read {}", path.rsplit('/').next().unwrap_or(path)), t.err, detail.unwrap_or_else(|| path.into()), Some(("Reinstall", false))),
-            Some("unavailable") => (t.dim, format!("{name} not set up"), t.dim, format!("No {name} config on this Mac."), None),
+            Some("error") => (t.err, format!("Can't read {}", midna_proto::paths::base_name(path)), t.err, detail.unwrap_or_else(|| path.into()), Some(("Reinstall", false))),
+            Some("unavailable") => (t.dim, format!("{name} not set up"), t.dim, format!("No {name} config on this {}.", midna_proto::wording::MAC), None),
             _ => (t.dim, "Checking…".into(), t.dim, String::new(), None),
         };
         RowSpec {
@@ -1759,10 +1782,10 @@ impl SettingsWindow {
             "@notifications" => {
                 use crate::notify::Permission as NP;
                 let (ok, state, why) = match crate::notify::permission() {
-                    NP::Allowed => (Some(true), "Allowed", "midna shows approvals, failures and finished turns as macOS notifications."),
-                    NP::Denied => (Some(false), "Off in System Settings", "Turn midna's notifications on to get approvals, failures and finished turns."),
-                    NP::NotAsked => (None, "Not requested yet", "macOS asks the first time midna has something to tell you."),
-                    NP::Unknown => (None, "Checking…", "Approvals, failures and finished turns show as macOS notifications."),
+                    NP::Allowed => (Some(true), "Allowed", os("midna shows approvals, failures and finished turns as macOS notifications.", "midna shows approvals, failures and finished turns as Windows notifications.")),
+                    NP::Denied => (Some(false), os("Off in System Settings", "Off in Settings"), os("Turn midna's notifications on to get approvals, failures and finished turns.", "Turn midna's notifications on in Settings ▸ System ▸ Notifications to get approvals, failures and finished turns.")),
+                    NP::NotAsked => (None, "Not requested yet", os("macOS asks the first time midna has something to tell you.", "Windows shows them unless midna's notifications are turned off.")),
+                    NP::Unknown => (None, "Checking…", os("Approvals, failures and finished turns show as macOS notifications.", "Approvals, failures and finished turns show as Windows notifications.")),
                     NP::Dev => (None, "Dev build", "Not running from Midna.app, so they show as Script Editor's."),
                 };
                 vec![self.permission(t, "Notifications", ok, state, why, PANE_NOTIF)]
@@ -1771,24 +1794,41 @@ impl SettingsWindow {
                 let daemon = self.info.get("version").and_then(Value::as_str);
                 let life = crate::lifecycle::snapshot();
                 let failed = life.as_ref().and_then(|l| l.daemon_upgrade_error.clone());
-                let postponed = life.and_then(|l| l.daemon_postponed);
+                let postponed = life.as_ref().and_then(|l| l.daemon_postponed.clone());
+                // Windows: the restart onto the app's build waits for these agents.
+                let waiting = life.and_then(|l| l.daemon_waiting);
                 let (dot, note) = match daemon {
                     None => (t.dim, None),
                     Some(v) if v == midna_proto::VERSION => (t.ok, None),
-                    Some(_) => match (&failed, &postponed) {
-                        (Some(e), _) => (t.err, Some(format!("Doesn't match the app, and updating it failed: {e}"))),
-                        (None, Some(l)) => (
+                    Some(_) => match (&failed, &postponed, &waiting) {
+                        (Some(e), _, _) => (t.err, Some(format!("Doesn't match the app, and updating it failed: {e}"))),
+                        (None, Some(l), _) => (
                             t.need,
-                            Some(format!("Updates by itself once the Mac is less busy (load {:.1} on {} cores).", l.load1, l.cpus)),
+                            Some(format!("Updates by itself once the {} is less busy (load {:.1} on {} cores).", midna_proto::wording::MAC, l.load1, l.cpus)),
                         ),
-                        (None, None) => (t.err, Some("Doesn't match the app. Update it in place: your terminals keep running.".into())),
+                        (None, None, Some(names)) => (
+                            t.need,
+                            // A row shows its note's first sentence (`brief`): what happens goes first.
+                            Some(format!(
+                                "Restarts once every agent is idle{} and reopens your terminals. Each terminal reopens in its folder and each agent in its conversation; whatever runs in a shell is stopped.",
+                                if names.is_empty() { String::new() } else { format!(" (waiting for {})", names.join(", ")) }
+                            )),
+                        ),
+                        // Windows too: each terminal's keeper outlives midnad, so the new one
+                        // takes them over (when either midnad is from before the keepers, the
+                        // answer is the idle wait above instead).
+                        (None, None, None) => (t.err, Some("Doesn't match the app. Update it in place: your terminals keep running.".into())),
                     },
                 };
                 let mut daemon_row = status("Daemon version", dot, daemon.unwrap_or("not connected").into(), if daemon.is_some() { t.fg } else { t.dim }, note, "midna info");
                 if self.daemon_behind()
                     && let Control::Text { action, .. } = &mut daemon_row.control
                 {
-                    *action = Some(("Update daemon".into(), Act::Life(crate::lifecycle::Cmd::UpgradeDaemon), true));
+                    // Waiting for the agents: Restart now doesn't wait.
+                    *action = Some(match waiting {
+                        Some(_) => ("Restart now".into(), Act::Life(crate::lifecycle::Cmd::UpgradeDaemonNow), true),
+                        None => ("Update daemon".into(), Act::Life(crate::lifecycle::Cmd::UpgradeDaemon), true),
+                    });
                     daemon_row.warn = true;
                 }
                 vec![status("App version", t.ok, midna_proto::VERSION.into(), t.fg, None, "midna info"), daemon_row]
@@ -2034,7 +2074,11 @@ impl SettingsWindow {
                             "Paired devices" => Some("A contact is someone else's Midna: what it sends asks you first. My device is one of your own Macs."),
                             _ => None,
                         },
-                        rows: items.iter().flat_map(|i| if i.starts_with('@') { self.special_rows(t, i) } else { self.key_row(t, i).into_iter().collect() }).collect(),
+                        rows: items
+                            .iter()
+                            .filter(|i| shown_here(i))
+                            .flat_map(|i| if i.starts_with('@') { self.special_rows(t, i) } else { self.key_row(t, i).into_iter().collect() })
+                            .collect(),
                     })
                     .filter(|g| !g.rows.is_empty())
                     .collect();
@@ -2238,10 +2282,10 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
         Some(LoginItem::RequiresApproval) => row(
             "Login item",
             t.need,
-            "Needs your OK in Login Items".into(),
+            os("Needs your OK in Login Items", "Needs your OK in Startup apps").into(),
             t.need,
             Some(("Fix".into(), Act::Life(Cmd::OpenLoginItems), true)),
-            "Switch midna on under System Settings ▸ General ▸ Login Items ▸ Allow in the Background.".into(),
+            os("Switch midna on under System Settings ▸ General ▸ Login Items ▸ Allow in the Background.", "Switch Midna on under Settings ▸ Apps ▸ Startup.").into(),
             "midna permissions open login-items",
             Who::Human,
             true,
@@ -2258,7 +2302,26 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
     let why_cli = "The midna command for agents outside midna (midna terminals already have it on PATH).";
     let cli = match snap.as_ref().map(|s| &s.cli) {
         _ if dev => row("midna CLI", t.dim, "Dev build: target/debug/midna".into(), t.dim, None, why_cli.into(), "midna --help", Who::Human, false),
-        Some(CliLink::Linked { link }) => row("midna CLI", t.ok, link.display().to_string(), t.fg, None, why_cli.into(), "midna --help", Who::Human, false),
+        Some(CliLink::Linked { link }) => {
+            let note = os(why_cli, "The midna command for agents outside Midna. Its folder is on your Path: a terminal opened before the install needs reopening to have it.");
+            row("midna CLI", t.ok, link.display().to_string(), t.fg, None, note.into(), "midna --help", Who::Human, false)
+        }
+        // Windows: midna.exe is copied there, and the button puts the folder back on the user's
+        // Path (the human took it off after the install added it).
+        Some(CliLink::NotOnPath { dir }) if cfg!(windows) => {
+            let installed = dir.join("midna.exe").is_file();
+            row(
+                "midna CLI",
+                t.need,
+                if installed { format!("In {} (not on Path)", dir.display()) } else { "Not installed".into() },
+                t.need,
+                Some(("Add to Path".into(), Act::Life(Cmd::InstallCli), false)),
+                format!("{} isn't on your user Path, so terminals outside Midna don't have the midna command. Add to Path puts it back; terminals opened after that have it.", dir.display()),
+                "midna --help",
+                Who::Human,
+                false,
+            )
+        }
         Some(CliLink::NotOnPath { dir }) => {
             let installed = std::fs::read_link(dir.join("midna")).is_ok();
             row(
@@ -2279,13 +2342,13 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
             format!("{} is something else", link.display()),
             t.need,
             None,
-            "Left alone. Remove it to let midna link its CLI there.".into(),
+            os("Left alone. Remove it to let midna link its CLI there.", "Left alone. Remove it and reopen Midna to let it copy its CLI there.").into(),
             "",
             Who::Human,
             false,
         ),
         Some(CliLink::Failed(e)) => {
-            row("midna CLI", t.err, "Couldn't link".into(), t.err, Some(("Retry".into(), Act::Life(Cmd::InstallCli), false)), e.clone(), "", Who::Human, false)
+            row("midna CLI", t.err, os("Couldn't link", "Couldn't install").into(), t.err, Some(("Retry".into(), Act::Life(Cmd::InstallCli), false)), e.clone(), "", Who::Human, false)
         }
         Some(CliLink::Dev) | None => row("midna CLI", t.dim, "Checking…".into(), t.dim, None, why_cli.into(), "", Who::Human, false),
     };
@@ -2318,7 +2381,7 @@ impl Render for SettingsWindow {
             let q = query.trim().to_string();
             let count = |n: usize, one: &str, many: &str| format!("{n} {}", if n == 1 { one } else { many });
             let (title, sub) = match scope {
-                _ if total == 0 => ("No results".to_string(), "No setting matches. Press ↩ to ask an agent instead.".to_string()),
+                _ if total == 0 => ("No results".to_string(), os("No setting matches. Press ↩ to ask an agent instead.", "No setting matches. Press Enter to ask an agent instead.").to_string()),
                 None => (format!("Results for “{q}”"), format!("{} in {}.", count(total, "setting", "settings"), count(counts.len(), "section", "sections"))),
                 Some(s) => {
                     let n = counts.iter().find(|(c, _)| *c == s).map_or(0, |(_, n)| *n);
@@ -2339,7 +2402,7 @@ impl Render for SettingsWindow {
                 }
                 View::Section(sec) => {
                     let sub = if sec == Sec::Shortcuts && !self.recorded.is_empty() {
-                        format!("Shortcuts on {}. Press other keys to search again; ⌥⌘K stops.", crate::actions::pretty(&self.recorded.join(" ")))
+                        format!("Shortcuts on {}. Press other keys to search again; {} stops.", crate::actions::pretty(&self.recorded.join(" ")), os("⌥⌘K", "Ctrl+Alt+K"))
                     } else {
                         sec.about().to_string()
                     };
@@ -2354,7 +2417,7 @@ impl Render for SettingsWindow {
                 }
             }
         }
-        div()
+        let root = div()
             .id("settings-root")
             .track_focus(&self.focus)
             .key_context("MidnaSettings")
@@ -2398,7 +2461,8 @@ impl Render for SettingsWindow {
                     ))
                     .with_priority(1),
                 )
-            })
+            });
+        crate::ui::caption::wrap(&t, window, root)
     }
 }
 
@@ -2490,7 +2554,7 @@ impl SettingsWindow {
             cx.stop_propagation();
             return;
         }
-        if !m.platform || m.control || m.shift {
+        if !m.secondary() || (m.control && m.platform) || m.shift {
             return;
         }
         match (ks.key.as_str(), m.alt) {
@@ -2859,7 +2923,7 @@ impl SettingsWindow {
                                 "Not what you meant? An agent can find or change it for you."
                             })),
                     )
-                    .child(crate::ui::header::key_chip(t, "↩".into()).text_size(px(12.)).text_color(t.dim)),
+                    .child(crate::ui::header::key_chip(t, os("↩", "Enter").into()).text_size(px(12.)).text_color(t.dim)),
             );
         }
         list
@@ -3409,7 +3473,7 @@ impl SettingsWindow {
             }
         }
         let ax = accessibility_trusted();
-        push("  ", "status", "{".into(), t.fg, "// read-only · from midnad and macOS, not settings".into(), t.fg);
+        push("  ", "status", "{".into(), t.fg, os("// read-only · from midnad and macOS, not settings", "// read-only · from midnad and Windows, not settings").into(), t.fg);
         push("    ", "version", format!("\"{}\",", self.info.get("version").and_then(Value::as_str).unwrap_or("?")), t.ok, String::new(), t.dim);
         push(
             "    ",
@@ -3502,7 +3566,10 @@ fn clock_at(at: Instant) -> String {
     let when = std::time::SystemTime::now() - at.elapsed();
     let t = when.duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0) as libc::time_t;
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    #[cfg(unix)]
     unsafe { libc::localtime_r(&t, &mut tm) };
+    #[cfg(windows)]
+    unsafe { libc::localtime_s(&mut tm, &t) };
     let (h, ap) = match tm.tm_hour {
         0 => (12, "AM"),
         h @ 1..=11 => (h, "AM"),
@@ -3680,6 +3747,36 @@ mod tests {
         }
         for bad in ["relay.example.com", "ftp://relay.example.com", "https://", "https:///hooks", "https://:80", "https://relay example.com"] {
             assert!(relay_url_problem(bad).is_some(), "{bad}");
+        }
+    }
+
+    /// Off macOS what Settings shows names no Mac, macOS, Finder or Mac key: section blurbs, group
+    /// names, and each shown setting's name, line and options. Nearby (no section there) and the
+    /// macOS-only rows aren't shown.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn settings_say_this_platforms_words() {
+        use midna_proto::wording::mac_words;
+        for sec in super::SECS {
+            assert_eq!(mac_words(sec.about()), None, "{:?}", sec.label());
+        }
+        let shown = LAYOUT.iter().filter(|(sec, ..)| super::SECS.contains(sec));
+        for (sec, group, items) in shown {
+            assert_eq!(mac_words(group), None, "{} › {group}", sec.label());
+            for key in items.iter().filter(|i| !i.starts_with('@') && super::shown_here(i)) {
+                let spec = setting(key).unwrap();
+                assert_eq!(mac_words(&super::label_for(key)), None, "{key}'s name");
+                assert_eq!(mac_words(&super::note_for(key)), None, "{key}'s line");
+                if let midna_proto::settings::SettingKind::Enum { options, .. } = spec.ty {
+                    for o in options {
+                        assert_eq!(mac_words(&super::option_label(key, o)), None, "{key} = {o}");
+                    }
+                }
+            }
+        }
+        // every kind's own rows (sounds, colors, bell, …) are named after it
+        for c in midna_proto::notify::CATEGORIES.iter().filter(|c| midna_proto::notify::available(c.key)) {
+            assert_eq!(mac_words(c.label), None, "{}", c.key);
         }
     }
 

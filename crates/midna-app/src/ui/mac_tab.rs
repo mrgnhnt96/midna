@@ -209,12 +209,14 @@ pub fn uncleared(tabs: &[Tab], cleared: &[String]) -> Vec<Tab> {
 /// What a click on a part of the pill does: `part` is the part (None the pill, this Mac's;
 /// a Mac's tab, its peer), `open` whose list is open (None: none is).
 #[derive(Debug, PartialEq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // the badge's tabs are macOS only
 pub enum Click {
     Open,
     Switch,
     Close,
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn click(open: Option<&Option<String>>, part: &Option<String>) -> Click {
     match open {
         None => Click::Open,

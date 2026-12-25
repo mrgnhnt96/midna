@@ -85,9 +85,25 @@ fn resolve(setting: &dyn Fn(&str) -> Value, home: &Path, kind: &str, active: boo
     (volume > 0).then_some((file, volume as u8))
 }
 
+#[cfg(target_os = "macos")]
 pub fn app_active() -> bool {
     let Some(mtm) = objc2::MainThreadMarker::new() else { return false };
     objc2_app_kit::NSApplication::sharedApplication(mtm).isActive()
+}
+
+/// Whether the foreground window is one of ours.
+#[cfg(windows)]
+pub fn app_active() -> bool {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+    let mut pid = 0u32;
+    // SAFETY: GetForegroundWindow may return null, which GetWindowThreadProcessId tolerates.
+    unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+    pid == std::process::id()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+pub fn app_active() -> bool {
+    false
 }
 
 #[cfg(test)]
@@ -102,7 +118,10 @@ mod tests {
 
     /// A MIDNA_HOME holding the Twilight sounds (copied from the repo, as midnad installs them).
     fn home() -> PathBuf {
-        let home = std::env::temp_dir().join(format!("midna-app-sounds-{}", std::process::id()));
+        // One per call: tests run at once, and Windows won't copy over a file another has open.
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let home = std::env::temp_dir().join(format!("midna-app-sounds-{}-{n}", std::process::id()));
         let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../midnad/assets/sounds/twilight");
         for name in notify::TWILIGHT {
             let to = notify::twilight_path(&home, name).unwrap();
@@ -121,9 +140,11 @@ mod tests {
         assert_eq!(resolve(&s, &home, "switched", true), Some((home.join("notify/twilight/Tick.wav"), 20)));
         assert_eq!(resolve(&s, &home, "failed", true), Some((home.join("notify/twilight/Uh-oh.wav"), 50)));
         assert_eq!(resolve(&s, &home, "nope", true), None);
-        // A macOS sound, and none.
-        let mac = with(&[("notify.sound.approved", json!("Tink")), ("notify.sound.copied", json!("none"))]);
-        assert_eq!(resolve(&mac, &home, "approved", true), Some(("/System/Library/Sounds/Tink.aiff".into(), 100)));
+        // One of the system's sounds (macOS's, or Windows' own), and none.
+        let system = midna_proto::wording::os("Tink", "chimes");
+        let mac = with(&[("notify.sound.approved", json!(system)), ("notify.sound.copied", json!("none"))]);
+        let file = notify::system_sound_path(system).unwrap();
+        assert_eq!(resolve(&mac, &home, "approved", true), Some((file.into(), 100)));
         assert_eq!(resolve(&mac, &home, "copied", true), None);
         // Before midnad installed them, Twilight sounds play nothing.
         assert_eq!(resolve(&s, Path::new("/nonexistent"), "approved", true), None);

@@ -166,7 +166,7 @@ fn card(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWindow>) ->
         let (name, count) = name_and_count(b);
         div().flex().justify_between().child(name.to_string()).child(div().text_color(t.dim).child(count.to_string()))
     }));
-    let now = m.load.as_ref().filter(|l| l.cpu_percent > 0).map(|l| format!("The Mac's CPU is at {}% now.", l.cpu_percent));
+    let now = m.load.as_ref().filter(|l| l.cpu_percent > 0).map(|l| format!("The {}'s CPU is at {}% now.", midna_proto::wording::MAC, l.cpu_percent));
     let (sid1, sid2, sid3) = (s.id.clone(), s.id.clone(), s.id.clone());
     let actions = if confirming {
         div()
@@ -274,7 +274,7 @@ pub fn status_item(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> O
             .when_some(over, |d, l| {
                 let theirs = !midna_proto::system::midna_is_the_cause(l.cpu_percent, l.midna_percent);
                 d.child(div().text_color(t.status_color("orange")).child("●"))
-                    .child(format!("Mac CPU {}%", l.cpu_percent))
+                    .child(format!("{} CPU {}%", crate::ui::system_window::COMPUTER, l.cpu_percent))
                     .when(theirs, |d| d.child(div().text_color(t.dim).child("· other apps")))
             })
             .when(over.is_some() && pressure_shown, |d| d.child(div().text_color(t.dim).child("·")))

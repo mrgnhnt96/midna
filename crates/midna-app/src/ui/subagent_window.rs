@@ -232,7 +232,7 @@ impl Render for SubagentWindow {
                     .on_click(cx.listener(|w, _, _, cx| w.show_parent(cx))),
             );
 
-        div()
+        let root = div()
             .key_context(crate::actions::CTX_MAIN)
             .on_action(|_: &crate::actions::CloseWindow, window, _| window.remove_window())
             .size_full()
@@ -245,7 +245,8 @@ impl Render for SubagentWindow {
             .line_height(px(20.))
             .child(header)
             .child(body)
-            .child(footer)
+            .child(footer);
+        super::caption::wrap(&t, window, root)
     }
 }
 

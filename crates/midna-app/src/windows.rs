@@ -28,7 +28,8 @@ struct Main {
     id: EntityId,
     entity: WeakEntity<MainWindow>,
     handle: AnyWindowHandle,
-    ns: Option<objc2::rc::Retained<objc2_app_kit::NSWindow>>,
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // for the badge (macOS only)
+    ns: Option<crate::ui::twilight::NativeWindow>,
     /// Opened as the Nth main window (duplicate names are numbered in this order).
     born: u64,
     /// What it shows (`window_move::base_name`), and the Mac name it shows (`shown_name`).
@@ -450,10 +451,20 @@ pub(crate) fn set_local_name(name: String, cx: &mut App) {
 
 /// The main windows' AppKit windows on screen, most recently focused first (the badge docks
 /// only in these).
-pub fn ns_windows(cx: &mut App) -> Vec<objc2::rc::Retained<objc2_app_kit::NSWindow>> {
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub fn ns_windows(cx: &mut App) -> Vec<crate::ui::twilight::NativeWindow> {
     let reg = shared(cx);
     let r = reg.borrow();
     r.ordered().into_iter().filter(|(m, _)| !r.is_hidden(m.id)).filter_map(|(m, _)| m.ns).collect()
+}
+
+/// The main windows on screen, most recently focused first: Windows' `ns_windows` (the badge
+/// docks only in these).
+#[cfg(windows)]
+pub fn main_handles(cx: &mut App) -> Vec<AnyWindowHandle> {
+    let reg = shared(cx);
+    let r = reg.borrow();
+    r.ordered().into_iter().filter(|(m, _)| !r.is_hidden(m.id)).map(|(m, _)| m.handle).collect()
 }
 
 /// `id` was focused: it's its Mac's home window now.
@@ -492,9 +503,13 @@ pub fn hide(id: EntityId, window: &Window, cx: &mut App) {
         r.places.hide(id);
         r.places.shown().next().and_then(|w| r.main(w.0))
     };
+    // Off macOS no other Mac's window opens, so this Mac's last window never hides.
+    #[cfg(target_os = "macos")]
     if let Some(ns) = crate::ui::twilight::ns_window(window) {
         ns.orderOut(None);
     }
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
     if let Some(n) = next {
         cx.defer(move |cx| {
             let _ = n.handle.update(cx, |_, window, _| window.activate_window());
@@ -765,7 +780,22 @@ fn with_active_where(cx: &mut App, mac: impl Fn(&MacId) -> bool, f: impl FnOnce(
 /// Focus the main window used last that's on screen: not hidden, not minimized. Nothing when
 /// none is. For midna coming forward with no window of its own up (the badge became key):
 /// a window the human minimized stays in the Dock.
-pub fn focus_shown(cx: &mut App) {
+/// Shown and not minimized. Off macOS GPUI can't tell: any window that isn't hidden.
+#[cfg(target_os = "macos")]
+fn visible(m: &Main) -> bool {
+    m.ns.as_ref().is_some_and(|ns| ns.isVisible() && !ns.isMiniaturized())
+}
+
+#[cfg(not(target_os = "macos"))]
+#[allow(dead_code)]
+fn visible(_m: &Main) -> bool {
+    true
+}
+
+/// Bring the main window you used last (one on screen) to the front. False when there's none.
+/// The badge (macOS) and a second launch (Windows, `instance.rs`) call it.
+#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+pub fn focus_shown(cx: &mut App) -> bool {
     let target = {
         let reg = shared(cx);
         let r = reg.borrow();
@@ -773,10 +803,10 @@ pub fn focus_shown(cx: &mut App) {
             .into_iter()
             .map(|(m, _)| m)
             .filter(|m| !r.is_hidden(m.id))
-            .find(|m| m.ns.as_ref().is_some_and(|ns| ns.isVisible() && !ns.isMiniaturized()))
+            .find(visible)
     };
-    let Some(t) = target else { return };
-    let _ = t.handle.update(cx, |_, window, _| window.activate_window());
+    let Some(t) = target else { return false };
+    t.handle.update(cx, |_, window, _| window.activate_window()).is_ok()
 }
 
 /// Whether `session` is on screen in the window you're using (notifications skip it).
@@ -789,8 +819,8 @@ pub fn on_screen(session: &str, window: &Window, me: EntityId, my_selected: Opti
     let r = reg.borrow();
     let Some(mac) = r.mac_of(me) else { return false };
     match r.place(&mac, session) {
-        Some(id) if id == me => window.is_window_active() && my_selected == Some(session),
-        Some(id) => r.main(id).is_some_and(|m| cx.active_window() == Some(m.handle) && m.entity.upgrade().is_some_and(|e| e.read(cx).selected.as_deref() == Some(session))),
+        Some(id) if id == me => in_use(window) && my_selected == Some(session),
+        Some(id) => r.main(id).is_some_and(|m| active_window(cx) == Some(m.handle) && m.entity.upgrade().is_some_and(|e| e.read(cx).selected.as_deref() == Some(session))),
         None => false,
     }
 }
@@ -808,6 +838,29 @@ pub fn backends(cx: &mut App) -> Vec<(std::sync::Arc<dyn crate::backend::Backend
         }
     }
     out
+}
+
+/// Whether `window` is the window you're using: active, with midna in front. GPUI on Windows
+/// calls a window active while it's its thread's active window, which it stays when another
+/// app comes in front or it's minimized.
+pub fn in_use(window: &Window) -> bool {
+    window.is_window_active() && in_front()
+}
+
+/// `cx.active_window()`, None while another app is in front (see `in_use`).
+pub fn active_window(cx: &App) -> Option<AnyWindowHandle> {
+    cx.active_window().filter(|_| in_front())
+}
+
+#[cfg(windows)]
+fn in_front() -> bool {
+    crate::sounds::app_active()
+}
+
+/// Elsewhere GPUI's own answer already says so.
+#[cfg(not(windows))]
+fn in_front() -> bool {
+    true
 }
 
 /// A daemon `window.command` for main window `id` (the one showing its target).

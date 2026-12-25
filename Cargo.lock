@@ -4097,6 +4097,7 @@ dependencies = [
  "base64",
  "block2 0.6.2",
  "core-foundation-sys",
+ "embed-resource",
  "gpui-kit",
  "image",
  "libc",
@@ -4115,6 +4116,9 @@ dependencies = [
  "serde_json",
  "slate",
  "ureq",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -121,7 +121,7 @@ impl Render for PopOut {
             .tooltip(crate::ui::header::tip_keys("Back to main window", "keys.pop_out"))
             .child(Icon::DockIn.el(13., t.dim))
             .on_click(cx.listener(|p, _, w, cx| p.dock(w, cx)));
-        div()
+        let root = div()
             .key_context(CTX_MAIN)
             .capture_any_mouse_down(|_, _, cx| crate::used::now(cx))
             .on_action(|_: &crate::actions::CloseWindow, window, _| window.remove_window())
@@ -157,7 +157,8 @@ impl Render for PopOut {
             .child(div().absolute().top(px(4.)).right(px(8.)).flex().items_center().gap(px(6.)).child(dock).child(pill))
             .when(self.queue.read(cx).is_open(), |d| d.child(self.queue.clone()))
             .when(self.annot.read(cx).is_open(), |d| d.child(self.annot.clone()))
-            .when_some(self.toast.clone(), |d, (msg, _)| d.child(super::toast(&t, msg).bottom(px(16.))))
+            .when_some(self.toast.clone(), |d, (msg, _)| d.child(super::toast(&t, msg).bottom(px(16.))));
+        super::caption::wrap(&t, window, root)
     }
 }
 
@@ -173,7 +174,7 @@ pub fn activate(session: &str, cx: &mut App) -> bool {
 /// Whether `session`'s pop-out is the window you're using.
 pub fn is_active(session: &str, cx: &App) -> bool {
     let h = cx.try_global::<Popped>().and_then(|p| p.0.get(session).copied());
-    h.is_some_and(|h| cx.active_window() == Some(h.into()))
+    h.is_some_and(|h| crate::windows::active_window(cx) == Some(h.into()))
 }
 
 /// Close `session`'s pop-out, if it has one (its terminal is being closed).
@@ -235,7 +236,7 @@ pub fn open(m: &mut MainWindow, session: String, window: &mut Window, cx: &mut C
             cx.observe_global::<crate::annotate::Outbox>(|_, cx| cx.notify()).detach();
             // Focused: its terminal's notifications are read.
             cx.observe_window_activation(window, |p: &mut PopOut, window, _| {
-                if window.is_window_active() {
+                if crate::windows::in_use(window) {
                     crate::notify::clear(&p.session);
                 }
             })
@@ -292,7 +293,23 @@ pub fn debug_annotate(m: &mut MainWindow, session: String, window: &mut Window, 
     .detach();
 }
 
+/// Topmost (above other apps' normal windows) or not, for the native window.
+#[cfg(windows)]
+fn set_level(window: &Window, on_top: bool) {
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos};
+    let Ok(handle) = HasWindowHandle::window_handle(window) else { return };
+    let RawWindowHandle::Win32(h) = handle.as_raw() else { return };
+    let after = if on_top { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    // SAFETY: GPUI's own HWND, alive while `window` is; only its z-order changes.
+    unsafe { SetWindowPos(h.hwnd.get() as _, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
+fn set_level(_window: &Window, _on_top: bool) {}
+
 /// Floating (above other apps' normal windows) or normal level for the native window.
+#[cfg(target_os = "macos")]
 fn set_level(window: &Window, on_top: bool) {
     use objc2_app_kit::{NSFloatingWindowLevel, NSNormalWindowLevel, NSView};
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};

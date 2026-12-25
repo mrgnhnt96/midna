@@ -12,6 +12,7 @@ use crate::ui::header::{tip, tip_fixed};
 use crate::ui::sidebar::{menu_box, menu_item};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 
 const RAIL_W: f32 = 300.;
 /// Below this window width (a pop-out) the sheet has less margin and a shorter hint.
@@ -305,7 +306,7 @@ fn ways_in(t: &Theme, cx: &mut Context<AnnotateView>) -> Div {
                 .aria_label("Record")
                 .child(Icon::Mic.el(16., t.err))
                 .child("Record")
-                .child(kbd(t, "⇧⌘R", false))
+                .child(kbd(t, crate::actions::glyph_keys("⇧⌘R"), false))
                 .on_click(cx.listener(|v, _, w, cx| v.record(w, cx))),
         )
 }
@@ -321,7 +322,7 @@ fn empty(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElem
 fn unreadable(name: &str, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
     middle(t)
         .child(big(format!("{name} can't be opened")))
-        .child(div().text_color(t.dim).child("It isn't an image or audio format that macOS can read."))
+        .child(div().text_color(t.dim).child(os("It isn't an image or audio format that macOS can read.", "It isn't an image or audio format that Midna can read.")))
         .child(ways_in(t, cx))
         .into_any_element()
 }
@@ -1006,7 +1007,7 @@ pub fn tray<V: 'static>(
                     .cursor_pointer()
                     .on_click(cx.listener(move |v, _, w, cx| edit(v, eid.clone(), w, cx)))
                     .child("Edit")
-                    .child(kbd(t, "⌘E", false)),
+                    .child(kbd(t, os("⌘E", "Ctrl+Shift+E"), false)),
             )
             .child(
                 div()

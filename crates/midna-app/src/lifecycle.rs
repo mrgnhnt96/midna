@@ -7,6 +7,9 @@
 //! - `MIDNA_UPDATE_FEED_URL` overrides the `updates.feed_url` setting.
 //! - `MIDNA_UPDATE_CHECK_SECS` overrides the 6h interval (first check is ~5s after launch).
 //! - `MIDNA_DEBUG_UPDATE=apply` installs an update (and relaunches) as soon as it's ready.
+//! - `MIDNA_DEBUG_DAEMON_WAITING=a,b` shows the daemon's restart waiting for agents a and b.
+//! - `MIDNA_DEBUG_UPDATE_STATE=ready:0.2.0` (or `downloading:`, `applying:`, `failed:<error>`)
+//!   shows that update state, for screenshots of a development build.
 //!
 //! A busy Mac (midnad answers daemon.upgrade with BUSY) postpones moving the daemon onto the
 //! installed build: the first time per launch (or when asked from Settings) a system window
@@ -62,6 +65,8 @@ enum Msg {
     /// The daemon upgrade waits for a calmer Mac (None: it isn't waiting any more). `ask`
     /// opens the system window; otherwise an open one just gets the new numbers.
     DaemonPostponed { load: Option<midna_proto::SystemLoad>, ask: bool },
+    /// Windows: the daemon restarts onto the installed build once these agents are idle.
+    DaemonWaiting(Option<Vec<String>>),
     Quit,
 }
 
@@ -86,6 +91,9 @@ pub struct Snapshot {
     pub daemon_upgrade_error: Option<String>,
     /// The daemon upgrade is waiting for the Mac to calm down (its last load reading).
     pub daemon_postponed: Option<midna_proto::SystemLoad>,
+    /// Windows: the daemon restarts onto the installed build once every agent is idle; the
+    /// agents it waited for when asked.
+    pub daemon_waiting: Option<Vec<String>>,
 }
 
 static SNAP: std::sync::Mutex<Option<Snapshot>> = std::sync::Mutex::new(None);
@@ -128,9 +136,11 @@ pub fn start(backend: Arc<dyn Backend>, cx: &mut App) {
         login: if installed { LoginItem::Checking } else { LoginItem::Dev },
         cli: CliLink::Dev,
         install_error: None,
-        update: if installed { UpdateState::Idle } else { UpdateState::Off("development build".into()) },
+        update: debug_update_state().unwrap_or(if installed { UpdateState::Idle } else { UpdateState::Off("development build".into()) }),
         daemon_upgrade_error: None,
         daemon_postponed: None,
+        // Screenshots: a restart waiting for these agents (comma-separated; empty for none named).
+        daemon_waiting: crate::dev::var("MIDNA_DEBUG_DAEMON_WAITING").ok().map(|v| v.split(',').map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).collect()),
     });
     cx.set_global(Lifecycle { tx: Some(cmd_tx) });
     let reporter = backend.clone();
@@ -159,6 +169,7 @@ pub fn start(backend: Arc<dyn Backend>, cx: &mut App) {
                     Msg::Update(s) => l.update = s,
                     Msg::DaemonUpgrade(e) => l.daemon_upgrade_error = e,
                     Msg::DaemonPostponed { load, .. } => l.daemon_postponed = load,
+                    Msg::DaemonWaiting(w) => l.daemon_waiting = w,
                     Msg::Quit => {}
                 });
                 if is_update && !fake {
@@ -187,6 +198,20 @@ pub fn start(backend: Arc<dyn Backend>, cx: &mut App) {
             }
         })
         .expect("spawn lifecycle thread");
+}
+
+/// `MIDNA_DEBUG_UPDATE_STATE` (see the module docs).
+fn debug_update_state() -> Option<UpdateState> {
+    let v = crate::dev::var("MIDNA_DEBUG_UPDATE_STATE").ok()?;
+    let (state, arg) = v.split_once(':').unwrap_or((&v, "0.2.0"));
+    let version = arg.to_string();
+    Some(match state {
+        "ready" => UpdateState::Ready { version, notes: String::new(), app: PathBuf::new() },
+        "downloading" => UpdateState::Downloading { version },
+        "applying" => UpdateState::Applying { version },
+        "failed" => UpdateState::Failed { error: arg.to_string(), at: Instant::now() },
+        _ => return None,
+    })
 }
 
 /// The updater state in the daemon's `updates.status` shape (agents read it there).
@@ -257,9 +282,21 @@ pub fn on_daemon_command(action: &str, cx: &mut App) -> Option<String> {
     }
 }
 
+/// Set when the app is asked to quit by someone about to change the install themselves
+/// (`midna-app.exe --quit`): quitting then leaves a ready update for next time.
+static KEEP_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn keep_update_on_quit() {
+    KEEP_UPDATE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// Quitting with an update ready installs it (no relaunch). Called from the Quit paths.
 pub fn apply_on_quit(_cx: &mut App) {
     let Some(l) = snapshot() else { return };
+    if KEEP_UPDATE.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
     if let (Mode::Installed { bundle }, UpdateState::Ready { app, version, .. }) = (&l.mode, &l.update) {
         match updater::apply(app, bundle) {
             Ok(()) => eprintln!("midna-app: installed {version} on quit"),
@@ -272,6 +309,15 @@ struct Worker {
     backend: Arc<dyn Backend>,
     tx: async_channel::Sender<Msg>,
     rx: mpsc::Receiver<Cmd>,
+}
+
+/// Windows: the agents a `daemon.upgrade` answered it waits for (`when: idle`), by name.
+fn waiting_for(v: &Value) -> Option<Vec<String>> {
+    if v.get("when").and_then(Value::as_str) != Some("idle") {
+        return None;
+    }
+    let names = v.get("waiting_for").and_then(Value::as_array).map(|a| a.iter().filter_map(|w| w.get("name").and_then(Value::as_str).map(str::to_string)).collect());
+    Some(names.unwrap_or_default())
 }
 
 pub fn log(msg: &str) {
@@ -429,8 +475,9 @@ impl Worker {
     /// The running daemon must be the installed build at `bin/current/midnad`; if not (the app
     /// was just updated), upgrade it in place. Every build runs from that one path, so the build
     /// id from `daemon.info` tells them apart (see [`install::runs_installed`]). Terminals
-    /// survive (same-PID execv with the PTYs handed over). A busy Mac postpones it unless
-    /// `force`.
+    /// survive: macOS execs the new midnad in the same process with the PTYs handed over; Windows
+    /// starts it and hands it each terminal's keeper (`midnad/src/upgrade_windows.rs`), so
+    /// midnad's pid changes. A busy machine postpones it unless `force`.
     fn ensure_daemon_current(&self, home: &Path, force: bool) -> Upgrade {
         let want = install::current_daemon(home);
         let fail = |e: String| {
@@ -449,6 +496,7 @@ impl Worker {
         let (version, running, id) = (field("version"), field("binary"), field("build_id"));
         if install::runs_installed(&info, home) {
             self.send(Msg::DaemonUpgrade(None));
+            self.send(Msg::DaemonWaiting(None));
             log(&format!("daemon {version} ({id}) is current ({running})"));
             // No daemon runs from a bin/<version>-<hash>/ directory now.
             install::prune_old_installs(home);
@@ -460,6 +508,7 @@ impl Worker {
             Ok(v) => {
                 log(&format!("daemon.upgrade: {v}"));
                 self.send(Msg::DaemonUpgrade(None));
+                self.send(Msg::DaemonWaiting(waiting_for(&v)));
                 Upgrade::Done
             }
             Err(e) => match e.downcast_ref::<midna_proto::RpcError>().filter(|r| r.code == midna_proto::error::BUSY) {
@@ -483,7 +532,7 @@ impl Worker {
             return UpdateState::Off("this build has no update key".into());
         };
         self.send(Msg::Update(UpdateState::Checking));
-        let channel = self.setting("updates.channel").unwrap_or_else(|| "stable".into());
+        let channel = self.setting("updates.channel").unwrap_or_else(|| midna_proto::settings::DEFAULT_CHANNEL.into());
         let template = crate::dev::var("MIDNA_UPDATE_FEED_URL")
             .ok()
             .filter(|s| !s.is_empty())
@@ -540,15 +589,21 @@ impl Worker {
 /// - `--login-item-status`: print the SMAppService state.
 /// - `--uninstall`: stop midnad (`daemon.stop`, which hangs up every terminal), unregister the
 ///   login item and remove our `midna` CLI link. MIDNA_HOME's data is left in place.
+/// - `--quit` (Windows, any build): ask the app using this MIDNA_HOME to quit; exit 1 when none
+///   is running.
 ///
 /// Returns the exit code when one of them ran.
 pub fn headless(args: &[String]) -> Option<i32> {
     let cmd = args.get(1)?.as_str();
+    #[cfg(windows)]
+    if cmd == "--quit" {
+        return Some(if crate::instance::ask_to_quit() { 0 } else { 1 });
+    }
     if !matches!(cmd, "--login-item-status" | "--uninstall") {
         return None;
     }
     let Mode::Installed { bundle } = install::mode() else {
-        eprintln!("midna-app {cmd}: only works from inside Midna.app");
+        eprintln!("midna-app {cmd}: only works from inside {}", if cfg!(windows) { "an installed Midna" } else { "Midna.app" });
         return Some(2);
     };
     if cmd == "--login-item-status" {

@@ -20,6 +20,7 @@ use crate::ui::screen_kit::{KeyOutcome, LineInput, btn, btn_primary};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::secrets::{self, Found};
+use midna_proto::wording::os;
 use serde_json::json;
 
 pub struct Sheet {
@@ -86,6 +87,7 @@ impl TerminalView {
     }
 
     /// The composer is about to send `text` here (with ↩). True = the sheet took it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // the composer is macOS only
     pub fn submit_checks_secrets(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let trimmed = text.trim_end_matches(['\n', '\r']);
         if self.composer_vetted.as_deref() == Some(trimmed) {
@@ -97,6 +99,7 @@ impl TerminalView {
 
     /// ⌘V in the composer over this terminal: ask about a secret now, not at ↩. Whatever the
     /// sheet decides goes back into the composer's field. True = the sheet took it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // macOS's composer
     pub fn composer_paste_checks_secrets(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
         self.checks_secrets_for(text, Out::Composer, window, cx)
     }
@@ -110,6 +113,7 @@ impl TerminalView {
     }
 
     /// The secret sheet is open here (the composer stays hidden under it).
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))] // macOS's composer
     pub fn secret_sheet_open(&self) -> bool {
         self.secret_sheet.is_some()
     }
@@ -324,7 +328,7 @@ impl TerminalView {
         let Some(s) = self.secret_sheet.as_mut() else { return };
         let mut inputs: Vec<&mut LineInput> = s.rows.iter_mut().map(|r| &mut r.input).chain(s.value.as_mut()).collect();
         let focused = inputs.iter().position(|i| i.focus.is_focused(window));
-        if ks.key == "tab" && !ks.modifiers.platform && !inputs.is_empty() {
+        if ks.key == "tab" && !ks.modifiers.secondary() && !inputs.is_empty() {
             let n = inputs.len();
             let i = match focused {
                 Some(i) if ks.modifiers.shift => (i + n - 1) % n,
@@ -335,7 +339,7 @@ impl TerminalView {
             cx.stop_propagation();
             return;
         }
-        if ks.key == "enter" && ks.modifiers.platform {
+        if ks.key == "enter" && ks.modifiers.secondary() {
             self.store_secrets(window, cx);
             cx.stop_propagation();
             return;
@@ -376,11 +380,19 @@ impl TerminalView {
             None => "this terminal",
         };
         let body = if adding {
-            "Stored in your Keychain. Agents use it with `midna secret exec NAME -- <command>` and never see the value.".to_string()
+            os(
+                "Stored in your Keychain. Agents use it with `midna secret exec NAME -- <command>` and never see the value.",
+                "Stored in Credential Manager. Agents use it with `midna secret exec NAME -- <command>` and never see the value.",
+            )
+            .to_string()
         } else if self.is_agent() {
-            format!("Anything pasted here is sent to {who}'s model. Store it in your Keychain and paste a reference instead; the agent uses it with `midna secret exec`.")
+            format!("Anything pasted here is sent to {who}'s model. Store it in {} and paste a reference instead; the agent uses it with `midna secret exec`.", os("your Keychain", "Credential Manager"))
         } else {
-            "Store it in your Keychain and paste a reference. Agents use it with `midna secret exec NAME -- <command>`.".to_string()
+            os(
+                "Store it in your Keychain and paste a reference. Agents use it with `midna secret exec NAME -- <command>`.",
+                "Store it in Credential Manager and paste a reference. Agents use it with `midna secret exec NAME -- <command>`.",
+            )
+            .to_string()
         };
         let mono = self.font_family.clone();
         let check = |on: bool| {
@@ -467,7 +479,15 @@ impl TerminalView {
                     cx.notify();
                 }))
         });
-        let store_label = if s.busy { "Storing…".to_string() } else if adding { "Store  ↩".into() } else if n == 1 { "Store and paste reference  ↩".into() } else { "Store checked and paste  ↩".into() };
+        let store_label = if s.busy {
+            "Storing…".to_string()
+        } else if adding {
+            os("Store  ↩", "Store").into()
+        } else if n == 1 {
+            os("Store and paste reference  ↩", "Store and paste reference").into()
+        } else {
+            os("Store checked and paste  ↩", "Store checked and paste").into()
+        };
         let card = div()
             .id("secret-sheet-card")
             .occlude()

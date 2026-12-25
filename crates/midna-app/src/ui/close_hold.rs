@@ -35,7 +35,7 @@ impl Closing {
 /// front. Never in a hidden window (this Mac's last, closed beside another Mac's): its card
 /// would count down where nobody sees it.
 fn looking(m: &MainWindow, sid: &str, window: &Window) -> bool {
-    !m.hidden() && window.is_window_active() && m.screen == Screen::Terminal && m.selected.as_deref() == Some(sid) && m.shows(sid)
+    !m.hidden() && crate::windows::in_use(window) && m.screen == Screen::Terminal && m.selected.as_deref() == Some(sid) && m.shows(sid)
 }
 
 /// The app's answer (`session.close_hold`), off the UI thread.

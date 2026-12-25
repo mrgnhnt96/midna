@@ -1,0 +1,437 @@
+//! Windows toasts for midnad's `notify.posted` events: the API of the macOS code in `notify.rs`,
+//! through WinRT's `ToastNotificationManager`.
+//!
+//! An app that isn't packaged needs an AppUserModelID for its toasts. midna registers one for
+//! the current user, `HKCU\Software\Classes\AppUserModelId\com.mrgnhnt.midna` (Midna Dev's and
+//! debug builds' end in `.dev`, a test build's in `.test`), with the name and icon its toasts
+//! show, and posts under it.
+//! That needs no installer or Start menu shortcut.
+//!
+//! A toast's group is its terminal, so `clear` takes a terminal's toasts away; its tag is
+//! `notify.send`'s id, so a later one with that id replaces it and `withdraw` finds it. Its XML
+//! and arguments come from `midna_proto::toast`, which midnad's own toasts (posted while no app is
+//! connected) use too, so a click on one of those reaches the app the same way.
+//!
+//! Clicks and buttons: the app id names a COM class (`CustomActivator`) that midna serves while it
+//! runs ([`Activator`]). Windows calls it for a click on a toast or one of its buttons, from the
+//! banner or from Action Center; the toast's own `Activated` event never fires for a click on its
+//! body in Action Center. Each toast carries what a click reports (its terminal, needs-you item,
+//! id and URL) as JSON in its arguments. A release build (Midna Dev too) also registers itself as
+//! the class's server, so a click after midna quit starts it (`-Embedding`) and then delivers the
+//! click. Debug builds don't: a click on one of theirs while they're not running does nothing (or
+//! starts Midna Dev, whose class they share, if it registered).
+//! Dismissals come from the toast's own `Dismissed` event, while midna runs. All of them reach
+//! the app as `Clicked`, on the channel macOS's delegate uses.
+//!
+//! Every WinRT call runs on one thread of its own (a multithreaded apartment), so the main thread
+//! never waits on the notification platform.
+//!
+//! Sounds: a toast plays only Windows' own sounds, so one with a sound file is posted silent and
+//! the file plays here (`PlaySoundW`), unless Windows has midna's toasts off or isn't taking
+//! notifications (quiet hours, presentation mode, a full-screen app). One without a file plays
+//! Windows' notification sound.
+use super::{Clicked, Permission};
+use midna_proto::notify::{Posted, Response, ResponseKind};
+use midna_proto::toast::{self, About, group_for, parse_args, tag_for};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicI8, AtomicU64, Ordering};
+use std::sync::{OnceLock, mpsc};
+use windows::Data::Xml::Dom::XmlDocument;
+use windows::Foundation::TypedEventHandler;
+use windows::UI::Notifications::{
+    NotificationSetting, ToastDismissalReason, ToastDismissedEventArgs, ToastFailedEventArgs, ToastNotification, ToastNotificationManager, ToastNotifier,
+};
+use windows::Win32::Foundation::CLASS_E_NOAGGREGATION;
+use windows::Win32::System::Com::{CLSCTX_LOCAL_SERVER, CoRegisterClassObject, IClassFactory, IClassFactory_Impl, REGCLS_MULTIPLEUSE};
+use windows::Win32::UI::Notifications::{INotificationActivationCallback, INotificationActivationCallback_Impl, NOTIFICATION_USER_INPUT_DATA};
+use windows::core::{BOOL, GUID, HSTRING, IUnknown, Interface, PCWSTR, Ref, implement};
+
+static CLICKS: OnceLock<async_channel::Sender<Clicked>> = OnceLock::new();
+/// What Windows says about midna's toasts, as last read: -1 not read yet, 1 off, 2 on.
+static STATUS: AtomicI8 = AtomicI8::new(-1);
+static WORKER: OnceLock<mpsc::Sender<Cmd>> = OnceLock::new();
+
+/// Toasts held on to, newest last: a toast's `Dismissed` event fires only while something holds it.
+const KEEP: usize = 64;
+/// The COM class Windows calls when one of midna's toasts is clicked.
+const ACTIVATOR: GUID = GUID::from_u128(0x71fc9e00_807f_45b6_a69b_8163f48f5562);
+/// Midna Dev's and debug builds' class.
+const ACTIVATOR_DEV: GUID = GUID::from_u128(0xb130edb7_f2f7_45b7_8aa1_ff07b076ee68);
+/// A test build's (`paths::TEST_BUILD`), so it never takes Midna Dev's clicks.
+const ACTIVATOR_TEST: GUID = GUID::from_u128(0x2f9eca2d_874c_4854_a07f_81bb897bcffb);
+
+/// The AppUserModelID midna's toasts are posted under. Midna Dev and debug builds (run from
+/// `target\`) have their own, so a build from source never shows as, or changes, Midna's.
+fn app_id() -> &'static str {
+    toast::app_id(dev())
+}
+
+fn activator() -> GUID {
+    match (dev(), midna_proto::paths::TEST_BUILD) {
+        (false, _) => ACTIVATOR,
+        (true, false) => ACTIVATOR_DEV,
+        (true, true) => ACTIVATOR_TEST,
+    }
+}
+
+fn dev() -> bool {
+    midna_proto::paths::is_dev() || cfg!(debug_assertions)
+}
+
+enum Cmd {
+    Post(Toast),
+    Withdraw(String),
+    Clear(String),
+    ClearAll,
+    Refresh,
+}
+
+struct Toast {
+    xml: String,
+    tag: String,
+    group: String,
+    /// A sound file to play with it, and how loud (0–100).
+    play: Option<(String, u8)>,
+    about: About,
+}
+
+/// Whether Windows shows midna's toasts (Settings ▸ System ▸ Notifications & actions). There's
+/// nothing to ask for: they're on until the human turns them off.
+pub fn permission() -> Permission {
+    match STATUS.load(Ordering::Relaxed) {
+        -1 => Permission::Unknown,
+        1 => Permission::Denied,
+        _ => Permission::Allowed,
+    }
+}
+
+/// Register midna's app id, serve its clicks, and read whether its toasts are on. Call once, at
+/// launch.
+pub fn start(clicks: async_channel::Sender<Clicked>) {
+    let _ = CLICKS.set(clicks);
+    send(Cmd::Refresh);
+}
+
+/// Re-read whether midna's toasts are on (the human may have changed it in Settings).
+pub fn refresh_permission() {
+    send(Cmd::Refresh);
+}
+
+/// Windows never asks: read the setting again.
+pub fn request_permission() {
+    send(Cmd::Refresh);
+}
+
+/// Show one toast about `session` (None: about midna in general).
+pub fn post(p: &Posted, session: Option<&str>) {
+    static N: AtomicU64 = AtomicU64::new(0);
+    let tag = match p.id.as_deref() {
+        Some(id) => tag_for(id),
+        None => format!("{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)),
+    };
+    let file = p.sound_file.clone().filter(|_| p.sound);
+    let body = midna_proto::notify::plain_body(&p.body);
+    let about = About { session: session.unwrap_or_default().to_string(), needs_you: p.needs_you_id.clone(), id: p.id.clone(), open: p.open.clone() };
+    send(Cmd::Post(Toast {
+        xml: toast::xml(&p.title, &body, p.image.as_deref(), &p.actions, p.sound && file.is_none(), &about),
+        tag,
+        group: group_for(session),
+        play: file.map(|f| (f, p.volume.unwrap_or(100))),
+        about,
+    }));
+}
+
+/// Take a `notify.send` toast away, on screen or in Action Center (`notify.withdraw`).
+pub fn withdraw(id: &str) {
+    send(Cmd::Withdraw(tag_for(id)));
+}
+
+/// Take every midna toast away (`notify.clear`).
+pub fn clear_all() {
+    send(Cmd::ClearAll);
+}
+
+/// Take `session`'s toasts away: you're looking at its terminal now.
+pub fn clear(session: &str) {
+    send(Cmd::Clear(group_for(Some(session))));
+}
+
+pub fn open_url(url: &str) {
+    crate::opener::open(url);
+}
+
+/// Play a sound file: `PlaySoundW`, which plays one sound at a time (a new one cuts off the
+/// last) and has no volume of its own, so `volume` only silences at 0.
+pub fn play(file: &str, volume: u8) {
+    use windows_sys::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_FILENAME, SND_NODEFAULT};
+    if volume == 0 {
+        return;
+    }
+    let wide = wide(file);
+    // SAFETY: a NUL-terminated path; SND_ASYNC copies what it needs before returning.
+    unsafe { PlaySoundW(wide.as_ptr(), std::ptr::null_mut(), SND_FILENAME | SND_ASYNC | SND_NODEFAULT) };
+}
+
+fn send(cmd: Cmd) {
+    let tx = WORKER.get_or_init(|| {
+        let (tx, rx) = mpsc::channel();
+        if let Err(e) = std::thread::Builder::new().name("notify-toasts".into()).spawn(move || worker(rx)) {
+            eprintln!("notify: no toast thread: {e}");
+        }
+        tx
+    });
+    let _ = tx.send(cmd);
+}
+
+fn worker(rx: mpsc::Receiver<Cmd>) {
+    use windows_sys::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+    // SAFETY: this thread joins the multithreaded apartment once and stays in it.
+    unsafe { CoInitializeEx(std::ptr::null(), COINIT_MULTITHREADED as u32) };
+    register();
+    let factory: IClassFactory = Factory.into();
+    // SAFETY: a class object COM holds (and calls from its own threads) until midna exits.
+    if let Err(e) = unsafe { CoRegisterClassObject(&activator(), &factory, CLSCTX_LOCAL_SERVER, REGCLS_MULTIPLEUSE) } {
+        eprintln!("notify: clicks on toasts won't arrive: {e}");
+    }
+    let id = HSTRING::from(app_id());
+    let notifier = match ToastNotificationManager::CreateToastNotifierWithId(&id) {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("notify: no toast notifier: {e}");
+            STATUS.store(1, Ordering::Relaxed);
+            return;
+        }
+    };
+    let mut kept: VecDeque<(String, ToastNotification)> = VecDeque::new();
+    for cmd in rx {
+        let done = match cmd {
+            Cmd::Refresh => {
+                refresh(&notifier);
+                Ok(())
+            }
+            Cmd::Post(t) => show(&notifier, &id, t, &mut kept),
+            Cmd::Withdraw(tag) => remove_tag(&notifier, &id, &tag, &mut kept),
+            Cmd::Clear(group) => ToastNotificationManager::History().and_then(|h| h.RemoveGroupWithId(&HSTRING::from(group), &id)),
+            Cmd::ClearAll => ToastNotificationManager::History().and_then(|h| h.ClearWithId(&id)),
+        };
+        if let Err(e) = done {
+            eprintln!("notify: {e}");
+        }
+    }
+}
+
+/// Is `NotificationSetting` on? A notifier that can't say (an id Windows doesn't know yet)
+/// counts as on: `show` finds out.
+fn refresh(n: &ToastNotifier) -> bool {
+    let on = n.Setting().map_or(true, |s| s == NotificationSetting::Enabled);
+    STATUS.store(if on { 2 } else { 1 }, Ordering::Relaxed);
+    on
+}
+
+fn show(n: &ToastNotifier, app: &HSTRING, t: Toast, kept: &mut VecDeque<(String, ToastNotification)>) -> windows::core::Result<()> {
+    if t.about.id.is_some() {
+        // The same id under another terminal is another toast to Windows: replace it too.
+        let _ = remove_tag(n, app, &t.tag, kept);
+    }
+    let doc = XmlDocument::new()?;
+    doc.LoadXml(&HSTRING::from(&t.xml))?;
+    let toast = ToastNotification::CreateToastNotification(&doc)?;
+    toast.SetTag(&HSTRING::from(&t.tag))?;
+    toast.SetGroup(&HSTRING::from(&t.group))?;
+    let about = t.about.clone();
+    toast.Dismissed(&TypedEventHandler::<ToastNotification, ToastDismissedEventArgs>::new(move |_, args: Ref<ToastDismissedEventArgs>| {
+        // Only the human's dismissal: not one that timed out into Action Center or that midna took away.
+        if about.id.is_some() && args.as_ref().and_then(|a| a.Reason().ok()) == Some(ToastDismissalReason::UserCanceled) {
+            report(&about, Response { kind: ResponseKind::Dismissed, action: None });
+        }
+        Ok(())
+    }))?;
+    toast.Failed(&TypedEventHandler::<ToastNotification, ToastFailedEventArgs>::new(|_, args: Ref<ToastFailedEventArgs>| {
+        if let Some(e) = args.as_ref().and_then(|a| a.ErrorCode().ok()) {
+            eprintln!("notify: toast failed: {}", windows::core::Error::from_hresult(e));
+        }
+        Ok(())
+    }))?;
+    n.Show(&toast)?;
+    if let Some((file, volume)) = t.play
+        && refresh(n)
+        && taking_notifications()
+    {
+        play(&file, volume);
+    }
+    kept.retain(|(tag, _)| *tag != t.tag);
+    kept.push_back((t.tag, toast));
+    while kept.len() > KEEP {
+        kept.pop_front();
+    }
+    Ok(())
+}
+
+/// Take the toasts tagged `tag` off the screen and out of Action Center, whichever group.
+fn remove_tag(n: &ToastNotifier, app: &HSTRING, tag: &str, kept: &mut VecDeque<(String, ToastNotification)>) -> windows::core::Result<()> {
+    for (_, t) in kept.iter().filter(|(k, _)| k == tag) {
+        let _ = n.Hide(t);
+    }
+    kept.retain(|(k, _)| k != tag);
+    let history = ToastNotificationManager::History()?;
+    let tag = HSTRING::from(tag);
+    for t in history.GetHistoryWithId(app)? {
+        if t.Tag()? == tag {
+            history.RemoveGroupedTagWithId(&tag, &t.Group()?, app)?;
+        }
+    }
+    Ok(())
+}
+
+fn report(about: &About, response: Response) {
+    if let Some(tx) = CLICKS.get() {
+        // midna's own toasts have nothing to report, only a terminal to show.
+        let response = about.id.is_some().then_some(response);
+        let _ = tx.try_send(Clicked { session: about.session.clone(), needs_you: about.needs_you.clone(), id: about.id.clone(), open: about.open.clone(), response });
+    }
+}
+
+/// Windows calls this for a click on one of midna's toasts or its buttons (`CustomActivator`).
+#[implement(INotificationActivationCallback)]
+struct Activator;
+
+impl INotificationActivationCallback_Impl for Activator_Impl {
+    fn Activate(&self, _app: &PCWSTR, args: &PCWSTR, _data: *const NOTIFICATION_USER_INPUT_DATA, _count: u32) -> windows::core::Result<()> {
+        // SAFETY: Windows passes a NUL-terminated string, or null.
+        let args = if args.is_null() { String::new() } else { unsafe { args.to_string() }.unwrap_or_default() };
+        // No arguments: midna's own name in Action Center was clicked, not a toast.
+        if let Some((about, action)) = parse_args(&args) {
+            let response = match action {
+                Some(label) => Response { kind: ResponseKind::Action, action: Some(label) },
+                None => Response { kind: ResponseKind::Clicked, action: None },
+            };
+            report(&about, response);
+        }
+        Ok(())
+    }
+}
+
+/// Makes [`Activator`]s for COM.
+#[implement(IClassFactory)]
+struct Factory;
+
+impl IClassFactory_Impl for Factory_Impl {
+    fn CreateInstance(&self, outer: Ref<IUnknown>, iid: *const GUID, object: *mut *mut core::ffi::c_void) -> windows::core::Result<()> {
+        if outer.as_ref().is_some() {
+            return Err(CLASS_E_NOAGGREGATION.into());
+        }
+        let callback: INotificationActivationCallback = Activator.into();
+        // SAFETY: COM's out-parameter, filled with the interface it asked for.
+        unsafe { callback.query(iid, object) }.ok()
+    }
+
+    fn LockServer(&self, _lock: BOOL) -> windows::core::Result<()> {
+        Ok(())
+    }
+}
+
+/// Is Windows taking notifications now (not quiet hours, presentation mode or a full-screen
+/// app)? Yes when it can't say.
+fn taking_notifications() -> bool {
+    use windows_sys::Win32::UI::Shell::{QUNS_ACCEPTS_NOTIFICATIONS, QUNS_APP, SHQueryUserNotificationState};
+    let mut state = QUNS_ACCEPTS_NOTIFICATIONS;
+    // SAFETY: writes one QUERY_USER_NOTIFICATION_STATE.
+    let ok = unsafe { SHQueryUserNotificationState(&mut state) } >= 0;
+    !ok || state == QUNS_ACCEPTS_NOTIFICATIONS || state == QUNS_APP
+}
+
+/// Register midna's app id for this user: the name and icon its toasts show (the icon kept in
+/// midna's home) and the class that takes their clicks. A release build also registers this exe
+/// as that class's server. Rewritten at every launch, so they follow the build and home that ran
+/// last.
+fn register() {
+    let (name, png): (&str, &[u8]) = if dev() {
+        (if midna_proto::paths::TEST_BUILD { "Midna Test" } else { "Midna Dev" }, include_bytes!("../../../packaging/assets/MidnaDev.png"))
+    } else {
+        ("Midna", include_bytes!("../../../packaging/assets/Midna.png"))
+    };
+    let icon = midna_proto::paths::midna_home().join("toast-icon.png");
+    if std::fs::read(&icon).ok().as_deref() != Some(png) {
+        let written = midna_proto::paths::guard_write(&icon)
+            .and_then(|_| std::fs::create_dir_all(icon.parent().unwrap_or(&icon)))
+            .and_then(|_| std::fs::write(&icon, png));
+        if let Err(e) = written {
+            eprintln!("notify: toast icon {}: {e}", icon.display());
+        }
+    }
+    let clsid = braced(&activator());
+    let app = format!("Software\\Classes\\AppUserModelId\\{}", app_id());
+    set_value(&app, Some("DisplayName"), name);
+    set_value(&app, Some("IconUri"), &icon.to_string_lossy());
+    set_value(&app, Some("CustomActivator"), &clsid);
+    // A debug build started from a toast would run on the default home, not the one it was
+    // tried on. Midna Dev has its home built in.
+    if !cfg!(debug_assertions)
+        && let Ok(exe) = std::env::current_exe()
+    {
+        set_value(&format!("Software\\Classes\\CLSID\\{clsid}\\LocalServer32"), None, &format!("\"{}\"", exe.display()));
+    }
+}
+
+fn set_value(key: &str, value: Option<&str>, data: &str) {
+    if let Err(e) = crate::winreg::set_string(key, value, data) {
+        eprintln!("notify: registry {key}: {e}");
+    }
+}
+
+/// A CLSID as the registry writes it: `{71FC9E00-807F-45B6-A69B-8163F48F5562}`.
+fn braced(g: &GUID) -> String {
+    let d = g.data4;
+    format!(
+        "{{{:08X}-{:04X}-{:04X}-{:02X}{:02X}-{:02X}{:02X}{:02X}{:02X}{:02X}{:02X}}}",
+        g.data1, g.data2, g.data3, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]
+    )
+}
+
+fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The arguments Windows hands back for a click on `x`'s body, or on its button `label`.
+    fn args_in(x: &str, label: Option<&str>) -> String {
+        let doc = XmlDocument::new().unwrap();
+        doc.LoadXml(&HSTRING::from(x)).unwrap();
+        let (tag, attr) = if label.is_some() { ("action", "arguments") } else { ("toast", "launch") };
+        let nodes = doc.GetElementsByTagName(&HSTRING::from(tag)).unwrap();
+        (0..nodes.Length().unwrap())
+            .map(|i| nodes.Item(i).unwrap())
+            .map(|n| n.cast::<windows::Data::Xml::Dom::XmlElement>().unwrap())
+            .find(|e| label.is_none_or(|l| e.GetAttribute(&HSTRING::from("content")).unwrap() == l))
+            .map(|e| e.GetAttribute(&HSTRING::from(attr)).unwrap().to_string())
+            .unwrap()
+    }
+
+    #[test]
+    fn every_toast_is_xml_windows_takes() {
+        // midna_proto::toast tests what goes in; this is what Windows' own parser makes of it.
+        let actions: Vec<String> = ["Yes", "a\"b"].map(String::from).to_vec();
+        let x = toast::xml("Approve <rm -rf>?", "a & b \"c\"\u{1b}[0m", Some(r"C:\Users\me\img 1.png"), &actions, false, &About::default());
+        args_in(&x, None);
+        args_in(&x, Some("a\"b"));
+    }
+
+    #[test]
+    fn a_click_hands_back_what_it_reports() {
+        let about = About { session: "595bd00a".into(), needs_you: Some("n-1".into()), id: Some("deploy \"1\" & <2>".into()), open: Some("https://x.test/?a=1&b=2".into()) };
+        let x = toast::xml("t", "b", None, &["Deploy".into(), "Skip: \"later\"".into()], true, &about);
+        assert_eq!(parse_args(&args_in(&x, None)), Some((about.clone(), None)));
+        assert_eq!(parse_args(&args_in(&x, Some("Skip: \"later\""))), Some((about.clone(), Some("Skip: \"later\"".into()))));
+    }
+
+    #[test]
+    fn class_ids() {
+        assert_eq!(braced(&ACTIVATOR), "{71FC9E00-807F-45B6-A69B-8163F48F5562}");
+        assert_eq!(braced(&ACTIVATOR_DEV), "{B130EDB7-F2F7-45B7-8AA1-FF07B076EE68}");
+        // packaging/e2e/update-e2e-windows.sh removes this class's key at cleanup.
+        assert_eq!(braced(&ACTIVATOR_TEST), "{2F9ECA2D-874C-4854-A07F-81BB897BCFFB}");
+    }
+}
