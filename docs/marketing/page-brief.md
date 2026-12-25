@@ -38,7 +38,6 @@ Structured data uses `Organization` for midna, because naming Morgan as a `Perso
 
 ## Waiting on a person
 
-- Morgan: decide what Download does. Every release is a prerelease, so `/releases/latest` is a 404 and the page ends at "midna isn't out yet". Offer the beta, cut a stable release, or call the site pre-launch.
 - Morgan: run midna once on macOS 12, or raise the stated minimum to a version it has run on.
 - Morgan: turn Tailscale Funnel on for real and check a webhook arrives, or drop Funnel from the home page.
 - Morgan: read `/privacy/` and confirm it's what you want to publish under your name.

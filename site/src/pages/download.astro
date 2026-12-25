@@ -140,10 +140,10 @@ import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
 </style>
 
 <script>
-  // Ask GitHub for the newest release and start its DMG. The file comes
-  // straight from GitHub; this page just finds it.
+  // Ask GitHub for the newest release with a DMG, betas included, and start it.
+  // The file comes straight from GitHub; this page just finds it.
   type Asset = { name: string; browser_download_url: string };
-  type Release = { tag_name: string; assets: Asset[] };
+  type Release = { tag_name: string; draft: boolean; assets: Asset[] };
 
   const page = document.querySelector<HTMLElement>('[data-api]')!;
   const $ = (name: string) => page.querySelector<HTMLElement>(`[data-${name}]`)!;
@@ -157,19 +157,16 @@ import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
 
   $('status').textContent = 'Getting the latest version. Your download starts in a moment.';
 
-  fetch(`${page.dataset.api}/releases/latest`, { headers: { Accept: 'application/vnd.github+json' } })
+  fetch(`${page.dataset.api}/releases`, { headers: { Accept: 'application/vnd.github+json' } })
     .then(async (response) => {
-      if (response.status === 404) {
-        fail(
-          'midna isn’t out yet',
-          'There’s no release to download yet. Watch the GitHub repository to hear when there is.',
-        );
-        return;
-      }
       if (!response.ok) throw new Error(String(response.status));
-      const release: Release = await response.json();
-      const dmg = release.assets.find((a) => a.name.endsWith('.dmg'));
-      if (!dmg) throw new Error('No DMG in the release');
+      const list: Release[] = await response.json();
+      const found = list
+        .filter((release) => !release.draft)
+        .map((release) => ({ release, dmg: release.assets.find((a) => a.name.endsWith('.dmg')) }))
+        .find(({ dmg }) => dmg);
+      if (!found?.dmg) throw new Error('No release with a DMG');
+      const { release, dmg } = found;
 
       const version = release.tag_name.replace(/^v/, '');
       $('title').textContent = `Downloading midna ${version}`;

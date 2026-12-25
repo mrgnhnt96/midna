@@ -11,7 +11,7 @@ description: Install midna, what it sets up on first launch, how updates work, a
 
 ## Install
 
-1. Go to the [download page](/download/). The newest `.dmg` downloads from GitHub. You can also get it from the [Releases page](https://github.com/mrgnhnt96/midna/releases/latest).
+1. Go to the [download page](/download/). The newest `.dmg` downloads from GitHub. You can also get it from the [Releases page](https://github.com/mrgnhnt96/midna/releases).
 2. Open the `.dmg` and drag **Midna** into **Applications**.
 3. Open Midna.
 
