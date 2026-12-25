@@ -1557,3 +1557,13 @@ Agents, triggers and scripts open tabs and leave them behind. With `opened_by` o
 - **It answers.** The command carries an `ask`, and the window answers `shown`, `failed`, or `coming` while a terminal just opened isn't in its list yet (8 s more). Only silence for 2 s (its window closed, asleep, an older app) moves on to the next Mac. The result has `shown` and `mac`, the CLI prints them, and `app.log` has each command.
 - **A remote window takes a command only with an `ask`.** Without one it's from an older midnad, which sends to everyone, and raising midna would pull focus from a Mac you aren't at. This replaces "only from this Mac's daemon".
 - **Over a link** both methods work, as `session.close_hold` does: they say only where the person driving is and what they were shown. Agents can't call either.
+
+## midnad and the CLI on Windows (`midna-pty`, midnad's `*_windows.rs`, `midna_proto::ipc`, `paths`, `wording`; 2026-12-25)
+
+Ported from slider9's fork (built on v0.1.0-beta.58). `docs/STATUS-windows.md` has what each piece maps to, how to build it and what's missing.
+
+- **Native, not WSL.** Agents on Windows run in PowerShell, cmd and Git Bash, and midna has to see their processes, so midnad runs beside them.
+- **A keeper per terminal.** Windows has no exec that keeps the pid and no handing of a console to another process, so each terminal runs in `midna-pty.exe`, which outlives midnad. Upgrades, restarts and a crashed midnad all re-attach to it.
+- **macOS code is untouched where the two differ.** Platform modules are picked by `cfg` with the same functions; what's only needed on Windows (checking that a queued message reached Claude's box, checking the agent still runs before trusting its folder) is behind `cfg!(windows)`.
+- **CI is the check.** `build-windows.yml` runs on every pull request, with no branch filter so stacked ones get it too. midnad's integration tests are compiled there but not run: a few fail at random on Windows.
+- **A Windows beta build follows the beta channel** by default (`DEFAULT_CHANNEL`); macOS stays on stable.

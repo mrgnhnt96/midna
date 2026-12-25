@@ -13,8 +13,7 @@ use std::path::{Path, PathBuf};
 static RUNNING: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
 
 /// The resolved path of the binary this process started from. `current_exe` is the path as
-/// launched ; resolve
-/// it once at startup (`main` calls this first thing).
+/// launched, so it's resolved once, at startup (`main` calls this first thing).
 pub fn running_binary() -> Option<PathBuf> {
     RUNNING.get_or_init(|| std::env::current_exe().ok().map(|p| midna_proto::paths::canonical(&p).unwrap_or(p))).clone()
 }
@@ -135,12 +134,14 @@ fn install(exe: &Path, home: &Path) -> std::io::Result<PathBuf> {
     midna_proto::paths::guard_write(&root)?;
     let dir = root.join(&name);
     std::fs::create_dir_all(&dir)?;
-    copy_exec(exe, &dir.join("midnad.exe"))?;
-    if let Some(cli) = exe.parent().map(|p| p.join("midna.exe")).filter(|p| p.is_file()) {
+    // Files whose copy there is the same are skipped: a daemon or CLI running from `dir` has them
+    // in use, and Windows won't replace a file that's in use.
+    if !same_bytes(exe, &dir.join("midnad.exe")) {
+        copy_exec(exe, &dir.join("midnad.exe"))?;
+    }
+    if let Some(cli) = exe.parent().map(|p| p.join("midna.exe")).filter(|p| p.is_file() && !same_bytes(p, &dir.join("midna.exe"))) {
         copy_exec(&cli, &dir.join("midna.exe"))?;
     }
-    // Skipped when the copy there is the same: a daemon running from `dir` has them in use, and
-    // Windows won't replace a file that's in use.
     for name in crate::pty::CONPTY_FILES {
         let (from, to) = (exe.with_file_name(name), dir.join(name));
         if from.is_file() && !same_bytes(&from, &to) {
@@ -297,10 +298,11 @@ mod tests {
         for name in crate::pty::CONPTY_FILES {
             assert_eq!(std::fs::read_to_string(dir.join(name)).unwrap(), name);
         }
-        // A daemon running from there has them open the way a loaded DLL is (no sharing for
-        // delete): installing the same files again leaves them be.
+        // A daemon running from there has them (and itself) open the way a loaded DLL is (no
+        // sharing for delete): installing the same files again leaves them be.
         let held: Vec<_> = crate::pty::CONPTY_FILES
             .iter()
+            .chain(&["midnad.exe"])
             .map(|name| std::fs::OpenOptions::new().read(true).share_mode(1 /* FILE_SHARE_READ */).open(dir.join(name)).unwrap())
             .collect();
         assert_eq!(super::install(&exe, &home).unwrap(), dir);
