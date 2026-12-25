@@ -706,7 +706,7 @@ fn accept(w: &Weak<Daemon>, o: &Arc<Out>, listener: UnixListener) {
         let Ok(mut conn) = conn else { continue };
         let fd = conn.as_raw_fd();
         let pid = crate::peer::peer_pid(fd);
-        if pid != Some(o.opener.pid) || crate::conn::base_role(&d, fd, pid) != crate::rpc::Role::Human {
+        if pid != Some(o.opener.pid) || crate::conn::base_role(&d, crate::peer::peer_token(fd), pid) != crate::rpc::Role::Human {
             refuse(&mut conn, "only the Midna app that opened this drive link may use it");
             continue;
         }

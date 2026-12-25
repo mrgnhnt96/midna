@@ -134,10 +134,10 @@ impl SettingSpec {
                 };
                 let mut out: Vec<String> = vec![];
                 for i in items.iter().map(|i| i.trim()).filter(|i| !i.is_empty()) {
-                    if !(i.starts_with('/') || i == "~" || i.starts_with("~/")) {
+                    if !(crate::paths::is_absolute(i) || i.strip_prefix('~').is_some_and(|r| r.is_empty() || r.starts_with(crate::paths::SEPARATORS))) {
                         return Err(format!("{}: `{i}` must be an absolute path or start with ~/", self.key));
                     }
-                    let i = if i.len() > 1 { i.trim_end_matches('/') } else { i };
+                    let i = crate::paths::trim_end_sep(i);
                     if !out.iter().any(|o| o == i) {
                         out.push(i.to_string());
                     }
@@ -199,7 +199,7 @@ impl SettingSpec {
                 };
                 let mut out: Vec<&str> = vec![];
                 for i in items.iter().map(|i| i.trim()).filter(|i| !i.is_empty()) {
-                    if !(options.contains(&i) || (allow_paths && i.starts_with('/'))) {
+                    if !(options.contains(&i) || (allow_paths && crate::paths::is_absolute(i))) {
                         let paths = if allow_paths { ", or an absolute path to a script" } else { "" };
                         return Err(format!("{}: unknown item `{i}` (one of: {}{paths})", self.key, options.join(", ")));
                     }
@@ -246,14 +246,23 @@ macro_rules! s {
 }
 
 /// A notification category's sound, volume and image (see `notify::{sound_key, volume_key, image_key}`).
+/// The options are `none`, the Twilight sounds and the system's (`notify::SYSTEM_SOUNDS`).
+#[cfg(not(windows))]
 const SOUNDS: SettingKind = en_path(&[
     "none", "Portal", "Call", "Uh-oh", "Strum", "Hm", "Rise", "Nn-nn", "Whoosh", "Fwip", "Close", "Tick", "Thump", "Tick-tick", "Settle", "Fall", "Step", "Tap-tap", "Tock", "Cascade", "Drop", "Basso", "Blow", "Bottle", "Frog", "Funk",
     "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink",
 ]);
+#[cfg(windows)]
+const SOUNDS: SettingKind = en_path(&[
+    "none", "Portal", "Call", "Uh-oh", "Strum", "Hm", "Rise", "Nn-nn", "Whoosh", "Fwip", "Close", "Tick", "Thump", "Tick-tick", "Settle", "Fall", "Step", "Tap-tap", "Tock", "Cascade", "Drop",
+    "Windows Notify System Generic", "Windows Notify Messaging", "Windows Notify Email", "Windows Notify Calendar", "Windows Notify", "Windows Ding", "Windows Background",
+    "Windows Exclamation", "Windows Proximity Notification", "Windows Message Nudge", "chimes", "chord", "ding", "notify", "tada",
+]);
 macro_rules! snd {
     ($cat:literal, $def:literal) => {
         s!(concat!("notify.sound.", $cat), SOUNDS, S($def), "notifications", false,
-            concat!("Sound for “notify.", $cat, "”: none, one of midna's Twilight sounds (Portal, Call, …), a macOS sound (Glass, Ping, …) or a sound imported with `midna notify import <file>` (by its file name)."))
+            os(concat!("Sound for “notify.", $cat, "”: none, one of midna's Twilight sounds (Portal, Call, …), a macOS sound (Glass, Ping, …) or a sound imported with `midna notify import <file>` (by its file name)."),
+                concat!("Sound for “notify.", $cat, "”: none, one of midna's Twilight sounds (Portal, Call, …), a Windows sound (Windows Notify, chimes, …) or a WAV imported with `midna notify import <file>` (by its file name).")))
     };
 }
 macro_rules! vol {
@@ -279,13 +288,15 @@ macro_rules! txt {
 macro_rules! push {
     ($cat:literal, $def:literal) => {
         s!(concat!("notify.push.", $cat), SettingKind::Bool, B($def), "notifications", false,
-            concat!("Show “notify.", $cat, "” as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed."))
+            os(concat!("Show “notify.", $cat, "” as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed."),
+                concat!("Show “notify.", $cat, "” as a Windows notification (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.")))
     };
 }
 macro_rules! pushf {
     ($cat:literal) => {
         s!(concat!("notify.push_focused.", $cat), SettingKind::Bool, B(false), "notifications", false,
-            concat!("Show “notify.", $cat, "” as a macOS banner for the terminal you're looking at too. Off: only its sound plays, and only when notify.push.", $cat, " is on."))
+            os(concat!("Show “notify.", $cat, "” as a macOS banner for the terminal you're looking at too. Off: only its sound plays, and only when notify.push.", $cat, " is on."),
+                concat!("Show “notify.", $cat, "” as a Windows notification for the terminal you're looking at too. Off: only its sound plays, and only when notify.push.", $cat, " is on.")))
     };
 }
 macro_rules! ttl {
@@ -321,6 +332,7 @@ macro_rules! bell {
 pub const DEFAULT_LINK_PATTERNS: &[&str] = &[];
 
 use DefaultValue::{Bool as B, Int as I, List as L, Str as S};
+use crate::wording::os;
 
 /// A per-kind setting of a kind you added (`notify::CustomKind`), by its field
 /// (`notify::KIND_FIELDS`): the type and default its `notify.<field>.<key>` key has. These
@@ -332,9 +344,9 @@ pub fn custom_kind_spec(field: &str) -> Option<&'static SettingSpec> {
 static CUSTOM_KIND: &[SettingSpec] = &[
     s!("notify.<kind>", SettingKind::Bool, B(true), "notifications", false, "Show notifications of this kind you added."),
     s!("notify.push.<kind>", SettingKind::Bool, B(true), "notifications", false,
-        "Show this kind as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed."),
-    s!("notify.push_focused.<kind>", SettingKind::Bool, B(false), "notifications", false, "Show this kind as a macOS banner for the terminal you're looking at too."),
-    s!("notify.sound.<kind>", SOUNDS, S("Hm"), "notifications", false, "Sound for this kind: none, a Twilight sound, a macOS sound or an imported sound."),
+        os("Show this kind as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.", "Show this kind as a Windows notification (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.")),
+    s!("notify.push_focused.<kind>", SettingKind::Bool, B(false), "notifications", false, os("Show this kind as a macOS banner for the terminal you're looking at too.", "Show this kind as a Windows notification for the terminal you're looking at too.")),
+    s!("notify.sound.<kind>", SOUNDS, S("Hm"), "notifications", false, os("Sound for this kind: none, a Twilight sound, a macOS sound or an imported sound.", "Sound for this kind: none, a Twilight sound, a Windows sound or an imported sound.")),
     SettingSpec { range: Some((0, 100)), ..s!("notify.volume.<kind>", SettingKind::Int, I(100), "notifications", false, "How loud this kind plays, 0–100 (scaled by notify.volume).") },
     s!("notify.image.<kind>", SettingKind::String, S(""), "notifications", false, "Image on this kind's notifications: empty = notify.image, none, or an imported image."),
     s!("notify.title.<kind>", SettingKind::String, S(""), "notifications", false, "Title of this kind's notifications, as a template: empty = midna's own ({{heading}}: the terminal · its project). {{title}} and {{body}} are what was sent."),
@@ -355,6 +367,15 @@ const fn en_other(options: &'static [&'static str]) -> SettingKind {
     SettingKind::Enum { options, allow_other: true }
 }
 const KB: SettingKind = SettingKind::Keybinding;
+
+/// A shortcut's default: `mac` on macOS, `other` everywhere else. GPUI's `cmd` is the Windows
+/// key there, whose combinations Windows keeps for itself, and a plain Ctrl+letter belongs to
+/// the shell and the agents (^C, ^R, ^T, ^W). So ⌘X becomes Ctrl+Shift+X, as Windows Terminal's
+/// shortcuts are; ⇧⌘X, which would clash with it, Ctrl+Alt+X; and ⌥⌘X, Alt+Shift+X. A few
+/// follow Windows instead: Ctrl+, Ctrl+Tab, Ctrl+↩. `docs/STATUS-windows.md` has the table.
+const fn keys(mac: &'static str, other: &'static str) -> DefaultValue {
+    S(if cfg!(target_os = "macos") { mac } else { other })
+}
 
 /// The numbers the sidebar's Insights card can show (`sidebar.footer.stats`).
 pub const FOOTER_STATS: &[&str] = &["turns", "messages", "spend", "working", "waiting", "approvals", "triggers", "peak", "reply", "longest"];
@@ -594,17 +615,47 @@ pub const STATUS_ITEMS: &[&str] = &["daemon", "usage", "cache", "policy", "webho
 /// `theme`'s listed choices (any custom theme id is accepted too).
 pub const THEME_CHOICES: &[&str] = &["system", "twilight", "nord", "dracula", "gruvbox", "tokyo-night", "daylight", "solarized-light", "latte"];
 
-/// Where the app looks for updates by default: the manifests the release workflow
-/// (.github/workflows/release.yml) keeps on the `channels` GitHub release.
-pub const DEFAULT_FEED_URL: &str = "https://github.com/mrgnhnt96/midna/releases/download/channels/{channel}.json";
+/// Where the app looks for updates by default: the manifests a release workflow keeps on its
+/// repository's `channels` GitHub release. `MIDNA_DEFAULT_FEED_URL` at build time names that feed
+/// (release-windows.yml passes its own repository's); without it, upstream's (release.yml).
+pub const DEFAULT_FEED_URL: &str = match option_env!("MIDNA_DEFAULT_FEED_URL") {
+    Some(u) if !u.is_empty() => u,
+    _ => UPSTREAM_FEED_URL,
+};
+
+/// The feed upstream's release workflow (.github/workflows/release.yml) keeps.
+pub const UPSTREAM_FEED_URL: &str = "https://github.com/mrgnhnt96/midna/releases/download/channels/{channel}.json";
+
+/// `updates.channel` until the user picks one: beta on a Windows build whose own version is a
+/// beta (Windows betas are published only to windows-beta.json, so stable would never offer
+/// them their next build), else stable.
+pub const DEFAULT_CHANNEL: &str = if cfg!(windows) && is_beta(crate::VERSION) { "beta" } else { "stable" };
+
+/// A version with `-beta` in it (0.1.0-beta.58, 0.1.0-beta.58.w.1), the rule release-windows.yml
+/// picks its feeds by.
+pub const fn is_beta(version: &str) -> bool {
+    let (v, pat) = (version.as_bytes(), b"-beta");
+    let mut i = 0;
+    while i + pat.len() <= v.len() {
+        let mut j = 0;
+        while j < pat.len() && v[i + j] == pat[j] {
+            j += 1;
+        }
+        if j == pat.len() {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
 
 pub static SETTINGS: &[SettingSpec] = &[
     s!("theme", en_path(THEME_CHOICES), S("system"), "appearance", false,
-        "Color theme of the midna UI and its terminals: system (follow macOS with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight."),
+        os("Color theme of the midna UI and its terminals: system (follow macOS with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight.", "Color theme of the midna UI and its terminals: system (follow Windows' dark or light mode with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight.")),
     s!("theme.dark", en_path(&crate::themes::BUILTIN_IDS), S("twilight"), "appearance", false,
-        "The theme used while macOS is in dark mode, when theme is system: a theme id (`midna themes`)."),
+        os("The theme used while macOS is in dark mode, when theme is system: a theme id (`midna themes`).", "The theme used while Windows is in dark mode, when theme is system: a theme id (`midna themes`).")),
     s!("theme.light", en_path(&crate::themes::BUILTIN_IDS), S("daylight"), "appearance", false,
-        "The theme used while macOS is in light mode, when theme is system: a theme id (`midna themes`)."),
+        os("The theme used while macOS is in light mode, when theme is system: a theme id (`midna themes`).", "The theme used while Windows is in light mode, when theme is system: a theme id (`midna themes`).")),
     s!("theme.colors", SettingKind::RuleList, L(&[]), "appearance", false,
         "Change single colors on top of the theme, like VS Code's colorCustomizations: `<color> = #RRGGBB` for every theme, or `<theme id>:<color> = #RRGGBB` for one. Colors: bg, panel, raised, line, fg, dim, accent, accent-fg, need, ok, err, work, term, and the terminal's black … white, bright-black … bright-white (or ansi0–ansi15). E.g. `accent = #FF79C6`, `nord:need = #EBCB8B`."),
     s!("density", en(&["comfortable", "compact"]), S("comfortable"), "appearance", false, "Spacing density of sidebar rows and headers."),
@@ -621,7 +672,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("ui.status.script", en_path(&["worktree+branch", "branch", "github", "none"]), S("worktree+branch"), "appearance", false,
         "Script behind the status bar's `script` item, run for the selected terminal: built-in parts joined with + or an executable path (`midna explain scripts`)."),
     s!("ui.status.items", SettingKind::ItemList { options: STATUS_ITEMS, allow_paths: true }, L(&["daemon", "cache", "webhooks", "triggers", "hooks", "accessibility", "awake", "spacer", "script", "update", "keys"]), "appearance", false,
-        "What the status bar shows, left to right: daemon, usage (Claude's 5-hour and weekly plan limits, once a Claude terminal has reported them; off by default), cache (whether the selected Claude terminal's prompt cache is still warm), policy (the default policy and how many approval rules; off by default), webhooks, triggers, hooks, accessibility, awake (while keep-awake holds the Mac awake), script (ui.status.script), spacer (the rest goes right), update, keys, or an absolute path to your own script (one item each; see `midna explain scripts`). Leave one out to hide it. Adding a script path is human only."),
+        os("What the status bar shows, left to right: daemon, usage (Claude's 5-hour and weekly plan limits, once a Claude terminal has reported them; off by default), cache (whether the selected Claude terminal's prompt cache is still warm), policy (the default policy and how many approval rules; off by default), webhooks, triggers, hooks, accessibility, awake (while keep-awake holds the Mac awake), script (ui.status.script), spacer (the rest goes right), update, keys, or an absolute path to your own script (one item each; see `midna explain scripts`). Leave one out to hide it. Adding a script path is human only.", "What the status bar shows, left to right: daemon, usage (Claude's 5-hour and weekly plan limits, once a Claude terminal has reported them; off by default), cache (whether the selected Claude terminal's prompt cache is still warm), policy (the default policy and how many approval rules; off by default), webhooks, triggers, hooks, accessibility, awake (while keep-awake holds the PC awake), script (ui.status.script), spacer (the rest goes right), update, keys, or an absolute path to your own script (one item each; see `midna explain scripts`). Leave one out to hide it. Adding a script path is human only.")),
     s!("ui.haptics", SettingKind::Bool, B(true), "appearance", false,
         "A light tap on a Force Touch trackpad when you click a button, row or link anywhere in the app. A mouse or an older trackpad ignores it."),
     s!("sidebar.footer.stats", SettingKind::ItemList { options: FOOTER_STATS, allow_paths: false }, L(DEFAULT_FOOTER_STATS), "appearance", false,
@@ -642,21 +693,22 @@ pub static SETTINGS: &[SettingSpec] = &[
         "The color for your own activity in Insights charts: a theme color (accent, work, need, ok, err, fg, dim) or #RRGGBB."),
     s!("insights.colors.waiting", en_other(CHART_COLORS), S("need"), "appearance", false,
         "The color for agents blocked on you in Insights charts: a theme color (accent, work, need, ok, err, fg, dim) or #RRGGBB."),
-    s!("updates.channel", en(&["stable", "beta"]), S("stable"), "general", false, "Which update channel midna follows."),
+    s!("updates.channel", en(&["stable", "beta"]), S(DEFAULT_CHANNEL), "general", false,
+        os("Which update channel midna follows.", "Which update channel midna follows. A beta build follows beta until you pick one.")),
     s!("windows.close_with_terminals", en(&["ask", "close", "move"]), S("ask"), "general", false,
-        "Closing a main window that still has terminals while another window of the same Mac is open: ask, close its terminals, or move them to that Mac's window you used last."),
+        os("Closing a main window that still has terminals while another window of the same Mac is open: ask, close its terminals, or move them to that Mac's window you used last.", "Closing a main window that still has terminals while another main window is open: ask, close its terminals, or move them to the window you used last.")),
     s!("projects.empty_opens", en(&["terminal", "agent"]), S("agent"), "general", false,
-        "What clicking a pinned project with no terminals opens (its heading, its New row, its ⌘1–9, or opening it from ⌘K, where ⌥↩ opens the other kind): terminal, a shell; or agent, the agent last started in that project (Claude if none)."),
+        os("What clicking a pinned project with no terminals opens (its heading, its New row, its ⌘1–9, or opening it from ⌘K, where ⌥↩ opens the other kind): terminal, a shell; or agent, the agent last started in that project (Claude if none).", "What clicking a pinned project with no terminals opens (its heading, its New row, its Ctrl+1–9, or opening it from Ctrl+Shift+K, where Alt+Enter opens the other kind): terminal, a shell; or agent, the agent last started in that project (Claude if none).")),
     s!("projects.new_terminal_in", en(&["project", "main"]), S("main"), "general", false,
-        "Where ⌘T and the new-agent shortcut open in the current project: main, the repo's main checkout (from a worktree project too, and even when a worktree has main out); or project, the project's own folder (a worktree project stays in its worktree). Worktrees keep their branches; projects.switch_to_main may move the main checkout's."),
+        os("Where ⌘T and the new-agent shortcut open in the current project: main, the repo's main checkout (from a worktree project too, and even when a worktree has main out); or project, the project's own folder (a worktree project stays in its worktree). Worktrees keep their branches; projects.switch_to_main may move the main checkout's.", "Where Ctrl+Shift+T and the new-agent shortcut open in the current project: main, the repo's main checkout (from a worktree project too, and even when a worktree has main out); or project, the project's own folder (a worktree project stays in its worktree). Worktrees keep their branches; projects.switch_to_main may move the main checkout's.")),
     s!("projects.switch_to_main", SettingKind::Bool, B(true), "general", false,
-        "When ⌘T or the new-agent shortcut opens in the repo's main checkout, fetch main or master (origin's default branch when known) and bring the checkout onto it, fast-forwarded, first. It switches only a clean checkout, and fast-forwards only clean tracked files. It skips, without a word, when a worktree has that branch out, an agent in the checkout is working or waiting on you, or a shell there runs a command; idle shells and agents don't stop it. Linked worktrees are never switched."),
+        os("When ⌘T or the new-agent shortcut opens in the repo's main checkout, fetch main or master (origin's default branch when known) and bring the checkout onto it, fast-forwarded, first. It switches only a clean checkout, and fast-forwards only clean tracked files. It skips, without a word, when a worktree has that branch out, an agent in the checkout is working or waiting on you, or a shell there runs a command; idle shells and agents don't stop it. Linked worktrees are never switched.", "When Ctrl+Shift+T or the new-agent shortcut opens in the repo's main checkout, fetch main or master (origin's default branch when known) and bring the checkout onto it, fast-forwarded, first. It switches only a clean checkout, and fast-forwards only clean tracked files. It skips, without a word, when a worktree has that branch out, an agent in the checkout is working or waiting on you, or a shell there runs a command; idle shells and agents don't stop it. Linked worktrees are never switched.")),
     SettingSpec { range: Some((1, 90)), ..s!("summary.keep_days", SettingKind::Int, I(7), "general", false,
         "How many days a project's Summary keeps the terminals that closed in it (1–90). A project whose terminals have all closed stays in the sidebar with its Summary row until you close that row.") },
     s!("updates.feed_url", SettingKind::String, S(DEFAULT_FEED_URL), "general", true,
         "Update feed the app checks every 6 hours; {channel} is replaced by updates.channel. Updates must carry midna's ed25519 signature whatever the URL. Human only."),
     s!("webhooks.path", en(&["tailscale_funnel", "self_relay", "midna_relay", "off"]), S("off"), "webhooks", true,
-        "How GitHub/Bitbucket/HTTP (Power Automate) webhooks reach this Mac."),
+        os("How GitHub/Bitbucket/HTTP (Power Automate) webhooks reach this Mac.", "How GitHub/Bitbucket/HTTP (Power Automate) webhooks reach this PC.")),
     SettingSpec { range: Some((1024, 65535)), ..s!("webhooks.port", SettingKind::Int, I(7787), "webhooks", false, "Local port the webhook receiver listens on.") },
     s!("webhooks.relay_url", SettingKind::String, S(""), "webhooks", true, "URL of the self-hosted relay when webhooks.path is self_relay."),
     s!("triggers.agent_mode", en(&["supervised", "inherit"]), S("supervised"), "webhooks", true,
@@ -692,11 +744,11 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("agents.adopt_typed", SettingKind::Bool, B(true), "agents", false,
         "A `claude` or `codex` typed into a midna shell terminal (zsh, bash or fish; also through an alias to the binary) runs under midna: midna's own `claude` / `codex` come first on PATH there and run the real one, so the terminal gets an agent terminal's status, hooks, update prompt (Claude) and restarts into the same conversation, inside the same shell. Subcommands and one-shot runs (`claude -p`, `codex exec`) run as typed. Off: everything runs exactly as typed. New shells pick up a change."),
     s!("agents.shell_on_exit", SettingKind::Bool, B(true), "agents", false,
-        "When an agent midna started (⌘T, `midna open --agent`) exits, the terminal becomes your login shell in its folder, below the agent's last screen, as if you had typed the agent into that shell. Not for terminals opened to close on exit, or when the terminal was hung up. Off: the terminal stays on the agent's last screen, exited."),
+        os("When an agent midna started (⌘T, `midna open --agent`) exits, the terminal becomes your login shell in its folder, below the agent's last screen, as if you had typed the agent into that shell. Not for terminals opened to close on exit, or when the terminal was hung up. Off: the terminal stays on the agent's last screen, exited.", "When an agent midna started (Ctrl+Shift+T, `midna open --agent`) exits, the terminal becomes your login shell in its folder, below the agent's last screen, as if you had typed the agent into that shell. Not for terminals opened to close on exit, or when the terminal was hung up. Off: the terminal stays on the agent's last screen, exited.")),
     SettingSpec { range: Some((0, 3600)), ..s!("agents.restart_idle_secs", SettingKind::Int, I(60), "agents", false,
         "How long an agent terminal must be quiet (no output, no turn) before a queued restart runs.") },
     s!("agents.resume_after_sleep", SettingKind::Bool, B(true), "agents", false,
-        "When the Mac wakes, resume agents that were mid-turn when it went to sleep: if one stops on an error (Claude's turn dies when its connection drops), queue agents.resume_after_sleep_prompt for it, up to 3 tries over the next 30 minutes, each once the network is back. An agent that carries on by itself is left alone."),
+        os("When the Mac wakes, resume agents that were mid-turn when it went to sleep: if one stops on an error (Claude's turn dies when its connection drops), queue agents.resume_after_sleep_prompt for it, up to 3 tries over the next 30 minutes, each once the network is back. An agent that carries on by itself is left alone.", "When the PC wakes, resume agents that were mid-turn when it went to sleep: if one stops on an error (Claude's turn dies when its connection drops), queue agents.resume_after_sleep_prompt for it, up to 3 tries over the next 30 minutes, each once the network is back. An agent that carries on by itself is left alone.")),
     s!("agents.resume_after_network", SettingKind::Bool, B(true), "agents", false,
         "When an agent's turn dies on a lost connection (Claude stops with a connection error when the network drops), wait until the network is back, then queue agents.resume_after_sleep_prompt for it, up to 3 tries. Gives up if the network is still down after 6 hours. An agent that carries on by itself is left alone."),
     s!("agents.resume_after_limit", SettingKind::Bool, B(true), "agents", false,
@@ -704,7 +756,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("agents.resume_after_sleep_prompt", SettingKind::String, S("continue"), "agents", false,
         "What agents.resume_after_sleep, agents.resume_after_network and agents.resume_after_limit type into an agent to resume it."),
     s!("keep_awake.enabled", SettingKind::Bool, B(false), "agents", false,
-        "Keep the Mac from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a macOS power assertion (\"midna: keeping awake for agents\"); the display may still sleep and the screen lock. Closing the lid still sleeps. `midna keep-awake` says whether it is held and why."),
+        os("Keep the Mac from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a macOS power assertion (\"midna: keeping awake for agents\"); the display may still sleep and the screen lock. Closing the lid still sleeps. `midna keep-awake` says whether it is held and why.", "Keep the PC from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a Windows power request (\"midna: keeping awake for agents\", listed by `powercfg /requests`); the display may still sleep and the screen lock. Closing the lid does what Windows' lid setting says. `midna keep-awake` says whether it is held and why.")),
     s!("keep_awake.mode", en(&["with_work", "always"]), S("with_work"), "agents", false,
         "When to hold it inside the hours. with_work: only while there is work (an agent working or with background work or scheduled wakeups, queued input, an agent waiting to resume, a schedule trigger due before the hours end), plus keep_awake.linger_mins after it. always: the whole time (pick this if webhook triggers should reach you)."),
     s!("keep_awake.start", SettingKind::String, S("09:00"), "agents", false,
@@ -718,9 +770,9 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((0, 100)), ..s!("keep_awake.min_battery", SettingKind::Int, I(20), "agents", false,
         "On battery, stop keeping awake below this percent, and start again only 5 points above it or once plugged in. 0 = no limit.") },
     SettingSpec { range: Some((0, 240)), ..s!("keep_awake.linger_mins", SettingKind::Int, I(5), "agents", false,
-        "In with_work mode, keep holding this many minutes after the last work, so the next queued message, hook or reply still finds the Mac awake.") },
+        os("In with_work mode, keep holding this many minutes after the last work, so the next queued message, hook or reply still finds the Mac awake.", "In with_work mode, keep holding this many minutes after the last work, so the next queued message, hook or reply still finds the PC awake.")) },
     s!("keep_awake.wake", SettingKind::Bool, B(false), "agents", false,
-        "Wake the Mac from sleep for work scheduled inside the keep-awake hours (a schedule trigger, a message queued for a time, an agent's wakeup): midnad asks macOS for a wake 2 minutes before it, then keeps the Mac awake until the work has run. A schedule trigger with wake on (`--wake`) is woken for at any hour, outside the keep-awake hours too, and kept awake while the work it started goes on. Needs a one-time admin grant (`midna keep-awake wake setup`). Closing the lid still keeps a laptop asleep."),
+        os("Wake the Mac from sleep for work scheduled inside the keep-awake hours (a schedule trigger, a message queued for a time, an agent's wakeup): midnad asks macOS for a wake 2 minutes before it, then keeps the Mac awake until the work has run. A schedule trigger with wake on (`--wake`) is woken for at any hour, outside the keep-awake hours too, and kept awake while the work it started goes on. Needs a one-time admin grant (`midna keep-awake wake setup`). Closing the lid still keeps a laptop asleep.", "Wake the PC from sleep for work scheduled inside the keep-awake hours. Not on Windows yet: midna can't schedule a wake there, so this does nothing.")),
     s!("nearby.visibility", en(&["off", "paired", "everyone"]), S("paired"), "general", true,
         "Nearby: who on this network can find this Mac to send it things. off: Nearby is off; midna neither shows itself nor looks for other Midnas. paired: only devices you paired with can find it (midna still looks for others). everyone: every Midna on the network can find it, for 10 minutes, then back to paired. `midna peers` shows what midna sees. Human only."),
     s!("nearby.name", SettingKind::String, S(""), "general", false,
@@ -730,41 +782,41 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("nearby.downloads", SettingKind::String, S(""), "general", true,
         "Nearby: the folder accepted files and folders are saved in (an absolute path or ~/…). Empty = ~/Downloads/Midna. Each lands under its own name there (with a number added if the name is taken), marked as downloaded so macOS checks it before it opens. Human only: what other devices send never lands where an agent points it."),
     SettingSpec { range: Some((50, 2000)), ..s!("system.busy_load", SettingKind::Int, I(200), "general", false,
-        "When midna counts the Mac as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). macOS's load average counts more than CPU work (processes waiting on the disk too), so a Mac running normally often reads 100% or more; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon upgrade or restart (under heavy load the handoff can time out and hang up every terminal); the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load.") },
+        os("When midna counts the Mac as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). macOS's load average counts more than CPU work (processes waiting on the disk too), so a Mac running normally often reads 100% or more; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon upgrade or restart (under heavy load the handoff can time out and hang up every terminal); the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load.", "When midna counts the PC as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). Windows has no load average, so midna makes one from the CPU in use, averaged the way Unix averages its load; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon update; the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load.")) },
     s!("daemon.restart_window", SettingKind::String, S("03:00-05:00"), "general", false,
-        "Restart midnad (the background service that runs every terminal) once a night inside these hours, local time: 3am-5am, or off. It goes through the same handoff as an update, so shells, agents and screens keep running. Only once midnad has run daemon.restart_min_uptime_hours. It waits while anything needs you, an agent is working or has background work, or the Mac is busy (system.busy_load), and tries the next night if the hours run out first. A safeguard against midnad slowing down over weeks of uptime."),
+        os("Restart midnad (the background service that runs every terminal) once a night inside these hours, local time: 3am-5am, or off. It goes through the same handoff as an update, so shells, agents and screens keep running. Only once midnad has run daemon.restart_min_uptime_hours. It waits while anything needs you, an agent is working or has background work, or the Mac is busy (system.busy_load), and tries the next night if the hours run out first. A safeguard against midnad slowing down over weeks of uptime.", "Restart midnad (the background service that runs every terminal) once a night inside these hours, local time: 3am-5am, or off. It goes through the same handoff as an update, so shells, agents and screens keep running. Only once midnad has run daemon.restart_min_uptime_hours. It waits while anything needs you, an agent is working or has background work, or the PC is busy (system.busy_load), and tries the next night if the hours run out first. A safeguard against midnad slowing down over weeks of uptime.")),
     SettingSpec { range: Some((1, 720)), ..s!("daemon.restart_min_uptime_hours", SettingKind::Int, I(12), "general", false,
         "daemon.restart_window restarts midnad only once it has run at least this many hours: 12 restarts it about every night, 168 about once a week.") },
     SettingSpec { range: Some((30, 100)), ..s!("system.busy_cpu", SettingKind::Int, I(90), "general", false,
-        "When midna counts the Mac's CPU as busy: the CPU in use across all cores, in percent (100 = every core busy). Sustained for guard.overload_secs, it shows the overload window. Only when midna's terminals use at least half of that CPU do the busy gate (guard.busy_gate) and background mode (guard.background_agents) hold agents back; when other apps keep the Mac busy, holding agents back would free nothing. `midna system` shows it.") },
+        os("When midna counts the Mac's CPU as busy: the CPU in use across all cores, in percent (100 = every core busy). Sustained for guard.overload_secs, it shows the overload window. Only when midna's terminals use at least half of that CPU do the busy gate (guard.busy_gate) and background mode (guard.background_agents) hold agents back; when other apps keep the Mac busy, holding agents back would free nothing. `midna system` shows it.", "When midna counts the PC's CPU as busy: the CPU in use across all cores, in percent (100 = every core busy). Sustained for guard.overload_secs, it shows the overload window. Only when midna's terminals use at least half of that CPU do the busy gate (guard.busy_gate) and background mode (guard.background_agents) hold agents back; when other apps keep the PC busy, holding agents back would free nothing. `midna system` shows it.")) },
     s!("system.busy_memory", en(&["warning", "critical", "off"]), S("warning"), "general", false,
-        "When midna counts the Mac as short of memory: macOS's memory pressure (Activity Monitor's yellow = warning, red = critical). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models on Apple silicon are mostly GPU and memory, so the CPU can look calm while the Mac runs out; past critical it can hang and kernel-panic. off = memory never holds anything back. `midna system` shows it."),
+        os("When midna counts the Mac as short of memory: macOS's memory pressure (Activity Monitor's yellow = warning, red = critical). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models on Apple silicon are mostly GPU and memory, so the CPU can look calm while the Mac runs out; past critical it can hang and kernel-panic. off = memory never holds anything back. `midna system` shows it.", "When midna counts the PC as short of memory: Windows' memory load (the share of physical memory in use: warning from 85%, critical from 95%). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models are mostly memory, so the CPU can look calm while the PC runs out. off = memory never holds anything back. `midna system` shows it.")),
     s!("guard.memory_alert", SettingKind::Bool, B(true), "general", false,
-        "When macOS's memory pressure reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way."),
+        os("When macOS's memory pressure reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way.", "When Windows' memory load reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way.")),
     s!("guard.overload_alert", SettingKind::Bool, B(true), "general", false,
-        "When the Mac's CPU stays busy (system.busy_cpu) for guard.overload_secs, show whether midna's terminals or other apps are using it, with Pause and Resume for the terminals. Event system.overloaded fires either way."),
+        os("When the Mac's CPU stays busy (system.busy_cpu) for guard.overload_secs, show whether midna's terminals or other apps are using it, with Pause and Resume for the terminals. Event system.overloaded fires either way.", "When the PC's CPU stays busy (system.busy_cpu) for guard.overload_secs, show whether midna's terminals or other apps are using it, with Pause and Resume for the terminals. Event system.overloaded fires either way.")),
     SettingSpec { range: Some((10, 3600)), ..s!("guard.overload_secs", SettingKind::Int, I(120), "general", false,
-        "How long the Mac's CPU must stay busy (system.busy_cpu) before system.overloaded fires (and guard.overload_alert shows).") },
+        os("How long the Mac's CPU must stay busy (system.busy_cpu) before system.overloaded fires (and guard.overload_alert shows).", "How long the PC's CPU must stay busy (system.busy_cpu) before system.overloaded fires (and guard.overload_alert shows).")) },
     SettingSpec { range: Some((0, 168)), ..s!("guard.loop_max_hours", SettingKind::Int, I(3), "general", false,
         "Stop background shell loops an agent left running (a `while`/`until` loop around a sleep, polling for a build, a file or a process) once they are this many hours old. Only processes under agent terminals; the agent and its shell keep running. 0 = never.") },
     s!("guard.background_agents", SettingKind::Bool, B(true), "general", true,
-        "While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) in macOS's background mode: lowest CPU priority on the efficiency cores and slower disk, so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile."),
+        os("While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) in macOS's background mode: lowest CPU priority on the efficiency cores and slower disk, so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile.", "While the PC's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) at Windows' lowest CPU priority (idle), so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile.")),
     SettingSpec { range: Some((0, 20)), ..s!("guard.agent_nice", SettingKind::Int, I(10), "general", true,
-        "The nice value agent terminals start at: their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the Mac stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle Mac their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only.") },
+        os("The nice value agent terminals start at: their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the Mac stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle Mac their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only.", "The nice value agent terminals start at (Windows has priority classes instead: 1–14 is below normal, 15 and up idle): their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the PC stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle PC their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only.")) },
     s!("guard.busy_gate", SettingKind::Bool, B(true), "general", true,
-        "While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals (they use at least half of it), tell agents to wait instead of starting heavy work: new subagents, and commands that build, test or install (cargo build/test, npm install, xcodebuild, make, …) are denied with the load, so the agent tries again later."),
+        os("While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals (they use at least half of it), tell agents to wait instead of starting heavy work: new subagents, and commands that build, test or install (cargo build/test, npm install, xcodebuild, make, …) are denied with the load, so the agent tries again later.", "While the PC's CPU is busy (system.busy_cpu) because of midna's terminals (they use at least half of it), tell agents to wait instead of starting heavy work: new subagents, and commands that build, test or install (cargo build/test, npm install, xcodebuild, make, …) are denied with the load, so the agent tries again later.")),
     SettingSpec { range: Some((0, 64)), ..s!("guard.max_subagents", SettingKind::Int, I(4), "general", true,
         "Most subagents one agent terminal runs at once. Another Agent call is denied until one finishes, so an agent can't start dozens of helpers together. 0 = no limit.") },
     SettingSpec { range: Some((0, 16)), ..s!("guard.build_slots", SettingKind::Int, I(2), "general", true,
         "Most builds, tests and installs (cargo build/test, flutter test, xcodebuild, npm install, …, and your own guard.heavy_commands) that run at once across every terminal. Another one waits in line before it starts and goes once a slot frees, in the order they asked; a build sent to the background holds its slot until it ends. 0 = no limit.") },
     s!("guard.heavy_commands", SettingKind::TextList { commas: true }, L(&[]), "general", true,
-        "Your own commands that build or test, beyond the ones midna knows (cargo, flutter, xcodebuild, npm, make, … also behind fvm, xcrun, env, nice or timeout): a repo's scripts like scripts/test*.sh, or a tool like `just test`. They wait for a build slot (guard.build_slots) and are held while the Mac is busy (guard.busy_gate), like the rest. An entry's first glob matches the program as run, or the end of its path (scripts/test*.sh matches ./scripts/test.sh, bash scripts/test-rust.sh and /repo/scripts/test.sh); more words match the words right after it, in order (`just test*`). `*` matches any run, `?` one character. Comma-separated on the CLI. Human only."),
+        os("Your own commands that build or test, beyond the ones midna knows (cargo, flutter, xcodebuild, npm, make, … also behind fvm, xcrun, env, nice or timeout): a repo's scripts like scripts/test*.sh, or a tool like `just test`. They wait for a build slot (guard.build_slots) and are held while the Mac is busy (guard.busy_gate), like the rest. An entry's first glob matches the program as run, or the end of its path (scripts/test*.sh matches ./scripts/test.sh, bash scripts/test-rust.sh and /repo/scripts/test.sh); more words match the words right after it, in order (`just test*`). `*` matches any run, `?` one character. Comma-separated on the CLI. Human only.", "Your own commands that build or test, beyond the ones midna knows (cargo, flutter, xcodebuild, npm, make, … also behind fvm, xcrun, env, nice or timeout): a repo's scripts like scripts/test*.sh, or a tool like `just test`. They wait for a build slot (guard.build_slots) and are held while the PC is busy (guard.busy_gate), like the rest. An entry's first glob matches the program as run, or the end of its path (scripts/test*.sh matches ./scripts/test.sh, bash scripts/test-rust.sh and /repo/scripts/test.sh); more words match the words right after it, in order (`just test*`). `*` matches any run, `?` one character. Comma-separated on the CLI. Human only.")),
     SettingSpec { range: Some((0, 8)), ..s!("guard.model_slots", SettingKind::Int, I(1), "general", true,
-        "Most local model runs (mflux, MLX tools like mlx_lm and mlx_audio, ollama run/pull, llama.cpp, Hugging Face downloads, Python loading a model) that run at once across every terminal, in their own line apart from guard.build_slots. Each can take many GB of memory, and two at once can run a Mac out of it. Another one waits in line before it starts. 0 = no limit.") },
+        os("Most local model runs (mflux, MLX tools like mlx_lm and mlx_audio, ollama run/pull, llama.cpp, Hugging Face downloads, Python loading a model) that run at once across every terminal, in their own line apart from guard.build_slots. Each can take many GB of memory, and two at once can run a Mac out of it. Another one waits in line before it starts. 0 = no limit.", "Most local model runs (mflux, MLX tools like mlx_lm and mlx_audio, ollama run/pull, llama.cpp, Hugging Face downloads, Python loading a model) that run at once across every terminal, in their own line apart from guard.build_slots. Each can take many GB of memory, and two at once can run a PC out of it. Another one waits in line before it starts. 0 = no limit.")) },
     s!("guard.panic_hold", SettingKind::Bool, B(true), "general", true,
-        "When the Mac comes back from a kernel panic, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Human only."),
+        os("When the Mac comes back from a kernel panic, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Human only.", "After a crash that restarted the computer, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Not on Windows yet: midna doesn't notice a crash there, so this does nothing. Human only.")),
     SettingSpec { range: Some((0, 5000)), ..s!("guard.hold_agents_at", SettingKind::Int, I(300), "general", true,
-        "While the Mac's load average is at least this far above its core count (load per core, in percent: 300 = three times as much work waiting as cores to run it) and its CPU is busy (system.busy_cpu), agent terminals that agents, triggers and apps like the task board open wait their turn: the terminal opens at once with the status Waiting for the Mac, and its agent starts once the load drops under 80% of this, one every 10 seconds, first opened first. Ctrl-C in the terminal starts it now. Agents you open start anyway, with a warning. 0 = never hold them. Human only.") },
+        os("While the Mac's load average is at least this far above its core count (load per core, in percent: 300 = three times as much work waiting as cores to run it) and its CPU is busy (system.busy_cpu), agent terminals that agents, triggers and apps like the task board open wait their turn: the terminal opens at once with the status Waiting for the Mac, and its agent starts once the load drops under 80% of this, one every 10 seconds, first opened first. Ctrl-C in the terminal starts it now. Agents you open start anyway, with a warning. 0 = never hold them. Human only.", "While the PC's load (see system.busy_load) is at least this far above its core count (load per core, in percent: 300 = three times as much work waiting as cores to run it) and its CPU is busy (system.busy_cpu), agent terminals that agents, triggers and apps like the task board open wait their turn: the terminal opens at once with the status Waiting for the PC, and its agent starts once the load drops under 80% of this, one every 10 seconds, first opened first. Ctrl-C in the terminal starts it now. Agents you open start anyway, with a warning. 0 = never hold them. Human only.")) },
     s!("cleanup.enabled", SettingKind::Bool, B(true), "agents", false,
         "When a terminal closes, have a cheap headless model (cleanup.model) clean up what it left behind: the items in cleanup.items. It removes only what is safe (merged, pushed, nothing uncommitted), never touches cleanup.keep, and says what it kept and why. `midna cleanup runs` lists what it did; `midna close --no-cleanup` skips it once."),
     s!("cleanup.sessions", en(&["agents", "all"]), S("agents"), "agents", false,
@@ -790,17 +842,17 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("ui.ask.scope", en(&["project", "root"]), S("project"), "general", false,
         "Where the command bar's \"Ask an agent\" starts the agent: the current project or the root (shift-tab toggles it)."),
     s!("finder.quick_action", SettingKind::Bool, B(true), "general", false,
-        "Show \"Open in Midna\", with Midna's icon, when you right-click a folder in Finder: it opens a terminal in that folder. It's midna's Finder extension, the same switch as System Settings › Login Items & Extensions › Finder."),
+        os("Show \"Open in Midna\", with Midna's icon, when you right-click a folder in Finder: it opens a terminal in that folder. It's midna's Finder extension, the same switch as System Settings › Login Items & Extensions › Finder.", "Show \"Open in Midna\" when you right-click a folder in File Explorer, to open a terminal there. Not on Windows yet: this does nothing there.")),
     s!("terminal.option_as_meta", SettingKind::Bool, B(true), "terminal", false,
-        "Option (alt) acts as Meta in terminals: option-b sends ESC b (word back in shells). Off = option types macOS characters (option-e e = é)."),
+        os("Option (alt) acts as Meta in terminals: option-b sends ESC b (word back in shells). Off = option types macOS characters (option-e e = é).", "Alt acts as Meta in terminals: Alt+B sends ESC b (word back in shells). Off = Alt+key goes in as the key's own text, without the ESC. AltGr always types its characters.")),
     s!("terminal.cmd_enter_sends", SettingKind::Bool, B(false), "terminal", false,
-        "In Claude Code's and Codex's input, ⌘↩ sends and ↩ starts a new line, as ⇧↩ does. ↩ still confirms the agent's menus, and ⌘↩ still approves a pending approval first (keys.approve). Other terminals are unchanged."),
+        os("In Claude Code's and Codex's input, ⌘↩ sends and ↩ starts a new line, as ⇧↩ does. ↩ still confirms the agent's menus, and ⌘↩ still approves a pending approval first (keys.approve). Other terminals are unchanged.", "In Claude Code's and Codex's input, Ctrl+Enter sends and Enter starts a new line, as Shift+Enter does. Enter still confirms the agent's menus, and Ctrl+Enter still approves a pending approval first (keys.approve). Other terminals are unchanged.")),
     s!("terminal.link_preview", en(&["hover", "cmd", "off"]), S("hover"), "terminal", false,
-        "Preview a path or link in a card at the bottom right of the terminal: hover (resting the pointer on it), cmd (⌘-hover only) or off. The card stays while the pointer is on it and for a moment after it leaves."),
+        os("Preview a path or link in a card at the bottom right of the terminal: hover (resting the pointer on it), cmd (⌘-hover only) or off. The card stays while the pointer is on it and for a moment after it leaves.", "Preview a path or link in a card at the bottom right of the terminal: hover (resting the pointer on it), cmd (Ctrl-hover only) or off. The card stays while the pointer is on it and for a moment after it leaves.")),
     s!("terminal.pr_status", SettingKind::Bool, B(true), "terminal", false,
         "Show a GitHub pull request's state on its links in terminal output: the URL takes the state's color (green open, purple merged, red and struck through closed, grey dashed draft) and the state's icon follows it when there's room. GitHub Actions run links do the same for the run (blue running, green passed, red failed, grey queued, cancelled or skipped). The state comes from `gh pr view` and `gh run view`, so it needs gh signed in."),
     s!("terminal.link_patterns", SettingKind::RuleList, L(DEFAULT_LINK_PATTERNS), "terminal", false,
-        "Text in terminal output that becomes a link, like URLs (⌘-click opens it, hovering previews it): `<regex> = <url template>`, with $1, ${name} … from the regex's groups ($0 = the whole match). Add `agents` to limit a rule to agent terminals, `project:<name>` (repeatable) to some projects, and `preview:\"<command> $1\"` to fill the hover card: the command (no shell; $1 … filled from the match) prints JSON like `{\"title\": \"…\", \"lines\": [\"In Progress\", \"Morgan Hunt\"]}` and the card shows that instead of only the URL. It runs on the PATH of your login shell with a 5s limit, and its answer is kept for 15s; when it fails the card shows the plain URL. An agent adding a preview command asks you first. A match inside a URL or path, or glued to other text, isn't a link, and a URL whose scheme no app on this Mac opens stays text. Apps add their own alongside these (links.patterns.register), shown read-only under this setting; their preview commands run once you approve them. E.g. `\\bPROJ-(\\d+)\\b = https://acme.atlassian.net/browse/PROJ-$1 project:acme`, or `\\b(PROJ-\\d+)\\b = https://acme.atlassian.net/browse/$1 preview:\"jira-card $1\"`."),
+        os("Text in terminal output that becomes a link, like URLs (⌘-click opens it, hovering previews it): `<regex> = <url template>`, with $1, ${name} … from the regex's groups ($0 = the whole match). Add `agents` to limit a rule to agent terminals, `project:<name>` (repeatable) to some projects, and `preview:\"<command> $1\"` to fill the hover card: the command (no shell; $1 … filled from the match) prints JSON like `{\"title\": \"…\", \"lines\": [\"In Progress\", \"Morgan Hunt\"]}` and the card shows that instead of only the URL. It runs on the PATH of your login shell with a 5s limit, and its answer is kept for 15s; when it fails the card shows the plain URL. An agent adding a preview command asks you first. A match inside a URL or path, or glued to other text, isn't a link, and a URL whose scheme no app on this Mac opens stays text. Apps add their own alongside these (links.patterns.register), shown read-only under this setting; their preview commands run once you approve them. E.g. `\\bPROJ-(\\d+)\\b = https://acme.atlassian.net/browse/PROJ-$1 project:acme`, or `\\b(PROJ-\\d+)\\b = https://acme.atlassian.net/browse/$1 preview:\"jira-card $1\"`.", "Text in terminal output that becomes a link, like URLs (Ctrl+click opens it, hovering previews it): `<regex> = <url template>`, with $1, ${name} … from the regex's groups ($0 = the whole match). Add `agents` to limit a rule to agent terminals, `project:<name>` (repeatable) to some projects, and `preview:\"<command> $1\"` to fill the hover card: the command (no shell; $1 … filled from the match) prints JSON like `{\"title\": \"…\", \"lines\": [\"In Progress\", \"Morgan Hunt\"]}` and the card shows that instead of only the URL. It runs on the PATH of your login shell with a 5s limit, and its answer is kept for 15s; when it fails the card shows the plain URL. An agent adding a preview command asks you first. A match inside a URL or path, or glued to other text, isn't a link, and a URL whose scheme no app on this PC opens stays text. Apps add their own alongside these (links.patterns.register), shown read-only under this setting; their preview commands run once you approve them. E.g. `\\bPROJ-(\\d+)\\b = https://acme.atlassian.net/browse/PROJ-$1 project:acme`, or `\\b(PROJ-\\d+)\\b = https://acme.atlassian.net/browse/$1 preview:\"jira-card $1\"`.")),
     s!("terminal.auto_name", en(&["agent", "prompt", "context", "off"]), S("agent"), "terminal", false,
         "Name terminals by themselves, from what they're doing. agent: the short summary Claude or Codex puts in the terminal title (no extra model call), falling back to prompt, then context, until it has one. prompt: the prompt shortened to a few words, filler dropped, without any model. context: the git branch (feat/auto-tab-names = Auto tab names) or worktree, else the folder; this one names shell terminals too. off: keep the names terminals were given. A name you set yourself always stays; rename a terminal back to its default (claude, codex, zsh, …) to let midna name it again."),
     SettingSpec { range: Some((0, 7 * 86400)), ..s!("terminal.auto_close_after", SettingKind::Int, I(1800), "terminal", true,
@@ -810,19 +862,19 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("terminal.prompt_bar", en(&["scrolled", "always"]), S("always"), "terminal", false,
         "The prompt bar in agent terminals (which prompt you're reading; click it for the list; Live ↓ to go back). It floats on the terminal's top row. always: even at the live end. scrolled: only while the view is scrolled back. Either way it hides Claude Code's own pinned copy of the prompt."),
     s!("terminal.preview_path_click", en(&["reveal", "ide", "copy"]), S("reveal"), "terminal", false,
-        "What clicking the path in a link preview's header does: reveal it in Finder, open it in your IDE (ide.rules / ide.app), or copy it."),
+        os("What clicking the path in a link preview's header does: reveal it in Finder, open it in your IDE (ide.rules / ide.app), or copy it.", "What clicking the path in a link preview's header does: reveal it in File Explorer, open it in your IDE (ide.rules / ide.app), or copy it.")),
     s!("terminal.image_paste", en(&["sheet", "inline"]), S("sheet"), "terminal", false,
-        "What ⌘V of an image (a screenshot, or image files copied in Finder) does in a terminal. sheet: open the image sheet to add notes before it's sent. inline: paste the image's path right away (Claude Code shows it as [Image #N]). keys.paste_image_inline always pastes inline."),
+        os("What ⌘V of an image (a screenshot, or image files copied in Finder) does in a terminal. sheet: open the image sheet to add notes before it's sent. inline: paste the image's path right away (Claude Code shows it as [Image #N]). keys.paste_image_inline always pastes inline.", "What Ctrl+V of an image (a screenshot, or image files copied in File Explorer) does in a terminal. sheet: open the image sheet to add notes before it's sent. inline: paste the image's path right away (Claude Code shows it as [Image #N]). keys.paste_image_inline always pastes inline.")),
     s!("projects.roots", SettingKind::PathList, L(&[]), "general", false,
         "Folders your projects live in (e.g. ~/Development). Their subfolders show up in the command bar and on the empty screen, ready to open as projects; a subfolder that isn't a git repo but holds some is looked into one level deeper. Nothing is added to the sidebar until you open one. Comma-separated on the CLI."),
     s!("ide.app", en_path(&["auto", "cursor", "vscode", "vscode-insiders", "windsurf", "kiro", "zed", "zed-preview", "sublime", "nova", "bbedit", "textmate", "intellij", "rustrover",
         "webstorm", "pycharm", "goland", "clion", "phpstorm", "rider", "rubymine", "android-studio", "xcode"]), S("auto"), "general", false,
-        "Default IDE for “Open in IDE” (the header button, keys.open_ide) when no ide.rules entry matches: an editor id, an absolute path to an .app, or auto (the first one installed). ⌥-picking one in the button's menu saves it here."),
+        os("Default IDE for “Open in IDE” (the header button, keys.open_ide) when no ide.rules entry matches: an editor id, an absolute path to an .app, or auto (the first one installed). ⌥-picking one in the button's menu saves it here.", "Default IDE for “Open in IDE” (the header button, keys.open_ide) when no ide.rules entry matches: an editor id, an absolute path to an .app, or auto (the first one installed). Alt-picking one in the button's menu saves it here.")),
     s!("ide.rules", SettingKind::RuleList, L(&[]), "general", false,
         "Which IDE opens which folders, as `match = ide` rules (ide = an editor id or .app path, like ide.app). match is a project folder (`~/Development/app = cursor`, covers everything inside it) or a file in the folder (`pubspec.yaml = android-studio`, `*.xcodeproj = xcode`). Folder rules win (the longest), then file rules in order, then ide.app. Picking an IDE in the header menu saves a folder rule for that project. Comma-separated on the CLI."),
     SettingSpec { range: Some((2, 3600)), ..s!("git.refresh_secs", SettingKind::Int, I(10), "general", false, "How often midnad refreshes git info for terminals.") },
     s!("notify.enabled", SettingKind::Bool, B(true), "notifications", false,
-        "Post macOS notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`."),
+        os("Post macOS notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`.", "Post Windows notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`.")),
     s!("notify.approval", SettingKind::Bool, B(true), "notifications", false,
         "Notify when an agent waits on you: an approval request, a permission prompt or a question in its terminal."),
     s!("notify.attention", SettingKind::Bool, B(true), "notifications", false, "Notify when an agent raises a needs-you note or says it's blocked."),
@@ -882,7 +934,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     snd!("command_bar", "Thump"), vol!("command_bar"),
     snd!("copied", "Tick-tick"), vol!("copied"),
     s!("notify.sounds", SettingKind::Bool, B(true), "notifications", false,
-        "Play sounds at all: notification sounds and sound effects (approve, deny, a queued message sent, switching terminals, …). ⌘K “Mute sounds” turns this off."),
+        os("Play sounds at all: notification sounds and sound effects (approve, deny, a queued message sent, switching terminals, …). ⌘K “Mute sounds” turns this off.", "Play sounds at all: notification sounds and sound effects (approve, deny, a queued message sent, switching terminals, …). Ctrl+Shift+K “Mute sounds” turns this off.")),
     s!("notify.sounds_in_app", SettingKind::Bool, B(true), "notifications", false,
         "Play sounds while midna is the frontmost app: sound effects for what you do, and a notification's sound when its banner is skipped because you're looking at that terminal. Off: midna is quiet while you use it, and you hear only what happens while you're in another app."),
     s!("notify.badge", en(&["background", "always", "off"]), S("background"), "notifications", false,
@@ -894,77 +946,77 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((0, 4000)), ..s!("notify.badge.inset_x", SettingKind::Int, I(14), "notifications", false,
         "How far the badge sits from the left or right edge of the screen, in points.") },
     SettingSpec { range: Some((0, 4000)), ..s!("notify.badge.inset_y", SettingKind::Int, I(14), "notifications", false,
-        "How far the badge sits from the top or bottom of the screen (below the menu bar, above the Dock), in points.") },
+        os("How far the badge sits from the top or bottom of the screen (below the menu bar, above the Dock), in points.", "How far the badge sits from the top or bottom of the screen (clear of the taskbar), in points.")) },
     s!("notify.badge.sharing", en(&["hide", "count", "show"]), S("hide"), "notifications", false,
-        "While your screen is being shared or recorded: hide = no badge until it stops (what came in is counted; the lines aren't replayed), count = the badge and its number only, no lines and no text, show = as usual. midna asks macOS whether something is watching the screen, so it covers Zoom, Meet, Teams, screen recording and Screen Sharing."),
+        os("While your screen is being shared or recorded: hide = no badge until it stops (what came in is counted; the lines aren't replayed), count = the badge and its number only, no lines and no text, show = as usual. midna asks macOS whether something is watching the screen, so it covers Zoom, Meet, Teams, screen recording and Screen Sharing.", "What screen shares and recordings see of the badge. Windows can't tell midna when the screen is shared, so hide and count keep the badge out of every capture and share (Zoom, Meet, Teams, screenshots, recordings) while it stays on your screen as usual; show lets them see it.")),
     s!("notify.badge.idle", SettingKind::Bool, B(false), "notifications", false,
         "Keep the floating badge out when nothing is waiting (it shows 0) instead of hiding it until something comes in (notify.badge always keeps it out regardless). notify.badge off and screen sharing still hide it."),
     s!("notify.when_app_closed", SettingKind::Bool, B(true), "notifications", false,
-        "When the midna app isn't running, midnad posts the notification itself (shown as a system notification; clicking it doesn't open midna)."),
-    s!("keys.command_bar", KB, S("cmd-k"), "keys", false, "Open the command bar."),
-    s!("keys.next_needs_you", KB, S("cmd-j"), "keys", false,
-        "Jump to the newest needs-you item on the Mac whose window is in front (this Mac's, or the other Mac's in its window); in the needs-you cards, the next card."),
-    s!("keys.next_needs_you_anywhere", KB, S("cmd-alt-j"), "keys", false,
-        "Jump to the newest needs-you item on any of your Macs. On another Mac it brings that Mac's window forward on the item, opening one if none is open."),
-    s!("keys.new_agent", KB, S("cmd-t"), "keys", false, "New agent terminal in the current project, running the agent last started there."),
-    s!("keys.new_terminal", KB, S("cmd-shift-t"), "keys", false, "New terminal in the current project."),
-    s!("keys.new_agent_root", KB, S("cmd-alt-t"), "keys", false, "New agent terminal at root (no project, starts in $HOME)."),
-    s!("keys.new_terminal_root", KB, S("cmd-alt-shift-t"), "keys", false, "New terminal at root (no project, starts in $HOME)."),
-    s!("keys.approve", KB, S("cmd-enter"), "keys", false, "Approve the focused approval."),
-    s!("keys.deny", KB, S("cmd-backspace"), "keys", false, "Deny the focused approval."),
-    s!("keys.settings", KB, S("cmd-comma"), "keys", false, "Open the Settings window."),
-    s!("keys.rules", KB, S("cmd-shift-r"), "keys", false, "Show Rules."),
-    s!("keys.triggers", KB, S("cmd-shift-g"), "keys", false, "Show Triggers."),
-    s!("keys.insights", KB, S("cmd-shift-i"), "keys", false, "Show Insights."),
-    s!("keys.open_project", KB, S("cmd-o"), "keys", false, "Open a folder as a project (folder picker)."),
-    s!("keys.new_window", KB, S("cmd-shift-n"), "keys", false, "Open another main window."),
-    s!("keys.composer", KB, S("cmd-shift-d"), "keys", false,
+        os("When the midna app isn't running, midnad posts the notification itself (shown as a system notification; clicking it doesn't open midna).", "When the midna app isn't running, midnad posts the notification itself, as a Windows notification; clicking it starts midna.")),
+    s!("keys.command_bar", KB, keys("cmd-k", "ctrl-shift-k"), "keys", false, "Open the command bar."),
+    s!("keys.next_needs_you", KB, keys("cmd-j", "ctrl-shift-j"), "keys", false,
+        os("Jump to the newest needs-you item on the Mac whose window is in front (this Mac's, or the other Mac's in its window); in the needs-you cards, the next card.", "Jump to the newest needs-you item; in the needs-you cards, the next card.")),
+    s!("keys.next_needs_you_anywhere", KB, keys("cmd-alt-j", "alt-shift-j"), "keys", false,
+        os("Jump to the newest needs-you item on any of your Macs. On another Mac it brings that Mac's window forward on the item, opening one if none is open.", "Jump to the newest needs-you item on any of your devices. Nearby isn't on Windows yet, so on a PC that's its own newest, as keys.next_needs_you.")),
+    s!("keys.new_agent", KB, keys("cmd-t", "ctrl-shift-t"), "keys", false, "New agent terminal in the current project, running the agent last started there."),
+    s!("keys.new_terminal", KB, keys("cmd-shift-t", "ctrl-alt-t"), "keys", false, "New terminal in the current project."),
+    s!("keys.new_agent_root", KB, keys("cmd-alt-t", "alt-shift-t"), "keys", false, "New agent terminal at root (no project, starts in $HOME)."),
+    s!("keys.new_terminal_root", KB, keys("cmd-alt-shift-t", "ctrl-alt-shift-t"), "keys", false, "New terminal at root (no project, starts in $HOME)."),
+    s!("keys.approve", KB, keys("cmd-enter", "ctrl-enter"), "keys", false, "Approve the focused approval."),
+    s!("keys.deny", KB, keys("cmd-backspace", "ctrl-backspace"), "keys", false, "Deny the focused approval."),
+    s!("keys.settings", KB, keys("cmd-comma", "ctrl-comma"), "keys", false, "Open the Settings window."),
+    s!("keys.rules", KB, keys("cmd-shift-r", "ctrl-alt-r"), "keys", false, "Show Rules."),
+    s!("keys.triggers", KB, keys("cmd-shift-g", "ctrl-alt-g"), "keys", false, "Show Triggers."),
+    s!("keys.insights", KB, keys("cmd-shift-i", "ctrl-alt-i"), "keys", false, "Show Insights."),
+    s!("keys.open_project", KB, keys("cmd-o", "ctrl-shift-o"), "keys", false, "Open a folder as a project (folder picker)."),
+    s!("keys.new_window", KB, keys("cmd-shift-n", "ctrl-shift-n"), "keys", false, "Open another main window."),
+    s!("keys.composer", KB, keys("cmd-shift-d", "ctrl-alt-d"), "keys", false,
         "Open the composer under the terminal to type or paste a long prompt; enter sends it to the terminal, esc cancels."),
-    s!("keys.add_image", KB, S("cmd-i"), "keys", false,
+    s!("keys.add_image", KB, keys("cmd-i", "ctrl-shift-i"), "keys", false,
         "Add images or audio, with notes, to the selected terminal's next message (pasted in when you press enter there)."),
     s!("keys.prev_prompt", KB, S(""), "keys", false, "In an agent terminal, scroll to the previous prompt you sent. Unbound by default."),
     s!("keys.next_prompt", KB, S(""), "keys", false, "In an agent terminal, scroll to the next prompt you sent (past the last: back to live). Unbound by default."),
-    s!("keys.prompts", KB, S("cmd-p"), "keys", false, "List the prompts you sent the selected agent terminal, to search and jump to one."),
-    s!("keys.queue", KB, S("cmd-u"), "keys", false,
+    s!("keys.prompts", KB, keys("cmd-p", "ctrl-shift-p"), "keys", false, "List the prompts you sent the selected agent terminal, to search and jump to one."),
+    s!("keys.queue", KB, keys("cmd-u", "ctrl-shift-u"), "keys", false,
         "Open the selected terminal's queued messages: what will be typed into it next, once the agent is ready."),
-    s!("keys.links", KB, S("cmd-l"), "keys", false,
+    s!("keys.links", KB, keys("cmd-l", "ctrl-shift-l"), "keys", false,
         "Open the selected agent terminal's links: the URLs, PRs, artifacts and files that came up in its conversation."),
-    s!("keys.subagents", KB, S("cmd-alt-a"), "keys", false,
+    s!("keys.subagents", KB, keys("cmd-alt-a", "alt-shift-a"), "keys", false,
         "Open the selected agent terminal's subagents: what each is doing, and a read-only window that follows one live."),
-    s!("keys.needs_you", KB, S("cmd-shift-j"), "keys", false, "Open the needs-you cards (approvals and questions, one at a time)."),
-    s!("keys.approve_options", KB, S("cmd-shift-enter"), "keys", false, "Show the approve options (15 min, 1 h, session, always) for the focused approval."),
-    s!("keys.next_terminal", KB, S("cmd-alt-down"), "keys", false, "Select the next terminal in the sidebar (past the last: the first)."),
-    s!("keys.prev_terminal", KB, S("cmd-alt-up"), "keys", false, "Select the previous terminal in the sidebar (past the first: the last)."),
-    s!("keys.move_terminal_up", KB, S("cmd-alt-shift-up"), "keys", false, "Move the selected terminal (or the selected rows) up one place in its project."),
-    s!("keys.move_terminal_down", KB, S("cmd-alt-shift-down"), "keys", false, "Move the selected terminal (or the selected rows) down one place in its project."),
-    s!("keys.move_to_new_window", KB, S("cmd-alt-n"), "keys", false, "Move the selected terminal (or the selected rows) to a new main window, beside this one."),
-    s!("keys.terminal_back", KB, S("cmd-alt-left"), "keys", false, "Go back to the terminal you were on before this one, like a browser's back button."),
-    s!("keys.terminal_forward", KB, S("cmd-alt-right"), "keys", false, "Go forward again to the terminal you went back from."),
-    s!("keys.project_menu", KB, S("cmd-alt-p"), "keys", false, "Open the current project's … menu in the sidebar."),
-    s!("keys.fold_project", KB, S("cmd-alt-f"), "keys", false, "Fold or unfold the current project's terminals in the sidebar."),
-    s!("keys.project_summary", KB, S("cmd-alt-y"), "keys", false, "Show the current project's Summary: the terminals that closed in it lately."),
-    s!("keys.sidebar", KB, S("cmd-b"), "keys", false, "Collapse the sidebar to a rail of status dots, or expand it again."),
-    s!("keys.rename", KB, S("cmd-shift-e"), "keys", false, "Rename the selected terminal."),
-    s!("keys.restart", KB, S("cmd-alt-r"), "keys", false, "Restart the selected terminal."),
-    s!("keys.replace", KB, S("cmd-r"), "keys", false, "Replace the selected terminal with a new session in its place (like a new tab, then closing the old one)."),
-    s!("keys.terminal_menu", KB, S("cmd-alt-m"), "keys", false, "Open the selected terminal's … menu."),
-    s!("keys.copy_session_id", KB, S("cmd-alt-c"), "keys", false, "Copy the selected terminal's session id: its Claude or Codex conversation id when it has one, else Midna's."),
-    s!("keys.mute", KB, S("cmd-shift-m"), "keys", false, "Mute or unmute notifications for the selected terminal."),
-    s!("keys.clear", KB, S("cmd-shift-k"), "keys", false, "Clear the focused terminal's screen and scrollback."),
-    s!("keys.split", KB, S("cmd-d"), "keys", false, "Split: open a shell next to the selected terminal, then hide or show that split."),
-    s!("keys.split_orientation", KB, S("cmd-alt-d"), "keys", false, "Flip the split between side by side and stacked."),
-    s!("keys.split_to_main", KB, S("cmd-alt-enter"), "keys", false, "Give the split's terminal a sidebar row of its own (it stops being a split)."),
-    s!("keys.focus_pane", KB, S("cmd-bracketright"), "keys", false, "Move focus to the other split pane."),
-    s!("keys.open_ide", KB, S("cmd-alt-e"), "keys", false, "Open the selected terminal's folder in your IDE (ide.app)."),
-    s!("keys.choose_ide", KB, S("cmd-alt-shift-e"), "keys", false, "Choose an IDE to open the selected terminal's folder in; the choice is remembered (ide.app)."),
-    s!("keys.pop_out", KB, S("cmd-shift-o"), "keys", false, "Pop the selected terminal out into its own window (in a pop-out: back to the main window)."),
-    s!("keys.keep_on_top", KB, S("cmd-alt-o"), "keys", false, "In a pop-out window, keep it on top of other windows (or stop)."),
-    s!("keys.edit_attachment", KB, S("cmd-e"), "keys", false, "Edit the images added to the selected terminal but not sent yet."),
-    s!("keys.paste_image_inline", KB, S("cmd-shift-v"), "keys", false,
-        "Paste the image on the clipboard straight into the terminal as its path, without the image sheet (Claude Code shows it as [Image #N]). With no image on the clipboard it pastes text, like ⌘V."),
+    s!("keys.needs_you", KB, keys("cmd-shift-j", "ctrl-alt-j"), "keys", false, "Open the needs-you cards (approvals and questions, one at a time)."),
+    s!("keys.approve_options", KB, keys("cmd-shift-enter", "ctrl-shift-enter"), "keys", false, "Show the approve options (15 min, 1 h, session, always) for the focused approval."),
+    s!("keys.next_terminal", KB, keys("cmd-alt-down", "ctrl-tab"), "keys", false, "Select the next terminal in the sidebar (past the last: the first)."),
+    s!("keys.prev_terminal", KB, keys("cmd-alt-up", "ctrl-shift-tab"), "keys", false, "Select the previous terminal in the sidebar (past the first: the last)."),
+    s!("keys.move_terminal_up", KB, keys("cmd-alt-shift-up", "ctrl-alt-shift-up"), "keys", false, "Move the selected terminal (or the selected rows) up one place in its project."),
+    s!("keys.move_terminal_down", KB, keys("cmd-alt-shift-down", "ctrl-alt-shift-down"), "keys", false, "Move the selected terminal (or the selected rows) down one place in its project."),
+    s!("keys.move_to_new_window", KB, keys("cmd-alt-n", "alt-shift-n"), "keys", false, "Move the selected terminal (or the selected rows) to a new main window, beside this one."),
+    s!("keys.terminal_back", KB, keys("cmd-alt-left", "alt-shift-left"), "keys", false, "Go back to the terminal you were on before this one, like a browser's back button."),
+    s!("keys.terminal_forward", KB, keys("cmd-alt-right", "alt-shift-right"), "keys", false, "Go forward again to the terminal you went back from."),
+    s!("keys.project_menu", KB, keys("cmd-alt-p", "alt-shift-p"), "keys", false, "Open the current project's … menu in the sidebar."),
+    s!("keys.fold_project", KB, keys("cmd-alt-f", "alt-shift-f"), "keys", false, "Fold or unfold the current project's terminals in the sidebar."),
+    s!("keys.project_summary", KB, keys("cmd-alt-y", "alt-shift-y"), "keys", false, "Show the current project's Summary: the terminals that closed in it lately."),
+    s!("keys.sidebar", KB, keys("cmd-b", "ctrl-shift-b"), "keys", false, "Collapse the sidebar to a rail of status dots, or expand it again."),
+    s!("keys.rename", KB, keys("cmd-shift-e", "ctrl-alt-e"), "keys", false, "Rename the selected terminal."),
+    s!("keys.restart", KB, keys("cmd-alt-r", "alt-shift-r"), "keys", false, "Restart the selected terminal."),
+    s!("keys.replace", KB, keys("cmd-r", "ctrl-shift-r"), "keys", false, "Replace the selected terminal with a new session in its place (like a new tab, then closing the old one)."),
+    s!("keys.terminal_menu", KB, keys("cmd-alt-m", "alt-shift-m"), "keys", false, "Open the selected terminal's … menu."),
+    s!("keys.copy_session_id", KB, keys("cmd-alt-c", "alt-shift-c"), "keys", false, "Copy the selected terminal's session id: its Claude or Codex conversation id when it has one, else Midna's."),
+    s!("keys.mute", KB, keys("cmd-shift-m", "ctrl-shift-m"), "keys", false, "Mute or unmute notifications for the selected terminal."),
+    s!("keys.clear", KB, keys("cmd-shift-k", "ctrl-alt-k"), "keys", false, "Clear the focused terminal's screen and scrollback."),
+    s!("keys.split", KB, keys("cmd-d", "ctrl-shift-d"), "keys", false, "Split: open a shell next to the selected terminal, then hide or show that split."),
+    s!("keys.split_orientation", KB, keys("cmd-alt-d", "alt-shift-d"), "keys", false, "Flip the split between side by side and stacked."),
+    s!("keys.split_to_main", KB, keys("cmd-alt-enter", "alt-shift-enter"), "keys", false, "Give the split's terminal a sidebar row of its own (it stops being a split)."),
+    s!("keys.focus_pane", KB, keys("cmd-bracketright", "ctrl-bracketright"), "keys", false, "Move focus to the other split pane."),
+    s!("keys.open_ide", KB, keys("cmd-alt-e", "alt-shift-e"), "keys", false, "Open the selected terminal's folder in your IDE (ide.app)."),
+    s!("keys.choose_ide", KB, keys("cmd-alt-shift-e", "ctrl-alt-shift-e"), "keys", false, "Choose an IDE to open the selected terminal's folder in; the choice is remembered (ide.app)."),
+    s!("keys.pop_out", KB, keys("cmd-shift-o", "ctrl-alt-o"), "keys", false, "Pop the selected terminal out into its own window (in a pop-out: back to the main window)."),
+    s!("keys.keep_on_top", KB, keys("cmd-alt-o", "alt-shift-o"), "keys", false, "In a pop-out window, keep it on top of other windows (or stop)."),
+    s!("keys.edit_attachment", KB, keys("cmd-e", "ctrl-shift-e"), "keys", false, "Edit the images added to the selected terminal but not sent yet."),
+    s!("keys.paste_image_inline", KB, keys("cmd-shift-v", "ctrl-alt-v"), "keys", false,
+        os("Paste the image on the clipboard straight into the terminal as its path, without the image sheet (Claude Code shows it as [Image #N]). With no image on the clipboard it pastes text, like ⌘V.", "Paste the image on the clipboard straight into the terminal as its path, without the image sheet (Claude Code shows it as [Image #N]). With no image on the clipboard it pastes text, like Ctrl+V.")),
     s!("keys.note_newline", KB, S("shift-enter"), "keys", false, "In the image sheet, start a new line in the note you're editing (enter saves the note)."),
-    s!("keys.close", KB, S("cmd-w"), "keys", false, "Close the selected terminal (in Settings or a pop-out: that window)."),
-    s!("keys.quit", KB, S("cmd-q"), "keys", false, "Quit midna (hold it in the main window). Terminals keep running in midnad."),
+    s!("keys.close", KB, keys("cmd-w", "ctrl-shift-w"), "keys", false, "Close the selected terminal (in Settings or a pop-out: that window)."),
+    s!("keys.quit", KB, keys("cmd-q", "ctrl-shift-q"), "keys", false, "Quit midna (hold it in the main window). Terminals keep running in midnad."),
     s!("keys.when", SettingKind::RuleList, L(&[]), "keys", false,
         "Where shortcuts work, one `<keys.* setting> = <when clause>` rule per shortcut, replacing its built-in when clause (Settings ▸ Shortcuts shows the result as Where). \
         A when clause is a GPUI context predicate: context names joined with && (both), || (either), ! (not) and parentheses, `A > B` (B inside A) and `key == value`. \
@@ -984,6 +1036,21 @@ pub fn setting(key: &str) -> Option<&'static SettingSpec> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn beta_versions_and_the_channel_default() {
+        for v in ["0.1.0-beta.58", "0.1.0-beta.58.w.1", "1.0.0-beta"] {
+            assert!(is_beta(v), "{v}");
+        }
+        for v in ["0.2.0", "0.2.0-w.1", "0.1.0-alpha.1", "beta", ""] {
+            assert!(!is_beta(v), "{v}");
+        }
+        let want = if cfg!(windows) && is_beta(crate::VERSION) { "beta" } else { "stable" };
+        assert_eq!(setting("updates.channel").unwrap().default.to_json(), serde_json::json!(want));
+        if option_env!("MIDNA_DEFAULT_FEED_URL").is_none() {
+            assert_eq!(DEFAULT_FEED_URL, UPSTREAM_FEED_URL);
+        }
+    }
 
     #[test]
     fn every_number_has_a_range() {
@@ -1052,6 +1119,19 @@ mod tests {
         let SettingKind::Enum { options, .. } = setting("notify.sound.approval").unwrap().ty else { panic!() };
         let builtin: Vec<&str> = crate::notify::TWILIGHT.iter().chain(crate::notify::SYSTEM_SOUNDS).copied().collect();
         assert_eq!(&options[1..], builtin.as_slice());
+    }
+
+    /// Off macOS no setting's description names the Mac, macOS, Finder or a Mac key, except
+    /// Nearby's, which isn't on Windows yet.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn descriptions_say_this_platforms_words() {
+        for s in SETTINGS.iter().filter(|s| !s.key.starts_with("nearby.") && !s.key.ends_with(".nearby")) {
+            assert_eq!(crate::wording::mac_words(s.description), None, "{}: {}", s.key, s.description);
+        }
+        for e in crate::notify::EFFECTS {
+            assert_eq!((crate::wording::mac_words(e.label), crate::wording::mac_words(e.description)), (None, None), "{}", e.key);
+        }
     }
 
     #[test]

@@ -49,6 +49,8 @@ pub const ZSHENV: &str = include_str!("shell/zshenv.zsh");
 pub const BASH_INIT: &str = include_str!("shell/init.bash");
 /// fish's `vendor_conf.d` file in midna shells (its data dir is first in `XDG_DATA_DIRS`).
 pub const FISH_CONF: &str = include_str!("shell/midna.fish");
+/// What PowerShell runs once its profiles have (Windows; see [`powershell_argv`]).
+pub const POWERSHELL_INIT: &str = include_str!("shell/midna.ps1");
 
 /// The agents a shell terminal hands to midna.
 pub const AGENTS: [AgentKind; 2] = [AgentKind::Claude, AgentKind::Codex];
@@ -65,6 +67,40 @@ fn fish_data(home: &Path) -> PathBuf {
     home.join("shell").join("fish")
 }
 
+#[cfg(windows)]
+fn powershell_init(home: &Path) -> PathBuf {
+    home.join("shell").join("powershell").join("midna.ps1")
+}
+
+/// PowerShell (`powershell` or `pwsh`, with only the flags midna starts it with) made to run
+/// `init` after its profiles and stay: `-NoExit -EncodedCommand`. The command reads the file
+/// and runs its text, which no execution policy stops (a policy blocks script files, and
+/// Windows ships with `Restricted`).
+#[cfg(windows)]
+pub fn powershell_argv(argv: &[String], init: &Path) -> Option<Vec<String>> {
+    let plain = argv[1..].iter().all(|a| a.eq_ignore_ascii_case("-NoLogo") || a.eq_ignore_ascii_case("-NoProfile"));
+    if !plain {
+        return None;
+    }
+    let path = init.to_string_lossy().replace('\'', "''");
+    let command = format!(". ([ScriptBlock]::Create([IO.File]::ReadAllText('{path}')))");
+    let utf16: Vec<u8> = command.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    Some(argv.iter().cloned().chain(["-NoExit".into(), "-EncodedCommand".into(), base64(&utf16)]).collect())
+}
+
+#[cfg(windows)]
+fn base64(bytes: &[u8]) -> String {
+    const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for c in bytes.chunks(3) {
+        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+        for i in 0..4 {
+            out.push(if i <= c.len() { ABC[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
+        }
+    }
+    out
+}
+
 /// (Re)write the shims and the shells' startup files (daemon start).
 pub fn write_files(d: &Daemon) {
     let write = |path: PathBuf, body: &str, mode: u32| {
@@ -74,7 +110,10 @@ pub fn write_files(d: &Daemon) {
         if std::fs::read_to_string(&path).ok().as_deref() != Some(body) {
             let tmp = path.with_extension("tmp");
             if std::fs::write(&tmp, body).is_ok() {
+                #[cfg(unix)]
                 let _ = std::fs::set_permissions(&tmp, std::os::unix::fs::PermissionsExt::from_mode(mode));
+                #[cfg(windows)]
+                let _ = mode;
                 let _ = std::fs::rename(&tmp, &path);
             }
         }
@@ -84,9 +123,53 @@ pub fn write_files(d: &Daemon) {
     for a in AGENTS {
         write(shims_dir(home).join(a.as_str()), &shim_script(&cli, a.as_str()), 0o755);
     }
+    #[cfg(windows)]
+    exe_shims(&shims_dir(home), Path::new(&cli));
     write(zsh_dir(home).join(".zshenv"), ZSHENV, 0o644);
     write(bash_init(home), BASH_INIT, 0o644);
     write(fish_data(home).join("fish").join("vendor_conf.d").join("midna.fish"), FISH_CONF, 0o644);
+    #[cfg(windows)]
+    write(powershell_init(home), POWERSHELL_INIT, 0o644);
+}
+
+/// Windows: only Git Bash runs the sh shims, but every shell (PowerShell, cmd) runs an .exe.
+/// `claude.exe` and `codex.exe` in the shims dir are copies of midna.exe, which runs as `midna
+/// shim <agent>` when started under one of those names. A copy keeps midna.exe's time, so one
+/// that differs in time or size is out of date and is replaced. A shim that's running can't be
+/// replaced or deleted, only renamed: it's moved aside, and removed on a later call. (A hard
+/// link would save the copy but would keep cargo from replacing a dev build's midna.exe while
+/// one runs.)
+#[cfg(windows)]
+pub fn exe_shims(dir: &Path, cli: &Path) {
+    let Some(src) = std::fs::metadata(cli).ok().filter(|m| m.is_file()) else { return };
+    let _ = std::fs::create_dir_all(dir);
+    let marker = dir.join(midna_proto::paths::SHIMS_MARKER);
+    if !marker.is_file() {
+        let _ = std::fs::write(marker, "claude.exe and codex.exe here are copies of midna.exe: started under those names it runs as `midna shim claude|codex`.\n");
+    }
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for e in rd.flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".old")) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    for a in AGENTS {
+        let shim = dir.join(format!("{}.exe", a.as_str()));
+        if std::fs::metadata(&shim).is_ok_and(|m| m.len() == src.len() && m.modified().ok() == src.modified().ok()) {
+            continue;
+        }
+        let tmp = dir.join(format!("{}.exe.tmp", a.as_str()));
+        if std::fs::copy(cli, &tmp).is_err() {
+            continue;
+        }
+        let aside = dir.join(format!("{}.exe.{}.old", a.as_str(), std::process::id()));
+        if shim.exists() && std::fs::rename(&shim, &aside).is_err() {
+            let _ = std::fs::remove_file(&tmp);
+            continue;
+        }
+        if std::fs::rename(&tmp, &shim).is_ok() {
+            let _ = std::fs::remove_file(&aside);
+        }
+    }
 }
 
 /// A shell terminal's launch: the shims dir first on PATH, and the shell's startup files
@@ -98,15 +181,21 @@ pub fn shell_env(d: &Daemon, command: &[String], env: &mut Vec<(String, String)>
         return None;
     }
     let home = &d.cfg.home;
+    // A rebuilt or updated midna.exe reaches the shims before the next `claude` typed here.
+    #[cfg(windows)]
+    exe_shims(&shims_dir(home), Path::new(&crate::global_hooks::global_cli(d)));
     let shims = shims_dir(home).to_string_lossy().into_owned();
     match env.iter_mut().find(|(k, _)| k == "PATH") {
-        Some((_, v)) => *v = format!("{shims}:{v}"),
+        Some((_, v)) => *v = format!("{shims}{}{v}", crate::sys::PATH_SEP),
         None => env.push(("PATH".into(), shims.clone())),
     }
     env.push(("MIDNA_SHIMS".into(), shims));
     let argv = crate::rpc::session::exec_argv(command);
     let shell = argv.first().cloned().unwrap_or_default();
-    let own = match shell.rsplit('/').next().unwrap_or("") {
+    // `bash`, also as Git Bash's `C:\Program Files\Git\bin\bash.exe`.
+    let own = match midna_proto::paths::program_name(&shell) {
+        #[cfg(windows)]
+        name if name.eq_ignore_ascii_case("powershell") || name.eq_ignore_ascii_case("pwsh") => powershell_argv(&argv, &powershell_init(home)),
         "zsh" => {
             if let Ok(z) = std::env::var("ZDOTDIR") {
                 env.push(("MIDNA_ZDOTDIR".into(), z));
@@ -148,6 +237,7 @@ pub fn shell_env(d: &Daemon, command: &[String], env: &mut Vec<(String, String)>
 /// runs). Its login shell's startup files may put the shims dir behind the real binary on
 /// PATH, and nothing moves it back before a `-c` command. The second value is the binary an
 /// absolute path named, for `MIDNA_SHIM_REAL`. Nothing for any other command.
+#[cfg(unix)]
 fn agent_argv(shims: &Path, shell: &str, command: &[String]) -> Option<(Vec<String>, Option<String>)> {
     // `claude`, or an absolute path to a `claude` that is there.
     let known = |word: &str| -> Option<(AgentKind, Option<String>)> {
@@ -173,6 +263,39 @@ fn agent_argv(shims: &Path, shell: &str, command: &[String]) -> Option<(Vec<Stri
             let mut v = if real.is_some() { vec![shim(agent)] } else { vec![shell.into(), "-l".into(), "-c".into(), "exec \"$0\" \"$@\"".into(), shim(agent)] };
             v.extend(args.iter().cloned());
             Some((v, real))
+        }
+        [] => None,
+    }
+}
+
+/// The same on Windows. The terminal's PATH starts with the shims and nothing puts it behind the
+/// real binary, so a bare `claude` gets the shim as it is, except where a POSIX login shell (Git
+/// Bash) builds a PATH of its own.
+#[cfg(windows)]
+fn agent_argv(shims: &Path, shell: &str, command: &[String]) -> Option<(Vec<String>, Option<String>)> {
+    // `claude`, or an absolute path to a `claude.exe` or `claude.cmd` that is there.
+    let known = |word: &str| -> Option<(AgentKind, Option<String>)> {
+        let p = Path::new(word);
+        let name = if p.is_absolute() { p.is_file().then(|| p.file_stem())??.to_str()? } else { word };
+        let agent = AGENTS.into_iter().find(|a| a.as_str().eq_ignore_ascii_case(name))?;
+        Some((agent, p.is_absolute().then(|| word.to_string())))
+    };
+    match command {
+        // One string for the shell: only its first word changes.
+        [one] if one.contains(char::is_whitespace) => {
+            let line = one.trim_start();
+            let (word, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+            let (agent, real) = known(word)?;
+            let word = match crate::rpc::session::shell_kind(shell).as_str() {
+                "pwsh" | "powershell" | "cmd" => agent.as_str().to_string(),
+                _ => crate::hooks::sh_quote(&shims.join(agent.as_str()).to_string_lossy().replace('\\', "/")),
+            };
+            Some((crate::rpc::session::exec_argv(&[format!("{word} {rest}")]), real))
+        }
+        [prog, args @ ..] => {
+            let (agent, real) = known(prog)?;
+            let shim = shims.join(format!("{}.exe", agent.as_str())).to_string_lossy().into_owned();
+            Some((std::iter::once(shim).chain(args.iter().cloned()).collect(), real))
         }
         [] => None,
     }
@@ -251,7 +374,7 @@ fn run_with_timeout(bin: &str, args: &[&str], max: Duration) -> Option<String> {
 // ------------------------------------------------------------------ adopt / end / restart
 
 fn alive(pid: i32) -> bool {
-    pid > 1 && unsafe { libc::kill(pid, 0) } == 0
+    pid > 1 && crate::sys::alive(pid)
 }
 
 /// The command midna runs for `args` typed to `bin` in `cwd`: midna's flags first (Claude's
@@ -387,10 +510,10 @@ pub fn restart(d: &Arc<Daemon>, s: &Session, resume: bool, reason: &str, actor: 
     }
     // The agent exits on SIGHUP (Claude stops its background shells itself); killed, they'd
     // live on.
-    unsafe { libc::kill(child, libc::SIGHUP) };
+    crate::sys::signal(child, crate::sys::Sig::Hup);
     crate::rpc::session::wait_gone(child, Duration::from_secs(3));
     if alive(child) {
-        unsafe { libc::kill(child, libc::SIGKILL) };
+        crate::sys::signal(child, crate::sys::Sig::Kill);
         crate::rpc::session::wait_gone(child, Duration::from_secs(2));
     }
     crate::rpc::session::stop_orphans(&procs);
@@ -405,6 +528,7 @@ mod tests {
         v.iter().map(|x| x.to_string()).collect()
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_agent_command_runs_through_the_shim() {
         let shims = Path::new("/h/shims");
@@ -421,6 +545,7 @@ mod tests {
         assert_eq!(real, None);
     }
 
+    #[cfg(unix)]
     #[test]
     fn an_absolute_agent_runs_the_shim_directly_with_that_binary() {
         let dir = std::env::temp_dir().join(format!("midna-adopt-{}", std::process::id()));
@@ -433,6 +558,24 @@ mod tests {
         assert_eq!(real.as_deref(), Some(bin.as_str()));
         // Not there: run as given.
         assert!(agent_argv(Path::new("/h/shims"), "/bin/zsh", &s(&["/nowhere/claude"])).is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_agent_command_runs_through_the_exe_shim() {
+        let shims = Path::new(r"C:\h\shims");
+        assert_eq!(agent_argv(shims, "pwsh", &s(&["claude", "--model", "opus"])), Some((s(&[r"C:\h\shims\claude.exe", "--model", "opus"]), None)));
+        let line = |shell: &str, c: &str| agent_argv(shims, shell, &s(&[c])).map(|(argv, real)| (argv.last().unwrap().clone(), real));
+        assert_eq!(line("pwsh.exe", "  claude --resume x"), Some(("claude --resume x".into(), None)));
+        assert_eq!(line(r"C:\Program Files\Git\bin\bash.exe", "codex resume x"), Some(("'C:/h/shims/codex' resume x".into(), None)));
+
+        let dir = std::env::temp_dir().join(format!("midna-adopt-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("Claude.cmd").to_string_lossy().into_owned();
+        std::fs::write(&bin, "").unwrap();
+        assert_eq!(agent_argv(shims, "pwsh", &[bin.clone(), "hi".into()]), Some((s(&[r"C:\h\shims\claude.exe", "hi"]), Some(bin))));
+        assert!(agent_argv(shims, "pwsh", &s(&[r"C:\nowhere\claude.exe"])).is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -8,8 +8,9 @@
 //!
 //! - It never fails. `session.open` returns the terminal at once, so callers (and the task
 //!   board's terminal cap, which counts open terminals) see it and don't retry. Its process is a
-//!   small `/bin/sh` that prints why it waits and execs the agent once its go file
-//!   (`<home>/admit/<id>`) appears. Ctrl-C in the terminal starts it now.
+//!   small `/bin/sh` script that prints why it waits and execs the agent once its go file
+//!   (`<home>/admit/<id>`) appears; on Windows, `midna admit-wait`, which runs the agent as its
+//!   child (no Git Bash needed). Ctrl-C in the terminal starts it now.
 //! - It shows: the custom status [`WAITING`], with the load in its detail, until it starts.
 //! - Its queued messages wait too (`queue::readiness`): nothing is typed into the wrapper.
 //! - The line is `State.admit_line`, oldest first, so it outlives a daemon upgrade (the wrappers
@@ -29,8 +30,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The custom status a held terminal shows.
-pub const WAITING: &str = "Waiting for the Mac";
-/// The wrapper's `$0`: how a terminal still waiting is told from one whose agent runs.
+pub const WAITING: &str = midna_proto::wording::os("Waiting for the Mac", "Waiting for the PC");
+/// The wrapper's `$0`: how a terminal still waiting is told from one whose agent runs. On
+/// Windows it marks a Git Bash wrapper an older midnad started (see [`waiting`]).
 const WRAPPER: &str = "midna-wait";
 const TICK: Duration = Duration::from_secs(2);
 /// Least time between two terminals starting from the line.
@@ -39,6 +41,7 @@ const GAP: Duration = Duration::from_secs(10);
 const CALM_SHARE: f64 = 0.8;
 /// The wrapper: `$1` is the go file, `$2` the message, the rest the agent's argv. A trapped
 /// SIGINT (Ctrl-C) starts it now; exec puts the trap back to the default for the agent.
+#[cfg(unix)]
 const SCRIPT: &str = r#"f=$1; trap 'go=1' INT; printf '%s\n' "$2"; shift 2; while [ -z "$go" ] && [ ! -e "$f" ]; do sleep 1; done; rm -f "$f"; exec "$@""#;
 
 #[derive(Default)]
@@ -90,7 +93,8 @@ pub fn admission(d: &Daemon, ctx: &Ctx) -> Admission {
     if ctx.is_human() {
         return match over(&l, at) {
             true => Admission::Warn(format!(
-                "\x1b[33mmidna: the Mac is overloaded ({}). This agent starts anyway because you opened it; agents others start wait their turn (guard.hold_agents_at).\x1b[0m\r\n",
+                "\x1b[33mmidna: the {} is overloaded ({}). This agent starts anyway because you opened it; agents others start wait their turn (guard.hold_agents_at).\x1b[0m\r\n",
+                midna_proto::wording::MAC,
                 describe(&l)
             )),
             false => Admission::Start,
@@ -108,12 +112,25 @@ pub fn wrap(d: &Daemon, sid: &str, l: &SystemLoad, argv: Vec<String>) -> Vec<Str
     }
     let _ = std::fs::remove_file(&go);
     let msg = format!(
-        "\x1b[33mmidna: the Mac is overloaded ({}), so this agent waits its turn and starts once it calms down (guard.hold_agents_at). Press Ctrl-C to start it now.\x1b[0m",
+        "\x1b[33mmidna: the {} is overloaded ({}), so this agent waits its turn and starts once it calms down (guard.hold_agents_at). Press Ctrl-C to start it now.\x1b[0m",
+        midna_proto::wording::MAC,
         describe(l)
     );
-    let mut v = vec!["/bin/sh".into(), "-c".into(), SCRIPT.into(), WRAPPER.into(), go.to_string_lossy().into_owned(), msg];
+    let mut v = wrapper(&d.cfg.cli_path, go.to_string_lossy().into_owned(), msg);
     v.extend(argv);
     v
+}
+
+/// The wrapper's argv up to the agent's: the go file, then the message.
+#[cfg(unix)]
+fn wrapper(_cli: &str, go: String, msg: String) -> Vec<String> {
+    vec![crate::sys::posix_sh(), "-c".into(), SCRIPT.into(), WRAPPER.into(), go, msg]
+}
+
+/// Windows: midna.exe itself (`midna admit-wait`), so a PC without Git for Windows runs it too.
+#[cfg(windows)]
+fn wrapper(cli: &str, go: String, msg: String) -> Vec<String> {
+    vec![cli.into(), "admit-wait".into(), go, msg, "--".into()]
 }
 
 /// Put a just-opened terminal running [`wrap`] in line.
@@ -133,7 +150,7 @@ pub fn hold(d: &Daemon, sid: &str, l: &SystemLoad) {
         base: StatusState::Idle,
         clear_on: StatusClear::Never,
         trigger_id: None,
-        detail: Some(format!("The Mac is overloaded ({}). This agent starts once it calms down; Ctrl-C in the terminal starts it now.", describe(l))),
+        detail: Some(format!("The {} is overloaded ({}). This agent starts once it calms down; Ctrl-C in the terminal starts it now.", midna_proto::wording::MAC, describe(l))),
         needs_you_id: None,
         since: time::now_rfc3339(),
     };
@@ -160,9 +177,28 @@ pub fn start(d: &Arc<Daemon>) {
     });
 }
 
-/// Whether the terminal's process is still the wrapper waiting for its go file.
-fn wrapper_runs(pid: Option<i32>) -> bool {
+/// Whether the terminal's process `pid` is still the wrapper waiting for its go file `go`.
+#[cfg(unix)]
+fn waiting(_go: &std::path::Path, pid: Option<i32>) -> bool {
     pid.and_then(crate::procs::command_line).is_some_and(|c| c.split(' ').any(|a| a == WRAPPER))
+}
+
+/// Windows: it runs and hasn't started the agent, its only child (there's no exec, so its
+/// command line never changes). A child is a process started since the wrapper was: one whose
+/// parent had that pid before it is older.
+///
+/// A held terminal can outlive an upgrade, and older builds held it in a Git Bash `sh -c`
+/// wrapper (`$0` [`WRAPPER`]) whose `sleep` loop has children while it waits. That one left
+/// `<go file>.started` before it ran the agent, so that mark still tells for it.
+#[cfg(windows)]
+fn waiting(go: &std::path::Path, pid: Option<i32>) -> bool {
+    let Some(pid) = pid.filter(|&p| crate::sys::alive(p)) else { return false };
+    if crate::procs::command_line(pid).is_some_and(|c| c.split(' ').any(|a| a == WRAPPER)) {
+        return !go.with_extension("started").exists();
+    }
+    let Some(born) = crate::procs::start_time(pid) else { return false };
+    let snap = crate::procs::snapshot();
+    !snap.iter().any(|(&c, &(parent, _))| parent == pid && c != pid && crate::procs::start_time(c).is_some_and(|t| t >= born))
 }
 
 fn tick(d: &Daemon) {
@@ -178,7 +214,7 @@ fn tick(d: &Daemon) {
     for (sid, pid) in pids {
         match pid {
             None => leave(d, &sid, None),
-            Some(pid) if !wrapper_runs(pid) => leave(d, &sid, Some("started")),
+            Some(pid) if !waiting(&go_file(d, &sid), pid) => leave(d, &sid, Some("started")),
             _ => {}
         }
     }
@@ -207,6 +243,9 @@ fn tick(d: &Daemon) {
 fn leave(d: &Daemon, sid: &str, why: Option<&str>) {
     d.core().state.admit_line.retain(|s| s != sid);
     d.mark_dirty();
+    // An older build's Git Bash wrapper's mark (see `waiting`).
+    #[cfg(windows)]
+    let _ = std::fs::remove_file(go_file(d, sid).with_extension("started"));
     let Some(why) = why else {
         let _ = std::fs::remove_file(go_file(d, sid));
         return;
@@ -252,24 +291,66 @@ mod tests {
         assert!(calm(&load(900, true), 0));
     }
 
+    #[cfg(unix)]
     #[test]
     fn the_wrapper_waits_for_its_go_file_then_execs() {
         let dir = std::env::temp_dir().join(format!("midna-admit-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let go = dir.join("go");
         let out = dir.join("out");
-        let mut child = std::process::Command::new("/bin/sh")
-            .args(["-c", SCRIPT, WRAPPER, &go.to_string_lossy(), "waiting", "/bin/sh", "-c", &format!("echo ran \"$@\" > {}", out.display()), "x", "a b"])
+        let sh = crate::sys::posix_sh();
+        let mut child = std::process::Command::new(&sh)
+            .args(["-c", SCRIPT, WRAPPER, &go.to_string_lossy(), "waiting", &sh, "-c", &format!("echo ran \"$@\" > '{}'", out.display()), "x", "a b"])
             .stdout(std::process::Stdio::null())
             .spawn()
             .unwrap();
         std::thread::sleep(Duration::from_millis(300));
         assert!(child.try_wait().unwrap().is_none(), "it waits");
-        assert!(wrapper_runs(Some(child.id() as i32)));
+        assert!(waiting(&go, Some(child.id() as i32)));
         std::fs::write(&go, b"").unwrap();
         assert!(child.wait().unwrap().success());
         assert_eq!(std::fs::read_to_string(&out).unwrap(), "ran a b\n");
         assert!(!go.exists(), "the go file is gone");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Windows: the wrapper is `midna admit-wait` (`tests/admit.rs` runs it), and it waits until
+    /// it has a child, the agent. An older build's Git Bash wrapper waits until its mark.
+    #[cfg(windows)]
+    #[test]
+    fn a_wrapper_waits_until_it_starts_a_child() {
+        use std::process::{Child, Command, Stdio};
+        let v = wrapper(r"C:\m\midna.exe", r"C:\h\admit\s1".into(), "msg".into());
+        assert_eq!(v, [r"C:\m\midna.exe", "admit-wait", r"C:\h\admit\s1", "msg", "--"]);
+        let dir = std::env::temp_dir().join(format!("midna-admit-win-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let go = dir.join("go");
+        // `cmd /c ping …` (and its words after), once cmd has started ping.
+        let with_child = |more: &[&str]| -> (Child, i32) {
+            let p = Command::new("cmd").args(["/c", "ping", "-n", "30", "127.0.0.1", ">nul"]).args(more).spawn().unwrap();
+            let pid = p.id() as i32;
+            let c = (0..50).find_map(|_| {
+                std::thread::sleep(Duration::from_millis(100));
+                crate::procs::snapshot().into_iter().find(|&(_, (parent, _))| parent == pid).map(|(c, _)| c)
+            });
+            (p, c.expect("cmd started ping"))
+        };
+        let mut alone = Command::new("ping").args(["-n", "30", "127.0.0.1"]).stdout(Stdio::null()).spawn().unwrap();
+        assert!(waiting(&go, Some(alone.id() as i32)), "no child yet");
+        let (mut runs, runs_child) = with_child(&[]);
+        assert!(!waiting(&go, Some(runs.id() as i32)), "its agent runs");
+        assert!(!waiting(&go, None), "closed");
+        // The old wrapper's `sleep` is a child too; only its mark says the agent started.
+        let (mut old, old_child) = with_child(&["&", "echo", WRAPPER]);
+        assert!(waiting(&go, Some(old.id() as i32)), "an old wrapper with a child still waits");
+        std::fs::write(go.with_extension("started"), b"").unwrap();
+        assert!(!waiting(&go, Some(old.id() as i32)), "its mark says it started");
+        for c in [runs_child, old_child] {
+            crate::sys::signal(c, crate::sys::Sig::Kill);
+        }
+        for p in [&mut alone, &mut runs, &mut old] {
+            let _ = (p.kill(), p.wait());
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -126,7 +126,13 @@ fn main() {
         detach(&cfg, &passthrough);
         return;
     }
+    // Windows: a restart plan that the midnad started for it never got to (it died first).
+    #[cfg(windows)]
+    let resume = resume.or_else(|| midnad::upgrade::leftover(&cfg.home));
+    #[cfg(windows)]
+    let cfg = work_in_home(cfg);
     // launchd's soft limit is 256: ~50 agents with their connections run out of it.
+    #[cfg(unix)]
     match midnad::fd_limit::raise() {
         Ok((before, after)) if after > before => eprintln!("midnad: open-file limit {before} -> {after}"),
         Ok(_) => {}
@@ -136,7 +142,15 @@ fn main() {
         Ok(h) => {
             let c = &h.daemon.cfg;
             eprintln!("midnad {} listening on {} (home {}, pid {})", midna_proto::VERSION, c.socket.display(), c.home.display(), std::process::id());
+            #[cfg(windows)]
+            match (midnad::pty::keeper_exe(), midnad::pty::conpty_dll()) {
+                (Err(e), _) => eprintln!("midnad: no terminal will start: {e}"),
+                (Ok(k), Some(dll)) => eprintln!("midnad: terminals run in {}, each kept by {}", dll.display(), k.display()),
+                (Ok(k), None) => eprintln!("midnad: terminals run in Windows' own ConPTY, each kept by {}", k.display()),
+            }
             // Children nothing waits for, such as ones still running when an upgrade exec'd.
+            // (Windows keeps no zombies.)
+            #[cfg(unix)]
             midnad::reaper::start();
             install_signals(h.daemon.clone());
             h.wait();
@@ -171,10 +185,30 @@ fn upgrade_client(cfg: &midnad::Config, path: &str) {
     }
 }
 
+#[cfg(unix)]
 static SIGNAL_PIPE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(-1);
+
+/// Windows: Ctrl+C, Ctrl+Break or closing the console window stop the daemon (hanging up
+/// every terminal). There's no graceful restart to fall back from. A detached daemon has no
+/// console, so only `midna daemon stop` reaches it.
+#[cfg(windows)]
+fn install_signals(d: std::sync::Arc<midnad::daemon::Daemon>) {
+    static DAEMON: std::sync::OnceLock<std::sync::Arc<midnad::daemon::Daemon>> = std::sync::OnceLock::new();
+    let _ = DAEMON.set(d);
+    // Windows runs the handler on a thread of its own, so it may block while the daemon stops.
+    unsafe extern "system" fn on_ctrl(_kind: u32) -> windows_sys::core::BOOL {
+        if let Some(d) = DAEMON.get() {
+            eprintln!("midnad: console closed or interrupted: stopping (hanging up every terminal)");
+            midnad::server::stop_daemon(d);
+        }
+        1
+    }
+    unsafe { windows_sys::Win32::System::Console::SetConsoleCtrlHandler(Some(on_ctrl), 1) };
+}
 
 /// Signals go through a self-pipe to a normal thread (a handoff can't run in a handler).
 /// SIGTERM: graceful restart, falling back to a stop. SIGINT: stop.
+#[cfg(unix)]
 fn install_signals(d: std::sync::Arc<midnad::daemon::Daemon>) {
     let mut p = [0; 2];
     if unsafe { libc::pipe(p.as_mut_ptr()) } != 0 {
@@ -227,6 +261,23 @@ fn install_signals(d: std::sync::Arc<midnad::daemon::Daemon>) {
         .expect("signal thread");
 }
 
+#[cfg(windows)]
+fn launchd_setup(_cfg: &midnad::Config, _passthrough: &[String]) {}
+
+/// Windows: work in the home rather than wherever midnad was started (the app's folder, or a
+/// project's when a terminal started it). Windows won't rename or delete a folder a running
+/// process works in, and the terminals' console hosts inherit it. Relative paths are made
+/// absolute first, so they still name the same files.
+#[cfg(windows)]
+fn work_in_home(mut cfg: midnad::Config) -> midnad::Config {
+    if let (Ok(home), Ok(socket)) = (std::path::absolute(&cfg.home), std::path::absolute(&cfg.socket)) {
+        (cfg.home, cfg.socket) = (home, socket);
+        let _ = std::fs::create_dir_all(&cfg.home);
+        let _ = std::env::set_current_dir(&cfg.home);
+    }
+    cfg
+}
+
 /// launchd runs the binary inside Midna.app (SMAppService needs a `BundleProgram`). That copy
 /// is replaced by every app update, so hand off to the stable install at `bin/current/midnad`
 /// (installing ourselves first if there is none) — a crash restart or a login then runs the
@@ -234,6 +285,7 @@ fn install_signals(d: std::sync::Arc<midnad::daemon::Daemon>) {
 /// and `daemon.restart` finds us under `bin/`. Nothing here touches the network: the first
 /// connection is made by the image at the fixed path. launchd gives us no useful stdout/stderr,
 /// so both go to `$MIDNA_HOME/midnad.log`.
+#[cfg(unix)]
 fn launchd_setup(cfg: &midnad::Config, passthrough: &[String]) {
     use std::os::unix::ffi::OsStrExt;
     let _ = std::fs::create_dir_all(&cfg.home);
@@ -272,8 +324,8 @@ fn launchd_setup(cfg: &midnad::Config, passthrough: &[String]) {
 }
 
 fn detach(cfg: &midnad::Config, passthrough: &[String]) {
-    use std::os::unix::process::CommandExt;
-    if std::os::unix::net::UnixStream::connect(&cfg.socket).is_ok() {
+    use midna_proto::ipc::UnixStream;
+    if UnixStream::connect(&cfg.socket).is_ok() {
         eprintln!("midnad already running on {}", cfg.socket.display());
         return;
     }
@@ -282,19 +334,36 @@ fn detach(cfg: &midnad::Config, passthrough: &[String]) {
     let out = std::fs::OpenOptions::new().create(true).append(true).open(&log).expect("open midnad.log");
     let mut cmd = std::process::Command::new(std::env::current_exe().expect("current exe"));
     cmd.arg("--foreground").args(passthrough).stdin(std::process::Stdio::null()).stdout(out.try_clone().unwrap()).stderr(out);
+    #[cfg(unix)]
     unsafe {
+        use std::os::unix::process::CommandExt;
         cmd.pre_exec(|| {
             libc::setsid();
             Ok(())
         });
     }
-    if let Err(e) = cmd.spawn() {
+    // Windows: a console with no window (not DETACHED_PROCESS, no console at all: then every
+    // console program midnad runs, git on each status refresh, gets a window of its own that
+    // flashes up), its own process group, and out of the caller's job when the job allows it
+    // (a terminal's job ends everything in it when the terminal closes).
+    #[cfg(windows)]
+    let spawned = {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::{CREATE_BREAKAWAY_FROM_JOB, CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW};
+        cmd.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP | CREATE_BREAKAWAY_FROM_JOB).spawn().or_else(|_| {
+            cmd.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP);
+            cmd.spawn()
+        })
+    };
+    #[cfg(unix)]
+    let spawned = cmd.spawn();
+    if let Err(e) = spawned {
         eprintln!("midnad: could not start: {e}");
         std::process::exit(1);
     }
     let t0 = Instant::now();
     while t0.elapsed() < Duration::from_secs(5) {
-        if std::os::unix::net::UnixStream::connect(&cfg.socket).is_ok() {
+        if UnixStream::connect(&cfg.socket).is_ok() {
             println!("midnad started ({})", cfg.socket.display());
             return;
         }

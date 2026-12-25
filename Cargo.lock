@@ -4126,6 +4126,7 @@ dependencies = [
  "midnad",
  "serde",
  "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4137,6 +4138,18 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "uds_windows",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "midna-pty"
+version = "0.1.0-beta.75"
+dependencies = [
+ "midna-proto",
+ "serde",
+ "serde_json",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4148,10 +4161,12 @@ dependencies = [
  "core-foundation-sys",
  "ed25519-dalek",
  "hmac",
+ "image",
  "libc",
  "libghostty-vt",
  "lz4_flex",
  "midna-proto",
+ "midna-pty",
  "security-framework",
  "serde",
  "serde_json",
@@ -4159,6 +4174,8 @@ dependencies = [
  "snow",
  "tiny_http",
  "toml_edit 0.25.15+spec-1.1.0",
+ "windows 0.62.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -1,6 +1,9 @@
 //! The real midnad binary, started the way launchd starts it (soft open-file limit 256), raises
 //! that limit and keeps it across a graceful restart's execv. Terminals inherit the raised limit,
 //! so a terminal's `ulimit -n` shows what the daemon has. Runs on a temp MIDNA_HOME.
+//!
+//! Unix only: RLIMIT_NOFILE. Windows has no soft handle limit to run into.
+#![cfg(unix)]
 use midna_proto::Client;
 use serde_json::{Value, json};
 use std::os::unix::process::CommandExt;

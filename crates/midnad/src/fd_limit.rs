@@ -9,6 +9,7 @@ pub const WANT: u64 = 10240;
 
 /// Lift the soft RLIMIT_NOFILE to `WANT` (or the hard limit, if that's lower). Never lowers it.
 /// Returns (before, after).
+#[cfg(unix)]
 pub fn raise() -> io::Result<(u64, u64)> {
     let mut r = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
     if unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut r) } != 0 {
@@ -27,12 +28,14 @@ pub fn raise() -> io::Result<(u64, u64)> {
 }
 
 /// The soft limit now.
+#[cfg(unix)]
 pub fn soft_limit() -> Option<u64> {
     let mut r = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
     (unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut r) } == 0).then_some(r.rlim_cur as u64)
 }
 
 /// How many files this process has open.
+#[cfg(unix)]
 pub fn open_count() -> Option<usize> {
     let dir = if cfg!(target_os = "linux") { "/proc/self/fd" } else { "/dev/fd" };
     // The directory handle itself shows up in the listing.
@@ -40,11 +43,13 @@ pub fn open_count() -> Option<usize> {
 }
 
 /// Out of file handles: this process (EMFILE) or the whole system (ENFILE).
+#[cfg(unix)]
 pub fn exhausted(e: &io::Error) -> bool {
     matches!(e.raw_os_error(), Some(libc::EMFILE | libc::ENFILE))
 }
 
 /// `e` again, saying whose handles ran out and how many are open when it's EMFILE/ENFILE.
+#[cfg(unix)]
 pub fn explain(e: io::Error) -> io::Error {
     if !exhausted(&e) {
         return e;
@@ -60,7 +65,22 @@ pub fn explain(e: io::Error) -> io::Error {
     io::Error::new(e.kind(), msg)
 }
 
-#[cfg(test)]
+/// Windows has no soft limit to raise: a process may hold millions of handles. Running out is
+/// ERROR_TOO_MANY_OPEN_FILES (4).
+#[cfg(windows)]
+pub fn exhausted(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(4)
+}
+
+#[cfg(windows)]
+pub fn explain(e: io::Error) -> io::Error {
+    if !exhausted(&e) {
+        return e;
+    }
+    io::Error::new(e.kind(), "midnad is out of handles (ERROR_TOO_MANY_OPEN_FILES)")
+}
+
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 

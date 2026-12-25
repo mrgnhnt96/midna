@@ -368,7 +368,7 @@ pub fn add(d: &Daemon, sid: &str, p: &LinksAddParams, by: Actor) -> Result<Link,
     let target = p.target.trim();
     let (kind, target, derived) = if target.starts_with("http://") || target.starts_with("https://") {
         classify_url(target)
-    } else if target.starts_with('/') {
+    } else if paths::is_absolute(target) {
         let cwd = d.core().state.session(sid).map(|s| s.cwd.clone()).unwrap_or_default();
         (LinkKind::File, target.to_string(), file_title(target, &cwd))
     } else if let Some(found) = added_app_link(target, &crate::schemes::app_for) {
@@ -474,7 +474,7 @@ pub fn scan_entry(v: &Value, cwd: &str, tools: &mut HashMap<String, (String, Opt
                             }
                             "Write" | "Edit" | "MultiEdit" | "NotebookEdit" => {
                                 let path = input.get("file_path").or(input.get("notebook_path")).and_then(Value::as_str).unwrap_or("");
-                                if path.starts_with('/') && !scratch(path) {
+                                if paths::is_absolute(path) && !scratch(path) {
                                     let source = if name == "Write" { LinkSource::Created } else { LinkSource::Edited };
                                     out.push(Found { kind: LinkKind::File, target: path.to_string(), title: file_title(path, cwd), named: false, source, via: Some(name.clone()) });
                                 }
@@ -489,7 +489,7 @@ pub fn scan_entry(v: &Value, cwd: &str, tools: &mut HashMap<String, (String, Opt
                         }
                         if let Some(id) = part.get("id").and_then(Value::as_str) {
                             let via = match name.as_str() {
-                                "Bash" => input.get("command").and_then(Value::as_str).map(command_head),
+                                "Bash" | "PowerShell" => input.get("command").and_then(Value::as_str).map(command_head),
                                 n => Some(n.rsplit("__").next().unwrap_or(n).to_string()),
                             };
                             tools.insert(id.to_string(), (name, via));
@@ -507,14 +507,14 @@ pub fn scan_entry(v: &Value, cwd: &str, tools: &mut HashMap<String, (String, Opt
 /// Tools whose output is worth reading for pull request links: what the agent ran, not what
 /// it read (a `cat` of notes is full of links nobody chose here).
 fn reads_output(tool: &str) -> bool {
-    matches!(tool, "Bash" | "Agent" | "Task") || tool.starts_with("mcp__")
+    matches!(tool, "Bash" | "PowerShell" | "Agent" | "Task") || tool.starts_with("mcp__")
 }
 
 /// Scratch files (the agent's temp and scratchpad dirs) are not worth coming back to.
 fn scratch(path: &str) -> bool {
     let tmp = std::env::temp_dir();
-    let tmp = tmp.to_str().unwrap_or("/tmp").trim_end_matches('/');
-    [tmp, "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"].iter().any(|d| path.strip_prefix(d).is_some_and(|r| r.starts_with('/')))
+    let tmp = tmp.to_str().unwrap_or("/tmp");
+    [tmp, "/tmp", "/private/tmp", "/var/folders", "/private/var/folders"].iter().any(|d| paths::inside(path, d).is_some())
 }
 
 fn result_texts(content: Option<&Value>) -> Vec<&str> {
@@ -648,14 +648,11 @@ pub fn classify_url(url: &str) -> (LinkKind, String, String) {
 
 /// A path relative to the terminal's directory when inside it, else with `~` for home.
 pub fn file_title(path: &str, cwd: &str) -> String {
-    let cwd = cwd.trim_end_matches('/');
-    if !cwd.is_empty()
-        && let Some(rel) = path.strip_prefix(cwd).and_then(|r| r.strip_prefix('/'))
-    {
+    if let Some(rel) = paths::inside(path, cwd) {
         return rel.to_string();
     }
-    if let Ok(home) = std::env::var("HOME")
-        && let Some(rel) = path.strip_prefix(home.trim_end_matches('/')).filter(|r| r.starts_with('/'))
+    if let Some(home) = paths::home_var()
+        && let Some(rel) = paths::after(path, &home).filter(|r| !r.is_empty())
     {
         return format!("~{rel}");
     }
@@ -752,6 +749,20 @@ mod tests {
         assert_eq!(command_head("FOO=1 git push -u origin main"), "git push");
         assert_eq!(command_head("git push origin feat/x"), "git push origin");
         assert_eq!(command_head("./scripts/smoke.sh"), "./scripts/smoke.sh");
+    }
+
+    #[test]
+    fn a_powershell_call_counts_as_a_command() {
+        let mut tools = HashMap::new();
+        let call = json!({"type":"assistant","message":{"content":[{"type":"tool_use","id":"p1","name":"PowerShell","input":{"command":"gh pr create --fill"}}]}});
+        let result = json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"p1","content":"https://github.com/o/r/pull/7\n"}]}});
+        let mut links = vec![];
+        for l in [call, result] {
+            let f = scan_entry(&l, r"C:\p", &mut tools);
+            record(&mut links, f, "2026-10-04T10:00:00Z", None);
+        }
+        let got: Vec<(&str, LinkSource, Option<&str>)> = links.iter().map(|l| (l.target.as_str(), l.source, l.via.as_deref())).collect();
+        assert_eq!(got, [("https://github.com/o/r/pull/7", LinkSource::Tool, Some("gh pr create"))]);
     }
 
     #[test]

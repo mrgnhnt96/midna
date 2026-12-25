@@ -4,7 +4,7 @@ use common::*;
 use serde_json::json;
 
 fn shell_in(h: &mut midna_proto::Client, dir: &std::path::Path) -> (String, String) {
-    let s = call(h, "session.open", json!({ "kind": "shell", "cwd": dir, "command": ["/bin/sh"], "name": "build" }));
+    let s = call(h, "session.open", json!({ "kind": "shell", "cwd": dir, "command": [sh()], "name": "build" }));
     (s["id"].as_str().unwrap().to_string(), s["project_id"].as_str().unwrap().to_string())
 }
 
@@ -80,7 +80,7 @@ fn a_replaced_terminal_is_recorded_and_a_resumed_one_leaves_the_summary() {
 fn a_terminal_at_root_is_recorded_under_root() {
     let d = TestDaemon::start();
     let mut h = d.human();
-    let s = call(&mut h, "session.open", json!({ "kind": "shell", "project_id": "root", "command": ["/bin/sh"], "name": "scratch" }));
+    let s = call(&mut h, "session.open", json!({ "kind": "shell", "project_id": "root", "command": [sh()], "name": "scratch" }));
     let sid = s["id"].as_str().unwrap().to_string();
     assert_eq!(s["project_id"], "root");
     call(&mut h, "session.close", json!({ "id": sid, "force": true }));

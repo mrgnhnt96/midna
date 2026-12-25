@@ -15,6 +15,8 @@
 //! symlink in one step and then installs over it as usual, so the linked build becomes
 //! `midnad.prev`. The versioned directories stay; the app prunes them.
 //!
+//! Windows keeps a folder per build instead: `install_windows.rs`.
+//!
 //! The path no longer tells two builds apart, so `daemon.info` reports a `build_id` (see
 //! [`build_id`]).
 use sha2::{Digest, Sha256};
@@ -106,6 +108,11 @@ pub fn current_dir(home: &Path) -> PathBuf {
 /// The one path midnad runs from.
 pub fn current_binary(home: &Path) -> PathBuf {
     current_dir(home).join("midnad")
+}
+
+/// The installed `midna` CLI, beside it.
+pub fn current_cli(home: &Path) -> PathBuf {
+    current_dir(home).join("midna")
 }
 
 /// The build the last install replaced: the upgrade watchdog's fallback.

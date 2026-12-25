@@ -2,6 +2,11 @@
 //! can't run in-process). Ports `spikes/daemon-reexec/test.sh` and `test_flood.sh`.
 //!
 //! Every test runs its own daemon on a temp MIDNA_HOME; this test binary is the "GUI" (human).
+//!
+//! Windows has no exec: a new midnad takes every terminal over from its keeper instead, so the
+//! daemon's pid changes (`src/upgrade_windows.rs`). Its stopgap for a new build that can't, a
+//! restart once every agent is idle that reopens each terminal, has tests of its own.
+mod common;
 use midna_proto::{Client, ClientError};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -11,6 +16,20 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 static N: AtomicU32 = AtomicU32::new(0);
+/// The copies of midnad the daemon runs from. A Windows keeper takes only a `midnad.exe` from
+/// its home's `bin` (or beside it) as its client, so there each version is a folder there, with
+/// its keeper beside it.
+const V1: &str = if cfg!(windows) { "bin/v1/midnad.exe" } else { "v1" };
+const V2: &str = if cfg!(windows) { "bin/v2/midnad.exe" } else { "v2" };
+/// The path an install puts midnad at, and launchd runs.
+#[cfg(unix)]
+const INSTALLED: &str = "bin/current/midnad";
+/// Windows: a copy that passes its selftest and exits as it takes the terminals over
+/// (`MIDNA_TEST_RESUME_EXIT`).
+#[cfg(windows)]
+const DIES: &str = "bin/dies/midnad.exe";
+#[cfg(windows)]
+const KEEPER: &str = "midna-pty.exe";
 
 /// This test process's own copy of the built midnad, run once before any test waits on it:
 /// macOS scans a new executable the first time it runs, which takes a second on a calm Mac
@@ -20,17 +39,20 @@ fn built() -> &'static Path {
     static BIN: OnceLock<PathBuf> = OnceLock::new();
     BIN.get_or_init(|| {
         // Left by earlier runs whose process is gone.
-        for e in std::fs::read_dir("/tmp").into_iter().flatten().flatten() {
+        for e in std::fs::read_dir(common::tmp()).into_iter().flatten().flatten() {
             let pid = e.file_name().to_str().and_then(|n| n.strip_prefix("midna-u-bin-")).and_then(|p| p.parse::<i32>().ok());
-            if pid.is_some_and(|p| unsafe { libc::kill(p, 0) } != 0 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)) {
+            if pid.is_some_and(|p| !midnad::sys::alive(p)) {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
-        let dir = PathBuf::from(format!("/tmp/midna-u-bin-{}", std::process::id()));
+        let dir = common::tmp().join(format!("midna-u-bin-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let bin = dir.join("midnad");
+        let bin = dir.join(if cfg!(windows) { "midnad.exe" } else { "midnad" });
         std::fs::copy(env!("CARGO_BIN_EXE_midnad"), &bin).unwrap();
+        // Windows terminals run in the keeper beside midnad (scripts/test.sh builds it).
+        #[cfg(windows)]
+        std::fs::copy(Path::new(env!("CARGO_BIN_EXE_midnad")).with_file_name(KEEPER), dir.join(KEEPER)).expect("midna-pty.exe beside midnad.exe: cargo build -p midna-pty");
         assert!(Command::new(&bin).arg("--version").stdout(Stdio::null()).status().unwrap().success());
         bin
     })
@@ -51,23 +73,45 @@ impl Bin {
 
     /// The daemon reports this load average.
     fn start_with_load(load1: f64) -> Bin {
-        Bin::start_from("v1", load1)
+        Bin::start_with(load1, &[])
     }
 
     /// Installed: started from `bin/current/midnad` (a link to `built()`), as launchd runs it.
+    #[cfg(unix)]
     fn start_installed() -> Bin {
-        Bin::start_from("bin/current/midnad", 0.)
+        Bin::start_from(INSTALLED, 0., &[])
     }
 
-    fn start_from(program: &str, load1: f64) -> Bin {
-        let home = PathBuf::from(format!("/tmp/midna-u-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+    /// The daemon reports this load average, and gets `env` too.
+    fn start_with(load1: f64, env: &[(&str, String)]) -> Bin {
+        Bin::start_from(V1, load1, env)
+    }
+
+    fn start_from(program: &str, load1: f64, env: &[(&str, String)]) -> Bin {
+        let home = common::tmp().join(format!("midna-u-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         let _ = std::fs::remove_dir_all(&home);
-        std::fs::create_dir_all(home.join("bin/current")).unwrap();
-        for v in ["v1", "v2", "bin/current/midnad"] {
-            std::fs::hard_link(built(), home.join(v)).unwrap();
+        std::fs::create_dir_all(&home).unwrap();
+        #[cfg(unix)]
+        let copies = [V1, V2, INSTALLED];
+        #[cfg(windows)]
+        let copies = [V1, V2, DIES];
+        for v in copies {
+            let to = home.join(v);
+            std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+            std::fs::hard_link(built(), &to).unwrap();
+            #[cfg(windows)]
+            std::fs::hard_link(built().with_file_name(KEEPER), to.with_file_name(KEEPER)).unwrap();
         }
-        let log = std::fs::File::create(home.join("daemon.log")).unwrap();
-        let child = Command::new(home.join(program))
+        let child = Bin::launch_exe(&home, &home.join(program), load1, env);
+        let b = Bin { home, child };
+        wait_for(10, "daemon socket", || Client::connect(b.socket()).ok());
+        b
+    }
+
+    /// Start the midnad at `exe` in `home`, logging to daemon.log (appended to, for a second midnad).
+    fn launch_exe(home: &Path, exe: &Path, load1: f64, env: &[(&str, String)]) -> Child {
+        let log = std::fs::OpenOptions::new().create(true).append(true).open(home.join("daemon.log")).unwrap();
+        Command::new(exe)
             .args(["--foreground", "--home"])
             .arg(&home)
             .env_remove("MIDNA_SOCKET")
@@ -79,14 +123,14 @@ impl Bin {
             .env("MIDNA_NOTIFY_SYSTEM", "0")
             .env("MIDNA_UPGRADE_WATCHDOG_SECS", "5")
             .env("MIDNA_DEBUG_LOAD", load1.to_string())
+            .env_remove("MIDNA_DEBUG_NO_HANDOFF")
+            .env_remove("MIDNA_TEST_RESUME_EXIT")
+            .envs(env.iter().map(|(k, v)| (*k, v)))
             .stdin(Stdio::null())
             .stdout(log.try_clone().unwrap())
             .stderr(log)
             .spawn()
-            .unwrap();
-        let b = Bin { home, child };
-        wait_for(10, "daemon socket", || Client::connect(b.socket()).ok());
-        b
+            .unwrap()
     }
 
     fn socket(&self) -> PathBuf {
@@ -95,6 +139,11 @@ impl Bin {
 
     fn path(&self, name: &str) -> String {
         self.home.join(name).to_string_lossy().into_owned()
+    }
+
+    /// The pid of the midnad answering now.
+    fn pid(&self) -> i64 {
+        self.info()["pid"].as_i64().unwrap()
     }
 
     /// A fresh human connection, retried while the daemon is between images.
@@ -141,7 +190,7 @@ impl Drop for Bin {
             std::thread::sleep(Duration::from_millis(50));
         }
         if let Some(p) = pid {
-            unsafe { libc::kill(p as i32, libc::SIGKILL) };
+            midnad::sys::signal(p as i32, midnad::sys::Sig::Kill);
         }
         let _ = self.child.kill();
         let _ = self.child.wait();
@@ -165,6 +214,8 @@ fn wait_for<T>(secs: u64, what: &str, mut f: impl FnMut() -> Option<T>) -> T {
         std::thread::sleep(Duration::from_millis(40));
     }
 }
+
+// The helpers from here serve the tests that keep terminals through an upgrade.
 
 /// Wait for the counter in `id` to pass `n`, for as long as it keeps counting: fails only when
 /// it hasn't moved for 20s. A loaded Mac (or one that backgrounded this test's processes) can
@@ -200,7 +251,7 @@ fn wait_flowing(c: &mut Client, id: &str, done: &str) {
 }
 
 fn open(c: &mut Client, kind: &str, argv: &[&str]) -> (String, i64) {
-    let s = call(c, "session.open", json!({ "kind": kind, "cwd": "/tmp", "command": argv, "cols": 100, "rows": 30 }));
+    let s = call(c, "session.open", json!({ "kind": kind, "cwd": common::tmp(), "command": argv, "cols": 100, "rows": 30 }));
     (s["id"].as_str().unwrap().to_string(), s["pid"].as_i64().unwrap())
 }
 
@@ -213,11 +264,31 @@ fn screen(c: &mut Client, id: &str) -> String {
 }
 
 fn alive(pid: i64) -> bool {
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    midnad::sys::alive(pid as i32)
+}
+
+/// A shell that runs `cmd`: sh, Git's on Windows.
+fn sh_c(cmd: &str) -> Vec<String> {
+    vec![common::sh(), "-c".into(), cmd.into()]
+}
+
+/// An interactive shell and the text its prompt ends with.
+fn interactive() -> (Vec<String>, char) {
+    if cfg!(windows) { (vec![common::sh(), "-i".into()], '$') } else { (vec!["/bin/zsh".into(), "-f".into()], '%') }
+}
+
+fn strs(v: &[String]) -> Vec<&str> {
+    v.iter().map(String::as_str).collect()
+}
+
+/// The path a binary was run from ends with `name` (`v2`, `bin/v2/midnad.exe`).
+fn ends_with(path: &str, name: &str) -> bool {
+    path.replace('\\', "/").ends_with(&format!("/{name}"))
 }
 
 /// A loop printing `C <n>` every 50ms; its HUP trap records any hangup in `hup_file`.
 fn counter_cmd(hup_file: &str) -> String {
+    let hup_file = common::sh_word(hup_file);
     format!("trap 'echo HUP >> {hup_file}' HUP; i=0; while :; do echo C $i; i=$((i+1)); sleep 0.05; done")
 }
 
@@ -238,11 +309,12 @@ fn session(c: &mut Client, id: &str) -> Value {
 fn upgrade_keeps_shells_ids_screens_and_counting() {
     let d = Bin::start();
     let mut c = d.human();
-    let pid0 = d.info()["pid"].as_i64().unwrap();
+    let pid0 = d.pid();
     let hup = d.path("hup");
-    let (loop_id, loop_pid) = open(&mut c, "monitor", &["/bin/sh", "-c", &counter_cmd(&hup)]);
-    let (sh_id, sh_pid) = open(&mut c, "shell", &["/bin/zsh", "-f"]);
-    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains('%').then_some(()));
+    let (loop_id, loop_pid) = open(&mut c, "monitor", &strs(&sh_c(&counter_cmd(&hup))));
+    let (shell, prompt) = interactive();
+    let (sh_id, sh_pid) = open(&mut c, "shell", &strs(&shell));
+    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains(prompt).then_some(()));
     call(&mut c, "session.input", json!({ "id": sh_id, "text": "echo still-$((40+2))-here", "enter": false }));
     wait_for(10, "typed text", || screen(&mut c, &sh_id).contains("echo still-").then_some(()));
     wait_for(10, "counting", || (counts(&read(&mut c, &loop_id, 500)).len() > 10).then_some(()));
@@ -250,16 +322,20 @@ fn upgrade_keeps_shells_ids_screens_and_counting() {
     let before = screen(&mut c, &sh_id);
     let ids_before: Vec<Value> = call(&mut c, "session.list", json!({})).as_array().unwrap().iter().map(|s| s["id"].clone()).collect();
 
-    let r = call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path("v2") }));
+    let r = call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V2) }));
     assert_eq!(r["ok"], json!(true));
     assert_eq!(r["sessions"], json!(2));
     let up = d.wait_upgraded(1);
     assert_eq!(up["sessions_kept"], json!(2), "{up}");
     assert_eq!(up["fallback"], json!(false));
-    assert!(up["to"]["binary"].as_str().unwrap().ends_with("/v2"), "{up}");
+    assert!(ends_with(up["to"]["binary"].as_str().unwrap(), V2), "{up}");
 
     let mut c = d.human();
-    assert_eq!(d.info()["pid"].as_i64().unwrap(), pid0, "same pid after execv");
+    if cfg!(unix) {
+        assert_eq!(d.pid(), pid0, "same pid after execv");
+    } else {
+        assert_ne!(d.pid(), pid0, "a new midnad took the terminals over");
+    }
     let ids_after: Vec<Value> = call(&mut c, "session.list", json!({})).as_array().unwrap().iter().map(|s| s["id"].clone()).collect();
     assert_eq!(ids_after, ids_before, "same session ids");
     for (id, pid) in [(&loop_id, loop_pid), (&sh_id, sh_pid)] {
@@ -283,7 +359,7 @@ fn upgrade_keeps_shells_ids_screens_and_counting() {
     wait_for(10, "command output", || screen(&mut c, &sh_id).lines().any(|l| l.trim() == "still-42-here").then_some(()));
 
     // And again, back to v1 (a second handoff from a resumed image).
-    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path("v1") }));
+    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V1) }));
     let up = d.wait_upgraded(2);
     assert_eq!(up["sessions_kept"], json!(2));
     let mut c = d.human();
@@ -298,15 +374,17 @@ fn upgrade_keeps_shells_ids_screens_and_counting() {
 fn upgrade_during_flood_loses_nothing() {
     let d = Bin::start();
     let mut c = d.human();
-    let (flood, _) = open(&mut c, "monitor", &["/bin/sh", "-c", "yes | head -c 50000000; echo; echo FLOOD-DONE"]);
+    // A pseudoconsole is slower than a pty by far: Windows floods 5 MB.
+    let flood_cmd = format!("yes | head -c {}; echo; echo FLOOD-DONE", if cfg!(windows) { 5_000_000 } else { 50_000_000 });
+    let (flood, _) = open(&mut c, "monitor", &strs(&sh_c(&flood_cmd)));
     // Numbered lines, paced to span both upgrades. Few enough to all stay in the engine's
     // scrollback (libghostty's max_scrollback is a byte budget: ~800 rows at 100 columns).
-    let (nums, _) = open(&mut c, "monitor", &["/bin/sh", "-c", "i=1; while [ $i -le 500 ]; do echo N $i; [ $((i % 10)) = 0 ] && sleep 0.05; i=$((i+1)); done; echo NUMS-DONE"]);
+    let (nums, _) = open(&mut c, "monitor", &strs(&sh_c("i=1; while [ $i -le 500 ]; do echo N $i; [ $((i % 10)) = 0 ] && sleep 0.05; i=$((i+1)); done; echo NUMS-DONE")));
     std::thread::sleep(Duration::from_millis(300));
-    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path("v2") }));
+    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V2) }));
     d.wait_upgraded(1);
     let mut c = d.human();
-    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path("v1") }));
+    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V1) }));
     d.wait_upgraded(2);
     let mut c = d.human();
     // 50 MB takes minutes on a loaded Mac: wait as long as it keeps coming, so only a stall fails.
@@ -325,12 +403,22 @@ fn upgrade_during_flood_loses_nothing() {
 fn selftest_failure_aborts_the_upgrade() {
     let d = Bin::start();
     let mut c = d.human();
-    let pid0 = d.info()["pid"].as_i64().unwrap();
+    let pid0 = d.pid();
     let hup = d.path("hup");
-    let (loop_id, _) = open(&mut c, "monitor", &["/bin/sh", "-c", &counter_cmd(&hup)]);
-    let broken = d.path("broken");
-    std::fs::write(&broken, "#!/bin/sh\necho 'v2 cannot run: simulated' >&2\nexit 3\n").unwrap();
-    std::fs::set_permissions(&broken, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let (loop_id, _) = open(&mut c, "monitor", &strs(&sh_c(&counter_cmd(&hup))));
+    #[cfg(unix)]
+    let broken = {
+        let broken = d.path("broken");
+        std::fs::write(&broken, "#!/bin/sh\necho 'v2 cannot run: simulated' >&2\nexit 3\n").unwrap();
+        std::fs::set_permissions(&broken, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        broken
+    };
+    #[cfg(windows)]
+    let broken = {
+        let broken = d.path("broken.cmd");
+        std::fs::write(&broken, "@echo v2 cannot run: simulated 1>&2\r\n@exit /b 3\r\n").unwrap();
+        broken
+    };
     let err = match c.call_value("daemon.upgrade", json!({ "binary_path": broken })) {
         Err(ClientError::Rpc(e)) => e,
         other => panic!("expected a refusal, got {other:?}"),
@@ -353,7 +441,7 @@ fn selftest_failure_aborts_the_upgrade() {
 fn agents_get_a_needs_you_for_upgrade() {
     let d = Bin::start();
     let mut agent = Client::connect(d.socket()).unwrap().as_agent(None);
-    let err = match agent.call_value("daemon.upgrade", json!({ "binary_path": d.path("v2") })) {
+    let err = match agent.call_value("daemon.upgrade", json!({ "binary_path": d.path(V2) })) {
         Err(ClientError::Rpc(e)) => e,
         other => panic!("expected human-only, got {other:?}"),
     };
@@ -363,6 +451,7 @@ fn agents_get_a_needs_you_for_upgrade() {
     assert!(needs.as_array().unwrap().iter().any(|n| n["detail"].as_str().unwrap_or("").contains("daemon.upgrade")), "{needs}");
 }
 
+#[cfg(unix)]
 #[test]
 fn watchdog_falls_back_when_the_new_binary_dies() {
     let d = Bin::start();
@@ -397,6 +486,92 @@ fn watchdog_falls_back_when_the_new_binary_dies() {
     assert!(d.log().contains("falling back"), "{}", d.log());
 }
 
+/// The old midnad watches the new one take over. One that exits before it has (its keepers
+/// attached, its socket bound) is caught: the old midnad binds the socket again, takes its
+/// keepers back and carries on, its terminals none the worse, their exits still reported.
+#[cfg(windows)]
+#[test]
+fn a_new_midnad_that_dies_taking_over_falls_back_to_the_old_one() {
+    // The copy in `bin\dies` exits as it takes over.
+    let d = Bin::start_with(0., &[("MIDNA_TEST_RESUME_EXIT", "dies".into())]);
+    let dies = d.path(DIES);
+    let mut c = d.human();
+    let pid0 = d.pid();
+    let hup = d.path("hup");
+    let (loop_id, loop_pid) = open(&mut c, "monitor", &strs(&sh_c(&counter_cmd(&hup))));
+    let (shell, prompt) = interactive();
+    let (sh_id, _) = open(&mut c, "shell", &strs(&shell));
+    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains(prompt).then_some(()));
+    wait_for(10, "counting", || (counts(&read(&mut c, &loop_id, 500)).len() > 3).then_some(()));
+    let before = screen(&mut c, &sh_id);
+    call(&mut c, "daemon.upgrade", json!({ "binary_path": dies }));
+    let failed = wait_for(30, "daemon.upgrade_failed", || {
+        let mut c = Client::connect(d.socket()).ok()?;
+        c.set_caller(None);
+        let v = c.call_value("events.list", json!({ "since_seq": 0, "limit": 100, "filter": { "kinds": ["daemon.upgrade_failed"] } })).ok()?;
+        v.as_array()?.first().map(|e| e["data"].clone())
+    });
+    assert!(failed["error"].as_str().unwrap().contains("exited (7)"), "{failed}");
+    let mut c = d.human();
+    assert_eq!(d.pid(), pid0, "the old midnad carries on");
+    assert!(!d.home.join("handoff").exists());
+    assert!(alive(loop_pid));
+    let n0 = *counts(&read(&mut c, &loop_id, 3000)).last().unwrap();
+    counts_past(&mut c, &loop_id, 3000, n0 + 5, "counting after the fallback");
+    assert!(!Path::new(&hup).exists());
+    assert_eq!(screen(&mut c, &sh_id), before);
+    // Still its terminals: typing works, and an exit's code is reported.
+    call(&mut c, "session.input", json!({ "id": sh_id, "text": "exit 3", "enter": true }));
+    let st = wait_for(10, "exit code", || Some(session(&mut c, &sh_id)["status"].clone()).filter(|s| s["state"] == "failed"));
+    assert_eq!(st["exit_code"], 3, "{st}");
+    assert!(d.log().contains("this midnad keeps running"), "{}", d.log());
+    // And it can still hand over to a build that works.
+    call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V2) }));
+    let up = d.wait_upgraded(1);
+    assert_eq!(up["sessions_kept"], json!(1), "{up}");
+}
+
+/// A keeper takes only a midnad from its home's `bin` (or beside it) as its client. A new
+/// midnad one refuses doesn't take over and leave it running unseen: the handover fails, and the
+/// old midnad keeps every terminal and keeper.
+#[cfg(windows)]
+#[test]
+fn a_keeper_that_refuses_the_new_midnad_fails_the_handover() {
+    let d = Bin::start();
+    let mut c = d.human();
+    let pid0 = d.pid();
+    let hup = d.path("hup");
+    let (loop_id, loop_pid) = open(&mut c, "monitor", &strs(&sh_c(&counter_cmd(&hup))));
+    wait_for(10, "counting", || (counts(&read(&mut c, &loop_id, 500)).len() > 3).then_some(()));
+    let keepers = midna_pty::names::records(&d.home);
+    assert_eq!(keepers.len(), 1, "{keepers:?}");
+    // Outside `bin`, with no keeper beside it: it passes its selftest, but the keeper won't have it.
+    let stray = d.home.join("elsewhere").join("midnad.exe");
+    std::fs::create_dir_all(stray.parent().unwrap()).unwrap();
+    std::fs::hard_link(built(), &stray).unwrap();
+    call(&mut c, "daemon.upgrade", json!({ "binary_path": stray }));
+    let failed = wait_for(30, "daemon.upgrade_failed", || {
+        let mut c = Client::connect(d.socket()).ok()?;
+        c.set_caller(None);
+        let v = c.call_value("events.list", json!({ "since_seq": 0, "limit": 100, "filter": { "kinds": ["daemon.upgrade_failed"] } })).ok()?;
+        v.as_array()?.first().map(|e| e["data"].clone())
+    });
+    assert!(failed["error"].as_str().unwrap().contains("exited"), "{failed}");
+    assert!(d.log().contains("couldn't be taken over"), "{}", d.log());
+    let mut c = d.human();
+    assert_eq!(d.pid(), pid0);
+    assert!(alive(loop_pid));
+    assert_eq!(midna_pty::names::records(&d.home).iter().map(|(_, r)| r.pid).collect::<Vec<_>>(), keepers.iter().map(|(_, r)| r.pid).collect::<Vec<_>>());
+    let n0 = *counts(&read(&mut c, &loop_id, 3000)).last().unwrap();
+    counts_past(&mut c, &loop_id, 3000, n0 + 5, "counting after the refused handover");
+    // Its events kept their order: seqs rise one at a time.
+    let evs = call(&mut c, "events.list", json!({ "since_seq": 0, "limit": 1000 }));
+    let seqs: Vec<u64> = evs.as_array().unwrap().iter().map(|e| e["seq"].as_u64().unwrap()).collect();
+    assert!(seqs.windows(2).all(|w| w[1] == w[0] + 1), "{seqs:?}");
+}
+
+// Windows has no SIGTERM to restart on.
+#[cfg(unix)]
 #[test]
 fn sigterm_restarts_in_place_and_sigint_stops_and_hangs_up() {
     let d = Bin::start();
@@ -435,12 +610,13 @@ fn sigterm_restarts_in_place_and_sigint_stops_and_hangs_up() {
 fn restart_rpc_is_a_graceful_handoff() {
     let d = Bin::start();
     let mut c = d.human();
-    let (sh_id, sh_pid) = open(&mut c, "shell", &["/bin/zsh", "-f"]);
-    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains('%').then_some(()));
+    let (shell, prompt) = interactive();
+    let (sh_id, sh_pid) = open(&mut c, "shell", &strs(&shell));
+    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains(prompt).then_some(()));
     // Agents may restart (nothing is lost); the CLI is an agent.
     let mut agent = Client::connect(d.socket()).unwrap().as_agent(None);
     let r = call(&mut agent, "daemon.restart", json!({}));
-    assert!(r["binary"].as_str().unwrap().ends_with("/v1"), "{r}");
+    assert!(ends_with(r["binary"].as_str().unwrap(), V1), "{r}");
     let up = d.wait_upgraded(1);
     assert_eq!(up["reason"], json!("restart"));
     let mut c = d.human();
@@ -448,6 +624,7 @@ fn restart_rpc_is_a_graceful_handoff() {
     call(&mut c, "session.input", json!({ "id": sh_id, "text": "echo after-$((2+3))", "enter": true }));
     wait_for(10, "output", || screen(&mut c, &sh_id).lines().any(|l| l.trim() == "after-5").then_some(()));
     // Same pid across execv: the shell is still our child, so waitpid still reports its code.
+    // (Windows: the keeper handed the new midnad the shell's process, so it can.)
     call(&mut c, "session.input", json!({ "id": sh_id, "text": "exit 4", "enter": true }));
     let st = wait_for(10, "exit code", || Some(session(&mut c, &sh_id)["status"].clone()).filter(|s| s["state"] == "failed"));
     assert_eq!(st["exit_code"], 4, "{st}");
@@ -459,8 +636,8 @@ fn a_busy_mac_postpones_the_upgrade_unless_forced() {
     // Two and a half times as much work as cores: 250% against the default system.busy_load of 200%.
     let d = Bin::start_with_load(cpus * 2.5);
     let mut c = d.human();
-    let pid0 = d.info()["pid"].as_i64().unwrap();
-    for (m, p) in [("daemon.upgrade", json!({ "binary_path": d.path("v2") })), ("daemon.restart", json!({}))] {
+    let pid0 = d.pid();
+    for (m, p) in [("daemon.upgrade", json!({ "binary_path": d.path(V2) })), ("daemon.restart", json!({}))] {
         let e = match c.call_value(m, p) {
             Err(ClientError::Rpc(e)) => e,
             other => panic!("{m}: expected busy, got {other:?}"),
@@ -477,15 +654,339 @@ fn a_busy_mac_postpones_the_upgrade_unless_forced() {
     call(&mut c, "settings.set", json!({ "key": "system.busy_load", "value": 300 }));
     assert_eq!(call(&mut c, "system.load", json!({}))["busy"], false);
     call(&mut c, "settings.set", json!({ "key": "system.busy_load", "value": 200 }));
-    let r = call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path("v2"), "force": true }));
+    let r = call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V2), "force": true }));
     assert_eq!(r["ok"], json!(true));
     let up = d.wait_upgraded(1);
     assert_eq!(up["fallback"], json!(false), "{up}");
-    assert_eq!(d.info()["pid"].as_i64().unwrap(), pid0);
+    if cfg!(unix) {
+        assert_eq!(d.pid(), pid0);
+    }
+}
+
+/// Windows: a stand-in for `claude` that records its argv and draws Claude's input box with a
+/// faint placeholder, so midnad reads the box as empty (on the newer ConPTY; Windows 10's own
+/// drops faint text, and the agent never looks idle).
+#[cfg(windows)]
+struct FakeClaude {
+    dir: PathBuf,
+}
+
+#[cfg(windows)]
+impl FakeClaude {
+    fn new(tag: &str) -> FakeClaude {
+        let dir = common::tmp().join(format!("midna-uf-{}-{tag}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let rule = "─".repeat(40);
+        let body = format!(
+            "case \"$1\" in --version) echo '2.1.289 (Claude Code)'; exit 0;; esac\n\
+             echo \"$@\" >> '{d}/argv'\n\
+             printf '\\033[38;2;136;136;136m%s\\033[39m\\n\\342\\235\\257\\302\\240\\033[2mTry \"fix lint errors\"\\033[22m\\n\\033[38;2;136;136;136m%s\\033[39m\\n' '{rule}' '{rule}'\n\
+             trap 'exit 0' HUP TERM\n\
+             sleep 300 & wait $!\n",
+            d = dir.display()
+        );
+        common::script(dir.join("claude"), &body);
+        FakeClaude { dir }
+    }
+
+    fn bin(&self) -> String {
+        self.dir.join("claude.cmd").to_string_lossy().into_owned()
+    }
+
+    fn launches(&self) -> Vec<String> {
+        std::fs::read_to_string(self.dir.join("argv")).unwrap_or_default().lines().map(str::to_string).collect()
+    }
+}
+
+#[cfg(windows)]
+impl Drop for FakeClaude {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[cfg(windows)]
+fn hook(d: &Bin, sid: &str, event: &str, payload: Value) {
+    call(&mut d.human(), "agent.hook", json!({ "agent": "claude", "event": event, "payload": payload, "session": sid }));
+}
+
+/// A session's last 200 lines.
+#[cfg(windows)]
+fn recent(c: &mut Client, id: &str) -> String {
+    call(c, "session.read", json!({ "id": id, "lines": 200 }))["text"].as_str().unwrap_or_default().to_string()
+}
+
+/// A daemon with the fake agent and no quiet time before a restart, an sh terminal in `sub`
+/// that printed a marker, and an agent terminal in a turn of conversation conv-1. Its new
+/// builds stand in for ones from before the keepers (`MIDNA_DEBUG_NO_HANDOFF`): they reopen the
+/// terminals rather than take them over.
+#[cfg(windows)]
+fn busy_daemon(fake: &FakeClaude) -> (Bin, String, String, PathBuf) {
+    let sh = common::sh(); // and MIDNA_SHELL, PATH for the daemon
+    let d = Bin::start_with(0., &[("MIDNA_AGENT_BIN", fake.bin()), ("MIDNA_DEBUG_NO_HANDOFF", "1".into())]);
+    let mut c = d.human();
+    call(&mut c, "settings.set", json!({ "key": "agents.restart_idle_secs", "value": 0 }));
+    let sub = d.home.join("work");
+    std::fs::create_dir_all(&sub).unwrap();
+    let shell = call(&mut c, "session.open", json!({ "kind": "shell", "cwd": common::tmp(), "command": [sh] }))["id"].as_str().unwrap().to_string();
+    call(&mut c, "session.input", json!({ "id": shell, "text": format!("cd {}; echo before-the-restart", common::sh_word(&sub)), "enter": true }));
+    wait_for(10, "the shell's marker", || recent(&mut c, &shell).lines().any(|l| l.trim() == "before-the-restart").then_some(()));
+    let agent = call(&mut c, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": common::tmp(), "prompt": "do the thing" }))["id"].as_str().unwrap().to_string();
+    wait_for(10, "fake claude started", || (!fake.launches().is_empty()).then_some(()));
+    hook(&d, &agent, "SessionStart", json!({ "session_id": "conv-1", "source": "startup" }));
+    hook(&d, &agent, "UserPromptSubmit", json!({ "session_id": "conv-1", "prompt": "do the thing" }));
+    (d, shell, agent, sub)
+}
+
+/// A new build that can't take the terminals over from their keepers (one from before them)
+/// gets them reopened: `daemon.upgrade` waits until every agent is idle, then the new midnad
+/// reopens each terminal under its id: the shell in the folder it had moved
+/// to, below its old screen, and the agent in its conversation. It says what it reopened.
+#[cfg(windows)]
+#[test]
+fn upgrade_waits_for_idle_agents_then_reopens_terminals_on_windows() {
+    let fake = FakeClaude::new("u");
+    let (d, shell, agent, sub) = busy_daemon(&fake);
+    let mut c = d.human();
+    let pid0 = d.info()["pid"].as_i64().unwrap();
+    // A connection held across the restart, as the app's is.
+    let mut held = d.human();
+
+    let r = call(&mut c, "daemon.upgrade", json!({ "binary_path": d.path(V2) }));
+    assert_eq!((r["ok"].as_bool(), r["when"].as_str()), (Some(true), Some("idle")), "{r}");
+    let w = &r["waiting_for"][0];
+    assert_eq!(w["session"], json!(agent), "{r}");
+    assert!(w["waiting_for"].as_array().unwrap().iter().any(|x| x == "the agent is working"), "{r}");
+    let ev = call(&mut c, "events.list", json!({ "since_seq": 0, "limit": 100, "filter": { "kinds": ["daemon.upgrade_postponed"] } }));
+    assert_eq!(ev[0]["data"]["waiting_for"][0]["session"], json!(agent), "{ev}");
+    std::thread::sleep(Duration::from_secs(4));
+    assert_eq!(d.info()["pid"].as_i64(), Some(pid0), "must wait while the agent works");
+
+    // The turn ends: the restart goes.
+    hook(&d, &agent, "Stop", json!({ "session_id": "conv-1", "hook_event_name": "Stop", "stop_hook_active": false, "background_tasks": [], "session_crons": [] }));
+    let up = d.wait_upgraded(1);
+    assert_ne!(d.info()["pid"].as_i64(), Some(pid0), "a new midnad: {}", d.log());
+    // Gone with the old midnad (the new one inherits none of its handles), so the app reconnects.
+    assert!(held.call_value("daemon.info", json!({})).is_err(), "the old connection still answers");
+    assert_eq!(up["relaunched"], json!(true), "{up}");
+    let said: Vec<&str> = up["sessions"].as_array().unwrap().iter().map(|s| s["said"].as_str().unwrap()).collect();
+    assert_eq!(said.len(), 2, "{up}");
+    assert!(up["sessions"].as_array().unwrap().iter().all(|s| s["reopened"] == json!(true)), "{up}");
+
+    let mut c = d.human();
+    wait_for(15, "the agent's second launch", || (fake.launches().len() >= 2).then_some(()));
+    let argv = fake.launches()[1].clone();
+    assert!(argv.ends_with("--resume conv-1"), "into its conversation: {argv}");
+    assert!(!argv.contains("do the thing"), "the first prompt isn't sent again: {argv}");
+
+    // The shell: the same id, running again, below its old screen, in the folder it was in.
+    let s = call(&mut c, "session.get", json!({ "id": shell }));
+    assert!(s["pid"].as_i64().is_some(), "{s}");
+    let text = recent(&mut c, &shell);
+    assert!(text.contains("before-the-restart") && text.contains("midna restarted this terminal to update itself"), "{text}");
+    call(&mut c, "session.input", json!({ "id": shell, "text": "pwd -W", "enter": true }));
+    let want = sub.to_string_lossy().replace('\\', "/").to_lowercase();
+    wait_for(10, "pwd in the reopened shell", || recent(&mut c, &shell).to_lowercase().contains(&want).then_some(()));
+
+    let notes = call(&mut c, "needs_you.list", json!({}));
+    let note = notes.as_array().unwrap().iter().find(|n| n["kind"] == "note").unwrap_or_else(|| panic!("{notes}"));
+    assert!(note["title"].as_str().unwrap().contains("reopened 2 of 2 terminals"), "{note}");
+    assert!(note["detail"].as_str().unwrap().contains("reopened in its conversation"), "{note}");
+}
+
+/// `force` doesn't wait for the agents; a binary that fails its selftest changes nothing. An
+/// agent with no conversation to reopen starts again without its first prompt.
+#[cfg(windows)]
+#[test]
+fn forced_restart_goes_at_once_and_a_bad_binary_is_refused_on_windows() {
+    let fake = FakeClaude::new("f");
+    let (d, shell, agent, _) = busy_daemon(&fake);
+    let mut c = d.human();
+    let pid0 = d.info()["pid"].as_i64().unwrap();
+    let fresh = call(&mut c, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": common::tmp(), "prompt": "second task" }))["id"].as_str().unwrap().to_string();
+    wait_for(10, "the second agent started", || (fake.launches().len() >= 2).then_some(()));
+
+    let bad = d.home.join("bad.cmd");
+    std::fs::write(&bad, "@exit /b 3\r\n").unwrap();
+    let e = match c.call_value("daemon.upgrade", json!({ "binary_path": bad })) {
+        Err(ClientError::Rpc(e)) => e,
+        other => panic!("expected a refusal, got {other:?}"),
+    };
+    assert_eq!(e.code, midna_proto::error::REFUSED, "{e:?}");
+    assert!(e.message.contains("nothing changed"), "{e:?}");
+    assert_eq!(d.info()["pid"].as_i64(), Some(pid0));
+
+    let r = call(&mut c, "daemon.restart", json!({ "force": true }));
+    assert_eq!(r["when"], "now", "{r}");
+    let up = d.wait_upgraded(1);
+    assert_eq!(up["reason"], "restart", "{up}");
+    assert_ne!(d.info()["pid"].as_i64(), Some(pid0));
+    let said = up["sessions"].as_array().unwrap().iter().find(|s| s["session"] == json!(fresh)).map(|s| s["said"].to_string());
+    assert!(said.as_deref().is_some_and(|s| s.contains("without its first prompt")), "{up}");
+    let mut c = d.human();
+    wait_for(15, "both agents launched again", || (fake.launches().len() >= 4).then_some(()));
+    let launches = fake.launches();
+    assert_eq!(launches.iter().filter(|l| l.contains("second task")).count(), 1, "the first prompt isn't sent again: {launches:?}");
+    for id in [&shell, &agent, &fresh] {
+        let s = wait_for(10, "reopened", || {
+            let s = call(&mut c, "session.get", json!({ "id": id }));
+            s["pid"].as_i64().map(|_| s)
+        });
+        assert_ne!(s["status"]["state"], "exited", "{s}");
+    }
+}
+
+/// Each Windows terminal runs in a keeper (midna-pty.exe) that outlives midnad on purpose, so a
+/// stop has to end them: `daemon.stop` hangs up every terminal and returns once the keepers,
+/// their console hosts and their shells are gone.
+#[cfg(windows)]
+#[test]
+fn a_stopped_midnad_leaves_no_keeper_console_host_or_shell_on_windows() {
+    let d = Bin::start();
+    let mut c = d.human();
+    let mut ids = vec![];
+    // cmd for the first: Git's sh starts Windows programs out of the terminal's job when the job
+    // allows it, which a terminal's does (pty_windows.rs), so only the console's hang-up timing
+    // out ends those.
+    for shell in ["cmd.exe".to_string(), common::sh(), common::sh()] {
+        let s = call(&mut c, "session.open", json!({ "kind": "shell", "cwd": common::tmp(), "command": [shell] }));
+        ids.push(s["id"].as_str().unwrap().to_string());
+    }
+    // A program in the terminal's job with a console of its own, which the hang-up never
+    // reaches: only ending the job stops it, even once the shell has exited.
+    let ping = "powershell -NoProfile -Command \"Start-Process -WindowStyle Hidden ping -ArgumentList '-n','377','127.0.0.1'\"";
+    call(&mut c, "session.input", json!({ "id": ids[0], "text": ping, "enter": true }));
+    let pinging = || {
+        midnad::procs::snapshot()
+            .into_iter()
+            .filter(|(p, (_, n))| n.eq_ignore_ascii_case("ping") && midnad::procs::command_line(*p).is_some_and(|l| l.contains("377")))
+            .map(|(p, _)| p)
+            .collect::<Vec<i32>>()
+    };
+    let hidden = wait_for(15, "the hidden ping", || Some(pinging()).filter(|p| !p.is_empty()));
+    // And one runs a program that outlasts the console's hang-up as long as Windows lets it.
+    let me = std::env::current_exe().unwrap();
+    let line = format!("\"{}\" --exact helper_outlast_a_hangup --ignored --nocapture", me.display());
+    call(&mut c, "session.input", json!({ "id": ids[0], "text": line, "enter": true }));
+    wait_for(10, "the helper to be ready", || common::read(&mut c, &ids[0]).contains("outlasting-hangups").then_some(()));
+    let records = wait_for(10, "a keeper record per terminal", || {
+        let r = midna_pty::names::records(&d.home);
+        (r.len() == ids.len()).then_some(r)
+    });
+    for (sid, _) in &records {
+        assert!(ids.contains(sid), "{sid} isn't one of {ids:?}");
+    }
+    std::thread::sleep(Duration::from_millis(500));
+    // What runs now: the keepers, the console hosts they started, the shells and their children.
+    let table = midnad::procs::snapshot();
+    let keepers: Vec<i32> = records.iter().map(|(_, r)| r.pid as i32).collect();
+    let mut ours: Vec<i32> = keepers.clone();
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for (&pid, (ppid, _)) in &table {
+            // Windows keeps a parent's pid after it exits: a process started before its "parent"
+            // is a stranger whose parent had that pid once.
+            let after = |p: i32| midnad::procs::start_time(pid).zip(midnad::procs::start_time(p)).is_some_and(|(c, p)| c >= p);
+            if ours.contains(ppid) && !ours.contains(&pid) && after(*ppid) {
+                ours.push(pid);
+                grew = true;
+            }
+        }
+    }
+    let names: Vec<String> = ours.iter().filter_map(|p| table.get(p).map(|(_, n)| n.to_lowercase())).collect();
+    assert!(names.iter().any(|n| n == "midna-pty"), "no keeper among {names:?}");
+    let helper = me.file_stem().unwrap().to_string_lossy().to_lowercase();
+    assert!(names.contains(&helper), "no {helper} among {names:?}");
+    assert!(names.iter().any(|n| n == "openconsole" || n == "conhost"), "no console host among {names:?}");
+
+    ours.extend(&hidden);
+    let t0 = Instant::now();
+    let _ = c.call_value("daemon.stop", json!({}));
+    wait_for(15, "midnad to exit", || (!d.socket().exists()).then_some(()));
+    // A pid still running under the same name is one of them (a reused pid has another).
+    let now = midnad::procs::snapshot();
+    let left: Vec<String> = ours.iter().filter(|p| now.get(p).map(|(_, n)| n) == table.get(p).map(|(_, n)| n)).map(|p| format!("{p} {}", table.get(p).map_or("?", |(_, n)| n.as_str()))).collect();
+    assert!(left.is_empty(), "still running {:.1}s after daemon.stop: {left:?}", t0.elapsed().as_secs_f64());
+    assert!(midna_pty::names::records(&d.home).is_empty(), "keeper records left: {:?}", midna_pty::names::records(&d.home));
+}
+
+/// A midnad that's killed leaves its keepers running. A next one the keepers won't serve (here
+/// a copy of midnad.exe in a folder of its own: a keeper serves only `midnad.exe`, from the home's
+/// `bin` or beside it) can't
+/// re-attach to them, so it ends them, with what they started, and the sessions they held can be
+/// restarted. Re-attaching is `tests/crash_windows.rs`.
+#[cfg(windows)]
+#[test]
+fn a_killed_midnads_keepers_the_next_cant_attach_to_are_ended_and_its_terminals_restart_on_windows() {
+    let mut d = Bin::start();
+    let mut c = d.human();
+    let id = call(&mut c, "session.open", json!({ "kind": "shell", "cwd": common::tmp(), "command": ["cmd.exe"] }))["id"].as_str().unwrap().to_string();
+    let ping = "powershell -NoProfile -Command \"Start-Process -WindowStyle Hidden ping -ArgumentList '-n','378','127.0.0.1'\"";
+    call(&mut c, "session.input", json!({ "id": id, "text": ping, "enter": true }));
+    let hidden = wait_for(15, "the hidden ping", || {
+        let p: Vec<i32> = midnad::procs::snapshot()
+            .into_iter()
+            .filter(|(p, (_, n))| n.eq_ignore_ascii_case("ping") && midnad::procs::command_line(*p).is_some_and(|l| l.contains("378")))
+            .map(|(p, _)| p)
+            .collect();
+        (!p.is_empty()).then_some(p)
+    });
+    let records = midna_pty::names::records(&d.home);
+    assert_eq!(records.len(), 1, "{records:?}");
+    // The next midnad hangs up a keeper whose session isn't in the state it loads.
+    wait_for(10, "state.json with the session", || {
+        let state: Value = serde_json::from_slice(&std::fs::read(d.home.join("state.json")).ok()?).ok()?;
+        state["sessions"].as_array()?.iter().any(|s| s["id"] == id.as_str()).then_some(())
+    });
+    let (keeper, shell) = (records[0].1.pid as i32, records[0].1.shell_pid as i32);
+    let table = midnad::procs::snapshot();
+    let theirs: Vec<i32> = [keeper, shell].into_iter().chain(hidden).collect();
+    let running = |pids: &[i32]| -> Vec<String> {
+        let now = midnad::procs::snapshot();
+        pids.iter().filter(|p| now.get(p).map(|(_, n)| n) == table.get(p).map(|(_, n)| n)).map(|p| format!("{p} {}", table.get(p).map_or("?", |(_, n)| n.as_str()))).collect()
+    };
+
+    drop(c);
+    d.child.kill().unwrap();
+    d.child.wait().unwrap();
+    assert_eq!(running(&theirs).len(), theirs.len(), "the keeper is meant to outlive midnad");
+
+    let stranger = d.home.join("stranger");
+    std::fs::create_dir_all(&stranger).unwrap();
+    for f in std::fs::read_dir(d.home.join("bin/v1")).unwrap().flatten() {
+        std::fs::copy(f.path(), stranger.join(f.file_name())).unwrap();
+    }
+    d.child = Bin::launch_exe(&d.home, &stranger.join("midnad.exe"), 0., &[]);
+    let mut c = d.human();
+    wait_for(10, "the keeper, its shell and the ping to end", || running(&theirs).is_empty().then_some(()));
+    wait_for(5, "its record to go", || midna_pty::names::records(&d.home).is_empty().then_some(()));
+    assert!(d.log().contains(&format!("can't re-attach session {id}")), "{}", d.log());
+    let s = call(&mut c, "session.restart", json!({ "id": id }));
+    assert_eq!(s["status"]["reason"], "restarted", "{s}");
+    call(&mut c, "session.input", json!({ "id": id, "text": "echo back-again", "enter": true }));
+    wait_for(10, "the restarted terminal", || common::read(&mut c, &id).contains("back-again").then_some(()));
+}
+
+/// Run in a terminal by `a_stopped_midnad_leaves_no_keeper_console_host_or_shell_on_windows`: stalls the console's hang-up (CTRL_CLOSE_EVENT) for as
+/// long as Windows waits for it (about 5 s), so only ending the terminal's job stops it at once.
+#[cfg(windows)]
+#[test]
+#[ignore]
+fn helper_outlast_a_hangup() {
+    unsafe extern "system" fn stall(_: u32) -> windows_sys::core::BOOL {
+        std::thread::sleep(Duration::from_secs(60));
+        1
+    }
+    unsafe { windows_sys::Win32::System::Console::SetConsoleCtrlHandler(Some(stall), 1) };
+    println!("outlasting-hangups");
+    std::thread::sleep(Duration::from_secs(300));
 }
 
 /// What `midnad --install-self` does with a new build: the installed one stays as
 /// `midnad.prev` (`keep_prev`), the new one is renamed over `bin/current/midnad`.
+#[cfg(unix)]
 fn install_over(d: &Bin, new: &Path, keep_prev: bool) {
     let cur = d.home.join("bin/current/midnad");
     let prev = d.home.join("bin/current/midnad.prev");
@@ -497,6 +998,7 @@ fn install_over(d: &Bin, new: &Path, keep_prev: bool) {
 }
 
 /// A build that passes the selftest (delegating to the real one) and then dies.
+#[cfg(unix)]
 fn dying_build(d: &Bin) -> PathBuf {
     let dies = d.home.join("bin/current/.midnad.new");
     std::fs::write(&dies, format!("#!/bin/sh\n[ \"$1\" = --selftest ] && exec {} --selftest\necho 'new build crashed: simulated' >&2\nexit 7\n", built().display())).unwrap();
@@ -504,10 +1006,12 @@ fn dying_build(d: &Bin) -> PathBuf {
     dies
 }
 
+#[cfg(unix)]
 fn ino(p: &Path) -> u64 {
     std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(p).unwrap())
 }
 
+#[cfg(unix)]
 #[test]
 fn installed_restart_runs_the_new_build_at_the_fixed_path() {
     let d = Bin::start_installed();
@@ -540,6 +1044,7 @@ fn installed_restart_runs_the_new_build_at_the_fixed_path() {
 }
 
 /// The new build dies: the watchdog puts the old one back at the fixed path and runs it there.
+#[cfg(unix)]
 fn fallback_restores_the_old_build(keep_prev: bool) {
     let d = Bin::start_installed();
     let cur = d.home.join("bin/current/midnad");
@@ -566,11 +1071,13 @@ fn fallback_restores_the_old_build(keep_prev: bool) {
     assert!(d.log().contains("restored"), "{}", d.log());
 }
 
+#[cfg(unix)]
 #[test]
 fn installed_fallback_restores_prev_over_the_fixed_path() {
     fallback_restores_the_old_build(true);
 }
 
+#[cfg(unix)]
 #[test]
 fn installed_fallback_writes_the_running_build_out_when_no_prev_holds_it() {
     fallback_restores_the_old_build(false);

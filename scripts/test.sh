@@ -29,6 +29,40 @@ for a in "$@"; do
 done
 
 nice -n 10 cargo test ${scope[@]+"${scope[@]}"} ${cargo_args[@]+"${cargo_args[@]}"} --no-run
+# Windows terminals run in the keeper, midna-pty.exe, and a held agent waits in midna.exe
+# (`midna admit-wait`), which a test's midnad finds beside the test binaries; cargo builds
+# another package's binary only when asked.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*)
+    profile=()
+    for a in "$@"; do
+      [ "$a" = "--" ] && break
+      [ "$a" = "--release" ] && profile=(--release)
+    done
+    nice -n 10 cargo build -p midna-pty --bin midna-pty -p midna-cli --bin midna ${profile[@]+"${profile[@]}"}
+    ;;
+esac
+if ! command -v lockf >/dev/null 2>&1; then
+  # No lockf (Git Bash on Windows): a lock directory holding its owner's pid. A dead owner's
+  # lock is taken over.
+  waited=
+  until mkdir "$LOCK.d" 2>/dev/null; do
+    owner="$(cat "$LOCK.d/pid" 2>/dev/null || true)"
+    if [ -n "$owner" ] && ! kill -0 "$owner" 2>/dev/null; then
+      rm -rf "$LOCK.d"
+      continue
+    fi
+    if [ -z "$waited" ]; then
+      echo "test.sh: another checkout's tests are running; waiting for $LOCK.d" >&2
+      waited=1
+    fi
+    sleep 1
+  done
+  echo $$ > "$LOCK.d/pid"
+  trap 'rm -rf "$LOCK.d"' EXIT
+  cargo test ${scope[@]+"${scope[@]}"} "$@"
+  exit
+fi
 
 LINE="$LOCK.line" HOLDER="$LOCK.holder"
 REPORT_EVERY=60

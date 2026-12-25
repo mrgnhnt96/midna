@@ -2,6 +2,9 @@
 //! `streams.publish`, everything else goes to its log, it starts again after exiting (with a
 //! backoff), when midnad starts and after a wake, and nothing it started outlives it. An agent's
 //! stream waits for the human's approval.
+//!
+//! Unix only for now: the producers are `/bin/sh` scripts, checked with `ps` and `setsid`.
+#![cfg(unix)]
 mod common;
 use common::*;
 use midna_proto::Client;

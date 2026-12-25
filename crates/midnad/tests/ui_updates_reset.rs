@@ -216,7 +216,8 @@ fn daemon_reset_clears_state_but_keeps_rules_and_log() {
     let pending = call(&mut h, "needs_you.list", json!({})).as_array().unwrap().len();
     assert!(pending >= 2);
     let r = call(&mut h, "daemon.reset", json!({}));
-    assert_eq!((r["sessions_closed"].as_u64(), r["triggers_removed"].as_u64(), r["settings_reset"].as_u64()), (Some(2), Some(1), Some(1)));
+    // The theme, and guard.hold_agents_at, which every test daemon sets (`TestDaemon::calm`).
+    assert_eq!((r["sessions_closed"].as_u64(), r["triggers_removed"].as_u64(), r["settings_reset"].as_u64()), (Some(2), Some(1), Some(2)));
     assert!(r["projects_removed"].as_u64().unwrap() >= 1);
     let triggers = call(&mut h, "trigger.list", json!({}));
     assert_eq!(triggers.as_array().unwrap().iter().map(|t| t["builtin"].as_str()).collect::<Vec<_>>(), vec![Some("prompt_blocked_status")], "only the built-ins");
@@ -237,8 +238,14 @@ fn permissions_status_lists_the_three_panes() {
     let mut a = d.agent(None);
     let p = call(&mut a, "permissions.status", json!({}));
     let names: Vec<&str> = p["permissions"].as_array().unwrap().iter().map(|e| e["name"].as_str().unwrap()).collect();
-    assert_eq!(names, ["accessibility", "notifications", "login-items"]);
-    assert_eq!(p["permissions"][0]["open_cli"], "midna permissions open accessibility");
+    // Windows has no Accessibility grant to ask for.
+    if cfg!(windows) {
+        assert_eq!(names, ["notifications", "login-items"]);
+        assert_eq!(p["permissions"][0]["open_cli"], "midna permissions open notifications");
+    } else {
+        assert_eq!(names, ["accessibility", "notifications", "login-items"]);
+        assert_eq!(p["permissions"][0]["open_cli"], "midna permissions open accessibility");
+    }
 }
 
 #[test]

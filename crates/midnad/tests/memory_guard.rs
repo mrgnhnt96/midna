@@ -26,6 +26,9 @@ fn memory_pressure_holds_heavy_work_back_and_says_so() {
     let mut h = d.human();
     let sid = open_sh(&mut h);
     let mut a = d.agent(Some(&sid));
+    // Windows: the guard's first sample may not be in yet (it opens every process there).
+    #[cfg(windows)]
+    wait_for(5, "a memory sample", || (call(&mut h, "system.load", json!({}))["memory_total_bytes"].as_u64() > Some(0)).then_some(()));
     let l = call(&mut h, "system.load", json!({}));
     assert_eq!((l["memory_pressure"].as_str(), l["memory_held"].as_bool(), l["held"].as_bool()), (Some("warning"), Some(true), Some(false)), "{l}");
     assert!(l["memory_total_bytes"].as_u64().unwrap() > 0, "{l}");
@@ -48,7 +51,8 @@ fn memory_pressure_holds_heavy_work_back_and_says_so() {
         let list = call(&mut h, "needs_you.list", json!({}));
         list.as_array().unwrap().iter().find(|n| n["title"].as_str().is_some_and(|t| t.contains("short of memory"))).cloned()
     });
-    assert!(item["detail"].as_str().unwrap().contains("pressure is warning (60 MB available"), "{item}");
+    let said = midna_proto::wording::os("pressure is warning (60 MB available", "memory load is warning (60 MB available");
+    assert!(item["detail"].as_str().unwrap().contains(said), "{item}");
     let events = call(&mut h, "events.list", json!({ "filter": { "kinds": ["system.memory_pressure"] } }));
     assert_eq!(events.as_array().unwrap().len(), 1, "{events}");
     // Only at critical: warning goes ahead.

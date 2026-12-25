@@ -18,7 +18,7 @@ pub fn app_for(scheme: &str) -> Option<String> {
     if let Some(app) = APPS.lock().unwrap_or_else(|e| e.into_inner()).get(&scheme) {
         return app.clone();
     }
-    let app = ls::default_app(&format!("{scheme}://")).and_then(|p| name(&p));
+    let app = ls::app_name(&format!("{scheme}://"));
     APPS.lock().unwrap_or_else(|e| e.into_inner()).insert(scheme, app.clone());
     app
 }
@@ -31,6 +31,7 @@ pub fn app_bundle(url: &str) -> Option<std::path::PathBuf> {
 }
 
 /// `Taskboard.app` -> `Taskboard`.
+#[cfg_attr(windows, allow(dead_code))]
 fn name(bundle: &std::path::Path) -> Option<String> {
     let name = bundle.file_stem()?.to_string_lossy().into_owned();
     (!name.is_empty()).then_some(name)
@@ -66,6 +67,32 @@ pub fn app_links<'a>(text: &'a str, trim: impl Fn(&str) -> &str, app_for: &dyn F
     out
 }
 
+/// Windows: the scheme's registered handler (HKCR\<scheme> with "URL Protocol"), by the
+/// friendly name of the app it runs.
+#[cfg(windows)]
+mod ls {
+    use windows_sys::Win32::UI::Shell::{ASSOCF_IS_PROTOCOL, ASSOCSTR_FRIENDLYAPPNAME, AssocQueryStringW};
+
+    /// No app bundle to read a link preview command from: Windows apps declare none.
+    pub fn default_app(_url: &str) -> Option<std::path::PathBuf> {
+        None
+    }
+
+    pub fn app_name(url: &str) -> Option<String> {
+        let scheme = url.split("://").next()?;
+        let wide: Vec<u16> = scheme.encode_utf16().chain(std::iter::once(0)).collect();
+        let mut buf = vec![0u16; 512];
+        let mut len = buf.len() as u32;
+        let hr = unsafe { AssocQueryStringW(ASSOCF_IS_PROTOCOL, ASSOCSTR_FRIENDLYAPPNAME, wide.as_ptr(), std::ptr::null(), buf.as_mut_ptr(), &mut len) };
+        if hr < 0 || len == 0 {
+            return None;
+        }
+        let name = String::from_utf16_lossy(&buf[..(len as usize).saturating_sub(1)]).trim().to_string();
+        (!name.is_empty()).then_some(name)
+    }
+}
+
+#[cfg(target_os = "macos")]
 mod ls {
     use core_foundation::base::TCFType;
     use core_foundation::url::{CFURL, CFURLRef};
@@ -93,6 +120,11 @@ mod ls {
         }
         let app = unsafe { CFURL::wrap_under_create_rule(app) };
         app.to_path()
+    }
+
+    /// The default app for `url`, by its bundle's name.
+    pub fn app_name(url: &str) -> Option<String> {
+        default_app(url).and_then(|p| super::name(&p))
     }
 }
 
