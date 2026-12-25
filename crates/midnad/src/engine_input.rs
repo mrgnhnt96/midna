@@ -14,6 +14,7 @@ use libghostty_vt::selection::{FormatOptions, Selection};
 use libghostty_vt::terminal::{Mode, Point, PointCoordinate, PointSpace, ScrollViewport, Terminal};
 use midna_proto::link_patterns::LinkPattern;
 use midna_proto::frame::{KeyAction, KeyMsg, MOD_ALT, MOD_CTRL, MOD_SHIFT, MOD_SUPER, MouseAction, MouseMsg, ScrollKind, ScrollMsg};
+use midna_proto::paths;
 use std::time::{Duration, Instant};
 
 /// Encoders and gesture state, created once per engine.
@@ -796,7 +797,7 @@ impl Engine {
             text.push(self.rows_text(a, b, None).0);
             t = a;
         }
-        let home = std::env::var("HOME").unwrap_or_default();
+        let home = paths::home_var().unwrap_or_default();
         for line in &text {
             let line: String = line.iter().collect();
             for dir in folders_named(&line, &home) {
@@ -899,22 +900,22 @@ fn folders_named(line: &str, home: &str) -> Vec<String> {
                 continue;
             }
             format!("{home}/{rest}")
-        } else if w.starts_with('/') && w.len() > 1 {
+        } else if w.len() > 1 && paths::is_absolute(w) {
             w.to_string()
         } else {
             continue;
         };
+        let path = paths::native(&path);
         let p = std::path::Path::new(&path);
         let dir = if p.is_dir() {
             Some(p.to_path_buf())
         } else {
             // A file, maybe with :line[:col].
-            let file = std::path::Path::new(path.split(':').next().unwrap_or(&path));
+            let file = std::path::Path::new(split_position(&path).0);
             file.is_file().then(|| file.parent().map(|d| d.to_path_buf())).flatten()
         };
         if let Some(d) = dir {
-            let d = d.to_string_lossy().trim_end_matches('/').to_string();
-            let d = if d.is_empty() { "/".to_string() } else { d };
+            let d = paths::trim_end_sep(&d.to_string_lossy()).to_string();
             if !out.contains(&d) {
                 out.push(d);
             }
@@ -1067,11 +1068,11 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
     if t.is_empty() || t.contains("://") {
         return None;
     }
-    let mut parts = t.splitn(3, ':');
-    let path = parts.next()?;
+    let (path, position) = split_position(t);
+    let mut parts = position.splitn(2, ':');
     let line = parts.next().and_then(|s| s.parse::<u32>().ok());
     let column = parts.next().and_then(|s| s.trim_end_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().ok());
-    if path.is_empty() || !(path.contains('/') || path.contains('.')) {
+    if path.is_empty() || !(path.contains(paths::SEPARATORS) || path.contains('.')) {
         return None;
     }
     if let Some(file) = file_link(path, line, column, dirs) {
@@ -1080,13 +1081,22 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
     bare_domain(t).map(|u| Link::Url(format!("https://{u}")))
 }
 
+/// `path[:line[:col]]` split at its first colon, past the one of a Windows drive (`C:\a.rs:12`).
+fn split_position(t: &str) -> (&str, &str) {
+    let drive = if cfg!(windows) && t.as_bytes().get(1) == Some(&b':') && paths::is_absolute(t) { 2 } else { 0 };
+    match t[drive..].find(':') {
+        Some(i) => (&t[..drive + i], &t[drive + i + 1..]),
+        None => (t, ""),
+    }
+}
+
 /// An existing file at `path` (`~/`, absolute, or relative to one of `dirs`).
 fn file_link(path: &str, line: Option<u32>, column: Option<u32>, dirs: &[&str]) -> Option<Link> {
     let expanded = match path.strip_prefix("~/") {
-        Some(rest) => std::env::var("HOME").map(|h| format!("{h}/{rest}")).unwrap_or_else(|_| path.to_string()),
+        Some(rest) => paths::home_var().map(|h| format!("{h}/{rest}")).unwrap_or_else(|| path.to_string()),
         None => path.to_string(),
     };
-    let candidates: Vec<std::path::PathBuf> = if expanded.starts_with('/') {
+    let candidates: Vec<std::path::PathBuf> = if paths::is_absolute(&expanded) {
         vec![expanded.clone().into()]
     } else {
         dirs.iter().filter(|d| !d.is_empty()).map(|d| std::path::Path::new(d).join(&expanded)).collect()
@@ -1611,6 +1621,11 @@ mod tests {
         let got = e.link_at(12, 0, dir.to_str().unwrap(), &[], &[]);
         assert_eq!(got, Some(Link::File { path: dir.join("src/main.rs").to_string_lossy().into(), line: Some(12), column: Some(5) }));
         assert_eq!(e.link_at(2, 0, dir.to_str().unwrap(), &[], &[]), None);
+        // An absolute path, its Windows drive's colon apart from the line's.
+        let file = dir.join("src").join("main.rs").to_string_lossy().into_owned();
+        let mut e = Engine::new(200, 4, None);
+        e.feed(format!("at {file}:12:5: oops").as_bytes(), 1);
+        assert_eq!(e.link_at(9, 0, "/", &[], &[]), Some(Link::File { path: file, line: Some(12), column: Some(5) }));
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1635,7 +1650,7 @@ mod tests {
         assert_eq!(e.link_at(4, 3, "/", &[], &[]), file(out.join("photo-relit.jpg")), "under the heading");
         assert_eq!(e.link_at(16, 5, "/", &[], &[]), file(out.join("photo-old.jpg")), "lines further down");
         let col = format!("See `{}/notes.md` and r", dir.join("other").display()).chars().count() as u16;
-        assert_eq!(e.link_at(col, 6, "/", &[], &[]), file(dir.join("other/report.md")), "the folder of a file path");
+        assert_eq!(e.link_at(col, 6, "/", &[], &[]), file(dir.join("other").join("report.md")), "the folder of a file path");
         assert_eq!(e.link_at(2, 7, "/", &[], &[]), None, "a file in none of them");
         let _ = std::fs::remove_dir_all(dir);
     }

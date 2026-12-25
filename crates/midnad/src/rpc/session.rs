@@ -43,12 +43,68 @@ pub fn get(d: &Daemon, p: IdParams) -> R {
     ok(live(d, &s))
 }
 
+#[cfg(unix)]
 pub(crate) fn login_shell() -> String {
     std::env::var("SHELL").ok().filter(|s| s.starts_with('/')).unwrap_or_else(|| "/bin/zsh".into())
 }
 
+/// Windows: `MIDNA_SHELL`, or `SHELL` when it names a Windows program (Git Bash's `bash.exe`,
+/// say; an MSYS path like `/usr/bin/bash` doesn't count), else PowerShell 7 (`pwsh`), else
+/// Windows PowerShell.
+#[cfg(windows)]
+pub(crate) fn login_shell() -> String {
+    let path = crate::sys::user_path();
+    let named = ["MIDNA_SHELL", "SHELL"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .find(|s| std::path::Path::new(s).is_absolute() && std::path::Path::new(s).is_file() || (!s.contains(['/', '\\']) && crate::pty::which(s, &path).is_some()));
+    named
+        .or_else(|| crate::pty::which("pwsh", &path))
+        .or_else(|| crate::pty::which("powershell", &path))
+        .unwrap_or_else(|| "powershell.exe".into())
+}
+
+/// The shell's base name, lowercased, without `.exe`.
+pub(crate) fn shell_kind(shell: &str) -> String {
+    let base = shell.rsplit(['/', '\\']).next().unwrap_or(shell).to_ascii_lowercase();
+    base.strip_suffix(".exe").map(str::to_string).unwrap_or(base)
+}
+
+/// The interactive shell a new terminal runs: `$SHELL -l` on Unix; on Windows PowerShell
+/// without its banner, cmd as is, and a POSIX shell (Git Bash) as a login shell.
+pub(crate) fn login_command() -> Vec<String> {
+    let shell = login_shell();
+    let args: &[&str] = match shell_kind(&shell).as_str() {
+        "pwsh" | "powershell" => &["-NoLogo"],
+        "cmd" => &[],
+        _ => &["-l"],
+    };
+    std::iter::once(shell).chain(args.iter().map(|a| a.to_string())).collect()
+}
+
 /// Real argv to exec. Absolute programs run directly; bare names and one-string commands go
 /// through the login shell so the user's PATH (nvm, homebrew, …) applies.
+#[cfg(windows)]
+pub fn exec_argv(command: &[String]) -> Vec<String> {
+    match command {
+        // Windows: a one-string command goes through the shell; anything else runs directly
+        // (PATH is in the environment, not set up by a login profile).
+        [one] if one.contains(char::is_whitespace) => {
+            let shell = login_shell();
+            let run: Vec<&str> = match shell_kind(&shell).as_str() {
+                "pwsh" | "powershell" => vec!["-NoLogo", "-NoProfile", "-Command"],
+                "cmd" => vec!["/d", "/s", "/c"],
+                _ => vec!["-l", "-c"],
+            };
+            std::iter::once(shell).chain(run.iter().map(|a| a.to_string())).chain(std::iter::once(one.clone())).collect()
+        }
+        _ => command.to_vec(),
+    }
+}
+
+/// Real argv to exec. Absolute programs run directly; bare names and one-string commands go
+/// through the login shell so the user's PATH (nvm, homebrew, …) applies.
+#[cfg(unix)]
 pub fn exec_argv(command: &[String]) -> Vec<String> {
     let shell = login_shell();
     match command {
@@ -158,7 +214,13 @@ pub(crate) fn launch_command(
 pub(crate) fn mark_injected(d: &Daemon, command: &[String], env: &mut Vec<(String, String)>) {
     let full = crate::hooks::claude_settings_path(&d.cfg.home).to_string_lossy().into_owned();
     let notify = crate::hooks::codex_notify_arg(&d.cfg.cli_path);
-    let chained = |a: &str| a.starts_with("notify=") && a.contains(&format!("\"{}\"", crate::agent_args::CODEX_LAUNCH_WRAPPER));
+    // Windows chains through `[cli,"hook","codex","notify","--",…]` (no sh wrapper); the global
+    // entry has `--global` there instead.
+    let win_chain = crate::agent_args::codex_chained_notify(&d.cfg.cli_path, &[]);
+    let win_chain = win_chain.strip_suffix(']').unwrap_or(&win_chain);
+    let chained = |a: &str| {
+        a.starts_with("notify=") && (a.contains(&format!("\"{}\"", crate::agent_args::CODEX_LAUNCH_WRAPPER)) || (cfg!(windows) && a.starts_with(win_chain)))
+    };
     if command.iter().any(|a| *a == full || *a == notify || chained(a) || crate::agent_args::is_merged_with_hooks(&d.cfg.home, a)) {
         env.push(("MIDNA_HOOKS_INJECTED".into(), "1".into()));
     }
@@ -166,8 +228,11 @@ pub(crate) fn mark_injected(d: &Daemon, command: &[String], env: &mut Vec<(Strin
 
 pub(crate) fn session_env(d: &Daemon, sid: &str, project: &str) -> Vec<(String, String)> {
     let cli_dir = std::path::Path::new(&d.cfg.cli_path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    #[cfg(unix)]
     let path = std::env::var("PATH").unwrap_or_else(|_| "/usr/bin:/bin:/usr/sbin:/sbin".into());
-    let path = if cli_dir.is_empty() { path } else { format!("{cli_dir}:{path}") };
+    #[cfg(windows)]
+    let path = crate::sys::user_path();
+    let path = if cli_dir.is_empty() { path } else { format!("{cli_dir}{}{path}", crate::sys::PATH_SEP) };
     vec![
         ("MIDNA_SESSION".into(), sid.into()),
         ("MIDNA_PROJECT".into(), project.into()),
@@ -277,13 +342,13 @@ pub fn open_session_with(d: &Arc<Daemon>, ctx: &Ctx, p: SessionOpenParams, prefa
             }
             (launch_command(d, a, &p.agent_args, p.resume.as_deref(), p.prompt.as_deref(), &env, supervised, &cwd), Some(a))
         }
-        _ => (p.command.clone().filter(|c| !c.is_empty()).unwrap_or_else(|| vec![login_shell(), "-l".into()]), None),
+        _ => (p.command.clone().filter(|c| !c.is_empty()).unwrap_or_else(login_command), None),
     };
     let argv = if p.kind == SessionKind::Shell { crate::adopt::shell_env(d, &command, &mut env) } else { None };
     mark_injected(d, &command, &mut env);
     let name = p.name.clone().unwrap_or_else(|| match agent {
         Some(a) => a.as_str().to_string(),
-        None => command[0].rsplit('/').next().unwrap_or("shell").to_string(),
+        None => paths::program_name(&command[0]).to_string(),
     });
     let now = time::now_rfc3339();
     let (cols, rows) = (p.cols.unwrap_or(100).max(2), p.rows.unwrap_or(30).max(2));
@@ -1230,6 +1295,24 @@ fn was_supervised(command: &[String]) -> bool {
 /// reopens its conversation with the model and permission mode it had; the launch command is
 /// rebuilt without its initial prompt, so current midna settings (hooks, MCP) apply.
 pub fn restart_now(d: &Arc<Daemon>, sid: &str, resume: bool, reason: &str, actor: Actor) -> Result<Session, RpcError> {
+    restart_on(d, sid, resume, reason, actor, RestartOn::default())
+}
+
+/// Where a restart starts other than as `restart_now` would.
+#[derive(Default)]
+pub struct RestartOn {
+    /// The old screen and scrollback, carried on above the new process (and its size).
+    pub snap: Option<crate::engine::TermSnap>,
+    /// A folder other than the session's own.
+    pub cwd: Option<String>,
+    /// An agent that doesn't resume starts without its first prompt (its own arguments stay),
+    /// so it doesn't do that task again.
+    pub no_prompt: bool,
+}
+
+/// `restart_now`, on top of `on.snap` and in `on.cwd` when given (Windows: a terminal reopened
+/// by a new midnad after an update).
+pub fn restart_on(d: &Arc<Daemon>, sid: &str, resume: bool, reason: &str, actor: Actor, on: RestartOn) -> Result<Session, RpcError> {
     let s = d.core().state.session(sid).cloned().ok_or_else(|| not_found(sid))?;
     // The old agent's SessionEnd arrives after the restart: it was this, not the agent.
     d.ends.record(sid, "restart", actor.clone(), s.project_id.clone(), false);
@@ -1240,7 +1323,7 @@ pub fn restart_now(d: &Arc<Daemon>, sid: &str, resume: bool, reason: &str, actor
         return crate::adopt::restart(d, &s, resume, reason, actor);
     }
     let info = s.agent_info.clone().unwrap_or_default();
-    let (cols, rows) = d.rt(sid).and_then(|rt| rt.read(true)).map(|(_, c, r)| (c, r)).unwrap_or((100, 30));
+    let (cols, rows) = on.snap.as_ref().map(|t| (t.cols, t.rows)).or_else(|| d.rt(sid).and_then(|rt| rt.read(true)).map(|(_, c, r)| (c, r))).unwrap_or((100, 30));
     let mut env = session_env(d, &s.id, &s.project_id);
     let command = match s.agent {
         Some(agent) if resume => {
@@ -1248,6 +1331,10 @@ pub fn restart_now(d: &Arc<Daemon>, sid: &str, resume: bool, reason: &str, actor
             let args = midna_proto::agent_cli::resume_args(agent, &midna_proto::agent_cli::Spec::builtin(agent), &s.agent_args);
             let base = launch_command(d, agent, &args, None, None, &env, was_supervised(&s.command), &s.cwd);
             crate::agent_work::resume_command(agent, &base, &info).ok_or_else(|| RpcError::conflict(format!("session {sid} has no conversation to resume")))?
+        }
+        Some(agent) if on.no_prompt => {
+            let args = midna_proto::agent_cli::resume_args(agent, &midna_proto::agent_cli::Spec::builtin(agent), &s.agent_args);
+            launch_command(d, agent, &args, None, None, &env, was_supervised(&s.command), &s.cwd)
         }
         _ => s.command.clone(),
     };
@@ -1267,8 +1354,8 @@ pub fn restart_now(d: &Arc<Daemon>, sid: &str, resume: bool, reason: &str, actor
         let _ = old.tx.send(EngineMsg::Stop);
         stop_orphans(&procs);
     }
-    let launch = Launch { sid: s.id.clone(), argv: argv.unwrap_or_else(|| exec_argv(&command)), cwd: s.cwd.clone(), env, cols, rows, nice: restart_nice(d, &s) };
-    let new_rt = term::start(d, launch).map_err(|e| {
+    let launch = Launch { sid: s.id.clone(), argv: argv.unwrap_or_else(|| exec_argv(&command)), cwd: on.cwd.unwrap_or_else(|| s.cwd.clone()), env, cols, rows, nice: restart_nice(d, &s) };
+    let new_rt = term::start_on(d, launch, on.snap).map_err(|e| {
         d.set_status(sid, StatusState::Failed, Some(format!("restart failed: {e}")), None, Actor::system());
         RpcError::bad_params(format!("could not restart: {e}"))
     })?;
@@ -1334,12 +1421,10 @@ pub(crate) fn after_restart(d: &Daemon, s: &Session, info: &AgentInfo, resume: b
 pub(crate) fn stop_orphans(procs: &[ProcessInfo]) {
     for p in procs.iter().filter(|p| p.task_id.is_some() && p.depth > 0) {
         if crate::procs::parent(p.pid) == Some(1) {
-            unsafe {
-                if p.pgid == p.pid {
-                    libc::kill(-p.pid, libc::SIGHUP);
-                }
-                libc::kill(p.pid, libc::SIGHUP);
+            if p.pgid == p.pid {
+                crate::sys::signal_group(p.pid, crate::sys::Sig::Hup);
             }
+            crate::sys::signal(p.pid, crate::sys::Sig::Hup);
         }
     }
 }
@@ -1353,7 +1438,7 @@ pub(crate) fn emit_agent_info(d: &Daemon, sid: &str) {
 /// Wait for a process we signalled to be reaped (the reaper thread waitpids it).
 pub(crate) fn wait_gone(pid: i32, max: std::time::Duration) {
     let t0 = std::time::Instant::now();
-    while t0.elapsed() < max && unsafe { libc::kill(pid, 0) } == 0 {
+    while t0.elapsed() < max && crate::sys::alive(pid) {
         std::thread::sleep(std::time::Duration::from_millis(25));
     }
 }
@@ -1401,8 +1486,11 @@ pub fn on_exit(d: &Arc<Daemon>, sid: &str, generation: u64, code: Option<i32>, s
         // Quitting with ctrl-c is a normal way out of a TUI: Codex 0.160.0 exits by re-raising
         // SIGINT after the second ctrl-c, and a shell reports that as 130. SIGHUP is what
         // `session.close` sends. Neither is a failure worth a needs-you item.
-        (Some(130), _) | (None, Some(libc::SIGINT)) => (StatusState::Exited, "exited (interrupted)".to_string()),
-        (None, Some(libc::SIGHUP)) => (StatusState::Exited, "exited (hung up)".to_string()),
+        (Some(130), _) | (None, Some(crate::sys::SIGINT)) => (StatusState::Exited, "exited (interrupted)".to_string()),
+        (None, Some(crate::sys::SIGHUP)) => (StatusState::Exited, "exited (hung up)".to_string()),
+        // The keeper holding a Windows terminal's console died (pty_windows.rs).
+        #[cfg(windows)]
+        (None, Some(crate::pty::HOST_EXITED)) => (StatusState::Failed, "terminal host exited".to_string()),
         (Some(c), _) => (StatusState::Failed, format!("exited with code {c}")),
         (None, Some(sig)) => (StatusState::Failed, format!("killed by signal {sig}")),
         _ => (StatusState::Exited, "exited".to_string()),
@@ -1423,7 +1511,7 @@ pub fn on_exit(d: &Arc<Daemon>, sid: &str, generation: u64, code: Option<i32>, s
         d.raise_needs_you(item);
     }
     // Hung up: the terminal (or midnad) is going away, so no shell to drop into.
-    let hung_up = signal == Some(libc::SIGHUP) || d.shutting_down.load(Ordering::Relaxed);
+    let hung_up = signal == Some(crate::sys::SIGHUP) || d.shutting_down.load(Ordering::Relaxed);
     if kind == SessionKind::Agent && !close_on_exit && !hung_up && d.core().state.setting_bool("agents.shell_on_exit") {
         if let Err(e) = swap_to_shell(d, sid, generation, &reason) {
             eprintln!("midnad: session {sid}: no shell after the agent exited: {e}");
@@ -1471,7 +1559,7 @@ fn swap_to_shell(d: &Arc<Daemon>, sid: &str, generation: u64, reason: &str) -> R
         t
     });
     let (cols, rows) = snap.as_ref().map_or((100, 30), |t| (t.cols, t.rows));
-    let command = vec![login_shell(), "-l".into()];
+    let command = login_command();
     let mut env = session_env(d, sid, &s.project_id);
     let argv = crate::adopt::shell_env(d, &command, &mut env);
     // The human's shell now: normal priority.
@@ -1675,7 +1763,7 @@ mod keystroke_tests {
 /// folder, else where it started), never to the daemon's own working directory, which is `/`.
 fn absolute_cwd(d: &Daemon, ctx: &Ctx, cwd: &str) -> Result<String, RpcError> {
     let path = match cwd.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", home_dir()),
+        Some(rest) if rest.is_empty() || rest.starts_with(paths::SEPARATORS) => format!("{}{rest}", home_dir()),
         _ => cwd.to_string(),
     };
     if std::path::Path::new(&path).is_absolute() {
@@ -1685,11 +1773,11 @@ fn absolute_cwd(d: &Daemon, ctx: &Ctx, cwd: &str) -> Result<String, RpcError> {
     let base = ctx.session.as_deref().and_then(|sid| core.state.session(sid)).map(|s| s.agent_info.as_ref().and_then(|a| a.cwd.clone()).unwrap_or_else(|| s.cwd.clone()));
     let base = base.ok_or_else(|| RpcError::bad_params(format!("cwd {cwd:?} is relative; pass an absolute path")))?;
     let joined = std::path::Path::new(&base).join(&path);
-    Ok(std::fs::canonicalize(&joined).unwrap_or(joined).to_string_lossy().into_owned())
+    Ok(midna_proto::paths::canonical(&joined).unwrap_or(joined).to_string_lossy().into_owned())
 }
 
 pub fn home_dir() -> String {
-    std::env::var("HOME").ok().filter(|h| std::path::Path::new(h).is_dir()).unwrap_or_else(|| "/".into())
+    paths::home_var().filter(|h| std::path::Path::new(h).is_dir()).unwrap_or_else(|| "/".into())
 }
 
 #[cfg(test)]

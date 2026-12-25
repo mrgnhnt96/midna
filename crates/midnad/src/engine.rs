@@ -36,10 +36,7 @@ pub fn set_theme_colors(c: Option<ThemeColors>) {
 }
 
 pub fn now_ns() -> u64 {
-    unsafe extern "C" {
-        fn clock_gettime_nsec_np(id: libc::clockid_t) -> u64;
-    }
-    unsafe { clock_gettime_nsec_np(libc::CLOCK_UPTIME_RAW) }
+    crate::sys::uptime_ns()
 }
 
 pub struct Engine {

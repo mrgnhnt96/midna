@@ -1,5 +1,7 @@
 //! `midna`: the CLI for agents and humans. Every verb maps to a catalog method; `midna call`
 //! reaches any method directly. Exit codes: 0 ok, 1 refused/failed, 2 bad args, 3 daemon unreachable.
+#[cfg(windows)]
+mod admit_wait;
 mod args;
 mod guide;
 mod help;
@@ -73,6 +75,16 @@ fn main() {
     if raw.first().map(String::as_str) == Some("shim") {
         shim::run(&raw[1..]);
     }
+    // Windows: a held agent terminal's process (midnad `admit.rs`). Not in the help: only midnad runs it.
+    #[cfg(windows)]
+    if raw.first().map(String::as_str) == Some("admit-wait") {
+        admit_wait::run(&raw[1..]);
+    }
+    // Windows: midnad's `claude.exe` and `codex.exe` shims are this binary under another name.
+    #[cfg(windows)]
+    if let Some(agent) = shim::started_as() {
+        shim::run(&[vec![agent], raw].concat());
+    }
     // `queue` gives a few flags values (`--idle 10m`) that are booleans elsewhere (`restart --idle`);
     // `share` the other way round (`share send --agent`, `open --agent claude`).
     let args = match Args::parse(raw.clone()) {
@@ -145,7 +157,22 @@ pub(crate) fn call(method: &str, params: Value) -> Result<Value, Fail> {
 
 fn daemon(a: &Args, out: OutFn) -> Res {
     let sub = a.need(1, "daemon subcommand (upgrade|restart|stop|info)")?;
-    let scheduled = |v: &Value| println!("{} terminal(s) carried over to {}; watch `midna events --kind daemon.`", v["sessions"], v["binary"].as_str().unwrap_or(""));
+    // Windows answers with `when`: midnad restarts (now, or once every agent is idle) and reopens the terminals.
+    let scheduled = |v: &Value| {
+        let bin = v["binary"].as_str().unwrap_or("");
+        match v["when"].as_str() {
+            Some("idle") => {
+                let names: Vec<&str> = v["waiting_for"].as_array().into_iter().flatten().filter_map(|w| w["name"].as_str()).collect();
+                println!(
+                    "midnad restarts onto {bin} once every agent is idle (waiting for {}), then reopens its {} terminal(s); --force restarts now. Watch `midna events --kind daemon.`",
+                    names.join(", "),
+                    v["sessions"]
+                );
+            }
+            Some(_) => println!("midnad restarts onto {bin} now and reopens its {} terminal(s); watch `midna events --kind daemon.`", v["sessions"]),
+            None => println!("{} terminal(s) carried over to {bin}; watch `midna events --kind daemon.`", v["sessions"]),
+        }
+    };
     match sub {
         "info" => out(&call("daemon.info", json!({}))?, &print::kv),
         "upgrade" => {
@@ -595,8 +622,11 @@ fn open_folder(a: &Args, path: &str) -> Res {
     if a.pos.len() > 1 {
         return Err(Fail::Usage(format!("one folder at a time: `midna {path}`")));
     }
+    if cfg!(windows) {
+        return Err(Fail::Usage(format!("`midna {path}` opens a folder in the app on macOS only for now; use `midna open --cwd {path}`")));
+    }
     let abs = std::fs::canonicalize(path).map_err(|e| Fail::Usage(format!("{path}: {e}")))?;
-    let bundle = if midna_proto::paths::is_dev() { "com.mrgnhnt.midna.dev" } else { midna_proto::paths::BUNDLE_ID };
+    let bundle = midna_proto::paths::app_id();
     let status = std::process::Command::new("/usr/bin/open").args(["-b", bundle]).arg(&abs).status();
     match status {
         Ok(s) if s.success() => Ok(()),
@@ -965,11 +995,18 @@ fn permissions(a: &Args, out: OutFn) -> Res {
             });
         }
         "open" => {
-            let name = a.need(2, "permission (accessibility|notifications|login-items)")?;
-            let url = permission_pane(name).ok_or_else(|| Fail::Usage(format!("unknown permission `{name}`; one of accessibility, notifications, login-items")))?;
+            let name = a.need(2, midna_proto::wording::os("permission (accessibility|notifications|login-items)", "permission (notifications|login-items)"))?;
+            let names = midna_proto::wording::os("accessibility, notifications, login-items", "notifications, login-items");
+            let url = permission_pane(name).ok_or_else(|| Fail::Usage(format!("unknown permission `{name}`; one of {names}")))?;
             // Opening a pane grants nothing; the human decides there.
-            let ok = std::process::Command::new("/usr/bin/open").arg(url).status().is_ok_and(|s| s.success());
-            out(&json!({ "ok": ok, "url": url }), &|_| println!("opened System Settings → {name}"));
+            #[cfg(not(windows))]
+            let mut cmd = std::process::Command::new("/usr/bin/open");
+            #[cfg(windows)]
+            let mut cmd = std::process::Command::new("cmd");
+            #[cfg(windows)]
+            cmd.args(["/C", "start", ""]);
+            let ok = cmd.arg(url).status().is_ok_and(|s| s.success());
+            out(&json!({ "ok": ok, "url": url }), &|_| println!("opened {} → {name}", midna_proto::wording::os("System Settings", "Windows Settings")));
         }
         other => return Err(Fail::Usage(format!("unknown permissions subcommand `{other}`"))),
     }
@@ -977,6 +1014,17 @@ fn permissions(a: &Args, out: OutFn) -> Res {
 }
 
 /// Same URLs as midnad's `permissions::pane_url`.
+#[cfg(windows)]
+fn permission_pane(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "notifications" => midna_proto::paths::NOTIFICATIONS_PANE,
+        "login-items" | "login" => "ms-settings:startupapps",
+        _ => return None,
+    })
+}
+
+/// Same URLs as midnad's `permissions::pane_url`.
+#[cfg(not(windows))]
 fn permission_pane(name: &str) -> Option<&'static str> {
     Some(match name {
         "accessibility" => "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
@@ -1045,7 +1093,7 @@ fn system(a: &Args, out: OutFn) -> Res {
             };
             out(&v, &print::system_load);
             if held(&v) {
-                return Err(Fail::Pending("the Mac is still busy".into()));
+                return Err(Fail::Pending(format!("the {} is still busy", midna_proto::wording::MAC)));
             }
         }
         "run-anyway" => {
@@ -1054,7 +1102,7 @@ fn system(a: &Args, out: OutFn) -> Res {
                 None => json!({}),
             };
             out(&call("system.run_anyway", p)?, &|v| {
-                println!("{} goes ahead while the Mac is busy, until the human's next prompt", v["session_id"].as_str().unwrap_or(""))
+                println!("{} goes ahead while the {} is busy, until the human's next prompt", v["session_id"].as_str().unwrap_or(""), midna_proto::wording::MAC)
             })
         }
         "pause" => out(&call("session.pause", json!({ "session_id": sid("terminal id to pause")? }))?, &|v| {
@@ -1272,7 +1320,7 @@ fn worktrees(a: &Args, out: OutFn) -> Res {
             a.check(&["repo"])?;
             let mut p = json!({});
             if let Some(r) = a.get("repo") {
-                p["repo"] = json!(std::fs::canonicalize(r).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| r.to_string()));
+                p["repo"] = json!(midna_proto::paths::canonical(r).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| r.to_string()));
             }
             out(&call("worktrees.list", p)?, &print::worktrees)
         }
@@ -1280,7 +1328,7 @@ fn worktrees(a: &Args, out: OutFn) -> Res {
             a.check(&["dry-run", "ignore-idle"])?;
             let mut p = json!({ "dry_run": a.has("dry-run"), "ignore_idle": a.has("ignore-idle") });
             if let Some(path) = a.pos.get(2) {
-                p["path"] = json!(std::fs::canonicalize(path).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| path.clone()));
+                p["path"] = json!(midna_proto::paths::canonical(path).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| path.clone()));
             }
             out(&call("worktrees.clean", p)?, &print::worktrees_clean)
         }
@@ -1789,7 +1837,7 @@ fn notify(a: &Args, out: OutFn) -> Res {
                 verb @ ("add" | "update" | "edit") => {
                     a.check(&["label", "description", "color", "stay", "set"])?;
                     let key = a.need(3, "a kind key (deploys)")?;
-                    // --stay 0 = stays until handled; --set field=value for the rest (sound=Glass, push=false, …)
+                    // --stay 0 = stays until handled; --set field=value for the rest (sound=Glass or chimes, push=false, …)
                     let mut settings = serde_json::Map::new();
                     for (f, v) in [("color", a.get("color")), ("stay", a.get("stay"))] {
                         if let Some(v) = v {
@@ -1797,7 +1845,7 @@ fn notify(a: &Args, out: OutFn) -> Res {
                         }
                     }
                     for s in a.all("set") {
-                        let (f, v) = s.split_once('=').ok_or_else(|| Fail::Usage(format!("--set `{s}`: expected field=value (stay=0, sound=Glass, push=false)")))?;
+                        let (f, v) = s.split_once('=').ok_or_else(|| Fail::Usage(format!("--set `{s}`: expected field=value (stay=0, sound={}, push=false)", midna_proto::wording::os("Glass", "chimes"))))?;
                         settings.insert(f.trim().into(), json!(v.trim()));
                     }
                     let p = json!({ "key": key, "label": a.get("label"), "description": a.get("description"), "settings": settings, "replace": verb != "add" });
@@ -1822,7 +1870,11 @@ fn notify(a: &Args, out: OutFn) -> Res {
                     println!("{title}{}", if list.is_empty() { " (none imported)" } else { "" });
                     for m in list {
                         let used: Vec<&str> = m["used_by"].as_array().map(|u| u.iter().filter_map(Value::as_str).collect()).unwrap_or_default();
-                        let tag = if m["builtin"] == true { "macOS" } else { "imported" };
+                        let tag = match (m["builtin"] == true, m["set"].as_str()) {
+                            (false, _) => "imported",
+                            (true, Some("twilight")) if !cfg!(target_os = "macos") => "Twilight",
+                            (true, _) => midna_proto::notify::SYSTEM_SET_NAME,
+                        };
                         let used = if used.is_empty() { String::new() } else { format!("  used by {}", used.join(", ")) };
                         println!("  {:<22} {tag:<8}{used}", s_(&m, "name"));
                     }
@@ -1914,7 +1966,7 @@ fn notify(a: &Args, out: OutFn) -> Res {
                 Some(v) => Some(v.trim_end_matches('%').parse::<u8>().ok().filter(|v| *v <= 100).ok_or_else(|| Fail::Usage(format!("--volume `{v}`: expected 0-100")))?),
                 None => None,
             };
-            let v = call("notify.play", json!({ "session": session, "sound": a.need(2, "a kind (approved, failed, …) or a sound (Glass, Pop, …)")?, "volume": volume }))?;
+            let v = call("notify.play", json!({ "session": session, "sound": a.need(2, midna_proto::wording::os("a kind (approved, failed, …) or a sound (Glass, Pop, …)", "a kind (approved, failed, …) or a sound (chimes, tada, …)"))?, "volume": volume }))?;
             out(&v, &|v| match v["reason"].as_str() {
                 None => println!("played {}", s_(v, "sound")),
                 Some(r) => println!("not played: {r}"),
@@ -1959,7 +2011,7 @@ fn projects(a: &Args, out: OutFn) -> Res {
         "add" => {
             a.check(&["name"])?;
             let path = a.need(2, "directory path")?;
-            let abs = std::fs::canonicalize(path).map_err(|e| Fail::Usage(format!("{path}: {e}")))?;
+            let abs = midna_proto::paths::canonical(path).map_err(|e| Fail::Usage(format!("{path}: {e}")))?;
             let v = call("project.add", json!({ "path": abs, "name": a.get("name") }))?;
             out(&v, &|v| println!("{}", s_(v, "id")));
         }

@@ -2,6 +2,9 @@
 //! startup files rebuild PATH and alias the agents to full paths, as people's do. The shims
 //! here are stand-ins that print what they were asked to run. A shell that isn't installed
 //! (fish, often) is skipped, unless `MIDNA_TEST_FISH` names one.
+//!
+//! Unix only: `shell_integration_windows.rs` covers Windows PowerShell and Git Bash.
+#![cfg(unix)]
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};

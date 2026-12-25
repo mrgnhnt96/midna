@@ -6,7 +6,7 @@
 //! looking at); with no app connected midnad shows them itself (`via: system`). Each carries
 //! its category's sound file, volume and image (`style`, see `crate::notify_media`), and that
 //! sound rendered at its volume, in `~/Library/Sounds`, for macOS to play with the banner
-//! (`notify_media::banner_sound`).
+//! (`notify_media::banner_sound`). On Windows midnad's own are toasts (`crate::notify_windows`).
 //! Its title and text are midna's own unless `notify.title.<key>` / `notify.body.<key>` hold
 //! a template (`texts`).
 //!
@@ -204,6 +204,69 @@ pub(crate) fn running(info: &AgentInfo) -> impl Iterator<Item = &BackgroundTask>
     info.background.iter().filter(|b| b.status.is_empty() || b.status == "running")
 }
 
+/// A path as a person writes it: without Windows' `\\?\` (verbatim) prefix.
+fn plain_path(p: &str) -> String {
+    match p.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => p.strip_prefix(r"\\?\").unwrap_or(p).to_string(),
+    }
+}
+
+/// What a deferred human-only call (an approval's `Cli` action: `method {params}`, or a
+/// ready-made line such as `settings set key value`) asks for, in words. The needs-you item's
+/// detail keeps the exact call; this is only the toast's text.
+fn deferred_words(cli: &str, detail: &str, title: &str) -> String {
+    let (head, rest) = cli.split_once(' ').unwrap_or((cli, ""));
+    let is_method = head.contains('.') && head.chars().all(|c| c.is_ascii_lowercase() || c == '_' || c == '.');
+    if !is_method {
+        return match head {
+            "settings" => match rest.split_once(' ') {
+                Some(("set", kv)) => match kv.split_once(' ') {
+                    Some((key, value)) => format!("Change the setting {key} to {value}"),
+                    None => format!("Change the setting {kv}"),
+                },
+                Some(("reset", key)) => format!("Reset the setting {key} to its default"),
+                _ => agent_asks(title),
+            },
+            _ => agent_asks(title),
+        };
+    }
+    // `cli` is the summary, cut at 240 characters; the detail's last line has the exact params.
+    let exact = detail.lines().find_map(|l| l.strip_prefix("Approving runs exactly: ")).and_then(|l| l.strip_prefix(head)).map(str::trim);
+    let params: Value = exact.and_then(|j| serde_json::from_str(j).ok()).or_else(|| serde_json::from_str(rest).ok()).unwrap_or(Value::Null);
+    let p = |k: &str| params.get(k).and_then(Value::as_str).map(str::trim).filter(|v| !v.is_empty());
+    match head {
+        "daemon.upgrade" => {
+            let busy = if params.get("force").and_then(Value::as_bool) == Some(true) { " even if the machine is busy" } else { "" };
+            match p("binary_path") {
+                Some(path) => format!("Upgrade the daemon to {}{busy}", plain_path(path)),
+                None => format!("Upgrade the daemon{busy}"),
+            }
+        }
+        "daemon.restart" => "Restart the daemon".into(),
+        "daemon.stop" => "Stop the daemon".into(),
+        "settings.set" => match (p("key"), params.get("value")) {
+            (Some(key), Some(Value::String(v))) => format!("Change the setting {key} to {v}"),
+            (Some(key), Some(v)) => format!("Change the setting {key} to {v}"),
+            _ => "Change a setting".into(),
+        },
+        "settings.reset" => p("key").map(|k| format!("Reset the setting {k} to its default")).unwrap_or_else(|| "Reset a setting".into()),
+        "secret.set" | "secret.replace" => p("name").map(|n| format!("Store a new value for the secret {n}")).unwrap_or_else(|| "Store a secret".into()),
+        "secret.remove" => p("name").map(|n| format!("Remove the secret {n}")).unwrap_or_else(|| "Remove a secret".into()),
+        "secret.write" => p("name").map(|n| format!("Write the secret {n} to a file")).unwrap_or_else(|| "Write a secret to a file".into()),
+        "rule.add" => "Add a policy rule".into(),
+        "rule.restore" => "Restore a removed policy rule".into(),
+        "rule.remove" | "rule.request_removal" => "Remove a policy rule".into(),
+        // Anything else: the item's own title (it names the owner or target), never the parameters.
+        _ => agent_asks(title),
+    }
+}
+
+/// `Agent asks to change x` as `Change x`, for a call with no words of its own here.
+fn agent_asks(title: &str) -> String {
+    capitalize(title.strip_prefix("Agent asks to ").unwrap_or(title))
+}
+
 /// Map one event to a notification draft (and keep the notifier's book-keeping).
 fn draft_for(d: &Daemon, e: &Event) -> Option<Draft> {
     let sid = e.session_id.clone();
@@ -221,8 +284,15 @@ fn draft_for(d: &Daemon, e: &Event) -> Option<Draft> {
                 NeedsYouKind::RunCommand => item.commands.join(" && "),
                 _ => item.approval.as_ref().map(|a| a.action.value.clone()).unwrap_or_default(),
             };
-            if item.kind == NeedsYouKind::Approval && item.approval.is_some() {
-                body = format!("Approve? {action}");
+            if item.kind == NeedsYouKind::Approval
+                && let Some(a) = &item.approval
+            {
+                body = match a.action.kind {
+                    // A call an agent can't make itself: say what it wants, not the call. Windows'
+                    // toasts only for now; a Mac's banner keeps the call.
+                    ActionKind::Cli if cfg!(windows) => deferred_words(&a.action.value, &item.detail, &item.title),
+                    _ => format!("Approve? {action}"),
+                };
             }
             let kind = serde_json::to_value(item.kind).unwrap_or_default();
             let mut draft = Draft::new(category, e, body).var("title", capitalize(&item.title)).var("kind", kind).var("action", action);
@@ -571,7 +641,8 @@ pub fn style(home: &std::path::Path, setting: &dyn Fn(&str) -> Value, category: 
 /// Play a sound now, with no notification (`notify.play`): `what` is a kind (a notification
 /// category or a sound effect: its sound at its volume) or a sound's name (at `volume`, else
 /// full). Scaled by `notify.volume`; nothing plays with `notify.sounds` off. The app plays it;
-/// with no app, midnad does (`afplay`) when `notify.when_app_closed` allows.
+/// with no app, midnad does (`afplay`; on Windows `PlaySoundW`) when `notify.when_app_closed`
+/// allows.
 pub fn play(d: &Daemon, session: Option<Id>, what: &str, volume: Option<u8>, rate_limit: bool) -> Result<NotifyPlayResult, String> {
     let (file, volume, kind, enabled, when_app_closed) = {
         let core = d.core();
@@ -587,8 +658,9 @@ pub fn play(d: &Daemon, session: Option<Id>, what: &str, volume: Option<u8>, rat
                 return Ok(NotifyPlayResult { played: false, sound: name, reason: Some("no_sound".into()) });
             }
             return Err(format!(
-                "no sound or kind `{what}`: a kind (approval, approved, …), a Twilight sound ({}), a macOS sound ({}) or a sound from `midna notify media`",
+                "no sound or kind `{what}`: a kind (approval, approved, …), a Twilight sound ({}), a {} sound ({}) or a sound from `midna notify media`",
                 notify::TWILIGHT.join(", "),
+                notify::SYSTEM_SET_NAME,
                 notify::SYSTEM_SOUNDS.join(", ")
             ));
         };
@@ -626,6 +698,11 @@ pub fn play(d: &Daemon, session: Option<Id>, what: &str, volume: Option<u8>, rat
     let played = notify::Played { sound: name.clone(), file: file.clone(), volume: volume as u8, kind, via: via.into() };
     let project = session.as_deref().and_then(|s| d.core().state.session(s).map(|s| s.project_id.clone()));
     d.emit(kinds::NOTIFY_SOUND, Actor::system(), project, session, serde_json::to_value(&played).unwrap_or_default());
+    #[cfg(windows)]
+    if via == "system" {
+        crate::notify_windows::play(&d.cfg.home, &file, volume as u8);
+    }
+    #[cfg(not(windows))]
     if via == "system" {
         let v = format!("{:.2}", volume as f32 / 100.);
         let _ = std::thread::Builder::new().name("notify-afplay".into()).spawn(move || {
@@ -696,7 +773,8 @@ fn post(d: &Daemon, draft: Draft) -> Result<Posted, &'static str> {
         title: truncate(&title, TITLE_MAX),
         body: truncate(&text, BODY_MAX),
         sound: sound.is_some(),
-        notification_sound: sound.as_ref().and_then(|(f, v)| {
+        // Only macOS banners name a sound file (Windows plays the file beside a silent toast).
+        notification_sound: sound.as_ref().filter(|_| cfg!(target_os = "macos")).and_then(|(f, v)| {
             let dir = crate::notify_media::banner_dir(&d.cfg.home, system_allowed(d));
             crate::notify_media::banner_sound(&d.cfg.home, &dir, f, *v)
         }),
@@ -715,9 +793,10 @@ fn post(d: &Daemon, draft: Draft) -> Result<Posted, &'static str> {
         open: draft.extras.open,
         actions: draft.extras.actions,
     };
+    let session = draft.session.clone();
     d.emit(kinds::NOTIFY_POSTED, Actor::system(), draft.project, draft.session, serde_json::to_value(&posted).unwrap_or_default());
     if via == "system" {
-        show_system(&posted);
+        show_system(d, &posted, session.as_deref());
     }
     Ok(posted)
 }
@@ -728,9 +807,16 @@ fn system_allowed(d: &Daemon) -> bool {
     d.cfg.owns_process && std::env::var("MIDNA_NOTIFY_SYSTEM").as_deref() != Ok("0")
 }
 
+/// No app to show it: a toast on Windows (`notify_windows::show`).
+#[cfg(windows)]
+fn show_system(d: &Daemon, p: &Posted, session: Option<&str>) {
+    crate::notify_windows::show(&d.cfg.home, p, session);
+}
+
 /// No app to show it: post through `osascript` (shown as a Script Editor notification, no
 /// image) and play the sound with `afplay` at its volume.
-fn show_system(p: &Posted) {
+#[cfg(not(windows))]
+fn show_system(_: &Daemon, p: &Posted, _: Option<&str>) {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     let script = format!("display notification \"{}\" with title \"{}\"", q(&midna_proto::notify::plain_body(&p.body)), q(&p.title));
     let sound = p.sound_file.clone().map(|f| (f, p.volume.unwrap_or(100)));
@@ -804,6 +890,29 @@ mod tests {
         o.insert("enabled".to_string(), false);
         assert_eq!(blocked(&defaults, Some(&o), "approval"), Some("muted"));
         assert_eq!(blocked(&settings(&["notify.enabled"]), None, "approval"), Some("disabled"));
+    }
+
+    #[test]
+    fn an_approval_toast_says_what_the_agent_wants() {
+        let t = "Agent asks to run daemon.upgrade";
+        let upgrade = r#"daemon.upgrade {"binary_path":"\\\\?\\C:\\Users\\me\\Temp\\t187b2\\midnad.exe","force":false}"#;
+        assert_eq!(deferred_words(upgrade, "", t), r"Upgrade the daemon to C:\Users\me\Temp\t187b2\midnad.exe");
+        assert_eq!(deferred_words(r#"daemon.upgrade {"binary_path":"/opt/midnad","force":true}"#, "", t), "Upgrade the daemon to /opt/midnad even if the machine is busy");
+        assert_eq!(deferred_words("daemon.restart {}", "", t), "Restart the daemon");
+        assert_eq!(deferred_words("daemon.stop {}", "", t), "Stop the daemon");
+        assert_eq!(deferred_words(r#"settings.set {"key":"notify.enabled","value":false}"#, "", t), "Change the setting notify.enabled to false");
+        assert_eq!(deferred_words(r#"settings.reset {"key":"notify.enabled"}"#, "", t), "Reset the setting notify.enabled to its default");
+        assert_eq!(deferred_words(r#"secret.remove {"name":"GH_TOKEN"}"#, "", t), "Remove the secret GH_TOKEN");
+        // A line the call already wrote itself, and a method with no words: never JSON.
+        assert_eq!(deferred_words("settings set theme gruvbox", "", t), "Change the setting theme to gruvbox");
+        assert_eq!(deferred_words("stream remove builds", "", "Agent asks to remove stream builds"), "Remove stream builds");
+        assert_eq!(deferred_words(r#"project.remove {"id":"p_1"}"#, "", "Agent asks to run project.remove"), "Run project.remove");
+        assert_eq!(deferred_words(r#"links.patterns.approve {"id":"lp_1"}"#, "", "Agent asks to allow link previews for example.com"), "Allow link previews for example.com");
+        // The summary is cut at 240 characters, so its JSON may not parse.
+        assert_eq!(deferred_words(r#"daemon.upgrade {"binary_path":"C:\\a…"#, "", t), "Upgrade the daemon");
+        let detail = "Human-only action requested by an agent: daemon.upgrade {…\nApproving runs exactly: daemon.upgrade {\"binary_path\":\"\\\\\\\\?\\\\C:\\\\very\\\\long\\\\midnad.exe\",\"force\":false}";
+        assert_eq!(deferred_words(r#"daemon.upgrade {"binary_path":"C:\\a…"#, detail, t), r"Upgrade the daemon to C:\very\long\midnad.exe");
+        assert_eq!(plain_path(r"\\?\UNC\srv\share\x"), r"\\srv\share\x");
     }
 
     #[test]

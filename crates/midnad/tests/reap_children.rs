@@ -1,6 +1,9 @@
 //! The real midnad binary leaves no zombies: a command still running when a restart execs the
 //! new image has no owner left to wait for it, and the daemon reaps it once it exits. Runs on a
 //! temp MIDNA_HOME.
+//!
+//! Unix only: Windows keeps no zombies, and midnad can't restart in place there.
+#![cfg(unix)]
 use midna_proto::Client;
 use serde_json::{Value, json};
 use std::path::PathBuf;

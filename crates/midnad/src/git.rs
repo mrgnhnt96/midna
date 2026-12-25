@@ -71,7 +71,7 @@ pub fn parse_shortstat(s: &str) -> (u32, u32, u32) {
 fn parse_rev_parse(out: &str) -> Option<(String, Option<String>)> {
     let mut it = out.lines().map(str::trim);
     let (dir, common, top, branch) = (it.next()?, it.next()?, it.next()?, it.next()?);
-    let worktree = (dir != common).then(|| top.rsplit('/').next().unwrap_or(top).to_string());
+    let worktree = (dir != common).then(|| Some(paths::base_name(top)).filter(|b| !b.is_empty()).unwrap_or(top).to_string());
     Some((branch.to_string(), worktree))
 }
 
@@ -114,10 +114,12 @@ pub fn gh_bin() -> &'static str {
     })
 }
 
-/// The first `gh` in a PATH-style list of directories.
+/// The first `gh` in a PATH-style list of directories (`gh.exe` on Windows).
 fn find_gh(path: &str) -> Option<std::path::PathBuf> {
-    std::env::split_paths(path).map(|d| d.join("gh")).find(|p| p.is_file())
+    std::env::split_paths(path).map(|d| d.join(GH)).find(|p| p.is_file())
 }
+
+const GH: &str = if cfg!(windows) { "gh.exe" } else { "gh" };
 
 pub fn checks_state(rollup: &[Value]) -> (ChecksState, u32) {
     if rollup.is_empty() {
@@ -273,10 +275,10 @@ mod tests {
     fn finds_gh_past_launchds_path() {
         let dir = std::env::temp_dir().join(format!("midnad-gh-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("gh"), "").unwrap();
+        std::fs::write(dir.join(super::GH), "").unwrap();
         // launchd's PATH alone may not have it; a later directory does
-        let path = format!("/nonexistent-midna:{}", dir.display());
-        assert_eq!(super::find_gh(&path), Some(dir.join("gh")));
+        let path = std::env::join_paths([std::path::Path::new("/nonexistent-midna"), &dir]).unwrap().into_string().unwrap();
+        assert_eq!(super::find_gh(&path), Some(dir.join(super::GH)));
         assert_eq!(super::find_gh("/nonexistent-midna"), None);
         let _ = std::fs::remove_dir_all(&dir);
     }

@@ -487,7 +487,7 @@ pub fn load_percent(load1: f64, cpus: u32) -> u32 {
 pub fn is_poll_loop(command: &str) -> bool {
     let mut words = command.split_whitespace();
     let Some(prog) = words.next() else { return false };
-    let base = prog.rsplit('/').next().unwrap_or(prog).trim_start_matches('-');
+    let base = crate::paths::program_name(prog).trim_start_matches('-');
     if !matches!(base, "bash" | "zsh" | "sh" | "dash" | "fish") {
         return false;
     }
@@ -495,6 +495,20 @@ pub fn is_poll_loop(command: &str) -> bool {
     let script = &command[i..];
     let loops = ["while ", "while\t", "until ", "until\t"].iter().any(|k| script.contains(k));
     loops && script.contains("sleep")
+}
+
+/// Claude Code's shell tools: `Bash`, and `PowerShell`, which agents on Windows mostly use. Both
+/// take a `command`, a `description`, a `timeout` and `run_in_background`.
+pub fn is_shell_tool(tool: &str) -> bool {
+    matches!(tool, "Bash" | "PowerShell")
+}
+
+/// A shell tool's command the way the readers here ([`heavy_program`], [`model_program`]) take
+/// it. They read sh; a PowerShell command reads the same once its `\` is a separator, not an
+/// escape (it becomes `/`), and its backtick is the escape (it becomes `\`). That's enough to
+/// find what it runs: `$env:X = 1; cargo build`, `& "C:\…\npm" install`, `if ($?) { … }`.
+pub fn tool_command<'a>(tool: &str, command: &'a str) -> std::borrow::Cow<'a, str> {
+    if tool == "PowerShell" { command.chars().map(|c| match c { '\\' => '/', '`' => '\\', c => c }).collect::<String>().into() } else { command.into() }
 }
 
 /// A shell command that builds, tests or installs: what `guard.busy_gate` holds back while the
@@ -571,7 +585,7 @@ fn run_words<T>(words: &[String], uv: bool, f: &dyn Fn(&[String]) -> Option<T>) 
     let mut i = 0;
     loop {
         let w = words.get(i)?;
-        let base = w.rsplit('/').next().unwrap_or(w);
+        let base = crate::paths::program_name(w);
         // The index after the flags starting at `j`; flags in `with_arg` take the next word.
         let flags = |mut j: usize, with_arg: &[&str]| {
             while let Some(f) = words.get(j).filter(|f| f.starts_with('-') && f.len() > 1) {
@@ -637,7 +651,7 @@ fn run_words<T>(words: &[String], uv: bool, f: &dyn Fn(&[String]) -> Option<T>) 
 
 /// The program `run` (a simple command's words from its program on) runs when it's of `class`.
 fn classify(run: &[String], class: Class) -> Option<String> {
-    let prog = run[0].rsplit('/').next().unwrap_or(&run[0]);
+    let prog = crate::paths::program_name(&run[0]);
     // The subcommand: the next word that isn't a flag or a toolchain (`cargo +nightly test`).
     let sub = run[1..].iter().find(|n| !n.starts_with('-') && !n.starts_with('+')).map_or("", |s| s.as_str());
     match class {
@@ -809,8 +823,7 @@ fn shell_commands(command: &str) -> Vec<Vec<String>> {
 
 /// Whether `path` is `dir` or inside it (both absolute, compared component-wise).
 pub fn path_within(path: &str, dir: &str) -> bool {
-    let dir = dir.trim_end_matches('/');
-    !dir.is_empty() && (path == dir || path.strip_prefix(dir).is_some_and(|r| r.starts_with('/')))
+    crate::paths::is_under(path, dir)
 }
 
 /// A `git worktree lock` reason written by Claude Code for an agent worktree names the
@@ -867,6 +880,21 @@ mod tests {
         assert!(!is_poll_loop("bash -c cargo build --workspace"));
         assert!(!is_poll_loop("python3 -c while True: sleep(1)"));
         assert!(!is_poll_loop("bash -c until make; do echo retry; done"));
+    }
+
+    #[test]
+    fn powershell_commands_read_like_sh() {
+        let heavy = |c: &str| heavy_program(&tool_command("PowerShell", c));
+        assert_eq!(heavy("cargo build; if ($?) { cargo test }").as_deref(), Some("cargo"));
+        assert_eq!(heavy("if (Test-Path x) { npm install }").as_deref(), Some("npm"));
+        assert_eq!(heavy("$env:RUST_LOG = 'debug'; cargo test -p midnad").as_deref(), Some("cargo"));
+        assert_eq!(heavy(r#"& "C:\Program Files\nodejs\npm" install"#).as_deref(), Some("npm"));
+        assert_eq!(heavy(r"Set-Location D:\x; cargo build 2>&1 | Out-File build.log").as_deref(), Some("cargo"));
+        assert_eq!(heavy("Get-ChildItem; git status"), None);
+        // the backtick escapes, as `\` does in sh
+        assert_eq!(heavy("Write-Host \"a`\"b\"; cargo check").as_deref(), Some("cargo"));
+        assert_eq!(tool_command("Bash", r"a\ b"), r"a\ b");
+        assert!(is_shell_tool("PowerShell") && is_shell_tool("Bash") && !is_shell_tool("Read"));
     }
 
     #[test]

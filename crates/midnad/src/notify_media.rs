@@ -2,7 +2,7 @@
 //! `MIDNA_HOME/notify/{sounds,images}` (`notify.import`). Settings name a file by its file name
 //! (`notify.sound.<kind>`, `notify.image[.<kind>]`); the notifier resolves names to paths.
 use crate::daemon::Daemon;
-use midna_proto::notify::{IMAGE_EXTS, SOUND_EXTS, SYSTEM_SOUNDS, TWILIGHT, is_builtin_sound, system_sound_path, twilight_path};
+use midna_proto::notify::{IMAGE_EXTS, SOUND_EXTS, SYSTEM_SET, SYSTEM_SOUNDS, TWILIGHT, is_builtin_sound, system_sound_path, twilight_path};
 use midna_proto::*;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
@@ -108,8 +108,10 @@ const MAX_SECS: usize = 30;
 const CACHE_DAYS: u64 = 30;
 
 /// `file` at `volume` (1–100) as the 16-bit WAV a notification names, so macOS plays it with
-/// the banner (`UNNotificationSound` has no volume of its own). Converted with `afconvert`,
-/// scaled, cut to 30 s, and kept in `notify/cache` by file and volume. None if that fails.
+/// the banner (`UNNotificationSound` has no volume of its own), and Windows' `PlaySoundW` (no
+/// volume either) plays it at that volume. Converted with `afconvert` (elsewhere only a WAV is
+/// taken, as it is), scaled, cut to 30 s, and kept in `notify/cache` by file and volume. None if
+/// that fails.
 pub fn rendered(home: &Path, file: &str, volume: u8) -> Option<PathBuf> {
     use std::hash::{Hash, Hasher};
     let meta = std::fs::metadata(file).ok()?;
@@ -126,6 +128,7 @@ pub fn rendered(home: &Path, file: &str, volume: u8) -> Option<PathBuf> {
     prune(&cache);
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let tmp = cache.join(format!(".{}-{}.wav", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    #[cfg(target_os = "macos")]
     let converted = std::process::Command::new("/usr/bin/afconvert")
         .args(["-f", "WAVE", "-d", "LEI16"])
         .arg(file)
@@ -135,6 +138,9 @@ pub fn rendered(home: &Path, file: &str, volume: u8) -> Option<PathBuf> {
         .stderr(std::process::Stdio::null())
         .status()
         .is_ok_and(|s| s.success());
+    // scale_wav takes only a 16-bit PCM WAV.
+    #[cfg(not(target_os = "macos"))]
+    let converted = std::fs::copy(file, &tmp).is_ok();
     let done = converted
         .then(|| std::fs::read(&tmp).ok())
         .flatten()
@@ -240,8 +246,9 @@ pub fn check_setting(home: &Path, key: &str, value: &Value) -> Result<(), String
             return Ok(());
         }
         return Err(format!(
-            "no sound `{v}`: use none, a Twilight sound ({}), a macOS sound ({}) or a sound from `midna notify media` (import one with `midna notify import <file>`)",
+            "no sound `{v}`: use none, a Twilight sound ({}), a {} sound ({}) or a sound from `midna notify media` (import one with `midna notify import <file>`)",
             TWILIGHT.join(", "),
+            midna_proto::notify::SYSTEM_SET_NAME,
             SYSTEM_SOUNDS.join(", ")
         ));
     }
@@ -284,7 +291,10 @@ pub fn list(d: &Daemon, kind: Option<&str>) -> NotifyMediaResult {
     let media = |kind: &str, name: String, path: String, set: &str| NotifyMedia { kind: kind.into(), used_by: used_by(d, kind, &name), name, path, builtin: !set.is_empty(), set: set.into() };
     let sounds = if kind.is_none_or(|k| k == "sound") {
         let twilight = TWILIGHT.iter().filter_map(|n| twilight_path(home, n).map(|p| media("sound", n.to_string(), p.to_string_lossy().into_owned(), "twilight")));
-        let system = SYSTEM_SOUNDS.iter().filter_map(|n| system_sound_path(n).map(|p| media("sound", n.to_string(), p, "macos")));
+        // Windows: only the ones this copy of Windows has (they've changed between versions).
+        let system = SYSTEM_SOUNDS
+            .iter()
+            .filter_map(|n| system_sound_path(n).filter(|p| cfg!(not(windows)) || Path::new(p).is_file()).map(|p| media("sound", n.to_string(), p, SYSTEM_SET)));
         let mine = imported(home, "sound").into_iter().map(|(n, p)| media("sound", n, p.to_string_lossy().into_owned(), ""));
         twilight.chain(system).chain(mine).collect()
     } else {
@@ -302,7 +312,7 @@ pub fn list(d: &Daemon, kind: Option<&str>) -> NotifyMediaResult {
 /// name gets `-2`, `-3`, … before its extension.
 pub fn import(d: &Daemon, actor: Actor, path: &str) -> Result<NotifyMedia, RpcError> {
     let src = match path.strip_prefix("~/") {
-        Some(rest) => std::env::var_os("HOME").map(|h| PathBuf::from(h).join(rest)).unwrap_or_else(|| PathBuf::from(path)),
+        Some(rest) => midna_proto::paths::home_var().map(|h| PathBuf::from(h).join(rest)).unwrap_or_else(|| PathBuf::from(path)),
         None => PathBuf::from(path),
     };
     if !src.is_absolute() {
@@ -347,7 +357,7 @@ pub fn import(d: &Daemon, actor: Actor, path: &str) -> Result<NotifyMedia, RpcEr
 /// Delete an imported file; returns the settings that used it (the caller resets them).
 pub fn remove(d: &Daemon, actor: Actor, name: &str) -> Result<(String, Vec<String>), RpcError> {
     if is_builtin_sound(name) {
-        return Err(RpcError::bad_params(format!("`{name}` ships with midna or macOS; only imported files can be removed")));
+        return Err(RpcError::bad_params(format!("`{name}` ships with midna or {}; only imported files can be removed", midna_proto::notify::SYSTEM_SET_NAME)));
     }
     let kind = kind_of(Path::new(name)).filter(|_| valid_name(name)).ok_or_else(|| RpcError::not_found(format!("no imported sound or image `{name}`")))?;
     let file = kind_dir(&d.cfg.home, kind).join(name);
@@ -366,7 +376,9 @@ mod tests {
 
     #[test]
     fn names_and_formats() {
-        assert!(valid_name("ding.mp3"));
+        assert!(valid_name("ding.wav"));
+        // Windows plays only WAVs (PlaySoundW).
+        assert_eq!(valid_name("ding.mp3"), !cfg!(windows));
         assert!(!valid_name("../ding.mp3"));
         assert!(!valid_name(".hidden.wav"));
         assert!(!valid_name("notes.txt"));
@@ -376,9 +388,11 @@ mod tests {
         assert!(sniff(Path::new("a.mp3"), b"ID3\x04"));
         assert!(sniff(Path::new("a.m4a"), b"\0\0\0\x20ftypM4A "));
         let home = Path::new("/nonexistent");
-        assert_eq!(sound_path(home, "Glass"), Some(PathBuf::from("/System/Library/Sounds/Glass.aiff")));
+        let system = midna_proto::wording::os("Glass", "chimes");
+        assert_eq!(sound_path(home, system), midna_proto::notify::system_sound_path(system).map(PathBuf::from));
+        assert!(sound_path(home, system).is_some());
         assert_eq!(sound_path(home, "none"), None);
-        assert!(check_setting(home, "notify.sound.approval", &json!("Ping")).is_ok());
+        assert!(check_setting(home, "notify.sound.approval", &json!(midna_proto::wording::os("Ping", "tada"))).is_ok());
         assert!(check_setting(home, "notify.sound.approval", &json!("/etc/passwd")).is_err());
         assert!(check_setting(home, "notify.image", &json!("")).is_ok());
         assert!(check_setting(home, "notify.image.failed", &json!("missing.png")).is_err());
@@ -409,6 +423,7 @@ mod tests {
         assert!(scale_wav(b"RIFF\0\0\0\0WAVEdata\0\0\0\0".to_vec(), 50).is_none(), "no fmt chunk");
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn renders_system_sounds_once() {
         let home = std::env::temp_dir().join(format!("midna-render-{}", std::process::id()));
@@ -420,6 +435,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(home);
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn banner_sounds_are_named_files_in_one_folder() {
         let home = std::env::temp_dir().join(format!("midna-banner-{}", std::process::id()));

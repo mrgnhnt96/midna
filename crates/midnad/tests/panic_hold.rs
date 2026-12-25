@@ -13,10 +13,7 @@ fn panic_items(h: &mut midna_proto::Client) -> Vec<Value> {
 /// An agent that stays up whatever Claude's flags are (`/bin/cat` would exit on them, and the
 /// terminal would turn into a shell, which the hold doesn't cover).
 fn fake_agent() -> String {
-    let bin = std::env::temp_dir().join(format!("midna-panic-agent-{}.sh", std::process::id()));
-    std::fs::write(&bin, "#!/bin/sh\nexec cat\n").unwrap();
-    std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    bin.to_string_lossy().into_owned()
+    script(tmp().join(format!("midna-panic-agent-{}", std::process::id())), "exec cat\n")
 }
 
 #[test]
@@ -24,7 +21,7 @@ fn after_a_panic_agents_wait_for_the_human() {
     let bin = fake_agent();
     let mut d = TestDaemon::start_with(move |c| c.agent_bin = Some(bin));
     let mut h = d.human();
-    let open_agent = |c: &mut midna_proto::Client| c.call_value("session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp", "name": "trailer" }));
+    let open_agent = |c: &mut midna_proto::Client| c.call_value("session.open", json!({ "kind": "agent", "agent": "claude", "cwd": tmp(), "name": "trailer" }));
     let sid = open_agent(&mut h).unwrap()["id"].as_str().unwrap().to_string();
     call(&mut d.agent(Some(&sid)), "policy.request", json!({ "action": { "kind": "tool", "value": "Bash(python3 make_trailer.py --tts)" } }));
     // No report: nothing happens.
@@ -47,7 +44,7 @@ fn after_a_panic_agents_wait_for_the_human() {
 
     // Agents, triggers and apps can't start or restart an agent; the human can.
     let mut a = d.agent(None);
-    let e = call_err(&mut a, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp" }));
+    let e = call_err(&mut a, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": tmp() }));
     assert_eq!(e.code, REFUSED, "{e:?}");
     assert!(e.message.contains("kernel panic"), "{e:?}");
     // Refused at once, not after an approval nobody answers.

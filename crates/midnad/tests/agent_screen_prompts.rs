@@ -8,10 +8,7 @@ use midna_proto::error::HUMAN_ONLY;
 use serde_json::{Value, json};
 
 fn script(tag: &str, body: &str) -> std::path::PathBuf {
-    let bin = std::path::PathBuf::from(format!("/tmp/midna-asp-{}-{tag}.sh", std::process::id()));
-    std::fs::write(&bin, format!("#!/bin/sh\n{body}")).unwrap();
-    std::fs::set_permissions(&bin, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
-    bin
+    common::script(tmp().join(format!("midna-asp-{}-{tag}", std::process::id())), body).into()
 }
 
 fn state(h: &mut Client, sid: &str) -> String {
@@ -41,7 +38,7 @@ fn codex_approval_on_screen_raises_needs_you() {
     let b = bin.to_string_lossy().into_owned();
     let d = TestDaemon::start_with(move |c| c.agent_bin = Some(b));
     let mut h = d.human();
-    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "codex", "cwd": "/tmp", "cols": 120 }))["id"].as_str().unwrap().to_string();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "codex", "cwd": tmp(), "cols": 120 }))["id"].as_str().unwrap().to_string();
 
     let item = wait_for(15, "a needs-you item for the approval", || prompt_item(&mut h, &sid));
     assert_eq!(item["title"], "Codex wants to run a command", "{item}");
@@ -57,7 +54,7 @@ fn codex_approval_on_screen_raises_needs_you() {
     wait_for(10, "codex to run the command", || read(&mut h, &sid).contains("ran it").then_some(()));
     wait_for(10, "the terminal back to working", || (state(&mut h, &sid) == "working").then_some(()));
     assert!(prompt_item(&mut h, &sid).is_none());
-    let _ = std::fs::remove_file(bin);
+    remove_script(&bin);
 }
 
 #[test]
@@ -67,7 +64,7 @@ fn claude_question_review_screen_refuses_agent_keys() {
     let b = bin.to_string_lossy().into_owned();
     let d = TestDaemon::start_with(move |c| c.agent_bin = Some(b));
     let mut h = d.human();
-    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": "/tmp", "cols": 120, "rows": 40 }))["id"].as_str().unwrap().to_string();
+    let sid = call(&mut h, "session.open", json!({ "kind": "agent", "agent": "claude", "cwd": tmp(), "cols": 120, "rows": 40 }))["id"].as_str().unwrap().to_string();
     wait_for(10, "the review screen", || read(&mut h, &sid).contains("2. Cancel").then_some(()));
 
     let mut a = d.agent(None);
@@ -75,7 +72,7 @@ fn claude_question_review_screen_refuses_agent_keys() {
     assert_eq!(call_err(&mut a, "session.key", json!({ "id": sid, "key": "enter" })).code, HUMAN_ONLY);
     // The human still can.
     call(&mut h, "session.key", json!({ "id": sid, "key": "down" }));
-    let _ = std::fs::remove_file(bin);
+    remove_script(&bin);
 }
 
 /// Claude Code 2.1.334 asking about a tool it asks about on every use: "No" first and

@@ -24,11 +24,26 @@ const GLOBAL_FLAG: &str = "--global";
 /// `$0` of the Codex wrapper script; identifies it in `notify`.
 const CODEX_WRAPPER_NAME: &str = "midna-notify";
 
-/// The CLI path to write into global config: the stable `bin/current/midna` of an installed
-/// midna (it survives updates), else the CLI this daemon uses.
+/// The CLI path to write into global config: one that stays the same across updates when midna
+/// is installed, else the CLI this daemon uses. That's `bin/current/midna`, which each install
+/// renames its new build over. Windows has no link there (`bin\current` names the versioned folder, which moves),
+/// so it's `bin\midna.exe`, a copy each install refreshes (`install::stable_cli`), brought up to
+/// date here too. With midna.exe there the whole time, Codex's notify entry, which has no shell
+/// to check first, keeps running the previous notify command.
 pub fn global_cli(d: &Daemon) -> String {
-    let current = d.cfg.home.join("bin/current/midna");
-    if current.is_file() { current.to_string_lossy().into_owned() } else { d.cfg.cli_path.clone() }
+    let current = crate::install::current_cli(&d.cfg.home);
+    if !current.is_file() {
+        return d.cfg.cli_path.clone();
+    }
+    #[cfg(windows)]
+    {
+        let stable = crate::install::stable_cli(&d.cfg.home);
+        // An out-of-date copy that can't be replaced right now still beats a path that moves.
+        if crate::install::refresh_stable_cli(&d.cfg.home) || stable.is_file() {
+            return stable.to_string_lossy().into_owned();
+        }
+    }
+    current.to_string_lossy().into_owned()
 }
 
 pub fn claude_path(d: &Daemon) -> PathBuf {
@@ -172,8 +187,20 @@ pub fn codex_script(cli: &str) -> String {
     )
 }
 
+#[cfg(unix)]
 fn codex_argv(cli: &str, previous: &[String]) -> Vec<String> {
-    let mut v = vec!["/bin/sh".to_string(), "-c".into(), codex_script(cli), CODEX_WRAPPER_NAME.into()];
+    let mut v = vec![crate::sys::posix_sh(), "-c".into(), codex_script(cli), CODEX_WRAPPER_NAME.into()];
+    v.extend(previous.iter().cloned());
+    v
+}
+
+/// Windows: no sh wrapper. Codex starts `notify` with a Windows command line, and Git Bash's
+/// runtime re-parses that line and mangles the JSON (`{"type":"x"}` arrives empty). So the
+/// notify command is midna itself, which reports and then runs the previous command (after
+/// `--`) with the payload.
+#[cfg(windows)]
+fn codex_argv(cli: &str, previous: &[String]) -> Vec<String> {
+    let mut v: Vec<String> = [cli, "hook", "codex", "notify", GLOBAL_FLAG, "--"].map(str::to_string).into();
     v.extend(previous.iter().cloned());
     v
 }
@@ -185,7 +212,11 @@ fn notify_of(doc: &toml_edit::DocumentMut) -> Option<Vec<String>> {
 
 /// `Some(previous notify argv)` when `notify` is midna's wrapper.
 fn codex_previous(argv: &[String]) -> Option<Vec<String>> {
-    (argv.len() >= 4 && argv[0] == "/bin/sh" && argv[1] == "-c" && argv[3] == CODEX_WRAPPER_NAME).then(|| argv[4..].to_vec())
+    if cfg!(windows) && argv.len() >= 6 && argv[1..6] == ["hook", "codex", "notify", GLOBAL_FLAG, "--"] {
+        return Some(argv[6..].to_vec());
+    }
+    let sh = argv.first().is_some_and(|s| s == "/bin/sh" || *s == crate::sys::posix_sh());
+    (argv.len() >= 4 && sh && argv[1] == "-c" && argv[3] == CODEX_WRAPPER_NAME).then(|| argv[4..].to_vec())
 }
 
 fn set_notify(doc: &mut toml_edit::DocumentMut, argv: Option<Vec<String>>) {
@@ -430,7 +461,7 @@ pub fn apply(d: &Daemon, agents: &[AgentKind], uninstall: bool) -> Result<HooksS
     let mut errors = vec![];
     for a in targets(d, agents) {
         if !uninstall && !dir_of(d, a).is_dir() {
-            errors.push(format!("{} isn't set up on this Mac ({} doesn't exist)", a.as_str(), dir_of(d, a).display()));
+            errors.push(format!("{} isn't set up on this {} ({} doesn't exist)", a.as_str(), midna_proto::wording::MAC, dir_of(d, a).display()));
             continue;
         }
         let path = path_of(d, a);
@@ -471,7 +502,7 @@ fn write(path: &Path, before: Option<&str>, after: &str) -> std::io::Result<()> 
 /// Line diff (LCS) with `context` unchanged lines around each change; longer unchanged runs
 /// collapse to one `…` line.
 fn agent_home(dir: &str) -> std::path::PathBuf {
-    std::env::var_os("HOME").map(std::path::PathBuf::from).unwrap_or_default().join(dir)
+    midna_proto::paths::home_var().map(std::path::PathBuf::from).unwrap_or_default().join(dir)
 }
 
 pub fn diff(before: &str, after: &str, context: usize) -> Vec<DiffLine> {
@@ -553,7 +584,7 @@ mod tests {
     fn claude_command_is_inert_outside_midna() {
         let cmd = claude_command("/nonexistent/midna");
         let run = |envs: &[(&str, &str)]| {
-            let mut c = std::process::Command::new("/bin/sh");
+            let mut c = std::process::Command::new(crate::sys::posix_sh());
             c.arg("-c").arg(&cmd).env_remove("MIDNA_SESSION");
             for (k, v) in envs {
                 c.env(k, v);
@@ -583,12 +614,14 @@ mod tests {
         assert_eq!(codex_state(&doc, "/old/midna").0, "stale");
     }
 
+    // Windows has no sh wrapper (midna-cli's `codex_notify_runs_the_previous_command` covers it).
+    #[cfg(unix)]
     #[test]
     fn codex_wrapper_runs_previous_notify_and_skips_midna_outside() {
         let dir = std::env::temp_dir().join(format!("midna-codex-wrap-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let log = dir.join("prev.log");
-        let prev = vec!["/bin/sh".to_string(), "-c".into(), format!("echo \"$@\" > {}", log.display()), "prev".into(), "turn-ended".into()];
+        let prev = vec![crate::sys::posix_sh(), "-c".into(), format!("echo \"$@\" > '{}'", log.display()), "prev".into(), "turn-ended".into()];
         let argv = codex_argv("/nonexistent/midna", &prev);
         let o = std::process::Command::new(&argv[0]).args(&argv[1..]).arg(r#"{"type":"agent-turn-complete"}"#).env_remove("MIDNA_SESSION").output().unwrap();
         assert!(o.status.success(), "{o:?}");

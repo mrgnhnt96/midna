@@ -89,7 +89,7 @@ fn agent_dir(var: &str, default: &str) -> PathBuf {
     std::env::var_os(var)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        .unwrap_or_else(|| std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join(default))
+        .unwrap_or_else(|| paths::home_var().map(PathBuf::from).unwrap_or_default().join(default))
 }
 
 /// `MIDNA_APP_PATH` makes any executable the human GUI. That's a development convenience only:
@@ -106,15 +106,15 @@ fn app_path_from_env() -> Option<String> {
     }
 }
 
-/// `MIDNA_CLI_PATH`, else a `midna` next to this executable (or one dir up, for test binaries
-/// in target/*/deps), else plain `midna` from PATH.
+/// `MIDNA_CLI_PATH`, else a `midna` (`midna.exe`) next to this executable (or one dir up, for
+/// test binaries in target/*/deps), else plain `midna` from PATH.
 pub fn default_cli_path() -> String {
     if let Ok(p) = std::env::var("MIDNA_CLI_PATH") {
         return p;
     }
     if let Ok(exe) = std::env::current_exe() {
         for dir in exe.ancestors().skip(1).take(2) {
-            let c = dir.join("midna");
+            let c = dir.join(format!("midna{}", std::env::consts::EXE_SUFFIX));
             if c.is_file() {
                 return c.to_string_lossy().into_owned();
             }
@@ -278,7 +278,7 @@ impl Daemon {
     /// their status instead of being marked exited.
     pub fn new_keeping(cfg: Config, kept: &HashMap<Id, Option<i32>>) -> std::io::Result<Arc<Daemon>> {
         std::fs::create_dir_all(&cfg.home)?;
-        let _ = std::fs::set_permissions(&cfg.home, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+        let _ = crate::sys::set_private(&cfg.home);
         crate::notify_media::install_twilight(&cfg.home);
         crate::rpc::themes::load(&cfg.home);
         let log = EventLog::open(&paths::events_path(&cfg.home))?;
@@ -359,6 +359,10 @@ impl Daemon {
     }
 
     pub fn save_now(&self) {
+        // A handover wrote the state the next midnad loads (`upgrade::hold`).
+        if crate::upgrade::held() {
+            return;
+        }
         let snapshot = {
             let mut core = self.core();
             let core = &mut *core;
@@ -383,7 +387,7 @@ impl Daemon {
 
     pub fn emit(&self, kind: &str, actor: Actor, project: Option<Id>, session: Option<Id>, data: Value) -> Event {
         self.typed.observe(kind, &actor, session.as_deref(), &data);
-        self.log.append(kind, actor, project, session, data)
+        crate::upgrade::emit(&self.log, kind, actor, project, session, data)
     }
 
     pub fn setting(&self, key: &str) -> Value {

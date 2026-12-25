@@ -27,7 +27,6 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::io::{Read, Write};
-use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -143,7 +142,7 @@ fn worktree_list(cwd: &str) -> Option<(String, Vec<crate::worktrees::Entry>)> {
 /// Note the repo, branch and worktree `sid` works in (`cwd`). Cheap after the first look at a repo.
 pub fn observe(d: &Daemon, sid: &str, cwd: &str, info: Option<&GitInfo>) {
     let Some(info) = info else { return };
-    let Some(top) = git(cwd, &["rev-parse", "--path-format=absolute", "--show-toplevel"]) else { return };
+    let Some(top) = git(cwd, &["rev-parse", "--path-format=absolute", "--show-toplevel"]).map(|t| paths::native(&t)) else { return };
     let known = {
         let book = d.cleanup.book(&d.cfg.home);
         book.trails.get(sid).and_then(|t| t.repos.iter().find(|(main, r)| **main == top || r.worktrees.contains(&top)).map(|(m, _)| m.clone()))
@@ -238,7 +237,7 @@ pub fn after_close(d: &Arc<Daemon>, c: Closing) {
 
 fn expand(p: &str) -> String {
     match p.strip_prefix('~') {
-        Some(rest) if rest.is_empty() || rest.starts_with('/') => format!("{}{rest}", std::env::var("HOME").unwrap_or_default()),
+        Some(rest) if rest.is_empty() || rest.starts_with(paths::SEPARATORS) => format!("{}{rest}", paths::home_var().unwrap_or_default()),
         _ => p.to_string(),
     }
 }
@@ -248,8 +247,8 @@ pub fn kept_by<'a>(keep: &'a [String], branch: Option<&str>, path: Option<&str>)
     keep.iter()
         .find(|k| {
             let k = k.trim();
-            if k.starts_with('/') || k.starts_with('~') {
-                path.is_some_and(|p| path_within(p, expand(k).trim_end_matches('/')))
+            if paths::is_absolute(k) || k.starts_with('~') {
+                path.is_some_and(|p| path_within(p, &expand(k)))
             } else {
                 branch.is_some_and(|b| crate::policy::glob_match(k, b))
             }
@@ -478,7 +477,7 @@ fn run(d: &Arc<Daemon>, s: &Session, plan: CleanupPlan, dry_run: bool, by: &str)
         let lock = started.repo.as_deref().map(|r| d.cleanup.repo_lock(r));
         let _held = lock.as_ref().map(|l| l.lock().unwrap_or_else(|e| e.into_inner()));
         let mut run = started;
-        let folder = run.repo.clone().filter(|r| Path::new(r).is_dir()).or_else(|| Path::new(&run.cwd).is_dir().then(|| run.cwd.clone())).unwrap_or_else(|| std::env::var("HOME").unwrap_or("/".into()));
+        let folder = run.repo.clone().filter(|r| Path::new(r).is_dir()).or_else(|| Path::new(&run.cwd).is_dir().then(|| run.cwd.clone())).unwrap_or_else(|| paths::home_var().unwrap_or("/".into()));
         let timeout = Duration::from_secs(d.setting("cleanup.timeout_secs").as_u64().unwrap_or(300).clamp(30, 3600));
         let extra = list_setting(&d, "cleanup.tools");
         let mut argv: Vec<String> = ["claude", "-p", "--model", &run.model, "--output-format", "json", "--no-session-persistence"].map(String::from).to_vec();
@@ -521,15 +520,8 @@ fn model(d: &Daemon, project_id: &str, folder: &str, argv: &[String], prompt: &s
         }
     }
     cmd.env_remove("MIDNA_SESSION").env("TERM", "dumb").env("MIDNA_CLEANUP", "1").env("GH_PROMPT_DISABLED", "1").env("GIT_TERMINAL_PROMPT", "0");
-    unsafe {
-        cmd.pre_exec(|| {
-            // Its own process group, so a timeout stops everything it started.
-            if libc::setsid() < 0 {
-                return Err(std::io::Error::last_os_error());
-            }
-            Ok(())
-        });
-    }
+    // Its own process group, so a timeout stops everything it started.
+    crate::sys::new_group(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("could not start claude: {}", crate::fd_limit::explain(e)))?;
     if let Some(mut w) = child.stdin.take() {
         let _ = w.write_all(prompt.as_bytes());
@@ -554,12 +546,12 @@ fn model(d: &Daemon, project_id: &str, folder: &str, argv: &[String], prompt: &s
         }
         match killed {
             None if began.elapsed() >= timeout => {
-                unsafe { libc::kill(-pid, libc::SIGTERM) };
+                crate::sys::signal_group(pid, crate::sys::Sig::Term);
                 killed = Some(Instant::now());
             }
-            Some(k) if k.elapsed() >= Duration::from_secs(5) => unsafe {
-                libc::kill(-pid, libc::SIGKILL);
-            },
+            Some(k) if k.elapsed() >= Duration::from_secs(5) => {
+                crate::sys::signal_group(pid, crate::sys::Sig::Kill);
+            }
             _ => {}
         }
         std::thread::sleep(Duration::from_millis(200));

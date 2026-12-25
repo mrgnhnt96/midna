@@ -124,7 +124,7 @@ pub fn parse_list(out: &str) -> Vec<Entry> {
     let mut v: Vec<Entry> = vec![];
     for line in out.lines() {
         if let Some(p) = line.strip_prefix("worktree ") {
-            v.push(Entry { path: p.to_string(), ..Default::default() });
+            v.push(Entry { path: paths::native(p), ..Default::default() });
         } else if let Some(e) = v.last_mut() {
             if let Some(b) = line.strip_prefix("branch ") {
                 e.branch = b.trim_start_matches("refs/heads/").to_string();
@@ -153,7 +153,7 @@ pub fn main_checkout_folder(path: &str) -> Option<String> {
     let main = main_checkout(path)?;
     let top = git(path, &["rev-parse", "--show-toplevel"]);
     // git prints real paths (/private/tmp for /tmp).
-    let real = std::fs::canonicalize(path).ok()?;
+    let real = midna_proto::paths::canonical(path).ok()?;
     let sub = top.and_then(|t| real.strip_prefix(t.trim()).ok().map(Path::to_path_buf)).filter(|r| !r.as_os_str().is_empty());
     let nested = sub.map(|r| Path::new(&main).join(r)).filter(|p| p.is_dir());
     Some(nested.map(|p| p.to_string_lossy().into_owned()).unwrap_or(main))
@@ -215,7 +215,7 @@ pub fn freshen_main_checkout(d: &Daemon, cwd: &str) -> Option<String> {
             .filter_map(|s| core.rt.get(&s.id).map(|r| (s, r)))
             .filter(|(s, r)| real(&crate::git::work_cwd(s, Some(r.pid))).is_some_and(|c| in_main(&c)))
             .any(|(s, r)| {
-                let fg = unsafe { libc::tcgetpgrp(r.fd.0) };
+                let fg = foreground(r);
                 // An agent typed at a shell's prompt (the hooks report it) is that shell's foreground.
                 let fg_agent = s.agent_info.is_some() && fg > 0 && crate::procs::command_line(fg).is_some_and(|c| is_agent_command(&c));
                 let in_flight = s.agent_info.as_ref().is_some_and(|i| !i.in_flight().is_empty());
@@ -259,6 +259,8 @@ fn holds_checkout(state: StatusState, in_flight: bool, runs_a_command: bool) -> 
 
 /// Whether a command line runs Claude Code or Codex: their own binary, or node running their package.
 fn is_agent_command(cmd: &str) -> bool {
+    #[cfg(windows)]
+    let cmd = &windows_command(cmd);
     let mut words = cmd.split_whitespace();
     let Some(bin) = words.next() else { return false };
     let base = bin.rsplit('/').next().unwrap_or(bin);
@@ -266,6 +268,39 @@ fn is_agent_command(cmd: &str) -> bool {
         return true;
     }
     matches!(base, "node" | "bun") && words.next().is_some_and(|w| w.contains("/@anthropic-ai/claude-code/") || w.contains("/@openai/codex/"))
+}
+
+/// A Windows command line as [`is_agent_command`] reads one: `/` for `\`, and the program without
+/// its quotes, folder or `.exe`.
+#[cfg(any(windows, test))]
+fn windows_command(cmd: &str) -> String {
+    let cmd = cmd.trim().replace('\\', "/");
+    let (bin, rest) = match cmd.strip_prefix('"').and_then(|c| c.split_once('"')) {
+        Some(quoted) => quoted,
+        None => cmd.split_once(' ').unwrap_or((&cmd, "")),
+    };
+    let base = bin.rsplit('/').next().unwrap_or(bin).to_ascii_lowercase();
+    format!("{} {}", base.strip_suffix(".exe").unwrap_or(&base), rest.trim())
+}
+
+/// The process group in a terminal's foreground; its shell's at a prompt, 0 when not known.
+#[cfg(unix)]
+fn foreground(rt: &crate::term::RtHandle) -> i32 {
+    rt.fd.foreground_group().unwrap_or(0)
+}
+
+/// Windows has no foreground group: a shell waits for what it runs, so it's the newest process
+/// the shell started, else the shell.
+#[cfg(windows)]
+fn foreground(rt: &crate::term::RtHandle) -> i32 {
+    // A process keeps its parent's pid after the parent is gone, and the pid may be reused.
+    let since = crate::procs::start_time(rt.pid).unwrap_or(i64::MAX);
+    crate::procs::snapshot()
+        .into_iter()
+        .filter(|(_, (ppid, name))| *ppid == rt.pid && !name.eq_ignore_ascii_case("conhost"))
+        .filter_map(|(pid, _)| crate::procs::start_time(pid).filter(|&s| s >= since).map(|s| (s, pid)))
+        .max()
+        .map_or(rt.pid, |(_, pid)| pid)
 }
 
 /// Whether a terminal runs something other than a shell at its prompt: a command in a shell's
@@ -318,7 +353,7 @@ fn git_activity(path: &str) -> Option<i64> {
 }
 
 fn pid_alive(pid: i32) -> bool {
-    pid > 0 && (unsafe { libc::kill(pid, 0) } == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM))
+    crate::sys::alive(pid)
 }
 
 // ------------------------------------------------------------------ scan
@@ -457,17 +492,17 @@ pub fn list(d: &Daemon, p: WorktreesListParams) -> Result<Value, RpcError> {
 }
 
 pub fn clean(d: &Daemon, p: WorktreesCleanParams) -> Result<Value, RpcError> {
-    let path = p.path.as_deref().map(|s| s.trim_end_matches('/').to_string());
+    let path = p.path.as_deref().map(|s| paths::trim_end_sep(s).to_string());
     let list = scan(d, None);
     if let Some(path) = &path
-        && !list.iter().any(|w| &w.path == path)
+        && !list.iter().any(|w| paths::same_path(&w.path, path))
     {
         return Err(RpcError::not_found(format!("{path} isn't a linked worktree of a repo midna watches (`midna worktrees` lists them)")));
     }
     // ignore_idle waives only the idle rule (and auto-clean being off); terminals, processes,
     // live locks and uncommitted work still keep a worktree.
     let pick = |w: &WorktreeInfo| {
-        let chosen = path.as_ref().is_none_or(|p| &w.path == p);
+        let chosen = path.as_ref().is_none_or(|p| paths::same_path(&w.path, p));
         let idle_only = w.keep_because.as_deref().is_some_and(|k| k.starts_with("it was used") || k.starts_with("worktrees.auto_clean_hours"));
         chosen && (w.removable || (p.ignore_idle && idle_only))
     };
@@ -530,6 +565,10 @@ mod tests {
         for c in ["claude", "/Users/me/.local/bin/claude --resume abc", "codex resume x", "node /opt/homebrew/lib/node_modules/@anthropic-ai/claude-code/cli.js", "node /usr/lib/node_modules/@openai/codex/bin/codex.js"] {
             assert!(is_agent_command(c), "{c}");
         }
+        for c in [r#""C:\Users\Me Too\.local\bin\claude.exe" --resume abc"#, r"C:\bin\Codex.EXE", r#""C:\Program Files\nodejs\node.exe" "C:\npm\node_modules\@anthropic-ai\claude-code\cli.js""#] {
+            assert!(is_agent_command(&windows_command(c)), "{c}");
+        }
+        assert!(!is_agent_command(&windows_command(r"C:\claude\vim.exe claude.md")));
         for c in ["vim claude.md", "npm run dev", "cargo test -p claude", "less /tmp/codex"] {
             assert!(!is_agent_command(c), "{c}");
         }

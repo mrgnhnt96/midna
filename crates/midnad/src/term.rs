@@ -5,19 +5,16 @@ use crate::engine::{Engine, now_ns};
 use crate::pty;
 use midna_proto::Frame;
 use std::collections::HashMap;
+#[cfg(unix)]
 use std::os::fd::RawFd;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU8, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, SyncSender, TrySendError, channel, sync_channel};
 use std::time::{Duration, Instant};
 use std::sync::{Arc, Weak};
 
-/// Owns the PTY master fd; closed when the last holder (reader, engine, writers) drops it.
-pub struct PtyFd(pub RawFd);
-impl Drop for PtyFd {
-    fn drop(&mut self) {
-        unsafe { libc::close(self.0) };
-    }
-}
+/// The PTY master (a pseudoconsole on Windows); closed when the last holder (reader, engine,
+/// writers) drops it.
+pub type PtyFd = pty::Master;
 
 pub enum EngineMsg {
     Bytes(Vec<u8>, u64),
@@ -87,7 +84,7 @@ impl RtHandle {
         if !bytes.is_empty() {
             self.touched.store(true, Ordering::Relaxed);
         }
-        pty::write_all(self.fd.0, bytes)
+        self.fd.write_all(bytes)
     }
 
     /// Send a named key, encoded for the app's keyboard mode.
@@ -125,7 +122,23 @@ impl RtHandle {
         rx.recv_timeout(std::time::Duration::from_secs(5)).ok()
     }
 
+    /// Hang up: close the pseudoconsole (CTRL_CLOSE_EVENT to everything attached), then end
+    /// the session's job if anything is still running after the grace period.
+    #[cfg(windows)]
+    pub fn kill(&self, force: bool) {
+        self.fd.hangup();
+        let fd = self.fd.clone();
+        let grace = if force { 500 } else { 3000 };
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(grace));
+            if fd.child_alive() || force {
+                fd.kill_all();
+            }
+        });
+    }
+
     /// Hang up the process group; SIGKILL after a grace period if `force`.
+    #[cfg(unix)]
     pub fn kill(&self, force: bool) {
         unsafe {
             libc::kill(-self.pid, libc::SIGHUP);
@@ -216,11 +229,23 @@ impl Settling {
     }
 }
 
-fn apply_resize(eng: &mut Engine, fd: RawFd, (c, r, cw, ch): (u16, u16, u32, u32)) {
+fn apply_resize(eng: &mut Engine, fd: &PtyFd, (c, r, cw, ch): (u16, u16, u32, u32)) {
     let (c, r) = clamp_size(c, r);
     let (cw, ch) = (cw.min(1000), ch.min(1000));
     eng.resize(c, r, cw, ch);
-    pty::resize(fd, c, r);
+    fd.resize(c, r);
+}
+
+/// Windows names a terminal's keeper after its session, and ties it to this process when midnad
+/// runs inside another program (a test) rather than as its own.
+fn spawn(d: &Daemon, l: &Launch) -> std::io::Result<pty::Spawned> {
+    #[cfg(windows)]
+    return pty::spawn(&pty::Owner { home: &d.cfg.home, sid: &l.sid, tied: !d.cfg.owns_process }, &l.argv, &l.cwd, &l.env, l.cols, l.rows, l.nice);
+    #[cfg(unix)]
+    {
+        let _ = d;
+        pty::spawn(&l.argv, &l.cwd, &l.env, l.cols, l.rows, l.nice)
+    }
 }
 
 pub fn start(d: &Arc<Daemon>, l: Launch) -> std::io::Result<RtHandle> {
@@ -231,11 +256,8 @@ pub fn start(d: &Arc<Daemon>, l: Launch) -> std::io::Result<RtHandle> {
 /// scrollback left off (an agent that exited, replaced by a shell).
 pub fn start_on(d: &Arc<Daemon>, mut l: Launch, snap: Option<crate::engine::TermSnap>) -> std::io::Result<RtHandle> {
     (l.cols, l.rows) = clamp_size(l.cols, l.rows);
-    let sp = pty::spawn(&l.argv, &l.cwd, &l.env, l.cols, l.rows, l.nice)?;
-    let pid = sp.child.id() as i32;
-    // The reaper waits on the pid (not the Child), so adopted sessions after an upgrade work
-    // the same way. Dropping a Child neither waits nor kills.
-    drop(sp.child);
+    let sp = spawn(d, &l)?;
+    let pid = sp.pid;
     let (cols, rows) = (l.cols, l.rows);
     let make: MakeEngine = match snap {
         // The caller launches at the snapshot's size: its VT is laid out for it.
@@ -251,9 +273,8 @@ pub fn start_on(d: &Arc<Daemon>, mut l: Launch, snap: Option<crate::engine::Term
 /// answer typed into the new process.
 pub fn start_with_preface(d: &Arc<Daemon>, mut l: Launch, preface: Vec<u8>) -> std::io::Result<RtHandle> {
     (l.cols, l.rows) = clamp_size(l.cols, l.rows);
-    let sp = pty::spawn(&l.argv, &l.cwd, &l.env, l.cols, l.rows, l.nice)?;
-    let pid = sp.child.id() as i32;
-    drop(sp.child);
+    let sp = spawn(d, &l)?;
+    let pid = sp.pid;
     let (cols, rows) = (l.cols, l.rows);
     let make: MakeEngine = Box::new(move |replies| {
         let mut e = Engine::new(cols, rows, Some(replies));
@@ -266,18 +287,44 @@ pub fn start_with_preface(d: &Arc<Daemon>, mut l: Launch, preface: Vec<u8>) -> s
 /// Re-adopt a session whose PTY master fd and child survived a daemon upgrade (same PID
 /// execv) or were handed to the watchdog fallback (then the child isn't ours: exit tracking
 /// falls back to kqueue, without an exit code).
+#[cfg(unix)]
 pub fn adopt(d: &Arc<Daemon>, sid: &str, master: RawFd, pid: i32, alive: bool, snap: &crate::engine::TermSnap) -> RtHandle {
     let snap = snap.clone();
     let title = snap.title.clone();
+    let master = pty::Master::from_raw(master);
     run(d, sid, master, pid, alive, Box::new(move |replies| Engine::restored(&snap, Some(replies))), title)
+}
+
+/// Windows: take over a terminal whose keeper an earlier midnad handed over (`upgrade_windows.rs`),
+/// on its screen as that midnad snapshotted it. The shell's process is ours to wait on, so its
+/// exit and exit code are reported as for a terminal this midnad started.
+#[cfg(windows)]
+pub fn adopt(d: &Arc<Daemon>, sid: &str, master: pty::Master, pid: i32, snap: &crate::engine::TermSnap) -> RtHandle {
+    let snap = snap.clone();
+    let title = snap.title.clone();
+    run(d, sid, master, pid, true, Box::new(move |replies| Engine::restored(&snap, Some(replies))), title)
+}
+
+/// Windows: run a session again on the keeper a killed or crashed midnad left
+/// (`pty_recover_windows.rs`). Its engine starts as `vt` drawn on a blank `cols` x `rows`: the
+/// visible screen the keeper's console holds, as plain text, colours and the cursor.
+#[cfg(windows)]
+pub fn reattach(d: &Arc<Daemon>, sid: &str, master: pty::Master, pid: i32, cols: u16, rows: u16, vt: Vec<u8>) -> RtHandle {
+    let (cols, rows) = clamp_size(cols, rows);
+    let make: MakeEngine = Box::new(move |replies| {
+        let mut e = Engine::new(cols, rows, Some(replies));
+        e.feed(&vt, now_ns());
+        e
+    });
+    run(d, sid, master, pid, true, make, String::new())
 }
 
 /// Builds the engine on its own thread (libghostty's Terminal is !Send), given the session's
 /// input queue for its replies to the app.
 type MakeEngine = Box<dyn FnOnce(Sender<Vec<u8>>) -> Engine + Send>;
 
-fn run(d: &Arc<Daemon>, sid: &str, master: RawFd, pid: i32, reap: bool, eng: MakeEngine, title: String) -> RtHandle {
-    let fd = Arc::new(PtyFd(master));
+fn run(d: &Arc<Daemon>, sid: &str, master: pty::Master, pid: i32, reap: bool, eng: MakeEngine, title: String) -> RtHandle {
+    let fd = Arc::new(master);
     let generation = d.next_gen.fetch_add(1, Ordering::Relaxed);
     let (tx, rx) = sync_channel::<EngineMsg>(64);
     let activity = Arc::new(AtomicI64::new(midna_proto::time::now_unix()));
@@ -287,9 +334,9 @@ fn run(d: &Arc<Daemon>, sid: &str, master: RawFd, pid: i32, reap: bool, eng: Mak
     let h = RtHandle { reaper_gate, tx: tx.clone(), fd: fd.clone(), pid, generation, activity: activity.clone(), kitty: kitty.clone(), touched: Arc::default(), human: Arc::default() };
     let weak = Arc::downgrade(d);
     engine_thread(sid.to_string(), generation, eng, title, fd.clone(), rx, weak.clone(), kitty);
-    let drained = reader_thread(fd, tx, activity);
+    let drained = reader_thread(fd.clone(), tx, activity);
     if reap {
-        reaper_thread(sid.to_string(), generation, pid, weak, drained, gate_rx);
+        reaper_thread(sid.to_string(), generation, pid, fd, weak, drained, gate_rx);
     }
     h
 }
@@ -300,6 +347,11 @@ static READS_PAUSED: AtomicBool = AtomicBool::new(false);
 /// Readers between "poll said readable" and "bytes handed to the engine".
 static READS_IN_FLIGHT: AtomicUsize = AtomicUsize::new(0);
 
+/// Windows: every terminal a reader waits on. A read there blocks (no readiness poll), so a pause
+/// cancels the reads waiting.
+#[cfg(windows)]
+static READERS: std::sync::Mutex<Vec<Weak<PtyFd>>> = std::sync::Mutex::new(Vec::new());
+
 /// Stop every PTY reader from taking more bytes (they stay in the kernel buffer for the next
 /// image). Returns once no reader holds bytes the engines haven't been sent yet.
 pub fn pause_readers(timeout: std::time::Duration) -> bool {
@@ -308,6 +360,12 @@ pub fn pause_readers(timeout: std::time::Duration) -> bool {
     while READS_IN_FLIGHT.load(Ordering::SeqCst) != 0 {
         if t0.elapsed() > timeout {
             return false;
+        }
+        // A read that took bytes before the cancel hands them over as usual. One that starts
+        // after it isn't cancelled, so cancel again until every reader is out.
+        #[cfg(windows)]
+        for fd in READERS.lock().unwrap_or_else(|e| e.into_inner()).iter().filter_map(Weak::upgrade) {
+            fd.cancel_read();
         }
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
@@ -321,6 +379,12 @@ pub fn resume_readers() {
 /// The returned receiver disconnects once the reader has handed its last bytes to the engine.
 fn reader_thread(fd: Arc<PtyFd>, tx: SyncSender<EngineMsg>, activity: Arc<AtomicI64>) -> Receiver<()> {
     let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    #[cfg(windows)]
+    {
+        let mut r = READERS.lock().unwrap_or_else(|e| e.into_inner());
+        r.retain(|w| w.strong_count() > 0);
+        r.push(Arc::downgrade(&fd));
+    }
     let _ = std::thread::Builder::new().name("pty-reader".into()).spawn(move || {
         let _done = done_tx;
         let mut buf = vec![0u8; 65536];
@@ -330,9 +394,7 @@ fn reader_thread(fd: Arc<PtyFd>, tx: SyncSender<EngineMsg>, activity: Arc<Atomic
                 continue;
             }
             // Poll (not a blocking read) so a pause takes effect within one interval.
-            let mut pfd = libc::pollfd { fd: fd.0, events: libc::POLLIN, revents: 0 };
-            let r = unsafe { libc::poll(&mut pfd, 1, 50) };
-            if r == 0 || (r < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted) {
+            if !fd.readable(50) {
                 continue;
             }
             READS_IN_FLIGHT.fetch_add(1, Ordering::SeqCst);
@@ -340,17 +402,19 @@ fn reader_thread(fd: Arc<PtyFd>, tx: SyncSender<EngineMsg>, activity: Arc<Atomic
                 READS_IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
                 continue;
             }
-            let n = unsafe { libc::read(fd.0, buf.as_mut_ptr() as *mut _, buf.len()) };
-            if n < 0 && matches!(std::io::Error::last_os_error().kind(), std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock) {
-                READS_IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
-                continue;
-            }
-            if n <= 0 {
-                READS_IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
-                break; // EOF / EIO: the child side is gone
-            }
+            let n = match fd.read(&mut buf) {
+                Err(e) if matches!(e.kind(), std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock) => {
+                    READS_IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
+                    continue;
+                }
+                Ok(n) if n > 0 => n,
+                _ => {
+                    READS_IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
+                    break; // EOF / EIO: the child side is gone
+                }
+            };
             activity.store(midna_proto::time::now_unix(), Ordering::Relaxed);
-            let sent = tx.send(EngineMsg::Bytes(buf[..n as usize].to_vec(), now_ns())).is_ok();
+            let sent = tx.send(EngineMsg::Bytes(buf[..n].to_vec(), now_ns())).is_ok();
             READS_IN_FLIGHT.fetch_sub(1, Ordering::SeqCst);
             if !sent {
                 break;
@@ -360,9 +424,19 @@ fn reader_thread(fd: Arc<PtyFd>, tx: SyncSender<EngineMsg>, activity: Arc<Atomic
     done_rx
 }
 
-fn reaper_thread(sid: String, generation: u64, pid: i32, d: Weak<Daemon>, drained: Receiver<()>, gate: Receiver<()>) {
+fn reaper_thread(sid: String, generation: u64, pid: i32, fd: Arc<PtyFd>, d: Weak<Daemon>, drained: Receiver<()>, gate: Receiver<()>) {
     let _ = std::thread::Builder::new().name("reaper".into()).spawn(move || {
+        // Windows: the shell, or its keeper if that dies first.
+        #[cfg(windows)]
+        let (code, signal) = {
+            let _ = pid;
+            fd.wait_exit()
+        };
+        #[cfg(unix)]
         let (code, signal) = wait_exit(pid);
+        // A pseudoconsole outlives its app: closing it ends the output, so the reader drains.
+        fd.child_exited();
+        drop(fd);
         // Let the last output reach the engine first (the exit handler reads the screen). A
         // background process still holding the PTY open keeps the reader going: don't wait long.
         let _ = drained.recv_timeout(std::time::Duration::from_millis(500));
@@ -378,6 +452,7 @@ fn reaper_thread(sid: String, generation: u64, pid: i32, d: Weak<Daemon>, draine
 /// across a same-PID execv upgrade) are reaped with waitpid. A process that isn't our child
 /// (adopted by the watchdog fallback) is watched with kqueue `EVFILT_PROC NOTE_EXIT`; macOS
 /// only reports exit statuses to the parent, so both values are None then.
+#[cfg(unix)]
 pub fn wait_exit(pid: i32) -> (Option<i32>, Option<i32>) {
     loop {
         let mut st = 0;
@@ -401,6 +476,7 @@ pub fn wait_exit(pid: i32) -> (Option<i32>, Option<i32>) {
     (None, None)
 }
 
+#[cfg(unix)]
 fn kqueue_wait_exit(pid: i32) {
     unsafe {
         let kq = libc::kqueue();
@@ -493,7 +569,7 @@ fn input_thread(sid: &str, fd: Arc<PtyFd>) -> Sender<Vec<u8>> {
     let (tx, rx) = channel::<Vec<u8>>();
     let _ = std::thread::Builder::new().name(format!("input-{sid}")).spawn(move || {
         for bytes in rx {
-            pty::write_all(fd.0, &bytes);
+            fd.write_all(&bytes);
         }
     });
     tx
@@ -514,13 +590,13 @@ fn engine_thread(sid: String, generation: u64, make: MakeEngine, title: String, 
             if matches!(m, EngineMsg::Read { .. } | EngineMsg::Snapshot(_))
                 && let Some(s) = settling.take()
             {
-                apply_resize(eng, fd.0, s.size);
+                apply_resize(eng, &fd, s.size);
             }
             match m {
                 EngineMsg::Bytes(b, t) => eng.feed(&b, t),
                 EngineMsg::Resize(c, r, cw, ch) => {
                     *settling = None;
-                    apply_resize(eng, fd.0, (c, r, cw, ch));
+                    apply_resize(eng, &fd, (c, r, cw, ch));
                 }
                 EngineMsg::SettleResize(c, r, cw, ch) => {
                     let now = Instant::now();
@@ -598,7 +674,7 @@ fn engine_thread(sid: String, generation: u64, make: MakeEngine, title: String, 
                 Err(RecvTimeoutError::Disconnected) => break,
             }
             if let Some(s) = settling.take_if(|s| s.due()) {
-                apply_resize(&mut eng, fd.0, s.size);
+                apply_resize(&mut eng, &fd, s.size);
             }
             kitty.store(eng.kitty_flags(), Ordering::Relaxed);
             // Title (OSC 0/2) changes are reported to the daemon.

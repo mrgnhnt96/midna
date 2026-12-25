@@ -31,13 +31,13 @@
 //! run lasts 10 minutes, or when the stream is paused or removed. Each change of a stream's
 //! state is published as a `stream.health` event.
 use crate::daemon::Daemon;
+use crate::sys::Sig;
 use midna_proto::secrets::Scrubber;
 use midna_proto::streams::{EVENTS_KEPT, FAILING_EXITS, FAILING_WINDOW_SECS, HEALTHY_AFTER_SECS, LOG_TAIL_LINES, MAX_PAYLOAD_BYTES, StreamSpec, parse_producer_line};
 use midna_proto::*;
 use serde_json::json;
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
-use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -218,7 +218,7 @@ pub fn start_one(d: &Arc<Daemon>, name: &str) {
         s.token = None;
         s.up_since = None;
         if let Some(pid) = s.pid {
-            signal_group(pid, libc::SIGTERM);
+            signal_group(pid, Sig::Term);
         }
     }
     publish_health(d, name);
@@ -239,7 +239,7 @@ pub fn pause(d: &Daemon, name: &str) {
         s.token = None;
         s.clear_failing();
         if let Some(pid) = s.pid {
-            signal_group(pid, libc::SIGTERM);
+            signal_group(pid, Sig::Term);
         }
     }
     resolve_failing(d, name, "paused");
@@ -249,7 +249,7 @@ pub fn pause(d: &Daemon, name: &str) {
 /// Stop stream `name`'s producer and forget it (removed).
 pub fn forget(d: &Daemon, name: &str) {
     if let Some(pid) = d.producers.lock().remove(name).and_then(|s| s.pid) {
-        signal_group(pid, libc::SIGTERM);
+        signal_group(pid, Sig::Term);
     }
     resolve_failing(d, name, "removed");
 }
@@ -570,7 +570,7 @@ fn supervise(w: Weak<Daemon>, name: String, epoch: u64) {
                 let exit = StreamExit {
                     at: time::now_rfc3339(),
                     code: status.and_then(|s| s.code()),
-                    signal: status.and_then(|s| s.signal()),
+                    signal: status.and_then(|s| crate::sys::exit_signal(&s)),
                     ran_secs: ran.as_secs(),
                 };
                 log.line(&format!("exited: {} after {}", describe(&exit), human(ran)));
@@ -651,10 +651,10 @@ fn wait(w: &Weak<Daemon>, name: &str, epoch: u64, mut child: Child, pid: i32) ->
         let stale = w.upgrade().is_none_or(|d| d.shutting_down.load(Ordering::Relaxed) || !d.producers.current(name, epoch));
         match term_at {
             None if stale => {
-                signal_group(pid, libc::SIGTERM);
+                signal_group(pid, Sig::Term);
                 term_at = Some(Instant::now());
             }
-            Some(t) if t.elapsed() >= GRACE => signal_group(pid, libc::SIGKILL),
+            Some(t) if t.elapsed() >= GRACE => signal_group(pid, Sig::Kill),
             _ => {}
         }
         std::thread::sleep(POLL);
@@ -688,9 +688,11 @@ fn spawn(d: &Arc<Daemon>, spec: &StreamSpec, log: &Arc<Log>, token: &str) -> Res
     for (k, v) in &secrets {
         cmd.env(k, v);
     }
+    // Its own session and process group, so stopping it stops everything it started.
+    #[cfg(unix)]
     unsafe {
+        use std::os::unix::process::CommandExt;
         cmd.pre_exec(|| {
-            // Its own session and process group, so stopping it stops everything it started.
             if libc::setsid() < 0 {
                 return Err(std::io::Error::last_os_error());
             }
@@ -698,6 +700,9 @@ fn spawn(d: &Arc<Daemon>, spec: &StreamSpec, log: &Arc<Log>, token: &str) -> Res
             Ok(())
         });
     }
+    // Windows: its own process group with no console window; stopping it stops its tree.
+    #[cfg(windows)]
+    crate::sys::new_group(&mut cmd);
     let mut child = {
         let _spawns = crate::pty::spawn_lock();
         cmd.spawn().map_err(|e| format!("{}: {e}", spec.command.join(" ")))?
@@ -818,14 +823,18 @@ fn remove_pidfile(path: &Path, pid: i32) {
     }
 }
 
-fn signal_group(pid: i32, sig: i32) {
+fn signal_group(pid: i32, sig: Sig) {
     if pid > 1 {
-        unsafe { libc::kill(-pid, sig) };
+        crate::sys::signal_group(pid, sig);
     }
 }
 
+/// Is anything in the group `pid` led still running? Windows has no groups to ask: its leader.
 fn group_alive(pid: i32) -> bool {
-    pid > 1 && unsafe { libc::kill(-pid, 0) } == 0
+    #[cfg(unix)]
+    return pid > 1 && unsafe { libc::kill(-pid, 0) } == 0;
+    #[cfg(windows)]
+    return pid > 1 && crate::sys::alive(pid);
 }
 
 /// SIGTERM the groups led by `pids`, wait up to [`GRACE`] for them to go, SIGKILL the rest.
@@ -833,16 +842,20 @@ fn group_alive(pid: i32) -> bool {
 /// before an upgrade's exec) are reaped as they exit, so a zombie doesn't keep its group alive.
 fn stop_groups(pids: &[i32], reap: bool) {
     let reap_all = |ps: &[i32]| {
+        #[cfg(unix)]
         if reap {
             for &p in ps {
                 let mut st = 0;
                 unsafe { libc::waitpid(p, &mut st, libc::WNOHANG) };
             }
         }
+        // Windows keeps no zombies to reap.
+        #[cfg(windows)]
+        let _ = (reap, ps);
     };
     let alive: Vec<i32> = pids.iter().copied().filter(|&p| group_alive(p)).collect();
     for &p in &alive {
-        signal_group(p, libc::SIGTERM);
+        signal_group(p, Sig::Term);
     }
     let until = Instant::now() + GRACE;
     loop {
@@ -854,7 +867,7 @@ fn stop_groups(pids: &[i32], reap: bool) {
     }
     for &p in &alive {
         if group_alive(p) {
-            signal_group(p, libc::SIGKILL);
+            signal_group(p, Sig::Kill);
         }
     }
     reap_all(&alive);

@@ -220,16 +220,71 @@ pub fn loadavg() -> (f64, f64, f64) {
     if let Some(l) = std::env::var("MIDNA_DEBUG_LOAD").ok().and_then(|v| v.trim().parse::<f64>().ok()) {
         return (l, l, l);
     }
+    os_loadavg()
+}
+
+#[cfg(unix)]
+fn os_loadavg() -> (f64, f64, f64) {
     let mut a = [0f64; 3];
     let n = unsafe { libc::getloadavg(a.as_mut_ptr(), 3) };
     if n < 3 { (0., 0., 0.) } else { (a[0], a[1], a[2]) }
+}
+
+/// Windows has no load average. This one is the busy share of every core (from the kernel's
+/// CPU time counters) times the core count, averaged over 1, 5 and 15 minutes the way Unix
+/// decays its run queue, sampled whenever it is asked (the guard asks every few seconds).
+#[cfg(windows)]
+fn os_loadavg() -> (f64, f64, f64) {
+    use std::sync::Mutex;
+    use std::time::Instant;
+    static LAST: Mutex<Option<(Instant, [u32; 4], [f64; 3])>> = Mutex::new(None);
+    let Some(now_ticks) = cpu_ticks() else { return (0., 0., 0.) };
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let now = Instant::now();
+    let avg = match *last {
+        None => [0.; 3],
+        Some((at, _, avg)) if now.duration_since(at).as_secs_f64() < 1. => return (avg[0], avg[1], avg[2]),
+        Some((at, before, mut avg)) => {
+            let dt = now.duration_since(at).as_secs_f64();
+            let running = busy_share(before, now_ticks) / 100. * cpus() as f64;
+            for (a, window) in avg.iter_mut().zip([60., 300., 900.]) {
+                let keep = (-dt / window).exp();
+                *a = *a * keep + running * (1. - keep);
+            }
+            avg
+        }
+    };
+    *last = Some((now, now_ticks, avg));
+    (avg[0], avg[1], avg[2])
 }
 
 pub fn cpus() -> u32 {
     std::thread::available_parallelism().map(|n| n.get() as u32).unwrap_or(1)
 }
 
+/// Index of the idle counter in [`cpu_ticks`].
+#[cfg(target_os = "macos")]
+const CPU_IDLE: usize = libc::CPU_STATE_IDLE as usize;
+#[cfg(not(target_os = "macos"))]
+const CPU_IDLE: usize = 2;
+
+/// Windows: user, kernel minus idle, idle, 0, in milliseconds summed over every core (wrapping
+/// like the Mach counters).
+#[cfg(windows)]
+fn cpu_ticks() -> Option<[u32; 4]> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    let z = FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+    let (mut idle, mut kernel, mut user) = (z, z, z);
+    if unsafe { windows_sys::Win32::System::Threading::GetSystemTimes(&mut idle, &mut kernel, &mut user) } == 0 {
+        return None;
+    }
+    let ms = |f: FILETIME| ((((f.dwHighDateTime as u64) << 32) | f.dwLowDateTime as u64) / 10_000) as u32;
+    let (idle, kernel, user) = (ms(idle), ms(kernel), ms(user));
+    Some([user, kernel.wrapping_sub(idle), idle, 0])
+}
+
 /// The kernel's CPU tick counters summed over every core: user, system, idle, nice.
+#[cfg(target_os = "macos")]
 #[allow(deprecated)] // libc's mach calls (the mach2 crate isn't worth adding for them)
 fn cpu_ticks() -> Option<[u32; 4]> {
     // mach_host_self hands out a send right each call: take one and keep it.
@@ -248,10 +303,32 @@ fn busy_share(before: [u32; 4], now: [u32; 4]) -> f64 {
     if total == 0 {
         return 0.;
     }
-    (total - d[libc::CPU_STATE_IDLE as usize]) as f64 / total as f64 * 100.
+    (total - d[CPU_IDLE]) as f64 / total as f64 * 100.
+}
+
+/// Windows: memory load (percent of physical memory in use) as the pressure (normal under
+/// 85%, warning under 95%), and page file in use beyond physical memory as swap. Windows
+/// doesn't report what its memory compression holds.
+#[cfg(windows)]
+fn memory_now() -> Memory {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    let mut m: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    m.dwLength = std::mem::size_of::<MEMORYSTATUSEX>() as u32;
+    if unsafe { GlobalMemoryStatusEx(&mut m) } == 0 {
+        return Memory { pressure: MemoryPressure::Normal, total: 0, compressed: 0, swap: 0, available: 0 };
+    }
+    let level = match m.dwMemoryLoad {
+        0..85 => 1,
+        85..95 => 2,
+        _ => 4,
+    };
+    let committed = m.ullTotalPageFile.saturating_sub(m.ullAvailPageFile);
+    let resident = m.ullTotalPhys.saturating_sub(m.ullAvailPhys);
+    Memory { pressure: MemoryPressure::from_level(level), total: m.ullTotalPhys, compressed: 0, swap: committed.saturating_sub(resident), available: m.ullAvailPhys }
 }
 
 /// A sysctl by name, as `T` (an int, a struct).
+#[cfg(target_os = "macos")]
 fn sysctl<T: Copy>(name: &str) -> Option<T> {
     let name = std::ffi::CString::new(name).ok()?;
     let mut v: T = unsafe { std::mem::zeroed() };
@@ -261,6 +338,7 @@ fn sysctl<T: Copy>(name: &str) -> Option<T> {
 }
 
 /// macOS's memory pressure, physical memory, what the compressor holds and swap in use.
+#[cfg(target_os = "macos")]
 #[allow(deprecated)] // libc's mach calls (the mach2 crate isn't worth adding for them)
 fn memory_now() -> Memory {
     static HOST: std::sync::OnceLock<libc::mach_port_t> = std::sync::OnceLock::new();
@@ -282,6 +360,7 @@ fn memory_now() -> Memory {
 
 /// Memory apps can still get: physical memory less Activity Monitor's Memory Used (app memory,
 /// wired, compressed). File cache and purgeable memory count as available; macOS drops them first.
+#[cfg(target_os = "macos")]
 fn available(total: u64, vm: &libc::vm_statistics64, page: u64) -> u64 {
     let app = (vm.internal_page_count as u64).saturating_sub(vm.purgeable_count as u64);
     let used = (app + vm.wire_count as u64 + vm.compressor_page_count as u64) * page;
@@ -588,7 +667,15 @@ fn agent_chain(table: &HashMap<i32, procs::Row>, root: i32, agent: (i32, i64)) -
 
 /// Every process under `root` but `keep` into (or out of) background mode; how many changed.
 fn set_tree_background(table: &HashMap<i32, procs::Row>, root: i32, keep: &[i32], on: bool) -> usize {
-    procs::descendants(table, root).into_iter().filter(|pid| !keep.contains(pid)).filter(|&pid| procs::set_background(pid, on)).count()
+    #[cfg(windows)]
+    let set = {
+        // The shell never goes into it, so it still has the class the terminal started at.
+        let normal = procs::priority_class(root);
+        move |pid| procs::set_background(pid, on, normal)
+    };
+    #[cfg(not(windows))]
+    let set = |pid| procs::set_background(pid, on);
+    procs::descendants(table, root).into_iter().filter(|pid| !keep.contains(pid)).filter(|&pid| set(pid)).count()
 }
 
 fn background(d: &Daemon, table: &HashMap<i32, procs::Row>) {
@@ -655,10 +742,13 @@ pub fn hold(d: &Daemon, a: &PolicyAction, gone: &dyn Fn() -> bool) -> Option<Str
         None => (a.value.as_str(), ""),
     };
     let subagent = matches!(tool, "Agent" | "Task");
-    let model = if tool == "Bash" { sys::model_program(arg) } else { None };
-    let listed = if tool == "Bash" { listed_heavy(d, arg) } else { None };
+    let shell = sys::is_shell_tool(tool);
+    // `arg` as written stays the build's command: after_tool matches it.
+    let cmd = sys::tool_command(tool, arg);
+    let model = if shell { sys::model_program(&cmd) } else { None };
+    let listed = if shell { listed_heavy(d, &cmd) } else { None };
     let reason = subagent.then(|| too_many_subagents(d, sid)).flatten().or_else(|| {
-        let heavy = subagent || model.is_some() || listed.is_some() || tool == "Bash" && sys::is_heavy_command(arg);
+        let heavy = subagent || model.is_some() || listed.is_some() || shell && sys::is_heavy_command(&cmd);
         if !heavy || !d.setting("guard.busy_gate").as_bool().unwrap_or(true) {
             return None;
         }
@@ -673,18 +763,28 @@ pub fn hold(d: &Daemon, a: &PolicyAction, gone: &dyn Fn() -> bool) -> Option<Str
         };
         let why = if l.memory_held {
             let biggest = l.memory_top.first().map(|t| format!("; `{}` ({}) uses the most, {}", t.name, t.session_id, sys::bytes_label(t.memory_bytes))).unwrap_or_default();
-            format!(
+            #[cfg(target_os = "macos")]
+            let why = format!(
                 "the Mac is short of memory: macOS's memory pressure is {} ({} compressed, {} of swap in use; busy from {}, setting system.busy_memory){biggest}",
                 l.memory_pressure.as_str(),
                 sys::bytes_label(l.compressed_bytes),
                 sys::bytes_label(l.swap_used_bytes),
                 l.busy_memory_at
-            )
+            );
+            #[cfg(not(target_os = "macos"))]
+            let why = format!(
+                "the PC is short of memory: Windows' memory load is {} ({} of the page file in use beyond memory; busy from {}, setting system.busy_memory){biggest}",
+                l.memory_pressure.as_str(),
+                sys::bytes_label(l.swap_used_bytes),
+                l.busy_memory_at
+            );
+            why
         } else {
-            format!("the Mac is busy: {}% of its CPU is in use, {}% of it by midna's terminals (busy from {}%)", l.cpu_percent, l.midna_percent, l.busy_cpu_at)
+            format!("the {} is busy: {}% of its CPU is in use, {}% of it by midna's terminals (busy from {}%)", midna_proto::wording::MAC, l.cpu_percent, l.midna_percent, l.busy_cpu_at)
         };
         Some(format!(
-            "{why}. Don't start {what} now: tell the human you're waiting for the Mac to calm down, run `midna system wait` as a background command (it returns once it has) and try again when it finishes. Work already running carries on. If the human tells you to go ahead anyway, run `midna system run-anyway` first, then retry: it lets this terminal through until their next prompt."
+            "{why}. Don't start {what} now: tell the human you're waiting for the {mac} to calm down, run `midna system wait` as a background command (it returns once it has) and try again when it finishes. Work already running carries on. If the human tells you to go ahead anyway, run `midna system run-anyway` first, then retry: it lets this terminal through until their next prompt.",
+            mac = midna_proto::wording::MAC
         ))
     });
     if reason.is_some() && subagent {
@@ -694,10 +794,10 @@ pub fn hold(d: &Daemon, a: &PolicyAction, gone: &dyn Fn() -> bool) -> Option<Str
             info.pending_agents.pop();
         }
     }
-    if reason.is_some() || tool != "Bash" || runs_anyway(d, sid) {
+    if reason.is_some() || !shell || runs_anyway(d, sid) {
         return reason;
     }
-    match (model, sys::heavy_program(arg)) {
+    match (model, sys::heavy_program(&cmd)) {
         (Some(program), _) => build_slot(d, sid, arg, program, true, false, gone),
         (None, Some(program)) => build_slot(d, sid, arg, program, false, false, gone),
         (None, None) => build_slot(d, sid, arg, listed?, false, true, gone),
@@ -875,9 +975,9 @@ fn has_turn<'a>(line: impl IntoIterator<Item = &'a Waiter>, ticket: u64, running
     line.into_iter().filter(|w| w.parked.is_none()).position(|w| w.ticket == ticket).is_some_and(|ahead| running + ahead < slots)
 }
 
-/// A Bash call returned: the build it ran gives its slot up once nothing it started runs.
+/// A shell call returned: the build it ran gives its slot up once nothing it started runs.
 pub fn after_tool(d: &Daemon, sid: &str, ev: &str, payload: &Value) {
-    if !matches!(ev, "PostToolUse" | "PostToolUseFailure") || payload.get("tool_name").and_then(Value::as_str) != Some("Bash") {
+    if !matches!(ev, "PostToolUse" | "PostToolUseFailure") || !payload.get("tool_name").and_then(Value::as_str).is_some_and(sys::is_shell_tool) {
         return;
     }
     let Some(command) = payload.pointer("/tool_input/command").and_then(Value::as_str) else { return };
@@ -1150,7 +1250,7 @@ fn memory_alert(d: &Daemon) {
     }
     let biggest = l.memory_top.first();
     let item = alert.then(|| {
-        let title = format!("The Mac is short of memory (pressure {})", l.memory_pressure.as_str());
+        let title = format!("The {} is short of memory (pressure {})", midna_proto::wording::MAC, l.memory_pressure.as_str());
         let mut item = d.new_needs_you(NeedsYouKind::Note, title, Actor::system(), biggest.map(|t| t.session_id.clone()));
         item.detail = memory_detail(&l);
         item.bulk_safe = true;
@@ -1165,11 +1265,20 @@ fn memory_alert(d: &Daemon) {
 
 /// What the memory needs-you says: how short the Mac is, and who uses the most.
 fn memory_detail(l: &SystemLoad) -> String {
+    #[cfg(target_os = "macos")]
     let mut s = format!(
         "macOS's memory pressure is {} ({} available, {} compressed, {} of swap in use, {} in all). New builds, tests, model runs and subagents wait until it drops (system.busy_memory). Past critical the Mac can hang and kernel-panic.",
         l.memory_pressure.as_str(),
         sys::bytes_label(l.memory_available_bytes),
         sys::bytes_label(l.compressed_bytes),
+        sys::bytes_label(l.swap_used_bytes),
+        sys::bytes_label(l.memory_total_bytes)
+    );
+    #[cfg(not(target_os = "macos"))]
+    let mut s = format!(
+        "Windows' memory load is {} ({} available, {} of the page file in use beyond the {} of memory). New builds, tests, model runs and subagents wait until it drops (system.busy_memory). Past critical the PC can slow to a crawl as Windows pages memory out.",
+        l.memory_pressure.as_str(),
+        sys::bytes_label(l.memory_available_bytes),
         sys::bytes_label(l.swap_used_bytes),
         sys::bytes_label(l.memory_total_bytes)
     );
@@ -1253,15 +1362,15 @@ fn stop_old_loops(d: &Daemon, table: &HashMap<i32, procs::Row>) {
 fn terminate(pids: &[i32]) {
     let starts: Vec<(i32, Option<i64>)> = pids.iter().map(|&p| (p, procs::table_start(p))).collect();
     for &(pid, _) in &starts {
-        unsafe { libc::kill(pid, libc::SIGTERM) };
+        crate::sys::signal(pid, crate::sys::Sig::Term);
         // A stopped process only acts on SIGTERM once continued.
-        unsafe { libc::kill(pid, libc::SIGCONT) };
+        crate::sys::signal(pid, crate::sys::Sig::Cont);
     }
     let _ = std::thread::Builder::new().name("guard-kill".into()).spawn(move || {
         std::thread::sleep(KILL_GRACE);
         for (pid, start) in starts {
             if start.is_some() && procs::table_start(pid) == start {
-                unsafe { libc::kill(pid, libc::SIGKILL) };
+                crate::sys::signal(pid, crate::sys::Sig::Kill);
             }
         }
     });
@@ -1469,11 +1578,11 @@ pub fn pause(d: &Daemon, actor: Actor, p: SessionPauseParams, on: bool) -> Resul
     let root = root_of(d, &p.session_id)?;
     let table = procs::table();
     let pids = procs::descendants(&table, root);
-    let sig = if on { libc::SIGSTOP } else { libc::SIGCONT };
+    let sig = if on { crate::sys::Sig::Stop } else { crate::sys::Sig::Cont };
     // Stop the parents first (so none starts a new child meanwhile); continue the leaves first.
     let order: Vec<i32> = if on { pids.clone() } else { pids.iter().rev().copied().collect() };
     for pid in &order {
-        unsafe { libc::kill(*pid, sig) };
+        crate::sys::signal(*pid, sig);
     }
     let paused = on.then(|| {
         // What it was using at the last sample, for the app to show while it's paused.
@@ -1531,8 +1640,10 @@ pub fn stop_processes(d: &Daemon, actor: Actor, p: StopProcessesParams) -> Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
     use std::process::Command;
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn available_memory_leaves_out_app_wired_and_compressed() {
         let mut vm: libc::vm_statistics64 = unsafe { std::mem::zeroed() };
@@ -1719,11 +1830,13 @@ mod tests {
     }
 
     /// Scheduling priority `ps` reports (background mode drops it to 4).
+    #[cfg(target_os = "macos")]
     fn pri(pid: i32) -> i32 {
         let o = Command::new("ps").args(["-o", "pri=", "-p", &pid.to_string()]).output().unwrap();
         String::from_utf8_lossy(&o.stdout).trim().parse().unwrap()
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn background_mode_skips_the_agent_and_comes_back_out() {
         // Started outside this test's process tree: the midna these tests run in puts a busy

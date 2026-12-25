@@ -1,6 +1,9 @@
 //! midnad out of file handles: starting a terminal fails clearly and leaks nothing, and the
 //! daemon's raised limit lets it start again. One test in its own binary: it lowers this
 //! process's RLIMIT_NOFILE, which would break tests running beside it.
+//!
+//! Unix only: RLIMIT_NOFILE. Windows has no soft handle limit to run into.
+#![cfg(unix)]
 use midnad::{fd_limit, pty};
 
 fn set_soft(n: u64) {
@@ -34,7 +37,8 @@ fn out_of_handles_fails_clearly_without_leaking_then_raise_recovers() {
         assert_eq!(fd_limit::open_count().unwrap(), open, "room {room}: a failed start left handles open");
     }
 
-    let mut sp = start().unwrap();
-    assert!(sp.child.wait().unwrap().success());
-    unsafe { libc::close(sp.master) };
+    let sp = start().unwrap();
+    let mut status = 0;
+    assert_eq!(unsafe { libc::waitpid(sp.pid, &mut status, 0) }, sp.pid);
+    assert_eq!(status, 0);
 }

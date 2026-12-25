@@ -203,6 +203,10 @@ fn ident(d: &Daemon) -> Option<String> {
     if d.wake.inner().fake.is_some() {
         return Some("com.mrgnhnt.midna.test".into());
     }
+    // Windows: no scheduled wake yet (it would be a waitable timer that resumes the PC).
+    if cfg!(windows) {
+        return None;
+    }
     let name = d.cfg.home.file_name()?.to_str()?;
     let app = name == "com.mrgnhnt.midna" || name.strip_prefix("com.mrgnhnt.midna.").is_some_and(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_lowercase()));
     (app && d.cfg.owns_process).then(|| name.to_string())
@@ -284,9 +288,9 @@ pub fn sync(d: &Daemon, on: bool, want: Option<&(i64, String)>, now: i64) -> Kee
     let reason = want.filter(|_| !shut).map(|(t, what)| format!("{what} at {}", at(*t)));
     let line = match (on, next, &reason) {
         (false, ..) => "Off (midna keep-awake wake on)".to_string(),
-        (true, None, _) if shut => "Not waking the Mac while its lid is closed".to_string(),
-        (true, Some(w), Some(r)) => format!("Waking the Mac {} for {r}", at(w)),
-        (true, Some(w), None) => format!("Waking the Mac {}", at(w)),
+        (true, None, _) if shut => format!("Not waking the {} while its lid is closed", midna_proto::wording::MAC),
+        (true, Some(w), Some(r)) => format!("Waking the {} {} for {r}", midna_proto::wording::MAC, at(w)),
+        (true, Some(w), None) => format!("Waking the {} {}", midna_proto::wording::MAC, at(w)),
         (true, None, Some(r)) if want.is_some_and(|(t, _)| t - LEAD <= now + 30) => format!("Awake for {r}"),
         (true, None, _) if error.is_some() => format!("Couldn't schedule a wake: {}", error.clone().unwrap_or_default()),
         (true, None, _) => "Nothing scheduled inside the hours to wake for".to_string(),
@@ -433,7 +437,13 @@ fn grant_script(user: &str, id: &str, remove: bool) -> String {
     )
 }
 
+#[cfg(windows)]
+fn user_name() -> Option<String> {
+    None
+}
+
 /// This user's login name (sudoers needs it), checked to be a plain name.
+#[cfg(unix)]
 fn user_name() -> Option<String> {
     let pw = unsafe { libc::getpwuid(libc::getuid()) };
     if pw.is_null() {
@@ -538,6 +548,7 @@ mod tests {
     }
 
     /// The helper refuses anything but `wake|cancel 'MM/DD/YY HH:MM:SS'`, before pmset runs.
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_helper_checks_its_arguments() {
         let dir = std::env::temp_dir().join(format!("midna-wake-{}", std::process::id()));

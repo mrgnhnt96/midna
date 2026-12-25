@@ -4,9 +4,12 @@ pub mod catalog;
 pub mod cleanup;
 pub mod agent_cli;
 pub mod client;
+#[cfg(windows)]
+pub mod cmd_shim;
 pub mod cron;
 pub mod error;
 pub mod image_chips;
+pub mod ipc;
 pub mod frame;
 pub mod keep_awake;
 pub mod link_actions;
@@ -26,7 +29,9 @@ pub mod summary;
 pub mod system;
 pub mod themes;
 pub mod time;
+pub mod toast;
 pub mod types;
+pub mod wording;
 
 pub use catalog::{MethodSpec, catalog, method};
 pub use cleanup::{

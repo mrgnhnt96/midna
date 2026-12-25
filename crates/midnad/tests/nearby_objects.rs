@@ -3,6 +3,9 @@
 //! for names and leaves out what only it has (secrets, paths, trust, one terminal's things); the
 //! receiver reviews each against its own state and applies only what the review marks `+`.
 //! Rules, triggers and human-only settings take the human; triggers arrive turned off.
+//!
+//! Unix only: Nearby isn't on Windows yet (`src/nearby_windows.rs`).
+#![cfg(unix)]
 mod common;
 use common::*;
 use midna_proto::Actor;

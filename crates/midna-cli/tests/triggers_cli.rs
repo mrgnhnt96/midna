@@ -12,7 +12,10 @@ struct D {
 
 impl D {
     fn start(tag: &str) -> D {
-        let home = PathBuf::from(format!("/tmp/midna-ct-{}-{tag}", std::process::id()));
+        // Windows: the temp folder. `/tmp` there is the current drive's, while Git Bash, a
+        // trigger's shell, reads it as the temp folder.
+        let tmp = if cfg!(windows) { std::env::temp_dir() } else { PathBuf::from("/tmp") };
+        let home = tmp.join(format!("midna-ct-{}-{tag}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
         let mut cfg = midnad::Config::for_home(home.clone());
         cfg.app_path = Some(std::env::current_exe().unwrap().to_string_lossy().into_owned());
@@ -265,9 +268,11 @@ fn trigger_caused_publishes_fire_no_triggers() {
     h.set_caller(None);
     let p: Value = h.call("project.add", json!({ "path": dir })).unwrap();
     let pid = p["id"].as_str().unwrap();
-    let cli = env!("CARGO_BIN_EXE_midna");
+    // Windows: with `/`, which Git Bash and PowerShell both take (Git Bash eats a `\`).
+    let cli = env!("CARGO_BIN_EXE_midna").replace('\\', "/");
     let mut add = |name: &str, stream: &str, extra: Value| -> String {
-        let mut action = json!({ "kind": "run_command", "project_id": pid, "command": format!("{cli} stream publish {stream} again --data '{{\"n\":1}}'") });
+        // No `"` in it: Windows PowerShell 5.1, the shell there, drops them from a program's arguments.
+        let mut action = json!({ "kind": "run_command", "project_id": pid, "command": format!("{cli} stream publish {stream} again --data '{{}}'") });
         action.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
         // No cooldown: the human's second publish below must fire it again within the minute.
         let t: Value = h.call("trigger.add", json!({ "name": name, "source": "local", "event": format!("stream.{stream}.*"), "action": action, "enabled": true, "cooldown_secs": 0 })).unwrap();

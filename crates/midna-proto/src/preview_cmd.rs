@@ -51,13 +51,20 @@ pub fn run_preview(path: &Path, args: &[String], url: &str, timeout: Duration) -
 pub fn pattern_command(argv: &[String], path: &str) -> Option<Command> {
     let prog = argv.first().filter(|p| !p.is_empty())?;
     let bin = match prog.strip_prefix("~/") {
-        Some(rest) => PathBuf::from(std::env::var("HOME").ok()?).join(rest),
-        None if prog.contains('/') => PathBuf::from(prog),
-        None => std::env::split_paths(path).map(|d| d.join(prog)).find(|p| p.is_file())?,
+        Some(rest) => PathBuf::from(crate::paths::home_var()?).join(rest),
+        None if prog.contains('/') || (cfg!(windows) && prog.contains('\\')) => PathBuf::from(prog),
+        None => std::env::split_paths(path).find_map(|d| in_dir(&d, prog))?,
     };
     let mut cmd = Command::new(bin);
     cmd.args(&argv[1..]).env("PATH", path);
     Some(cmd)
+}
+
+/// `prog` in `dir`: as named, or on Windows by one of the extensions it runs (`jira` is
+/// `jira.exe` or `jira.cmd` there).
+fn in_dir(dir: &Path, prog: &str) -> Option<PathBuf> {
+    let exts: &[&str] = if cfg!(windows) { &["", ".exe", ".cmd", ".bat"] } else { &[""] };
+    exts.iter().map(|e| dir.join(format!("{prog}{e}"))).find(|p| p.is_file())
 }
 
 /// A link pattern's preview command's output, when it exits 0 in time.
@@ -70,13 +77,23 @@ pub fn run_pattern(argv: &[String], path: &str, timeout: Duration) -> Option<Vec
 /// launchd is minimal) when `ask_shell`, else, or when it can't say, the usual places.
 /// Callers keep it: asking the shell takes a moment.
 pub fn user_path(ask_shell: bool) -> String {
+    // Windows: no login shell; apps get the user's PATH from the environment.
+    #[cfg(windows)]
+    if let Ok(p) = std::env::var("PATH") {
+        let _ = ask_shell;
+        return p;
+    }
     let home = std::env::var("HOME").unwrap_or_default();
     let fallback = format!("{home}/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin");
     if ask_shell { login_shell_path() } else { None }.filter(|p| !p.is_empty()).unwrap_or(fallback)
 }
 
-/// `$PATH` as the user's login shell sets it, None when it can't say within 5 seconds.
+/// `$PATH` as the user's login shell sets it, None when it can't say within 5 seconds (or on
+/// Windows, which has none).
 pub fn login_shell_path() -> Option<String> {
+    if cfg!(windows) {
+        return None;
+    }
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let mut child = Command::new(&shell)
         .args(["-l", "-i", "-c", "printf '\\n__MIDNA_PATH__%s\\n' \"$PATH\""])
@@ -102,8 +119,40 @@ pub fn login_shell_path() -> Option<String> {
     out.lines().find_map(|l| l.strip_prefix("__MIDNA_PATH__")).map(str::to_string)
 }
 
+/// Run `cmd`, keeping at most `limit` bytes of its output; killed after `timeout`. Windows has
+/// no process groups to kill: only `cmd` itself goes, and the read ends with the timeout's
+/// kill (a child it left holding the pipe keeps the reader thread, not the caller).
+#[cfg(windows)]
+pub fn run_capped(mut cmd: Command, limit: usize, timeout: Duration) -> Option<(bool, Vec<u8>)> {
+    use std::os::windows::process::CommandExt;
+    use std::process::Stdio;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn().ok()?;
+    let mut out = child.stdout.take()?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut buf = vec![];
+        let _ = (&mut out).take(limit as u64).read_to_end(&mut buf);
+        let _ = tx.send(buf);
+    });
+    let until = Instant::now() + timeout;
+    let ok = loop {
+        match child.try_wait() {
+            Ok(Some(st)) => break st.success(),
+            Ok(None) if Instant::now() < until => std::thread::sleep(Duration::from_millis(40)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break false;
+            }
+        }
+    };
+    Some((ok, rx.recv_timeout(until.saturating_duration_since(Instant::now()).max(Duration::from_millis(200))).ok()?))
+}
+
 /// Run `cmd`, keeping at most `limit` bytes of its output; killed after `timeout`, with anything
 /// it started (in its own process group, so a child holding the pipe can't outlive it).
+#[cfg(unix)]
 pub fn run_capped(mut cmd: Command, limit: usize, timeout: Duration) -> Option<(bool, Vec<u8>)> {
     use std::os::unix::process::CommandExt;
     use std::process::Stdio;

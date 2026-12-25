@@ -43,6 +43,9 @@
 //! new agent terminal in the receiver's checkout gets the prompt, accepting again is refused, and
 //! with `want_reply` the agent's last message when its first turn ends comes back (cut to the
 //! message limit) as a read reply that `share.answer` waits for; later turns send nothing.
+//!
+//! Unix only: Nearby isn't on Windows yet (`src/nearby_windows.rs`).
+#![cfg(unix)]
 mod common;
 use common::*;
 use midna_proto::error::{BAD_PARAMS, HUMAN_ONLY, NOT_FOUND, REFUSED};

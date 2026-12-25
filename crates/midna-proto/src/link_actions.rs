@@ -92,7 +92,7 @@ pub fn validate_item(item: &LinkMenuItem) -> Result<(), String> {
         }
     }
     if item.keys.as_ref().is_some_and(|k| k.is_empty() || k.chars().count() > 12) {
-        return Err("`keys` is a shortcut like ⌘D".into());
+        return Err(format!("`keys` is a shortcut like {}", crate::wording::os("⌘D", "Ctrl+D")));
     }
     if item.detail.as_ref().is_some_and(|d| d.chars().count() > 40) {
         return Err("`detail` is at most 40 characters".into());
@@ -102,7 +102,7 @@ pub fn validate_item(item: &LinkMenuItem) -> Result<(), String> {
 
 /// A built-in icon's name (`checklist`), or an absolute path to an .svg or .png.
 fn valid_icon(icon: &str) -> Result<(), String> {
-    if icon.starts_with('/') {
+    if crate::paths::is_absolute(icon) {
         let lower = icon.to_ascii_lowercase();
         return if lower.ends_with(".svg") || lower.ends_with(".png") { Ok(()) } else { Err("a file icon is an .svg or .png".into()) };
     }
