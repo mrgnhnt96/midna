@@ -46,6 +46,7 @@ pub mod settings;
 pub mod setting_change;
 pub mod project_drag;
 pub mod row_drag;
+#[cfg_attr(not(target_os = "macos"), path = "../nonmac/window_anim.rs")]
 pub mod window_anim;
 pub mod window_move;
 pub mod sidebar;

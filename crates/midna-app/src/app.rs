@@ -2660,7 +2660,7 @@ impl MainWindow {
     /// below (else above). If any is busy, a second ⌘W within 2 s is needed first.
     fn close_marked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids = self.marked_ids();
-        self.close_many(ids, "Press ⌘W", window, cx);
+        self.close_many(ids, &format!("Press {}", crate::actions::label(cx, "keys.close")), window, cx);
     }
 
     /// A project heading's … menu, "Close all tabs": close every terminal in its group

@@ -25,6 +25,7 @@ use crate::theme::Theme;
 use crate::windows::{DropHint, Moved};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use std::time::{Duration, Instant};
 
 /// How long the toast stays.
@@ -266,12 +267,13 @@ fn live_toast(m: &MainWindow) -> Option<MoveToast> {
     })
 }
 
-/// ⌘Z while a move's toast with Undo shows: the move is undone. (Elsewhere ⌘Z goes to the
-/// terminal.)
+/// ⌘Z (Ctrl+Shift+Z off macOS, as the terminal takes Ctrl+Z) while a move's toast with Undo
+/// shows: the move is undone. (Elsewhere the key goes to the terminal.)
 pub fn undo_key(m: &mut MainWindow, ev: &KeyDownEvent, cx: &mut Context<MainWindow>) -> bool {
     let k = &ev.keystroke;
     let mods = k.modifiers;
-    if k.key != "z" || !mods.platform || mods.shift || mods.alt || mods.control {
+    let held = if cfg!(target_os = "macos") { mods.platform && !mods.shift && !mods.control } else { mods.control && mods.shift && !mods.platform };
+    if k.key != "z" || !held || mods.alt {
         return false;
     }
     let Some(seq) = live_toast(m).and_then(|t| t.undo) else { return false };
@@ -365,7 +367,7 @@ pub fn toast(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> Option<
                         }))
                         .child("Undo"),
                 )
-                .child(div().text_color(t.dim).child("⌘Z"))
+                .child(div().text_color(t.dim).child(os("⌘Z", "Ctrl+Shift+Z")))
             })
             .into_any_element(),
     )

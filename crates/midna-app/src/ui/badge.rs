@@ -69,6 +69,7 @@ use super::button_slots::Slot;
 use super::mac_tab;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use midna_proto::notify::Posted;
 use serde_json::{Value, json};
 use std::cell::{Cell, RefCell};
@@ -1224,6 +1225,15 @@ fn main_windows(cx: &mut App) -> Vec<(w32::Hwnd, f64)> {
         .collect()
 }
 
+/// Make a `PopUp` window one that's only looked at, like the badge's: never activated, no frame,
+/// and every click goes through it (the layer a dragged row floats in, `drag_overlay.rs`).
+#[cfg(windows)]
+pub fn pass_clicks(window: &Window) {
+    if let Some(h) = w32::hwnd(window) {
+        w32::setup(h);
+    }
+}
+
 /// The badge's window on Windows: GPUI's `PopUp` (a topmost tool window: no taskbar button,
 /// not in Alt-Tab) made never to activate, so a click on it, or it showing or moving, never
 /// takes focus from the app in front (a game full screen). Clicks go through it outside the
@@ -1604,7 +1614,7 @@ impl Badge {
             shared: false,
             watched_at: None,
             colors: HashMap::new(),
-            keys: mac_tab::keys("⌘J", "⌥⌘J"),
+            keys: mac_tab::keys(os("⌘J", "Ctrl+Shift+J"), os("⌥⌘J", "Alt+Shift+J")),
             needs: vec![],
             held: vec![],
             pending: vec![],
@@ -4506,7 +4516,7 @@ impl Badge {
         let dir = sw.map_or(0., |w| w.dir);
         let label = |of: &Option<String>, k: f32, off: f32| {
             let (icon, color, name) = match of {
-                None => (Icon::Laptop, t.fg, "This Mac".to_string()),
+                None => (Icon::Laptop, t.fg, os("This Mac", "This PC").to_string()),
                 // Asleep: "<Mac> · asleep", its icon locked and grey.
                 Some(peer) if self.asleep(peer) => (Icon::MacOff, t.dim, format!("{} · asleep", self.mac_name(peer))),
                 Some(peer) => (Icon::Mac, mac, self.macs.iter().find(|m| m.peer == *peer).map_or_else(|| peer.clone(), |m| m.name.clone())),

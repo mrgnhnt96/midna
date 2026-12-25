@@ -64,7 +64,25 @@ fn tell(b: Arc<dyn Backend>) {
     });
 }
 
+/// How long since this PC's keyboard or mouse was used. The tick count wraps every 49 days.
+#[cfg(windows)]
+fn since_input() -> Duration {
+    use windows_sys::Win32::System::SystemInformation::GetTickCount;
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    // SAFETY: GetLastInputInfo fills `last`, whose size it's told.
+    let (ok, now) = unsafe { (GetLastInputInfo(&mut last), GetTickCount()) };
+    if ok == 0 { Duration::MAX } else { Duration::from_millis(now.wrapping_sub(last.dwTime).into()) }
+}
+
+/// Not known elsewhere: only clicks and keys in midna count.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn since_input() -> Duration {
+    Duration::MAX
+}
+
 /// How long since this Mac's own keyboard, mouse or trackpad was used.
+#[cfg(target_os = "macos")]
 fn since_input() -> Duration {
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {

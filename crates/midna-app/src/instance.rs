@@ -106,16 +106,6 @@ pub fn on_quit_request(quit: impl FnOnce() + Send + 'static) {
     }
 }
 
-/// Is an app using this home running (one that claimed it)?
-pub fn running() -> bool {
-    let name = event_name("show");
-    // SAFETY: a NUL-terminated name; the handle is closed after use.
-    unsafe {
-        let event = OpenEventW(EVENT_MODIFY_STATE, 0, name.as_ptr());
-        !event.is_null() && CloseHandle(event) != 0
-    }
-}
-
 /// Ask the app using this home to quit. False when none is running.
 pub fn ask_to_quit() -> bool {
     set(&event_name("quit"))

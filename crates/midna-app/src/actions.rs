@@ -615,6 +615,7 @@ pub fn bind_keys(cx: &mut App, get: impl Fn(&str) -> Option<String>, when: &[Str
         #[cfg(target_os = "macos")]
         b.push(KeyBinding::new(&format!("ctrl-cmd-{i}"), SwitchMac(i - 1), ANYWHERE));
     }
+    #[cfg(target_os = "macos")]
     b.push(KeyBinding::new("ctrl-cmd-m", ToggleMacSwitcher, Some("MidnaMain && !Modal")));
     b.push(KeyBinding::new("escape", Dismiss, Some(CTX_OVERLAY)));
     b.push(KeyBinding::new(term_keys::COPY, TermCopy, TERM));
@@ -794,6 +795,9 @@ pub fn glyph_keys(s: &str) -> String {
         }
         rest = &rest[c.len_utf8()..];
     }
+    if rest == "-click" {
+        return mods.iter().map(|m| if *m == "ctrl" { "Ctrl" } else if *m == "alt" { "Alt" } else { "Shift" }).collect::<Vec<_>>().join("+") + rest;
+    }
     let key = match rest {
         "↩" => "enter",
         "⌫" => "backspace",
@@ -865,6 +869,7 @@ mod tests {
         assert_eq!(super::glyph_keys("⌘⇧↩"), "Ctrl+Shift+Enter");
         assert_eq!(super::glyph_keys("⌥↑↓"), "Alt+↑↓");
         assert_eq!(super::glyph_keys("↩"), "Enter");
+        assert_eq!(super::glyph_keys("⌘-click"), "Ctrl-click");
     }
 
     /// No two shortcuts share keys: a setting's default against another's, and (off macOS,

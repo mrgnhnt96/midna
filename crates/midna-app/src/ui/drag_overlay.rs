@@ -170,6 +170,9 @@ fn show(shown: Option<Floating>, theme: Option<Theme>, src: WeakEntity<MainWindo
         ..Default::default()
     };
     let h = cx.open_window(opts, |window, cx| {
+        #[cfg(windows)]
+        super::badge::pass_clicks(window);
+        #[cfg(target_os = "macos")]
         if let Some(ns) = super::twilight::ns_window(window) {
             // GPUI makes it a titled panel; a titled window draws a rim along its top.
             ns.setStyleMask(objc2_app_kit::NSWindowStyleMask::Borderless | objc2_app_kit::NSWindowStyleMask::NonactivatingPanel);

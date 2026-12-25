@@ -31,6 +31,7 @@
 mod actions;
 mod annotate;
 mod app;
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/audio.rs")]
 mod audio;
 mod backend;
 mod clipboard;

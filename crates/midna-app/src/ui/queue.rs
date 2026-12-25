@@ -80,7 +80,15 @@ impl QueueStore {
     }
 }
 
+/// Off macOS: the system's own setting, as the opening reads it.
+#[cfg(not(target_os = "macos"))]
+pub fn reduce_motion() -> bool {
+    static R: OnceLock<bool> = OnceLock::new();
+    *R.get_or_init(super::twilight::reduce_motion)
+}
+
 /// macOS "Reduce motion": the glow becomes a steady ring.
+#[cfg(target_os = "macos")]
 pub fn reduce_motion() -> bool {
     static R: OnceLock<bool> = OnceLock::new();
     *R.get_or_init(|| {

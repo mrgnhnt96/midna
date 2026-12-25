@@ -9,6 +9,7 @@
 use crate::mac_feed::{Feed, Place, Post, Reach};
 use crate::model::NeedsYou;
 use gpui_kit::{Hsla, hsla};
+use midna_proto::wording::os;
 use std::time::{Duration, Instant};
 
 /// The tab popping onto the corner (the canvas's `cubic-bezier(.34,1.56,.64,1)`, a back-out).
@@ -23,7 +24,7 @@ pub const CAPSULE_AFTER: Duration = Duration::from_millis(160);
 /// and `anywhere` (`keys.next_needs_you_anywhere`) as their labels show them. A key that's
 /// unbound (an empty label) is left out.
 pub fn keys(next: &str, anywhere: &str) -> String {
-    let parts = [(next, "next on this window's Mac"), (anywhere, "next anywhere")];
+    let parts = [(next, os("next on this window's Mac", "next")), (anywhere, "next anywhere")];
     parts.iter().filter(|(k, _)| !k.is_empty()).map(|(k, what)| format!("{k} {what}")).collect::<Vec<_>>().join(" · ")
 }
 

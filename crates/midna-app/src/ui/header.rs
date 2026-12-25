@@ -110,7 +110,7 @@ fn button_label(b: &str) -> &str {
         "subagents" => "Subagents",
         "links" => "Session links",
         "ide" => "Open in IDE",
-        "image" => "Add image or audio",
+        "image" => crate::annotate::ADD,
         "split" => "Split",
         "popout" => "Pop out",
         "restart" => "Restart",
@@ -231,7 +231,7 @@ fn toolbar_button(m: &MainWindow, b: String, t: &Theme, cx: &mut Context<MainWin
         "links" => crate::ui::links::button(m, t, cx)?,
         "ide" => crate::ide::button(m, t, cx)?,
         "image" if !image_target(m, cx) => return None,
-        "image" => tool(t, "tb-image", Icon::Image, "Add image or audio", "keys.add_image")
+        "image" => tool(t, "tb-image", Icon::Image, crate::annotate::ADD, "keys.add_image")
             .on_click(cx.listener(|m, _, window, cx| {
                 crate::annotate::open(m, None, window, cx);
             }))
@@ -362,7 +362,7 @@ fn more_menu(m: &MainWindow, hidden: &[String], t: &Theme, cx: &mut Context<Main
                 menu_item(t, &id, "Open in…", "", cx.listener(|m, _, w, cx| crate::ide::toggle(m, w, cx))).children(keys("keys.choose_ide"))
             }
             "image" if !image_target(m, cx) => continue,
-            "image" => menu_item(t, &id, "Add image or audio", "", cx.listener(|m, _, w, cx| {
+            "image" => menu_item(t, &id, crate::annotate::ADD, "", cx.listener(|m, _, w, cx| {
                 m.menu = Menu::None;
                 crate::annotate::open(m, None, w, cx);
             }))
@@ -472,9 +472,9 @@ pub fn tip_keys(text: impl Into<SharedString>, setting: &'static str) -> impl Fn
 }
 
 /// Tooltip with fixed keys (a screen's own keys, e.g. "⇧↩").
-pub fn tip_fixed(text: impl Into<SharedString>, keys: &'static str) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
-    let text = text.into();
-    move |_, cx| cx.new(|_| Tip::new(text.clone(), keys.into())).into()
+pub fn tip_fixed(text: impl Into<SharedString>, keys: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let (text, keys) = (text.into(), keys.into());
+    move |_, cx| cx.new(|_| Tip::new(text.clone(), keys.clone())).into()
 }
 
 /// Tooltip for a setting's description: a wrapped card with its `values` listed and its

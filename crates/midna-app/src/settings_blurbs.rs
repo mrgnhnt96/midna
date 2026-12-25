@@ -174,7 +174,7 @@ pub(super) fn shortcut_title(setting: &str) -> String {
         "keys.new_terminal_root" => "New terminal in your home folder",
         "keys.open_project" => "Open a folder as a project",
         "keys.composer" => "Open the composer for a long prompt",
-        "keys.add_image" => "Add images or audio to the next message",
+        "keys.add_image" => os("Add images or audio to the next message", "Add images to the next message"),
         "keys.prev_prompt" => "Previous prompt you sent",
         "keys.next_prompt" => "Next prompt you sent",
         "keys.prompts" => "List the prompts you sent",

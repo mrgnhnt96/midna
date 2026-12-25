@@ -1290,6 +1290,13 @@ impl TerminalView {
     }
 }
 
+/// Off macOS there's no opening without the browser coming forward.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn open_in_background(url: &str) {
+    crate::opener::open(url);
+}
+
+#[cfg(target_os = "macos")]
 pub(super) fn open_in_background(url: &str) {
     let url = url.to_string();
     std::thread::spawn(move || {

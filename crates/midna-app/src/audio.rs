@@ -30,6 +30,9 @@ fn url(p: &Path) -> Retained<NSURL> {
 
 // ------------------------------------------------------------------ the waveform
 
+/// Whether the attach sheet takes audio (off macOS it doesn't: `nonmac/audio.rs`).
+pub const AVAILABLE: bool = true;
+
 /// Peaks kept for each second of a clip: enough for every bar at the closest zoom.
 pub const PEAKS_PER_SEC: f64 = 100.;
 

@@ -14,6 +14,7 @@ use crate::ui::screen_kit::{clock_short, day_label};
 use crate::terminal::TerminalView;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use midna_proto::time::parse_rfc3339;
 use midna_proto::{ActorKind, AgentKind, ClosedTerminal, SessionKind, StatusState, SummaryPanel};
 use serde_json::{Value, json};
@@ -507,20 +508,20 @@ impl TerminalView {
                 };
                 let open = match (&p.reopen, loaded) {
                     (Reopen::Opening, _) | (Reopen::Idle, false) => open,
-                    _ => open.tooltip(crate::ui::header::tip("Open again (⌘-click the id)")).on_click(cx.listener(|t, _, _, cx| t.preview_reopen(cx))),
+                    _ => open.tooltip(crate::ui::header::tip(os("Open again (⌘-click the id)", "Open again (Ctrl-click the id)"))).on_click(cx.listener(|t, _, _, cx| t.preview_reopen(cx))),
                 };
                 row = row
                     .child(open)
                     .child(
                         button(t, "lp-summary", "Show in Summary", false, loaded)
-                            .tooltip(crate::ui::header::tip("Show in Summary (⌥⌘Y)"))
+                            .tooltip(crate::ui::header::tip(os("Show in Summary (⌥⌘Y)", "Show in Summary (Ctrl+Alt+Y)")))
                             .when(loaded, |b| b.on_click(cx.listener(|t, _, window, cx| t.preview_show_summary(window, cx)))),
                     )
                     .child(copy);
                 row = match (&p.reopen, &p.flash) {
                     (Reopen::Opening, _) => row.child(dim_note("Opening again…").text_color(t.ok)),
                     (_, Some((text, err))) => row.child(dim_note(text).text_color(if *err { t.err } else { t.ok })),
-                    (Reopen::Idle, None) if loaded && (p.over || p.pinned) => row.child(dim_note("⌘-click the id to open it again")),
+                    (Reopen::Idle, None) if loaded && (p.over || p.pinned) => row.child(dim_note(os("⌘-click the id to open it again", "Ctrl-click the id to open it again"))),
                     _ => row,
                 };
                 if let Reopen::Failed(e) = &p.reopen {

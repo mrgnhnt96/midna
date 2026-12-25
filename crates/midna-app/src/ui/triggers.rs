@@ -1607,7 +1607,7 @@ impl TriggersView {
         let callout = |body: Div| super::border_w(div().mt(px(16.)).px(px(16.)).py(px(14.)).rounded(px(10.)).bg(t.need_soft).child(body), 1.5).border_color(t.need);
         let drafted = drafted_line(n, s);
         let http = s.source == "http";
-        let http_url = self.status.as_ref().and_then(|w| w.http_url.clone()).unwrap_or_else(|| "this Mac’s /hooks/http (set up a webhook path first)".into());
+        let http_url = self.status.as_ref().and_then(|w| w.http_url.clone()).unwrap_or_else(|| os("this Mac’s /hooks/http (set up a webhook path first)", "this PC’s /hooks/http (set up a webhook path first)").into());
         let secret_box = (pending == Some(Pending::Secret)).then(|| {
             callout(
                 div()

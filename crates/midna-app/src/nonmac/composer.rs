@@ -7,7 +7,10 @@
 //! terminal itself.
 use crate::app::MainWindow;
 use crate::theme::Theme;
+use crate::backend::Backend;
 use gpui_kit::*;
+use serde_json::json;
+use std::sync::Arc;
 
 actions!(
     midna,
@@ -50,6 +53,15 @@ pub fn encode(text: &str, bracketed_paste: bool) -> String {
     }
     let t = t.replace('\n', "\r");
     if bracketed_paste { format!("\x1b[200~{}\x1b[201~", t.replace("\x1b[201~", "")) } else { t }
+}
+
+/// Type `text` and what's attached into a terminal no window has to be showing, then press Enter.
+/// Err says why it didn't go.
+pub fn deliver(backend: Arc<dyn Backend>, id: String, text: &str, bpaste: bool, cx: &mut App) -> Task<Result<(), String>> {
+    let out = crate::annotate::take(&id, cx).unwrap_or_default();
+    let text = if out.text.is_empty() { text.to_string() } else { format!("{}\n{}", text.trim_end_matches(['\n', '\r']), out.text) };
+    let input = json!({ "id": id, "text": encode(&text, bpaste), "enter": true, "images": out.paths });
+    cx.background_executor().spawn(async move { backend.call("session.input", input).map(drop).map_err(|e| format!("session.input failed: {e:#}")) })
 }
 
 pub fn sync(m: &mut MainWindow, _window: &mut Window, _cx: &mut Context<MainWindow>) {

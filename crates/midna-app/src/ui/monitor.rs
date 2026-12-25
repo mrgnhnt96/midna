@@ -501,7 +501,7 @@ fn until_field(m: &MainWindow, s: &Session, scope: MonitorScope, now: i64, none:
     let text = m.watch.until.read(cx).text().to_string();
     let at = parse_when(&text, now, time::local_offset_secs());
     let hint = match at {
-        Some(at) => Some((format!("{} · {}  ↩", clock(at, now), span(at - now)), false)),
+        Some(at) => Some((format!("{} · {}  {}", clock(at, now), span(at - now), midna_proto::wording::ENTER), false)),
         None if !text.trim().is_empty() => Some(("Try 5pm or 90m".to_string(), true)),
         None => None,
     };

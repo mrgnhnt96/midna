@@ -3480,7 +3480,7 @@ impl SettingsWindow {
             "permissions.accessibility",
             format!("\"{}\",", if ax { "granted" } else { "missing" }),
             if ax { t.ok } else { t.need },
-            if ax { String::new() } else { "// fix in System Settings".into() },
+            if ax { String::new() } else { format!("// fix in {}", midna_proto::wording::SYSTEM_SETTINGS) },
             t.need,
         );
         let kass_seen = crate::kass::handshake_detected();

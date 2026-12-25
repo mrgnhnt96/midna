@@ -1,8 +1,8 @@
 # Windows (native) status
 
-midnad, its terminals and the `midna` CLI build and run natively on Windows 10/11 x64
-(`midna-proto`, `midna-pty`, `midnad`, `midna-cli`). The app (`midna-app`), its installer, updates
-and releases aren't here yet, so there's nothing to install: this is for building and testing.
+The whole workspace builds and runs natively on Windows 10/11 x64: midnad and its terminals, the
+`midna` CLI and the app (`midna-app`). The installer, starting at sign-in, updates and releases
+aren't here yet, so there's nothing to install: this is for building and testing.
 slider9 wrote the port on a Windows PC, on v0.1.0-beta.58; results below marked "on the fork" are
 from there and weren't repeated since.
 
@@ -27,8 +27,9 @@ In Git Bash:
 scripts/setup-toolchain.sh   # Zig 0.15.2 and Ghostty's source, in .toolchain/
 scripts/setup-conpty.sh      # Microsoft's newer ConPTY, in .toolchain/conpty/
 . ./env.sh
-cargo build -p midna-pty -p midnad -p midna-cli
+cargo build --workspace      # target/debug/{midnad,midna,midna-app}.exe
 scripts/test.sh -p midnad -p midna-cli
+scripts/test.sh -p midna-app -- --test-threads=1
 ```
 
 With `.toolchain/conpty`, `env.sh` sets `MIDNA_CONPTY` to its `conpty.dll`, so a cargo build's
@@ -98,6 +99,15 @@ that package sees, and its socket there refuses every connection (WSAEINVAL). A 
 | Held agent (`guard.hold_agents_at`) | a `sh -c` wrapper waits for its go file, then execs the agent | `midna.exe admit-wait GO MSG -- AGENT…` waits, then runs the agent as its child; midnad counts it started once it has a child (`admit::waiting`), or, for a Git Bash wrapper an older build left running, once its `.started` mark appears |
 | Codex `notify` | `sh -c` wrapper chains the previous notify | `midna.exe hook codex notify [--global] -- PREV…`; the CLI runs PREV with the payload |
 | Notifications | midnad: `osascript` and `afplay` when the app isn't running | midnad posts toasts itself (`notify_windows.rs`, XML in `midna_proto::toast`) and gives their app id its name and icon when nothing else registered it. A WAV plays through `PlaySoundW` at its volume beside a silent toast; any other file gets Windows' own sound |
+| Title bar | hidden; AppKit draws the traffic lights and drags by the top | hidden; `ui/caption.rs` draws a 32px row above each window: the caption (`WindowControlArea::Drag`: move, Snap, double-click) and minimise / maximise / close |
+| App icon and name | the bundle's `Midna.icns` and `CFBundleName` | `midna-app/build.rs` links in `packaging/assets/Midna.ico` (from `make-icon.py`; Midna Dev: `MidnaDev.ico`, inverted) as icon resource 1, where GPUI loads the window icon from, and a version resource whose `FileDescription` ("Midna", or "Midna Dev") is the name Task Manager shows |
+| Notifications (app) | `UNUserNotificationCenter`; osascript in dev builds | WinRT toasts (`midna-app/src/notify_windows.rs`) under an AppUserModelID the app registers for the user at launch, `HKCU\Software\Classes\AppUserModelId\com.mrgnhnt.midna` with the name and icon (debug builds and Midna Dev: `com.mrgnhnt.midna.dev`). Group = the terminal (`clear`), tag = `notify.send`'s id (replace, `withdraw`). Clicks and buttons, from a banner or Action Center, come through a COM activator the app serves, with what to report carried as JSON in the toast's arguments; dismissals come from the toast's `Dismissed` event. A sound file plays through `PlaySoundW` beside a silent toast. Windows has no prompt: the permission is whether the human turned midna's toasts off |
+| Floating badge | a non-activating `NSPanel` | GPUI's `PopUp` as a topmost tool window that is never activated (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`), clicked through where nothing is drawn (`ui/badge.rs`, `w32`) |
+| One copy | LaunchServices: one app per bundle | a named event per `MIDNA_HOME` (`Local\midna-app-show-<hash>`, `instance.rs`): a second launch sets it and exits, and the running app brings its window to the front. Runs with the fake backend, under Slate and for snapshots always start |
+| Console | n/a | a release `midna-app.exe` is a GUI program (`windows_subsystem = "windows"`): no console window. Console programs it runs get `CREATE_NO_WINDOW`. Debug builds keep their console |
+| "You're looking at it" | `is_window_active` | `windows::in_use` / `windows::active_window`: also midna must be the foreground app. GPUI's Windows backend calls a window active while it's its thread's active window, which it stays after another app comes in front or it's minimized |
+| "You're using this one" (`window.used`) | seconds since the last HID event | `GetLastInputInfo` (`used.rs`) |
+| A terminal dragged out of its window | a borderless panel the size of the display, blind to the mouse | the same `PopUp`, given the badge's window styles (`badge::pass_clicks`) |
 
 Codex's notify can't go through a sh wrapper on Windows: Git Bash's runtime re-parses a native
 command line and mangles JSON (`{"type":"x"}` arrives empty, `a"b` turns into `a\b`).
@@ -107,8 +117,6 @@ Windows production paths (`midna_proto::paths::production_paths`): `%LOCALAPPDAT
 Dev never writes them.
 
 ## Shortcuts and wording
-
-The app reads its shortcuts from the settings, so their Windows defaults are here already.
 
 GPUI's `cmd` is the Windows key off macOS, and Windows keeps most Win+key combinations for itself,
 so the defaults differ there. In a terminal a plain Ctrl+letter belongs to the shell and the agents
@@ -122,21 +130,43 @@ so the defaults differ there. In a terminal a plain Ctrl+letter belongs to the s
   terminal when nothing is waiting, as ⌘↩ does).
   Added since the fork: move a terminal up or down Ctrl+Alt+Shift+↑ / ↓ · move to a new window
   Alt+Shift+N.
+- The terminal's own keys (`actions::term_keys`, `TerminalView::own_key`): copy Ctrl+Shift+C, and
+  Ctrl+C when something is selected (with nothing selected, or a second time on the same selection,
+  it's ^C); paste Ctrl+V or Ctrl+Shift+V; cut Ctrl+Shift+X; select all Ctrl+Shift+A; paste as secret
+  Alt+Shift+V; find Ctrl+Shift+F (F3 / Shift+F3 in it); scroll Ctrl+Shift+Home, End, PgUp, PgDn;
+  undo and redo in Claude's input Ctrl+Z / Ctrl+Shift+Z (not Ctrl+Y, Claude Code's yank). Projects
+  1–9 are Ctrl+1–9. `terminal.cmd_enter_sends` sends on Ctrl+Enter. Undoing a terminal's move to
+  another window is Ctrl+Shift+Z while its toast shows.
+- Overlays, text fields, Settings and clicks use plain Ctrl (`Modifiers::secondary()`, which is ⌘ on
+  macOS): Ctrl+Z / Ctrl+Y, Ctrl+A/C/X/V, Ctrl+←/→ by words in text fields, Ctrl+click opens a link.
+- Labels say "Ctrl+Shift+T" (`actions::pretty`); hints written in glyphs go through
+  `actions::glyph_keys` (⌘ read as Ctrl).
+- Hide (⌘H) and the composer's keys are macOS only. The macOS editing layer in the terminal (⌘← ⌘→
+  ⌘⌫, ⌘↑ ⌘↓ in Claude's input) has no Windows twin.
+- AltGr is Ctrl+Alt to Windows. GPUI types the AltGr character when the focused view takes text, so
+  a Ctrl+Alt shortcut on a key with an AltGr character (Ctrl+Alt+E is € on a German layout) types
+  the character there instead.
 
 Text that names keys or the platform is picked when it's compiled: `midna_proto::wording::os(mac,
 other)` gives the macOS literal on macOS and the Windows one elsewhere, so macOS text stays exactly
 as written and `static` tables keep `&'static str`. `wording` also has the names for text put
 together at run time (`MAC` "PC", `FINDER` "File Explorer", `SYSTEM_SETTINGS`). The setting
-descriptions, the CLI's help and output, and midnad's messages use it. Tests in midna-proto and
-midna-cli check, off macOS, that the settings and help name no Mac, macOS, Finder or Mac key
-(`wording::mac_words`).
+descriptions, the CLI's help and output, midnad's messages and the app's windows use it. Tests in
+midna-proto, midna-cli and midna-app check, off macOS, that the settings, Settings window and help
+name no Mac, macOS, Finder or Mac key (`wording::mac_words`).
+
+Settings leaves out the rows for what only macOS has: Finder's "Open in Midna", haptics, waking for
+scheduled work, the kernel-panic hold, Kass and the Accessibility grant. Nearby and everything
+about other Macs is hidden on Windows, so its text keeps macOS wording, as do log lines and text on
+paths that only run on macOS.
 
 ## What works
 
 In CI, on every pull request (`windows-2022`, the newer ConPTY): midna-proto, midna-pty and
 midna-cli's tests and midnad's unit tests, less
 `a_killed_keeper_ends_its_terminal_and_what_the_shell_started`, which hits a race in
-`Master::wait_exit` on the runner. midnad's integration tests are compiled there but not run (see
+`Master::wait_exit` on the runner. midna-app's unit tests run too, one at a time, less
+`temp_folders_are_listed_only_with_a_terminal_open`. midnad's integration tests are compiled there but not run (see
 below).
 
 On the fork, on Windows 10 19045:
@@ -149,13 +179,18 @@ On the fork, on Windows 10 19045:
   - A terminal's `PATH` is midna's shims dir followed by the inherited entries. `MIDNA_SESSION` and `TERM_PROGRAM=midna` are set.
   - `midna` run inside a terminal claims its terminal, and midnad checks the claim against the caller's pid and its ancestry.
   - `close` ends the terminal. Killing the daemon by PID leaves none of its descendants alive (conhost, the shells).
+- The app draws through DirectX, starts a dev midnad and connects to it. Its windows move, snap,
+  minimise, maximise and close through the title row.
+- The app's toasts, in the background on a temp home: `notify test` and `notify send` post, with
+  buttons, and `withdraw` and `notify clear` take them away. In Action Center, a click on a toast
+  brought midna forward on its terminal, and a button's label reached a waiting `notify send --wait`.
 - midnad's toasts, read back from Windows' toast history: `notify test` and `notify send` (with
   buttons) post, and sending the same id again replaces the toast.
 
 ## Not done yet
 
-1. **The app, installing, starting at sign-in, updates and releases.** Until the app is here,
-   `midna <path>` (open a folder in the app) says it's macOS only.
+1. **Installing, starting at sign-in, updates and releases.** `midna <path>` (open a folder in the
+   app) still says it's macOS only.
 2. **Owner check.** midnad knows the app by its exe name alone (`peer::is_gui_name`), so a renamed
    program passes for it. There's no signature check yet.
 3. **macOS wording.** The agents' reference (RPC catalog, `midna guide`, skill docs) still
@@ -194,6 +229,12 @@ On the fork, on Windows 10 19045:
    - A daemon killed with `taskkill /F` can leave a headless `conhost.exe` (a terminal's host on Windows' own ConPTY) behind; a normal stop closes them. On the newer ConPTY, one such kill left no `OpenConsole.exe` or shell behind.
 9. **Socket path length.** A `MIDNA_HOME` deep enough to push `midnad.sock` past 108 bytes fails with "path must be shorter than SUN_LEN". The default home is short; a deep temp dir isn't.
 10. **Not on Windows:**
+   - **In the app**: the composer, audio in the attach sheet (playing, recording, transcripts:
+     `nonmac/audio.rs`), path chips and their Quick Look (`terminal/path_chips.rs`), the open-in-editor
+     menu (it looks for Mac apps), haptics, Kass and the badge's sling (a drop goes straight into the
+     corner). Each is hidden or does nothing. HEIC images can't be attached. Windows can't say when the
+     screen's shared, so `notify.badge.sharing` `hide` and `count` keep the badge out of every capture.
+     Moving terminals between windows is in, but has only been compiled and unit tested on Windows.
    - **Nearby** (pairing with other Midnas, sharing with them, driving them) is built on Bonjour (`dns_sd`), CoreFoundation, `poll` and Unix file calls. On Windows `src/nearby_windows.rs` stands in for `src/nearby/` with the same calls: `peers.list` reports Nearby off ("Nearby isn't on Windows yet"), the other `peers.*`, `share.*`, `drive.*` and `inbox.list` calls refuse with that, and the hooks other modules call do nothing. `nearby.rs` and `nearby_objects.rs` are Unix only.
    - **Streams' producers** start in their own process group (`sys::new_group`) and stop with their tree (`sys::signal_group`), but `stream_producers.rs` is Unix only (its producers are `/bin/sh` scripts, checked with `ps` and `setsid`), so they're untested on Windows.
    - **Open-file limit** (`fd_limit`): Windows has no soft limit to raise; running out of handles (ERROR_TOO_MANY_OPEN_FILES) gets the same "out of handles" message. **Zombie reaping** (`reaper`) is Unix only: Windows keeps no zombies. Their tests are Unix only.

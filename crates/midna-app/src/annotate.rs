@@ -34,6 +34,7 @@ use crate::ui::text_input::{FieldChanged, TextField};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::frame::ClientMsg;
+use midna_proto::wording::os;
 pub use clip::{Clip, Deck, Recording, looks_like_audio};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -653,7 +654,7 @@ impl AnnotateView {
             return;
         }
         if self.draft(cx).is_none_or(|d| d.items.is_empty()) {
-            self.toast("Add an image or audio first.", cx);
+            self.toast(format!("Add an {TAKES} first."), cx);
             return;
         }
         self.update_draft(cx, |d| d.attached = true);
@@ -1102,7 +1103,7 @@ impl AnnotateView {
     pub fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let s = clipboard_sources(cx);
         if s.is_empty() {
-            self.toast("No image or audio on the clipboard.", cx);
+            self.toast(format!("No {TAKES} on the clipboard."), cx);
         }
         self.add(s, window, cx);
     }
@@ -1159,7 +1160,7 @@ impl AnnotateView {
                     if shown && v.open && v.recording.is_none() && v.draft(cx).is_none_or(|d| d.items.is_empty()) {
                         v.pane = Pane::Unreadable(name.clone());
                     } else {
-                        v.toast(format!("Couldn't open {}. It isn't an image or audio format that macOS can read.", bad.join(", ")), cx);
+                        v.toast(format!("Couldn't open {}. It isn't an {TAKES} format that {} can read.", bad.join(", "), os("macOS", "Midna")), cx);
                     }
                 }
                 cx.notify();
@@ -1246,7 +1247,7 @@ impl AnnotateView {
         let on_clip = self.clip(cx).is_some();
         let handled = if md.secondary() {
             match ks.key.as_str() {
-                "r" if md.shift => {
+                "r" if md.shift && crate::audio::AVAILABLE => {
                     self.record(window, cx);
                     true
                 }
@@ -1346,6 +1347,11 @@ impl AnnotateView {
 /// A drag of at least this many screen pixels draws an area; less is a click.
 const DRAG_MIN: f32 = 5.;
 
+/// What the sheet takes, in its texts: "Add an … first".
+pub const TAKES: &str = if crate::audio::AVAILABLE { "image or audio" } else { "image" };
+/// The button and menu item that open it.
+pub const ADD: &str = if crate::audio::AVAILABLE { "Add image or audio" } else { "Add image" };
+
 /// The space around the image inside the viewport.
 pub const STAGE_PAD: f32 = 16.;
 /// Zooming out stops at half the fit; in, at 8×.
@@ -1434,7 +1440,7 @@ pub fn is_agent(m: &MainWindow, session: &str) -> bool {
 /// Open the main window's sheet for `session` (the focused pane's when None).
 pub fn open(m: &mut MainWindow, session: Option<String>, window: &mut Window, cx: &mut Context<MainWindow>) -> bool {
     let Some(id) = session.or_else(|| pane_session(m, window, cx)) else {
-        m.toast("Select a terminal to add an image or audio to.", cx);
+        m.toast(format!("Select a terminal to add an {TAKES} to."), cx);
         return false;
     };
     // A popped-out terminal's sheet opens in its own window.
@@ -1670,7 +1676,7 @@ fn load(src: Source) -> anyhow::Result<Item> {
     if let Source::Path(p) = &src && (looks_like_audio(p) || !is_image_file(p)) {
         match crate::audio::read(p) {
             Some((dur, peaks)) => return Ok(Item { name: src.name(), path: p.clone(), kind: Kind::Clip(Clip::new(dur, peaks)), notes: vec![] }),
-            None if looks_like_audio(p) => anyhow::bail!("{} is not audio macOS can read", src.name()),
+            None if looks_like_audio(p) => anyhow::bail!("{} {}", src.name(), os("is not audio macOS can read", "is audio, and midna on Windows attaches only images")),
             None => {}
         }
     }

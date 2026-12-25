@@ -1862,11 +1862,20 @@ pub(super) fn fetchable(url: &str) -> bool {
     }
 }
 
+/// The system's own curl. Windows has had one in System32 since 10.
+fn curl() -> std::path::PathBuf {
+    if cfg!(windows) {
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        return std::path::Path::new(&root).join("System32").join("curl.exe");
+    }
+    "/usr/bin/curl".into()
+}
+
 fn load_page(url: &str) -> Body {
     if !fetchable(url) {
         return Body::Web { title: None, desc: None };
     }
-    let mut cmd = std::process::Command::new("/usr/bin/curl");
+    let mut cmd = std::process::Command::new(curl());
     cmd.args(["-sfL", "--max-time", "6", "--max-redirs", "4", "--proto", "=http,https", "--proto-redir", "=http,https", "-A", "Mozilla/5.0 (Macintosh) midna-link-preview", "-H", "Accept: text/html"]).arg(url);
     // -f fails on an HTTP error, so a 404 or login page never lends the card its title
     let Some((true, out)) = run_capped(cmd, 512 << 10, Duration::from_secs(7)) else {
