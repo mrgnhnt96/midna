@@ -40,7 +40,10 @@ fi
 [ -f "$pkg" ] || { echo "setup-conpty.sh: no file $pkg" >&2; exit 1; }
 
 # A .nupkg is a zip. The x64 conpty.dll and OpenConsole.exe sit in an x64 (or win-x64) folder.
-list="$(unzip -Z1 "$pkg")"
+# Windows' own tar (bsdtar) reads zips; Git Bash doesn't always come with unzip.
+mkdir -p "$tmp/pkg" "$tmp/out"
+"$SYSTEMROOT/System32/tar.exe" -xf "$(cygpath -w "$pkg")" -C "$(cygpath -w "$tmp/pkg")"
+list="$(cd "$tmp/pkg" && find . -type f | sed 's|^\./||')"
 pick() { grep -iE "(^|/)(win-)?x64/(native/)?$1\$" <<<"$list" | head -1 || true; }
 dll="$(pick 'conpty\.dll')" host="$(pick 'OpenConsole\.exe')"
 if [ -z "$dll" ] || [ -z "$host" ]; then
@@ -48,8 +51,8 @@ if [ -z "$dll" ] || [ -z "$host" ]; then
   echo "$list" >&2
   exit 1
 fi
-got="$(unzip -p "$pkg" '*.nuspec' | grep -oE '<version>[^<]+' | head -1 | sed 's/<version>//' || true)"
-unzip -q -o -j "$pkg" "$dll" "$host" -d "$tmp/out"
+got="$(cat "$tmp/pkg/"*.nuspec | grep -oE '<version>[^<]+' | head -1 | sed 's/<version>//' || true)"
+cp "$tmp/pkg/$dll" "$tmp/pkg/$host" "$tmp/out/"
 if [ "$got" = "$version" ] && ! (cd "$tmp/out" && sha256sum --quiet -c <<<"$sums"); then
   echo "setup-conpty.sh: $pkg's files aren't the ConPTY $version this script pins; kept nothing" >&2
   exit 1

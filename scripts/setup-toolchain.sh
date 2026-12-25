@@ -11,8 +11,7 @@
 #
 # Idempotent: what's already there is kept. CI runs it before every build; on a
 # Mac you can copy .toolchain/ from another checkout instead. On Windows (Git
-# Bash; the release-windows workflow) it fetches Zig's Windows build and skips
-# the SDK shim.
+# Bash) it fetches Zig's Windows build and skips the SDK shim.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
