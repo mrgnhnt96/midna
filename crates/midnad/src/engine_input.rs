@@ -1650,7 +1650,7 @@ mod tests {
         assert_eq!(e.link_at(4, 3, "/", &[], &[]), file(out.join("photo-relit.jpg")), "under the heading");
         assert_eq!(e.link_at(16, 5, "/", &[], &[]), file(out.join("photo-old.jpg")), "lines further down");
         let col = format!("See `{}/notes.md` and r", dir.join("other").display()).chars().count() as u16;
-        assert_eq!(e.link_at(col, 6, "/", &[], &[]), file(dir.join("other/report.md")), "the folder of a file path");
+        assert_eq!(e.link_at(col, 6, "/", &[], &[]), file(dir.join("other").join("report.md")), "the folder of a file path");
         assert_eq!(e.link_at(2, 7, "/", &[], &[]), None, "a file in none of them");
         let _ = std::fs::remove_dir_all(dir);
     }

@@ -6,12 +6,17 @@ use crate::proto::Snapshot;
 use crate::shell::Shell;
 use crate::win::{owned, raw, wide};
 use std::sync::Mutex;
-use windows_sys::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
+use std::time::{Duration, Instant};
+use windows_sys::Win32::Foundation::{ERROR_GEN_FAILURE, GENERIC_READ, GENERIC_WRITE, GetLastError, WAIT_TIMEOUT};
 use windows_sys::Win32::Storage::FileSystem::{CreateFileW, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
 use windows_sys::Win32::System::Console::{
     AttachConsole, CHAR_INFO, CONSOLE_CURSOR_INFO, CONSOLE_SCREEN_BUFFER_INFO, COORD, CTRL_BREAK_EVENT, CTRL_C_EVENT, FreeConsole, GetConsoleCursorInfo,
     GetConsoleScreenBufferInfo, ReadConsoleOutputW, SMALL_RECT, SetConsoleCtrlHandler,
 };
+use windows_sys::Win32::System::Threading::WaitForSingleObject;
+
+/// How long a snapshot waits for a shell that was only just started to join its console.
+const JOIN: Duration = Duration::from_secs(2);
 
 /// Held while attached to the shell's console, and while closing it: closing sends every process
 /// attached to it CTRL_CLOSE_EVENT, which ends a process whatever its handler says, so the keeper
@@ -56,8 +61,8 @@ pub fn snapshot(shell: &Shell) -> Result<Snapshot, String> {
     unsafe {
         SetConsoleCtrlHandler(None, 1);
         FreeConsole();
-        let r = if AttachConsole(shell.pid) == 0 {
-            Err(format!("can't attach to the shell's console: {}", std::io::Error::last_os_error()))
+        let r = if let Err(e) = attach(shell) {
+            Err(format!("can't attach to the shell's console: {e}"))
         } else {
             let r = read_screen();
             FreeConsole();
@@ -66,6 +71,21 @@ pub fn snapshot(shell: &Shell) -> Result<Snapshot, String> {
         SetConsoleCtrlHandler(None, 0);
         r
     }
+}
+
+/// Attach to the shell's console. A process joins its console while it starts, a moment after it's
+/// created, and until then attaching to it fails with ERROR_GEN_FAILURE: try again while it runs.
+unsafe fn attach(shell: &Shell) -> std::io::Result<()> {
+    let deadline = Instant::now() + JOIN;
+    unsafe {
+        while AttachConsole(shell.pid) == 0 {
+            let e = GetLastError();
+            if e != ERROR_GEN_FAILURE || Instant::now() >= deadline || WaitForSingleObject(raw(&shell.process), 20) != WAIT_TIMEOUT {
+                return Err(std::io::Error::from_raw_os_error(e as i32));
+            }
+        }
+    }
+    Ok(())
 }
 
 unsafe fn read_screen() -> Result<Snapshot, String> {
