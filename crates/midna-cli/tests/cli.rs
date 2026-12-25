@@ -339,7 +339,7 @@ fn explain_and_guidance_against_a_daemon() {
     assert_eq!(code(&o), 1);
     let err = String::from_utf8_lossy(&o.stderr).into_owned();
     assert!(err.contains("Next:") && err.contains("midna explain n_"), "{err}");
-    let n = err.split("needs-you item ").nth(1).unwrap().split_whitespace().next().unwrap();
+    let n = err.split("(needs-you ").nth(1).unwrap().split(')').next().unwrap();
     let o = midna(&s, &["explain", n], None, None);
     assert!(stdout(&o).contains("only the human"), "{}", stdout(&o));
     let o = midna(&s, &["key", &id, "ctrl-c"], None, None);
