@@ -560,8 +560,11 @@ pub static VERBS: &[Verb] = &[
         aliases: &[],
         usage: "focus <id>",
         summary: "bring a terminal to the front in the GUI",
-        details: "Always allowed. It shows on the Mac the human used last (one driving this Mac counts), and prints\n\
-                  which, or a note when no window showed it.",
+        details: os(
+            "Always allowed. It shows on the Mac the human used last (one driving this Mac counts), and prints\n\
+             which, or a note when no window showed it.",
+            "Always allowed. Prints a note when no window showed it.",
+        ),
         methods: &["session.focus"],
     },
     // ---------------------------------------------------------------- the human

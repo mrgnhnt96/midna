@@ -252,9 +252,9 @@ pub fn cpu_ns(pid: i32) -> Option<u64> {
     times(pid).map(|(_, t)| t.saturating_mul(100))
 }
 
-/// Pids with a TCP socket listening on `port` (IPv4 or IPv6, any address).
-pub fn listening_pids(port: u16) -> Vec<i32> {
-    let mut pids = vec![];
+/// Every listening TCP socket, IPv4 and IPv6: its process and port.
+fn listeners() -> Vec<(i32, u16)> {
+    let mut out = vec![];
     for af in [AF_INET, AF_INET6] {
         let mut size = 0u32;
         unsafe { GetExtendedTcpTable(std::ptr::null_mut(), &mut size, 0, af as u32, TCP_TABLE_OWNER_PID_LISTENER, 0) };
@@ -270,17 +270,33 @@ pub fn listening_pids(port: u16) -> Vec<i32> {
             if af == AF_INET {
                 let t = &*(buf.as_ptr() as *const MIB_TCPTABLE_OWNER_PID);
                 let rows: &[MIB_TCPROW_OWNER_PID] = std::slice::from_raw_parts(t.table.as_ptr(), t.dwNumEntries as usize);
-                pids.extend(rows.iter().filter(|r| u16::from_be(r.dwLocalPort as u16) == port).map(|r| r.dwOwningPid as i32));
+                out.extend(rows.iter().map(|r| (r.dwOwningPid as i32, u16::from_be(r.dwLocalPort as u16))));
             } else {
                 let t = &*(buf.as_ptr() as *const MIB_TCP6TABLE_OWNER_PID);
                 let rows: &[MIB_TCP6ROW_OWNER_PID] = std::slice::from_raw_parts(t.table.as_ptr(), t.dwNumEntries as usize);
-                pids.extend(rows.iter().filter(|r| u16::from_be(r.dwLocalPort as u16) == port).map(|r| r.dwOwningPid as i32));
+                out.extend(rows.iter().map(|r| (r.dwOwningPid as i32, u16::from_be(r.dwLocalPort as u16))));
             }
         }
     }
-    pids.sort_unstable();
-    pids.dedup();
-    pids
+    out.sort_unstable();
+    out.dedup();
+    out
+}
+
+/// Pids with a TCP socket listening on `port` (IPv4 or IPv6, any address).
+pub fn listening_pids(port: u16) -> Vec<i32> {
+    listeners().into_iter().filter(|l| l.1 == port).map(|l| l.0).collect()
+}
+
+/// The TCP ports each of `pids` listens on, any address.
+pub fn listening_ports(pids: &[i32]) -> HashMap<i32, Vec<u16>> {
+    let mut ports: HashMap<i32, Vec<u16>> = HashMap::new();
+    if !pids.is_empty() {
+        for (pid, port) in listeners().into_iter().filter(|l| pids.contains(&l.0)) {
+            ports.entry(pid).or_default().push(port);
+        }
+    }
+    ports
 }
 
 #[cfg(test)]

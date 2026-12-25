@@ -8,7 +8,7 @@ use std::collections::HashMap;
 #[path = "procs_windows.rs"]
 mod windows;
 #[cfg(windows)]
-pub use windows::{all_pids, command_line, cpu_ns, cwd, exe_path, footprint, listening_pids, parent_of, priority_class, set_background, snapshot, start_time};
+pub use windows::{all_pids, command_line, cpu_ns, cwd, exe_path, footprint, listening_pids, listening_ports, parent_of, priority_class, set_background, snapshot, start_time};
 #[cfg(windows)]
 use windows::{all_bsd, bsd_info};
 
@@ -268,6 +268,7 @@ fn parse_lsof_pids(out: &str) -> Vec<i32> {
 }
 
 /// The TCP ports each of `pids` listens on, any address. Missing when lsof can't say.
+#[cfg(not(windows))]
 pub fn listening_ports(pids: &[i32]) -> HashMap<i32, Vec<u16>> {
     if pids.is_empty() {
         return HashMap::new();
@@ -279,6 +280,7 @@ pub fn listening_ports(pids: &[i32]) -> HashMap<i32, Vec<u16>> {
 
 /// `lsof -Fpn` output: a `p<pid>` line, then an `n<address>:<port>` line per socket
 /// (`*:5173`, `127.0.0.1:8000`, `[::1]:3000`).
+#[cfg_attr(windows, allow(dead_code))]
 fn parse_lsof_ports(out: &str) -> HashMap<i32, Vec<u16>> {
     let mut ports: HashMap<i32, Vec<u16>> = HashMap::new();
     let mut pid = None;

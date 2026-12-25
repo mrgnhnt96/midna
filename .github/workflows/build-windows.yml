@@ -124,13 +124,13 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           . ./env.sh
-          cargo test --locked -p midna-proto
+          cargo test --locked -p midna-proto --no-fail-fast
 
       - name: midna-pty
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           . ./env.sh
-          cargo test --locked -p midna-pty
+          cargo test --locked -p midna-pty --no-fail-fast
 
       # Skipped: on the runner a_killed_keeper_… hits a race in Master::wait_exit.
       - name: midnad unit tests
@@ -143,4 +143,4 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           . ./env.sh
-          cargo test --locked -p midna-cli
+          cargo test --locked -p midna-cli --no-fail-fast
