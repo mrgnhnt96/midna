@@ -17,10 +17,9 @@
 //! matched by name, as in unsigned macOS builds.
 //!
 //! Linux: the peer pid comes from `SO_PEERCRED`, the executable and the ancestry from `/proc`.
-//! Nothing tells midna's app from any other program of the same user yet (any of them can be
-//! named `midna-app` or sit at a trusted path), so every caller is an agent: no name makes one
-//! the GUI, and a release build has no trusted clients. Debug builds and tests still name the
-//! GUI by path (`MIDNA_APP_PATH`).
+//! `peer_linux.rs` decides who the GUI is, by a signature in the app's own bytes: no name makes
+//! a process the GUI, and a release build has no trusted clients. Debug builds and tests still
+//! name the GUI by path (`MIDNA_APP_PATH`).
 use midna_proto::ipc::UnixStream;
 #[cfg(unix)]
 use std::os::fd::RawFd;
@@ -212,6 +211,15 @@ pub fn terminal_of(pid: i32, terminals: &[(String, i32)]) -> Option<String> {
     terminals.iter().find(|(_, p)| sid > 1 && *p == sid).map(|(id, _)| id.clone())
 }
 
+/// Did midnad itself start `pid`, in no terminal (a header or row script, or a test's own
+/// process)? On Linux a process that left its terminal is midnad's child too
+/// (`peer_linux::adopt_orphans`), but only what midnad started is in midnad's own session: a
+/// process can leave a session, never join one.
+pub fn started_by_midnad(pid: i32) -> bool {
+    let me = std::process::id() as i32;
+    ancestry(pid).contains(&me) && (!cfg!(target_os = "linux") || crate::sys::session_of(pid).is_some_and(|s| Some(s) == crate::sys::session_of(me)))
+}
+
 fn canon(p: &str) -> String {
     std::fs::canonicalize(p).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| p.to_string())
 }
@@ -272,7 +280,7 @@ pub fn is_gui(exe: &str, app_path: Option<&str>) -> bool {
 
 /// No code-signature checks on Windows or Linux yet: no signed identity, no requirement, nothing
 /// satisfies one (so on Windows the GUI is matched by name and `agents.trusted_clients` by path;
-/// on Linux nobody is the GUI, see the module docs).
+/// Linux has a check of its own, `peer_linux.rs`).
 #[cfg(not(target_os = "macos"))]
 pub mod codesign {
     pub fn own_identity() -> Option<(String, Option<String>)> {
@@ -373,7 +381,7 @@ mod tests {
         }
     }
 
-    /// Until something tells the owner's app from an agent on Linux, its name must not.
+    /// On Linux the app's signature says who the GUI is (`peer_linux.rs`); its name must not.
     #[test]
     fn on_linux_no_name_makes_a_caller_the_gui() {
         let me = std::process::id() as i32;

@@ -248,13 +248,27 @@ applies as soon as an update is ready. The app logs to `MIDNA_HOME/app.log`, the
 - **Release**: generate a separate key the same way and keep the secret half off the dev
   machine (CI secret). Builds embed only the public half, so the release key and the dev key
   are not interchangeable. An app built with the dev key only accepts dev-signed updates.
-- `*.key` is in `.gitignore`. `packaging/release-tool` (`midna-release keygen|pubkey|feed|verify`)
+- `*.key` is in `.gitignore`. `packaging/release-tool` (`midna-release keygen|pubkey|feed|verify|sign-app|verify-app`)
   is the only code that touches secret keys.
 - **Push**: main only takes PRs (a GitHub ruleset; force-pushes and deletes are refused too).
   `release.sh` pushes its version commit with a deploy key the ruleset lets past,
   `~/.ssh/midna-release` (or `MIDNA_RELEASE_DEPLOY_KEY`). On a new machine, make one and add it
   with write access: `ssh-keygen -t ed25519 -N "" -f ~/.ssh/midna-release`, then
   `gh repo deploy-key add ~/.ssh/midna-release.pub --allow-write --title release`.
+
+## Signing the Linux app
+
+midnad on Linux knows the owner's app by a signature at the end of its executable
+(`docs/SECURITY.md`, "Role detection"). Sign it with the release update key, and build midnad with
+the matching `MIDNA_UPDATE_PUBKEY`:
+
+```sh
+midna-release sign-app ~/.config/midna-release/update-ed25519.key path/to/midna-app
+midna-release verify-app path/to/midna-app "$MIDNA_UPDATE_PUBKEY"
+```
+
+Do it last, before the file goes into the .deb and the AppImage: `strip`, `patchelf` or anything
+else that changes the file breaks the signature. Signing again replaces it.
 
 ## End-to-end test
 

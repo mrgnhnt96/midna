@@ -268,7 +268,7 @@ pub fn bind_caller(d: &Daemon, ctx: &mut Ctx) -> Result<(), RpcError> {
         Some(actual) => Err(RpcError::refused(format!(
             "caller.session {claim} does not match the terminal this process runs in ({actual}); a terminal can only act as itself"
         ))),
-        None if crate::peer::ancestry(pid).contains(&(std::process::id() as i32)) => Ok(()),
+        None if crate::peer::started_by_midnad(pid) => Ok(()),
         None => {
             ctx.session = None;
             Ok(())

@@ -204,7 +204,8 @@ fn peer_closed(s: &UnixStream) -> bool {
 
 /// The connection's role: the GUI is human, unless it runs inside one of this daemon's
 /// terminals (then an agent launched it, e.g. `Midna.app/Contents/MacOS/midna-app` typed into
-/// a midna shell). Everything else is an agent.
+/// a midna shell). Everything else is an agent. Linux: `peer_linux::is_owner`.
+#[cfg(not(target_os = "linux"))]
 pub(crate) fn base_role(d: &Daemon, token: Option<[u8; 32]>, pid: Option<i32>) -> Role {
     let (Some(pid), Some(exe)) = (pid, pid.and_then(peer::pid_path)) else { return Role::Agent };
     let gui = peer::GuiIdentity { app_path: d.cfg.app_path.clone(), requirement: d.cfg.gui_requirement.clone() };
@@ -261,7 +262,11 @@ fn serve_as(d: Arc<Daemon>, s: UnixStream, conn_id: u64, who: Who) {
     let (token, pid, role) = match who {
         Who::Local => {
             let (token, pid) = (peer::stream_token(&s), peer::stream_pid(&s));
-            (token, pid, base_role(&d, token, pid))
+            #[cfg(not(target_os = "linux"))]
+            let role = base_role(&d, token, pid);
+            #[cfg(target_os = "linux")]
+            let role = if crate::peer_linux::is_owner(&d, std::os::fd::AsRawFd::as_raw_fd(&s)) { Role::Human } else { Role::Agent };
+            (token, pid, role)
         }
         // The socket's other end is midnad's own relay thread: its pid says nothing.
         Who::Peer(_) => (None, None, Role::Human),
