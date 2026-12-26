@@ -100,10 +100,11 @@ start() { # start <name> <command…>
 }
 
 # The app's process: an AppImage's own is called AppRun, so by its executable.
+# Other users' processes can't be read, and the ERR trap would report each one as a failure.
 app_pid() {
   local p
   for p in /proc/[0-9]*; do
-    case "$(readlink "$p/exe" 2>/dev/null)" in */usr/lib/midna/midna-app) echo "${p##*/}"; return 0 ;; esac
+    case "$(readlink "$p/exe" 2>/dev/null || true)" in */usr/lib/midna/midna-app) echo "${p##*/}"; return 0 ;; esac
   done
   return 1
 }
