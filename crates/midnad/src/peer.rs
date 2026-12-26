@@ -12,9 +12,10 @@
 //!   executable, and it can only speak for the terminal it runs in.
 //!
 //! Windows: the peer pid comes from the AF_UNIX socket (`SIO_AF_UNIX_GETPEERPID`), the
-//! executable from `QueryFullProcessImageNameW`, the ancestry from the process table. There is
-//! no code-signature check yet (an Authenticode one would go in `codesign`), so the GUI is
-//! matched by name, as in unsigned macOS builds.
+//! executable from `QueryFullProcessImageNameW`, the ancestry from the process table.
+//! `peer_windows.rs` decides who the GUI is, by the file the install recorded. A release build
+//! has no trusted clients, as on Linux; there's no code-signature check (an Authenticode one
+//! would go in `codesign`).
 //!
 //! Linux: the peer pid comes from `SO_PEERCRED`, the executable and the ancestry from `/proc`.
 //! `peer_linux.rs` decides who the GUI is, by a signature in the app's own bytes: no name makes
@@ -146,6 +147,9 @@ pub fn parent_pid(pid: i32) -> Option<i32> {
     ancestry(pid).get(1).copied()
 }
 
+/// How far up [`ancestry`] goes.
+pub(crate) const MAX_ANCESTRY: usize = 64;
+
 /// `pid` and its ancestors, nearest first (bounded). Windows keeps a dead parent's pid in its
 /// children, and pids are reused, so a "parent" that started after the child isn't one: the
 /// chain stops there.
@@ -157,7 +161,7 @@ pub fn ancestry(pid: i32) -> Vec<i32> {
     let mut table: Option<std::collections::HashMap<i32, (i32, String)>> = None;
     let mut out = vec![pid];
     let (mut cur, mut cur_start) = (pid, crate::procs::start_time(pid).unwrap_or(i64::MAX));
-    while out.len() < 64 {
+    while out.len() < MAX_ANCESTRY {
         let parent = crate::procs::parent_of(cur).or_else(|| table.get_or_insert_with(crate::procs::snapshot).get(&cur).map(|&(p, _)| p));
         let Some(p) = parent else { break };
         if p <= 4 || out.contains(&p) {
@@ -183,7 +187,7 @@ pub fn ancestry(pid: i32) -> Vec<i32> {
 pub fn ancestry(pid: i32) -> Vec<i32> {
     let mut out = vec![pid];
     let mut cur = pid;
-    while out.len() < 64 {
+    while out.len() < MAX_ANCESTRY {
         match parent_pid(cur) {
             Some(p) if p > 1 && !out.contains(&p) => {
                 out.push(p);
@@ -242,7 +246,7 @@ impl GuiIdentity {
         if let Some(req) = &self.requirement {
             return codesign::satisfies(pid, token, req);
         }
-        !cfg!(target_os = "linux") && is_gui_name(exe)
+        cfg!(target_os = "macos") && is_gui_name(exe)
     }
 }
 
@@ -250,12 +254,12 @@ impl GuiIdentity {
 /// (None for an unsigned build). A code-signing identifier matches a process signed with that
 /// identifier by the same team; an absolute path matches that executable, but only when the
 /// daemon itself is unsigned (dev builds and tests), since any user process can sit at a path.
-/// Linux daemons are all unsigned, so there a path matches in debug builds only.
+/// Linux and Windows daemons are all unsigned, so there a path matches in debug builds only.
 pub fn trusted_client(entries: &[String], exe: &str, pid: i32, token: Option<&[u8; 32]>, team: Option<&str>) -> Option<String> {
     let team = team.filter(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric()));
     entries.iter().map(|e| e.trim()).find(|e| {
         if std::path::Path::new(e).is_absolute() {
-            return team.is_none() && cfg!(any(not(target_os = "linux"), debug_assertions)) && canon(exe) == canon(e);
+            return team.is_none() && cfg!(any(target_os = "macos", debug_assertions)) && canon(exe) == canon(e);
         }
         let Some(team) = team else { return false };
         let valid = !e.is_empty() && e.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
@@ -278,9 +282,8 @@ pub fn is_gui(exe: &str, app_path: Option<&str>) -> bool {
     }
 }
 
-/// No code-signature checks on Windows or Linux yet: no signed identity, no requirement, nothing
-/// satisfies one (so on Windows the GUI is matched by name and `agents.trusted_clients` by path;
-/// Linux has a check of its own, `peer_linux.rs`).
+/// No code-signature checks on Windows or Linux: no signed identity, no requirement, nothing
+/// satisfies one. Each has a check of its own for the GUI (`peer_windows.rs`, `peer_linux.rs`).
 #[cfg(not(target_os = "macos"))]
 pub mod codesign {
     pub fn own_identity() -> Option<(String, Option<String>)> {
@@ -381,13 +384,14 @@ mod tests {
         }
     }
 
-    /// On Linux the app's signature says who the GUI is (`peer_linux.rs`); its name must not.
+    /// Linux and Windows have their own checks (`peer_linux.rs`, `peer_windows.rs`): there a name
+    /// must not do.
     #[test]
-    fn on_linux_no_name_makes_a_caller_the_gui() {
+    fn only_on_macos_does_a_name_make_a_caller_the_gui() {
         let me = std::process::id() as i32;
         let by_name = GuiIdentity::default();
         for exe in ["/usr/bin/midna-app", "/opt/midna/midna-app", "/x/Midna.app/Contents/MacOS/midna-app"] {
-            assert_eq!(by_name.matches(exe, me, None), !cfg!(target_os = "linux"), "{exe}");
+            assert_eq!(by_name.matches(exe, me, None), cfg!(target_os = "macos"), "{exe}");
         }
         assert!(!by_name.matches("/usr/bin/midna", me, None));
         // Tests and debug builds say which executable is the human's.

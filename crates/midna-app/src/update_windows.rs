@@ -184,6 +184,8 @@ pub fn apply_main(args: &[String]) -> i32 {
     }
     let code = match swap_in(&own, &install) {
         Ok(()) => {
+            // Before the app starts: midnad gives it the owner's role by this.
+            record_app(&install, &midna_proto::paths::midna_home());
             log(&format!("--apply-update: installed {} in {}", midna_proto::VERSION, install.display()));
             0
         }
@@ -202,6 +204,36 @@ pub fn apply_main(args: &[String]) -> i32 {
         }
     }
     code
+}
+
+/// Write down that the app in `install` is the installed one, in this build's version: midnad
+/// takes no other for the owner's (`midna_proto::install_record`). Nothing to do when `home`'s
+/// record already says so. A failure is only logged: the app still runs, with an agent's role,
+/// and tries again at its next launch.
+pub fn record_app(install: &Path, home: &Path) {
+    use midna_proto::install_record::InstalledApp;
+    let exe = install.join(APP_EXE);
+    if InstalledApp::read(home).is_ok_and(|r| r.is_some_and(|r| r.describes(&exe, midna_proto::VERSION))) {
+        return;
+    }
+    let r = sha256_of(&exe).and_then(|sha| InstalledApp::new(&exe, midna_proto::VERSION, sha)).and_then(|r| r.write(home));
+    match r {
+        Ok(()) => log(&format!("recorded {} as the installed app", exe.display())),
+        Err(e) => log(&format!("couldn't record {} as the installed app, so midnad won't take it for yours: {e}", exe.display())),
+    }
+}
+
+fn sha256_of(p: &Path) -> std::io::Result<String> {
+    let mut f = std::fs::File::open(p)?;
+    let mut ctx = ring::digest::Context::new(&ring::digest::SHA256);
+    let mut buf = vec![0u8; 1 << 18];
+    loop {
+        match f.read(&mut buf)? {
+            0 => break,
+            n => ctx.update(&buf[..n]),
+        }
+    }
+    Ok(ctx.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect())
 }
 
 /// Replace the build in `install` with the one in `new`, file by file, or leave it as it was.
@@ -671,6 +703,31 @@ mod tests {
 
     fn read(p: &Path) -> String {
         std::fs::read_to_string(p).unwrap()
+    }
+
+    /// midnad accepts the app by this record, so it must follow every update.
+    #[test]
+    fn the_record_names_the_installed_app_and_follows_an_update() {
+        use midna_proto::install_record::InstalledApp;
+        let d = scratch("record");
+        let (home, new, install) = (d.join("home"), d.join("new"), d.join("install"));
+        build(&install, &[(APP_EXE, "abc")], "old");
+        record_app(&install, &home);
+        let first = InstalledApp::read(&home).unwrap().unwrap();
+        assert_eq!(first.path, install.join(APP_EXE));
+        assert_eq!(first.sha256, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        assert!(first.describes(&install.join(APP_EXE), midna_proto::VERSION));
+        build(&new, &[(APP_EXE, "the new app")], "new");
+        swap_in(&new, &install).unwrap();
+        record_app(&install, &home);
+        let second = InstalledApp::read(&home).unwrap().unwrap();
+        assert_ne!(second.sha256, first.sha256);
+        assert!(second.describes(&install.join(APP_EXE), midna_proto::VERSION));
+        // A record that can't be read is written again.
+        std::fs::write(InstalledApp::file(&home), "{").unwrap();
+        record_app(&install, &home);
+        assert_eq!(InstalledApp::read(&home).unwrap(), Some(second));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     fn names(dir: &Path) -> Vec<String> {

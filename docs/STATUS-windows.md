@@ -170,7 +170,7 @@ How releases build and publish it is in `docs/RELEASING.md` ("Windows").
 | Area | macOS | Windows |
 |---|---|---|
 | Socket | AF_UNIX (`std::os::unix::net`) | AF_UNIX via `uds_windows` (`midna_proto::ipc`); a socket path is at most 108 bytes |
-| Peer identity | `LOCAL_PEERPID` + audit token, codesign | `SIO_AF_UNIX_GETPEERPID`; no token or signature check (GUI matched by exe name) |
+| Peer identity | `LOCAL_PEERPID` + audit token, codesign | `SIO_AF_UNIX_GETPEERPID`; no token or signature, so midnad matches the app against the install's record (`peer_windows.rs`, docs/SECURITY.md "On Windows") |
 | Terminals | openpty + fork, `setsid` | ConPTY per terminal (`pty_windows.rs`): Microsoft's newer one beside midnad.exe, else Windows' own (see Terminals: which ConPTY); shell in a job object |
 | Hang-up / kill | SIGHUP to the foreground group, then SIGKILL | `ClosePseudoConsole` (CTRL_CLOSE_EVENT), then `TerminateJobObject` |
 | Signals (`sys::Sig`) | kill(2) | Hup/Term/Kill → TerminateProcess; Stop/Cont → NtSuspendProcess/NtResumeProcess; a "group" is the process plus its descendants |
@@ -262,8 +262,8 @@ In CI, on every pull request (`windows-2022`, the newer ConPTY): midna-proto, mi
 midna-cli's tests and midnad's unit tests, less
 `a_killed_keeper_ends_its_terminal_and_what_the_shell_started`, which hits a race in
 `Master::wait_exit` on the runner. midna-app's unit tests run too, one at a time, less
-`temp_folders_are_listed_only_with_a_terminal_open`. midnad's integration tests are compiled there but not run (see
-below).
+`temp_folders_are_listed_only_with_a_terminal_open`. midnad's integration tests are compiled
+there but not run (see below), except `owner_windows`, which checks who gets the owner's role.
 
 On the fork, on Windows 10 19045:
 
@@ -287,8 +287,11 @@ On the fork, on Windows 10 19045:
 
 1. **Opening a folder.** `midna <path>` (open a folder in the app) still says it's macOS only.
    **Code signing**: the exes aren't signed, so SmartScreen warns the first time.
-2. **Owner check.** midnad knows the app by its exe name alone (`peer::is_gui_name`), so a renamed
-   program passes for it. There's no signature check yet.
+2. **Owner check without a signature.** midnad knows the app by the file the install recorded in
+   `MIDNA_HOME\app.json` (docs/SECURITY.md, "On Windows"). A program running as the same user can
+   rewrite that record, which signing would close. A release midnad needs the record, so an app
+   from `cargo build --release` that was never installed gets an agent's role; a debug build with
+   no record still goes by the exe's name.
 3. **macOS wording.** The agents' reference (RPC catalog, `midna guide`, skill docs) still
    describes macOS.
 4. **Integration tests: the product gaps they show.** The tests run on Windows through the helpers in `crates/midnad/tests/common/mod.rs` (and midna-cli's): `tmp()`, `sh()` and `posix_bin()` (Git for Windows' `usr\bin` tools, as 8.3 paths), `script()` (a `.sh` with a `.cmd` that runs it), and a copy of the test binary standing in for `nc -U`. Each test binary sets `MIDNA_SHELL` to Git's `sh`, so one-line commands get a POSIX shell as on macOS. What's Unix only is `cfg(unix)` with its reason: `shell_integration.rs`, in-place upgrade and restart (`upgrade.rs` checks the refusal instead), file modes, `/` as the root, and `adopt.rs`, whose fake agents are sh scripts (`adopt_windows.rs` covers Windows). The tests that still fail do so on the product:

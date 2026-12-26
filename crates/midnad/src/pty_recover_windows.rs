@@ -246,7 +246,7 @@ fn terminate(f: &Found) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{environment, keeper_exe, tie_job};
+    use super::super::{Owner, environment, into_jobs, keeper_exe};
     use super::*;
     use midna_pty::client::{self, Spawn};
 
@@ -261,7 +261,7 @@ mod tests {
     /// In the tie job all the same, so a failing test leaves nothing behind.
     fn left_keeper(h: &Path, sid: &str, argv: &[&str]) -> OwnedHandle {
         let shell = Spawn { argv: argv.iter().map(|s| s.to_string()).collect(), cwd: ".".into(), env: environment(&[]), cols: 80, rows: 24, nice: 0 };
-        let started = client::start_in(&keeper_exe().unwrap(), h, sid, shell, tie_job()).expect("start");
+        let started = client::start_in(&keeper_exe().unwrap(), h, sid, shell, |k| into_jobs(&Owner { home: h, sid, tied: true }, k)).expect("start");
         drop(started.client);
         for _ in 0..50 {
             if names::records(h).iter().any(|(s, _)| s == sid) {

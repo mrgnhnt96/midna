@@ -21,7 +21,7 @@
 use super::ENV_SCRUB;
 #[path = "pty_recover_windows.rs"]
 pub mod recover;
-use midna_pty::client::{self, Client, Spawn};
+use midna_pty::client::{self, Client, Launched, Spawn};
 use std::collections::HashMap;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ use windows_sys::Win32::Foundation::{ERROR_BROKEN_PIPE, ERROR_NO_DATA, ERROR_OPE
 use windows_sys::Win32::Storage::FileSystem::{ReadFile, WriteFile};
 use windows_sys::Win32::System::IO::CancelIoEx;
 use windows_sys::Win32::System::JobObjects::{
-    CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
     SetInformationJobObject,
 };
 use windows_sys::Win32::System::Threading::{
@@ -343,8 +343,8 @@ fn environment(env: &[(String, String)]) -> Vec<(String, String)> {
     vars
 }
 
-/// The job tied terminals' keepers go in: it ends them when this process exits. Processes in it
-/// may still leave on purpose, as from a terminal's own job.
+/// The job tied terminals' keepers go in: it ends them, and everything they started, when this
+/// process exits.
 fn tie_job() -> Option<&'static OwnedHandle> {
     static JOB: OnceLock<Option<OwnedHandle>> = OnceLock::new();
     JOB.get_or_init(|| unsafe {
@@ -359,6 +359,19 @@ fn tie_job() -> Option<&'static OwnedHandle> {
         Some(job)
     })
     .as_ref()
+}
+
+/// Put a new terminal's keeper in its jobs, before it starts the shell: the tie job when it's
+/// tied, and always one that marks what comes from the home's terminals (`terminal_jobs_windows.rs`).
+/// The tie job first: a job made for a process already in one goes inside that one.
+fn into_jobs(owner: &Owner, keeper: &Launched) -> std::io::Result<()> {
+    if owner.tied {
+        let job = tie_job().ok_or_else(|| std::io::Error::other("can't make the job that ties terminals to midnad"))?;
+        if unsafe { AssignProcessToJobObject(raw(job), raw(&keeper.process)) } == 0 {
+            return Err(std::io::Error::other(format!("can't tie the terminal to midnad: {}", std::io::Error::last_os_error())));
+        }
+    }
+    crate::terminal_jobs_windows::admit(owner.home, keeper)
 }
 
 /// Each session's last keeper in this process, by its pipe name.
@@ -376,7 +389,6 @@ pub fn spawn(owner: &Owner, argv: &[String], cwd: &str, env: &[(String, String)]
     let path = env.iter().find(|(k, _)| k.eq_ignore_ascii_case("PATH")).map(|(_, v)| v.clone()).unwrap_or_else(crate::sys::user_path);
     let argv = midna_proto::cmd_shim::resolve(argv, &path).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, format!("{prog}: not found on PATH")))?;
     let exe = keeper_exe()?;
-    let job = if owner.tied { Some(tie_job().ok_or_else(|| std::io::Error::other("can't make the job that ties terminals to midnad"))?) } else { None };
     let pipe = midna_pty::names::pipe_name(owner.home, owner.sid);
     let _g = super::spawn_lock();
     let previous = keepers().lock().unwrap_or_else(|e| e.into_inner()).get(&pipe).cloned();
@@ -384,7 +396,7 @@ pub fn spawn(owner: &Owner, argv: &[String], cwd: &str, env: &[(String, String)]
         unsafe { WaitForSingleObject(raw(&p), PREVIOUS_KEEPER.as_millis() as u32) };
     }
     let shell = Spawn { argv, cwd: cwd.to_string(), env: environment(env), cols, rows, nice };
-    let started = client::start_in(&exe, owner.home, owner.sid, shell, job).map_err(|e| std::io::Error::new(e.kind(), format!("terminal keeper: {e}")))?;
+    let started = client::start_in(&exe, owner.home, owner.sid, shell, |keeper| into_jobs(owner, keeper)).map_err(|e| std::io::Error::new(e.kind(), format!("terminal keeper: {e}")))?;
     let keeper = Arc::new(started.keeper.process);
     {
         let mut k = keepers().lock().unwrap_or_else(|e| e.into_inner());

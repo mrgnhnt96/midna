@@ -5,10 +5,11 @@ name: Build and test (Windows)
 #
 #   midna-proto, midna-pty   all of them
 #   midnad --lib             its unit tests
+#   midnad owner_windows     who gets the owner's role: a security check, so it runs on every PR
 #   midna-cli                unit and integration tests (they start real temp daemons)
 #   midna-app                its unit tests
 #
-# midnad's integration tests (crates/midnad/tests/*.rs) are compiled but not run: on Windows a few
+# midnad's other integration tests (crates/midnad/tests/*.rs) are compiled but not run: on Windows a few
 # of them fail now and then (STATUS-windows.md's "Not done yet" lists them), and a check that fails
 # at random teaches people to re-run it. Run them by hand with scripts/test.sh -p midnad.
 #
@@ -142,6 +143,12 @@ jobs:
         run: |
           . ./env.sh
           cargo test --locked -p midnad --lib -- --skip pty::windows::tests::a_killed_keeper_ends_its_terminal_and_what_the_shell_started
+
+      - name: midnad's owner check
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          . ./env.sh
+          cargo test --locked -p midnad --test owner_windows --no-fail-fast
 
       - name: midna-cli
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
