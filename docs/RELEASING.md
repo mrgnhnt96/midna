@@ -160,6 +160,25 @@ on PRs that touch the installer, the updater or `packaging/`, and from a branch 
 
 A release carries one zip, `Midna-<v>-windows-x86_64.zip`, with the same version as the Mac's files.
 
+### Check a published release
+
+`gh workflow run check-release-windows.yml -f version=<v>` checks the released file on a clean
+runner, with `packaging/e2e/release-check-windows.ps1`:
+
+- the release has the Mac and Windows files, and both update feeds name it and verify
+- it installs, runs the real Claude Code in a terminal (against `stub-claude-api.ps1`, so no
+  account is needed) and shows its state from its hooks, then uninstalls
+- the app may make an owner-only call; a renamed copy started from a terminal may not
+- an older-versioned build of the same source updates itself to it from the real feed. That build is
+  only an artifact of the run: never publish it
+
+The version has to be the newest on its channel. Screenshots are in the run's artifacts.
+
+A runner can't sign in again. For that, use a throwaway Windows PC: run the script there with
+`install -Throwaway -Zip <zip> -Version <v>`, restart, sign in, open nothing, and run it with
+`signed-in -Throwaway -Version <v>`. The script installs the real Midna and writes that user's Claude
+Code config, so never run it on a PC someone uses.
+
 ## Notarization (`packaging/notarize.sh`)
 
 It uploads the app to Apple, so only the release workflow runs it on its own: the **package**
@@ -341,4 +360,5 @@ reuses them, `--keep` skips deleting the installs):
 - [ ] `CHANGELOG.md`: `## Unreleased` renamed to the version; `cargo test` green
 - [ ] `tb release cut v<version>` (a beta first for anything risky)
 - [ ] the Release workflow is green; the DMG opens without a Gatekeeper warning on another Mac
+- [ ] `check-release-windows.yml` is green for the version
 - [ ] an installed copy on that channel picks the update up (Settings › Updates › Check now), on the Mac and on Windows
