@@ -3,7 +3,6 @@ name: Check a release (Linux)
 # Checks a published release's Linux files on clean systems, the way someone who downloads them
 # meets them (packaging/e2e/install-check-linux.sh). Run it by hand after a release:
 #   gh workflow run check-release-linux.yml -f version=0.2.0-beta.1
-# On a PR that changes the check, it checks the newest release that has Linux files.
 #
 #   files      the release holds the Mac, Windows and Linux files, and each update feed names the
 #              version and is signed by a key the apps accept
@@ -24,13 +23,6 @@ on:
       version:
         description: The release to check, e.g. 0.2.0-beta.1. It must be its channel's newest.
         required: true
-  pull_request:
-    paths:
-      - .github/workflows/check-release-linux.yml
-      - packaging/e2e/install-check-linux.sh
-      - packaging/e2e/stub-claude-api.py
-      - packaging/e2e/on-fedora.sh
-      - packaging/e2e/fedora.Containerfile
 
 permissions:
   contents: read
@@ -63,9 +55,6 @@ jobs:
           ASKED: ${{ inputs.version }}
         run: |
           version="${ASKED#v}"
-          [ -n "$version" ] || version="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
-            --jq '[.[] | select(any(.assets[]; .name | endswith("-x86_64.AppImage")))][0].tag_name // "" | ltrimstr("v")')"
-          [ -n "$version" ] || { echo "::error::No release has Linux files"; exit 1; }
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
 
       - name: The release's files and its update feeds

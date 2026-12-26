@@ -3,7 +3,6 @@ name: Check a release (Windows)
 # Checks a published release's Windows file on a clean runner, the way someone who downloads it
 # meets it (packaging/e2e/release-check-windows.ps1). Run it by hand after a release:
 #   gh workflow run check-release-windows.yml -f version=0.2.0
-# On a PR that changes the check, it checks the newest release that has a Windows file.
 #
 #   files      the release holds the Mac and Windows files, and each update feed names the version
 #              and is signed by a key the apps accept
@@ -22,11 +21,6 @@ on:
       version:
         description: The release to check, e.g. 0.2.0-beta.1. It must be its channel's newest.
         required: true
-  pull_request:
-    paths:
-      - .github/workflows/check-release-windows.yml
-      - packaging/e2e/release-check-windows.ps1
-      - packaging/e2e/stub-claude-api.ps1
 
 permissions:
   contents: read
@@ -59,9 +53,6 @@ jobs:
           ASKED: ${{ inputs.version }}
         run: |
           version="${ASKED#v}"
-          [ -n "$version" ] || version="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
-            --jq '[.[] | select(any(.assets[]; .name | endswith("-windows-x86_64.zip")))][0].tag_name // "" | ltrimstr("v")')"
-          [ -n "$version" ] || { echo "::error::No release has a Windows file"; exit 1; }
           echo "version=$version" | tee -a "$GITHUB_OUTPUT"
 
       - name: The release's files and its update feeds

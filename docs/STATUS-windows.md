@@ -39,7 +39,7 @@ than MSVC's `link.exe`. `scripts/test.sh` falls back to a lock directory where t
 `.gitattributes` keeps every text file LF: midna embeds `init.bash`, `shim.sh` and the skill docs
 with `include_str!`, and a CRLF checkout would build them in with `\r\n`.
 
-`.github/workflows/build-windows.yml` builds and tests all this on every pull request.
+`.github/workflows/build-windows.yml` builds and tests all this on main every night.
 
 ### Terminals: which ConPTY
 

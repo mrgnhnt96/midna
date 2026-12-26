@@ -8,8 +8,7 @@ name: Package (Linux)
 # entry go to the release-linux artifact, and nothing publishes unless this passes. Without
 # release, it's a rehearsal of the same steps: it signs with a key made for the run, and nothing is
 # published. A rehearsal also makes a newer version, which the AppImage updates itself to and the
-# .deb says is out. That runs on PRs that touch what's packaged, and whenever build-linux.yml is
-# run by hand.
+# .deb says is out. That runs only when build-linux.yml is run by hand.
 #
 # Three jobs:
 #   build    compile the release binaries (the slow part) and the release tool
@@ -24,28 +23,13 @@ on:
     secrets:
       MIDNA_UPDATE_KEY:
         required: false
-  pull_request:
-    paths:
-      - .github/workflows/package-linux.yml
-      - .github/workflows/release.yml
-      - packaging/**
-      - '!packaging/**/*.md'
-      - '!packaging/**/*.ps1'
-      - scripts/setup-toolchain.sh
-      - crates/midna-app/src/lifecycle.rs
-      - crates/midna-app/src/nonmac/install.rs
-      - crates/midna-app/src/nonmac/install_linux.rs
-      - crates/midna-app/src/update_linux.rs
-      - crates/midna-app/src/updater.rs
-      - crates/midnad/src/peer_linux.rs
-      - crates/midnad/src/service.rs
 
 permissions:
   contents: read
 
 concurrency:
   group: package-linux-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -101,14 +85,13 @@ jobs:
         with:
           toolchain: 1.99.1
 
-      # Kept for a re-run of this tag or branch; a PR's own cache nothing else can read.
+      # Kept for a re-run of this tag or branch.
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           shared-key: linux-package
           workspaces: ". -> target/package"
           cache-directories: packaging/release-tool/target
-          save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Toolchain cache
         uses: actions/cache@v4
