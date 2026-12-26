@@ -4099,7 +4099,7 @@ dependencies = [
 
 [[package]]
 name = "midna-app"
-version = "0.1.0-beta.75"
+version = "0.1.0-beta.76"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -4136,7 +4136,7 @@ dependencies = [
 
 [[package]]
 name = "midna-cli"
-version = "0.1.0-beta.75"
+version = "0.1.0-beta.76"
 dependencies = [
  "libc",
  "midna-proto",
@@ -4148,7 +4148,7 @@ dependencies = [
 
 [[package]]
 name = "midna-proto"
-version = "0.1.0-beta.75"
+version = "0.1.0-beta.76"
 dependencies = [
  "libc",
  "regex",
@@ -4171,7 +4171,7 @@ dependencies = [
 
 [[package]]
 name = "midnad"
-version = "0.1.0-beta.75"
+version = "0.1.0-beta.76"
 dependencies = [
  "base64",
  "core-foundation 0.10.1",
