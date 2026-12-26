@@ -1,11 +1,11 @@
 name: Build and test (Windows)
 
-# Every PR, whatever branch it goes into, and every push to main builds midna's Windows crates and
-# runs the tests that pass reliably there (docs/STATUS-windows.md, "What works"):
+# Every night, main's Windows crates are built and the tests that pass reliably there run
+# (docs/STATUS-windows.md, "What works"). It only tests: nothing is packaged or released.
 #
 #   midna-proto, midna-pty   all of them
 #   midnad --lib             its unit tests
-#   midnad owner_windows     who gets the owner's role: a security check, so it runs on every PR
+#   midnad owner_windows     who gets the owner's role: a security check
 #   midna-cli                unit and integration tests (they start real temp daemons)
 #   midna-app                its unit tests
 #
@@ -18,27 +18,24 @@ name: Build and test (Windows)
 # macOS's workflows (build-macos.yml, release.yml) are separate.
 #
 # Run by hand, it also rehearses the release's Windows half (package-windows.yml): the shipped
-# build, its update and an install, a terminal and an uninstall. PRs that touch those files get
-# that from package-windows.yml itself.
+# build, its update and an install, a terminal and an uninstall. Nothing is published.
 #
-# Doc-only changes don't build: nothing they touch is compiled or tested.
+# Nothing runs on a push or a PR. To test a branch, run it by hand:
+#   gh workflow run build-windows.yml --ref <branch>
 on:
-  pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+  schedule:
+    # UTC: the middle of the night in the US.
+    - cron: '47 8 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to a PR cancels its older run. main's runs always finish: a push run cancelled
-# mid-build still saves what it had built (cache-on-failure), and that partial cache then sticks,
-# since rust-cache skips saving when it restored its exact key.
+# Runs always finish: one cancelled mid-build still saves what it had built (cache-on-failure), and
+# that partial cache then sticks, since rust-cache skips saving when it restored its exact key.
 concurrency:
   group: build-windows-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -75,9 +72,9 @@ jobs:
           toolchain: 1.99.1
 
       # Dependencies' builds, libghostty-vt's Zig build among them (it lives in its OUT_DIR).
-      # A PR reads the cache main's last push saved. Only main saves one: a PR's cache (about
-      # 1 GB, under refs/pull/<n>/merge) no other run can read, and enough of them would push
-      # main's out of the repo's 10 GB. Saved when a test fails too: a red run's build is as
+      # A branch's run reads the cache main's last nightly saved. Only main saves one: a branch's
+      # cache (about 1 GB) no other branch can read, and enough of them would push main's out of
+      # the repo's 10 GB. Saved when a test fails too: a red run's build is as
       # good, and the re-run after a fix shouldn't start cold.
       - name: Rust cache
         uses: swatinem/rust-cache@v2

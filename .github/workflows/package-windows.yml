@@ -6,8 +6,7 @@ name: Package (Windows)
 # release.yml calls it with release: true, on the version tag. The zip and its signed feed entry
 # go to the release-windows artifact, and nothing publishes unless this passes. Without release,
 # it's a rehearsal of the same steps: it signs with a key made for the run, and nothing is
-# published. That runs on PRs that touch what's packaged, and whenever build-windows.yml is run by
-# hand.
+# published. That runs only when build-windows.yml is run by hand.
 #
 # Two jobs, like the Mac's:
 #   build    compile the release binaries (the slow part) and the release tool
@@ -21,30 +20,13 @@ on:
     secrets:
       MIDNA_UPDATE_KEY:
         required: false
-  pull_request:
-    paths:
-      - .github/workflows/package-windows.yml
-      - .github/workflows/release.yml
-      - packaging/**
-      - '!packaging/**/*.md'
-      - scripts/setup-toolchain.sh
-      - scripts/setup-conpty.sh
-      - crates/midna-app/build.rs
-      - crates/midna-app/src/lifecycle.rs
-      - crates/midna-app/src/nonmac/install.rs
-      - crates/midna-app/src/update_windows.rs
-      - crates/midna-app/src/updater.rs
-      - crates/midna-proto/src/install_record.rs
-      - crates/midnad/src/install_windows.rs
-      - crates/midnad/src/peer_windows.rs
-      - crates/midnad/src/terminal_jobs_windows.rs
 
 permissions:
   contents: read
 
 concurrency:
   group: package-windows-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
@@ -88,14 +70,13 @@ jobs:
         with:
           toolchain: 1.99.1
 
-      # Kept for a re-run of this tag or branch; a PR's own cache nothing else can read.
+      # Kept for a re-run of this tag or branch.
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           shared-key: windows-package
           workspaces: ". -> target/package"
           cache-directories: packaging/release-tool/target
-          save-if: ${{ github.event_name != 'pull_request' }}
 
       - name: Toolchain cache
         uses: actions/cache@v4

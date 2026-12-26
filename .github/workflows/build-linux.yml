@@ -1,7 +1,7 @@
 name: Build and test (Linux)
 
-# Every PR, whatever branch it goes into, and every push to main builds midna-proto, midnad and
-# midna-cli on Ubuntu 24.04 (x86_64) and runs all their tests (docs/STATUS-linux.md). A second
+# Every night, main's midna-proto, midnad and midna-cli are built on Ubuntu 24.04 (x86_64) and all
+# their tests run (docs/STATUS-linux.md). It only tests: nothing is packaged or released. A second
 # job does midna-app: its unit tests, then the app opened on virtual displays, under X11 and
 # Wayland, with the pictures kept as the run's "linux-screenshots" artifact.
 #
@@ -9,27 +9,24 @@ name: Build and test (Linux)
 # the build at it. macOS's and Windows' workflows are separate.
 #
 # Run by hand, it also rehearses the release's Linux half (package-linux.yml): the shipped build,
-# its packages, and an install, an update and an uninstall of each. PRs that touch those files get
-# that from package-linux.yml itself.
+# its packages, and an install, an update and an uninstall of each. Nothing is published.
 #
-# Doc-only changes don't build: nothing they touch is compiled or tested.
+# Nothing runs on a push or a PR. To test a branch, run it by hand:
+#   gh workflow run build-linux.yml --ref <branch>
 on:
-  pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
-  push:
-    branches: [main]
-    paths-ignore: ['docs/**', '**/*.md']
+  schedule:
+    # UTC: the middle of the night in the US.
+    - cron: '17 8 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# A newer push to a PR cancels its older run. main's runs always finish: a push run cancelled
-# mid-build still saves what it had built (cache-on-failure), and that partial cache then sticks,
-# since rust-cache skips saving when it restored its exact key.
+# Runs always finish: one cancelled mid-build still saves what it had built (cache-on-failure), and
+# that partial cache then sticks, since rust-cache skips saving when it restored its exact key.
 concurrency:
   group: build-linux-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always

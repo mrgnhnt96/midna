@@ -160,8 +160,8 @@ command entries, starts the daemon the way signing in does, opens a terminal and
 printed, then uninstalls and checks that everything is gone but Midna's home.
 
 The release calls it with the real key. It also runs, with a throwaway key and nothing published,
-on PRs that touch the installer, the updater or `packaging/`, and from a branch with
-`gh workflow run build-windows.yml --ref <branch>`.
+from a branch with `gh workflow run build-windows.yml --ref <branch>`. Run it by hand after a change
+to the installer, the updater or `packaging/`: the nightly run only tests.
 
 A release carries one zip, `Midna-<v>-windows-x86_64.zip`, with the same version as the Mac's files.
 
@@ -212,11 +212,11 @@ and in does, then uninstalls and checks that everything is gone but Midna's home
 installed in bare Ubuntu 22.04 and 24.04 containers, to check that it names every library it needs.
 Pictures of the app are in the run's `linux-deb-screenshots` and `linux-AppImage-screenshots`.
 
-The release calls it with the real key. It also runs, with a throwaway key and nothing published, on
-PRs that touch the installer, the updater or `packaging/`, and from a branch with
-`gh workflow run build-linux.yml --ref <branch>`. Only those runs check updating: they also make a
-version 99.0.0 with the throwaway key, which the AppImage updates itself to and the `.deb` says is
-out.
+The release calls it with the real key. It also runs, with a throwaway key and nothing published,
+from a branch with `gh workflow run build-linux.yml --ref <branch>`. Run it by hand after a change to
+the installer, the updater or `packaging/`: the nightly run only tests. Only these branch runs
+check updating: they also make a version 99.0.0 with the throwaway key, which the AppImage updates
+itself to and the `.deb` says is out.
 
 ### Check a published Linux release
 

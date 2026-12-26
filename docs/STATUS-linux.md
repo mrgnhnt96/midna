@@ -27,7 +27,7 @@ scripts/test.sh -p midnad -p midna-cli -p midna-app
 scripts/linux-shots.sh shots   # open the app on virtual displays and save pictures of it
 ```
 
-`.github/workflows/build-linux.yml` builds and tests all this on every pull request, and keeps the
+`.github/workflows/build-linux.yml` builds and tests all this on main every night, and keeps the
 pictures as the run's `linux-screenshots` artifact. `scripts/linux-shots.sh` says what it needs
 installed. It draws with Mesa's software Vulkan driver, so it needs no graphics card.
 

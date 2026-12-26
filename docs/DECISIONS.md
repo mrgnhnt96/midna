@@ -1565,5 +1565,5 @@ Ported from slider9's fork (built on v0.1.0-beta.58). `docs/STATUS-windows.md` h
 - **Native, not WSL.** Agents on Windows run in PowerShell, cmd and Git Bash, and midna has to see their processes, so midnad runs beside them.
 - **A keeper per terminal.** Windows has no exec that keeps the pid and no handing of a console to another process, so each terminal runs in `midna-pty.exe`, which outlives midnad. Upgrades, restarts and a crashed midnad all re-attach to it.
 - **macOS code is untouched where the two differ.** Platform modules are picked by `cfg` with the same functions; what's only needed on Windows (checking that a queued message reached Claude's box, checking the agent still runs before trusting its folder) is behind `cfg!(windows)`.
-- **CI is the check.** `build-windows.yml` runs on every pull request, with no branch filter so stacked ones get it too. midnad's integration tests are compiled there but not run: a few fail at random on Windows.
+- **CI is the check.** `build-windows.yml` tests main every night, and any branch when run by hand. Nothing runs on pushes or pull requests. midnad's integration tests are compiled there but not run: a few fail at random on Windows.
 - **A Windows beta build follows the beta channel** by default (`DEFAULT_CHANNEL`); macOS stays on stable.
