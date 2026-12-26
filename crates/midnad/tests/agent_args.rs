@@ -40,8 +40,9 @@ fn claude_gets_the_callers_arguments_with_midnas_hooks_kept() {
     assert_eq!(argv.iter().filter(|a| *a == "--append-system-prompt").count(), 1, "{argv:?}");
     assert_eq!(at("--settings"), at("--mcp-config") + 2, "--settings still ends --mcp-config");
     let merged: Value = serde_json::from_str(&std::fs::read_to_string(&argv[at("--settings") + 1]).unwrap()).unwrap();
-    let stops: Vec<&str> = merged["hooks"]["Stop"].as_array().unwrap().iter().map(|e| e["hooks"][0]["command"].as_str().unwrap()).collect();
-    assert!(stops.len() == 2 && stops[0].ends_with("hook claude") && stops[1] == "/board/stop", "{stops:?}");
+    let stops: Vec<&Value> = merged["hooks"]["Stop"].as_array().unwrap().iter().map(|e| &e["hooks"][0]).collect();
+    let ours = if cfg!(windows) { stops[0]["args"] == json!(["hook", "claude"]) } else { stops[0]["command"].as_str().unwrap().ends_with("hook claude") };
+    assert!(stops.len() == 2 && ours && stops[1]["command"] == "/board/stop", "{stops:?}");
     // One word per line: the joined text shows as its first line, then midna's hint.
     assert_eq!(argv[at("--append-system-prompt") + 1], "You work card 12.");
     assert_eq!(&argv[argv.len() - 6..], ["--add-dir", "/tmp", "--resume", "conv-7", "--", "go"]);

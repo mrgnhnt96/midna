@@ -105,11 +105,38 @@ pub(crate) fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
 
+/// A Claude command hook that runs `<cli> <args>`. The path is quoted for sh.
+#[cfg(unix)]
+pub(crate) fn claude_hook(cli: &str, args: &[&str]) -> Value {
+    json!({ "type": "command", "command": format!("{} {}", sh_quote(cli), args.join(" ")) })
+}
+
+/// Windows: Claude Code runs a hook's command line in Git Bash, or in PowerShell on a PC without
+/// Git, and no quoting of a path works in both. With `args` it starts the program itself, with
+/// no shell (since 2.1.139).
+#[cfg(windows)]
+pub(crate) fn claude_hook(cli: &str, args: &[&str]) -> Value {
+    json!({ "type": "command", "command": cli, "args": args })
+}
+
+/// Claude's `statusLine` command.
+#[cfg(unix)]
+fn statusline_command(cli: &str) -> String {
+    format!("{} hook claude statusline", sh_quote(cli))
+}
+
+/// Windows: `statusLine` always goes through a shell, Git Bash or PowerShell, so this names
+/// midna without a path, which reads the same in both. The CLI's folder comes first on a
+/// terminal's PATH (`session_env`).
+#[cfg(windows)]
+fn statusline_command(_cli: &str) -> String {
+    "midna hook claude statusline".into()
+}
+
 pub fn claude_settings(cli: &str, statusline: bool) -> Value {
-    let cmd = format!("{} hook claude", sh_quote(cli));
     let mut hooks = serde_json::Map::new();
     for ev in CLAUDE_EVENTS {
-        let mut h = json!({ "type": "command", "command": cmd });
+        let mut h = claude_hook(cli, &["hook", "claude"]);
         // PreToolUse may wait for a human approval (policy.request_timeout_secs, default 300s).
         if *ev == "PreToolUse" {
             h["timeout"] = json!(600);
@@ -123,7 +150,7 @@ pub fn claude_settings(cli: &str, statusline: bool) -> Value {
     let allow: Vec<String> = CLAUDE_MCP_READ_ONLY.iter().map(|t| format!("mcp__midna__{t}")).collect();
     let mut v = json!({ "hooks": hooks, "permissions": { "allow": allow } });
     if statusline {
-        v["statusLine"] = json!({ "type": "command", "command": format!("{cmd} statusline"), "padding": 0 });
+        v["statusLine"] = json!({ "type": "command", "command": statusline_command(cli), "padding": 0 });
     }
     v
 }

@@ -173,8 +173,37 @@ fn hook_bridge_prints_claude_decision() {
     assert_eq!(code(&midna("/tmp/midna-no-such.sock", &["hook", "claude"], Some(&pre("x")), Some(sid))), 0);
     // The hook settings file midna passes to `claude --settings` points at this CLI.
     let settings: Value = serde_json::from_slice(&std::fs::read(d.home.join("hooks/claude-settings.json")).unwrap()).unwrap();
-    let cmd = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap();
-    assert!(cmd.contains(env!("CARGO_BIN_EXE_midna")) && cmd.ends_with("hook claude"));
+    let hook = &settings["hooks"]["PreToolUse"][0]["hooks"][0];
+    let cmd = hook["command"].as_str().unwrap();
+    if cfg!(windows) {
+        // The program and its arguments, for Claude to start without a shell.
+        assert_eq!((cmd, &hook["args"]), (env!("CARGO_BIN_EXE_midna"), &json!(["hook", "claude"])));
+    } else {
+        assert!(cmd.contains(env!("CARGO_BIN_EXE_midna")) && cmd.ends_with("hook claude"));
+    }
+}
+
+/// Claude Code on Windows runs `statusLine` in Git Bash, or in PowerShell when there's no Git:
+/// the line in the settings file works in both, on a PATH like a midna terminal's.
+#[cfg(windows)]
+#[test]
+fn the_status_line_runs_in_powershell_and_in_git_bash() {
+    let d = D::start();
+    let mut h = d.human();
+    let sess = h.call_value("session.open", json!({ "kind": "shell", "cwd": common::tmp(), "command": [common::sh()] })).unwrap();
+    let settings: Value = serde_json::from_slice(&std::fs::read(d.home.join("hooks/claude-settings.json")).unwrap()).unwrap();
+    let line = settings["statusLine"]["command"].as_str().unwrap();
+    let cli_dir = PathBuf::from(env!("CARGO_BIN_EXE_midna")).parent().unwrap().to_path_buf();
+    let path = std::env::join_paths(std::iter::once(cli_dir).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let bash = midnad::sys::posix_sh();
+    for (shell, args) in [("powershell.exe", &["-NoProfile", "-NonInteractive", "-Command"][..]), (bash.as_str(), &["-c"][..])] {
+        let mut cmd = Command::new(shell);
+        cmd.args(args).arg(line).env("PATH", &path).env("MIDNA_SOCKET", d.sock()).env("MIDNA_SESSION", sess["id"].as_str().unwrap()).env_remove("MIDNA_HOME");
+        let mut child = cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        child.stdin.take().unwrap().write_all(br#"{"model":{"display_name":"Opus"},"cost":{"total_cost_usd":1.5}}"#).unwrap();
+        let o = child.wait_with_output().unwrap();
+        assert!(o.status.success() && stdout(&o).contains("Opus") && stdout(&o).contains("$1.50"), "{shell}: {o:?}");
+    }
 }
 
 /// A claude the terminal's agent starts (a script's `claude -p` in its Bash tool) inherits
