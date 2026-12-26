@@ -116,7 +116,10 @@ try {
     Check 'the Settings > Apps entry is gone' (-not (Test-Path $appsKey))
     Check 'the login entry is gone' ($null -eq (Login-Entry))
     Check 'the midna command is gone' (-not (Test-Path $cli))
-    Check 'the user Path is as it was' ((User-Path) -eq $pathBefore)
+    # Adding the folder drops a trailing ; (an empty entry), which the uninstall doesn't put back.
+    $pathAfter = User-Path
+    if ($pathAfter -ne $pathBefore) { Write-Host "      before: $pathBefore"; Write-Host "      after:  $pathAfter" }
+    Check 'the user Path has the entries it had' ($pathAfter.TrimEnd(';') -eq $pathBefore.TrimEnd(';'))
     Check 'the home stays' (Test-Path "$midnaHome\state.json")
     Write-Host "Midna $Version installs, runs and uninstalls."
 } catch {
