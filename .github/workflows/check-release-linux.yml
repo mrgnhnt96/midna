@@ -1,0 +1,219 @@
+name: Check a release (Linux)
+
+# Checks a published release's Linux files on clean systems, the way someone who downloads them
+# meets them (packaging/e2e/install-check-linux.sh). Run it by hand after a release:
+#   gh workflow run check-release-linux.yml -f version=0.2.0-beta.1
+# On a PR that changes the check, it checks the newest release that has Linux files.
+#
+#   files      the release holds the Mac, Windows and Linux files, and each update feed names the
+#              version and is signed by a key the apps accept
+#   released   the .deb on Ubuntu 24.04, and the AppImage there and on the current Fedora: install
+#              it, open it under X11 and Wayland, run the real Claude Code in a terminal, try
+#              owner-only calls from the app and from a terminal, sign out and in, uninstall it
+#   old-build  the release's own source, built as a version older than any release and signed with
+#              the update key, or its midnad wouldn't take its app for the owner's. It's only ever
+#              an artifact of this run: never publish it
+#   update     the same check on that build, which finds the release in the real feed: the AppImage
+#              updates itself to it, and the .deb says it's out
+#
+# Screenshots of each step are in the run's artifacts. "Signing out and in" restarts the user's
+# systemd; docs/RELEASING.md says how to check a real restart.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to check, e.g. 0.2.0-beta.1. It must be its channel's newest.
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/check-release-linux.yml
+      - packaging/e2e/install-check-linux.sh
+      - packaging/e2e/stub-claude-api.py
+      - packaging/e2e/on-fedora.sh
+      - packaging/e2e/fedora.Containerfile
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-release-linux-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # Older than any release. The -beta makes the beta feed its default, as in a beta's own build.
+  OLD_VERSION: 0.0.1-beta.1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  files:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          version="${ASKED#v}"
+          [ -n "$version" ] || version="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+            --jq '[.[] | select(any(.assets[]; .name | endswith("-x86_64.AppImage")))][0].tag_name // "" | ltrimstr("v")')"
+          [ -n "$version" ] || { echo "::error::No release has Linux files"; exit 1; }
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+      - name: The release's files and its update feeds
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          mkdir release feeds
+          gh release download "v$VERSION" --dir release
+          ls -l release
+          channel=stable
+          case "$VERSION" in *-*) channel=beta ;; esac
+          gh release download channels --dir feeds --pattern "$channel.json" --pattern "windows-$channel.json" --pattern "linux-$channel.json"
+          test -f "release/Midna-$VERSION-macos-arm64.dmg"
+          test -f "release/Midna-$VERSION-amd64.deb"
+          cargo build --release -q --manifest-path packaging/release-tool/Cargo.toml --target-dir "$RUNNER_TEMP/tool"
+          check() {
+            said="$("$RUNNER_TEMP/tool/release/midna-release" verify "$1" "$MIDNA_UPDATE_PUBKEY" "$2")"
+            echo "$1: $said"
+            [[ "$said" == "ok: $VERSION for $3 "* ]] || { echo "::error::$1 isn't $VERSION for $3"; exit 1; }
+          }
+          check "feeds/$channel.json" "release/Midna-$VERSION.app.tar.gz" macos
+          check "feeds/windows-$channel.json" "release/Midna-$VERSION-windows-x86_64.zip" windows
+          check "feeds/linux-$channel.json" "release/Midna-$VERSION-x86_64.AppImage" linux
+
+  released:
+    needs: files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: &systems
+        include:
+          - system: ubuntu
+            file: amd64.deb
+          - system: ubuntu
+            file: x86_64.AppImage
+          - system: fedora
+            file: x86_64.AppImage
+    env:
+      VERSION: ${{ needs.files.outputs.version }}
+      FILE: ${{ matrix.file }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the release
+        run: gh release download "v$VERSION" --pattern "*-$FILE" --dir release
+      - name: Install displays
+        if: matrix.system == 'ubuntu'
+        run: &displays |
+          sudo apt-get update -q
+          sudo apt-get install -y -q dbus-user-session desktop-file-utils fuse3 jq mesa-vulkan-drivers \
+            xvfb openbox xdotool imagemagick sway grim fonts-dejavu-core fonts-noto-color-emoji
+      - name: Install it, use it and uninstall it
+        env:
+          ON: ${{ matrix.system == 'fedora' && 'packaging/e2e/on-fedora.sh' || '' }}
+        run: $ON packaging/e2e/install-check-linux.sh "release/Midna-$VERSION-$FILE" "$VERSION" --claude --shots shots
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-released-${{ matrix.system }}-${{ matrix.file }}
+          path: shots/
+          if-no-files-found: ignore
+
+  # As in package-linux.yml's build and package jobs.
+  old-build:
+    needs: files
+    # It signs with the update key, as release.yml does, so only for the same person.
+    if: github.actor == 'mrgnhnt96'
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 75
+    steps:
+      - name: Install build tools
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            binutils build-essential ca-certificates curl git pkg-config python3 squashfs-tools unzip xz-utils zstd \
+            libfontconfig-dev libwayland-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.files.outputs.version }}
+      - name: Let git read the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          shared-key: linux-package
+          workspaces: ". -> target/package"
+          cache-directories: packaging/release-tool/target
+          save-if: false
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh') }}
+      - name: Set up toolchain
+        run: ./scripts/setup-toolchain.sh
+      - name: Build
+        env:
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          cargo build --release -q --manifest-path packaging/release-tool/Cargo.toml --target-dir packaging/release-tool/target
+          packaging/build-linux.sh --version "$OLD_VERSION" --out build
+      - name: Sign the app and make the packages
+        env:
+          UPDATE_KEY: ${{ secrets.MIDNA_UPDATE_KEY }}
+        run: |
+          key="$RUNNER_TEMP/update-ed25519.key"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$UPDATE_KEY" > "$key")
+          MIDNA_RELEASE_TOOL="$PWD/packaging/release-tool/target/release/midna-release" \
+            packaging/package-linux.sh --from build/Midna --version "$OLD_VERSION" --key "$key" --out old
+      - uses: actions/upload-artifact@v4
+        with:
+          name: old-build-never-publish
+          path: old/
+          compression-level: 0
+          retention-days: 7
+
+  update:
+    needs: [files, old-build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: *systems
+    env:
+      FILE: ${{ matrix.file }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: old-build-never-publish
+          path: old
+      - name: Install displays
+        if: matrix.system == 'ubuntu'
+        run: *displays
+      - name: Install the older build, let it find the release, and uninstall it
+        env:
+          ON: ${{ matrix.system == 'fedora' && 'packaging/e2e/on-fedora.sh' || '' }}
+        run: $ON packaging/e2e/install-check-linux.sh "old/Midna-$OLD_VERSION-$FILE" "$OLD_VERSION" --update released --shots shots
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-update-${{ matrix.system }}-${{ matrix.file }}
+          path: shots/
+          if-no-files-found: ignore

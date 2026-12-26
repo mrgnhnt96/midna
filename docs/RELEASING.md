@@ -218,6 +218,26 @@ PRs that touch the installer, the updater or `packaging/`, and from a branch wit
 version 99.0.0 with the throwaway key, which the AppImage updates itself to and the `.deb` says is
 out.
 
+### Check a published Linux release
+
+`gh workflow run check-release-linux.yml -f version=<v>` checks the released files on clean systems:
+the `.deb` on Ubuntu 24.04, and the AppImage there and on the current Fedora (a container that boots
+systemd, `packaging/e2e/on-fedora.sh`):
+
+- the release has the Mac, Windows and Linux files, and all three update feeds name it and verify
+- each file passes `install-check-linux.sh` with `--claude`, which also runs the real Claude Code in a
+  terminal under X11 and Wayland (against `stub-claude-api.py`, so no account is needed) and checks
+  that Midna shows its state from its hooks
+- an older-versioned build of the same source finds it in the real feed: the AppImage updates itself
+  to it, and the `.deb` says it's out. That build is signed with the update key, or its midnad
+  wouldn't take its app for the owner's. It's only an artifact of the run: never publish it
+
+The version has to be the newest on its channel. Screenshots are in the run's artifacts.
+
+The check restarts the user's systemd, which is what signing out and in does to Midna. To check a real
+restart, use a throwaway Linux machine: install the file, open Midna once, restart, sign in, open
+nothing, and look for `active` from `systemctl --user is-active com.mrgnhnt.midna.daemon.service`.
+
 ## Notarization (`packaging/notarize.sh`)
 
 It uploads the app to Apple, so only the release workflow runs it on its own: the **package**
@@ -414,4 +434,5 @@ reuses them, `--keep` skips deleting the installs):
 - [ ] `tb release cut v<version>` (a beta first for anything risky)
 - [ ] the Release workflow is green; the DMG opens without a Gatekeeper warning on another Mac
 - [ ] `check-release-windows.yml` is green for the version
+- [ ] `check-release-linux.yml` is green for the version
 - [ ] an installed copy on that channel picks the update up (Settings › Updates › Check now), on the Mac, on Windows and from a Linux AppImage; a `.deb` says the version is out

@@ -1,36 +1,46 @@
 #!/bin/bash
 # Install a Midna for Linux release file the way a person would, use it, and uninstall it.
-#   packaging/e2e/install-check-linux.sh Midna-0.2.0-amd64.deb 0.2.0 [--update DIR] [--shots DIR]
+#   packaging/e2e/install-check-linux.sh Midna-0.2.0-amd64.deb 0.2.0 [options]
 #   packaging/e2e/install-check-linux.sh Midna-0.2.0-x86_64.AppImage 0.2.0 …
+#     --claude                 also run the real Claude Code in it (step 4)
+#     --update DIR|released    also update it (step 5)
+#     --shots DIR              keep pictures of the app
 #
 # 1. Installs the .deb with apt, or puts the AppImage in ~/Applications, and starts the app under
 #    X11: its window opens, midnad runs as the user's service, and the desktop entry, the icon and
 #    the midna command are there.
 # 2. Opens a terminal with the midna command and reads what it printed.
-# 3. midnad takes the app for the owner's, and refuses a copy of midna named midna-app.
-# 4. With --update: DIR holds linux-feed.json, a signed entry for a newer version at
-#    http://127.0.0.1:8791/, and that AppImage. The .deb says it's out and stays as it is. The
-#    AppImage replaces itself, starts again, and the terminal from step 2 is still running.
-# 5. Quits the app and restarts the user's systemd, as signing out and in does: midnad is back.
-# 6. Under Wayland, `midna <folder>` in a Midna terminal starts the app, on that folder, and it's
+# 3. midnad takes the app for the owner's, and refuses a copy of midna named midna-app, also from
+#    a terminal.
+# 4. With --claude: installs Claude Code the way Anthropic's docs do, points it at
+#    stub-claude-api.py (no account needed), and runs it in a terminal. midna follows its turn
+#    from its hooks. Step 7 does the same under Wayland.
+# 5. With --update: DIR holds linux-feed.json, a signed entry for a newer version at
+#    http://127.0.0.1:8791/, and that AppImage. `released` changes nothing in the app, which then
+#    finds the newest release in the feed it was built with. The .deb says it's out and stays as
+#    it is. The AppImage replaces itself, starts again, and the terminal from step 2 is still
+#    running.
+# 6. Quits the app and restarts the user's systemd, as signing out and in does: midnad is back.
+# 7. Under Wayland, `midna <folder>` in a Midna terminal starts the app, on that folder, and it's
 #    still the owner's.
-# 7. Uninstalls: everything step 1 added is gone, no Midna process is left, and the home (the
+# 8. Uninstalls: everything step 1 added is gone, no Midna process is left, and the home (the
 #    person's projects and settings) stays.
 #
-# --shots DIR keeps a picture of the app from steps 1 and 6.
-#
-# It installs the real Midna for this user and then removes it, so it only runs on a throwaway
-# machine: CI must be set, and no Midna installed. package-linux.yml runs it on every build before
-# a release can publish. It needs sudo, systemd, and what that workflow installs.
+# It installs the real Midna for this user and then removes it, and --claude writes this user's
+# Claude Code config, so it only runs on a throwaway machine: CI must be set, and no Midna
+# installed. package-linux.yml runs it on every build before a release can publish, and
+# check-release-linux.yml on the published files. It needs sudo, systemd, and what those install.
 set -Eeuo pipefail
 
-usage() { echo "usage: install-check-linux.sh FILE VERSION [--update DIR] [--shots DIR]" >&2; exit 2; }
+usage() { echo "usage: install-check-linux.sh FILE VERSION [--claude] [--update DIR|released] [--shots DIR]" >&2; exit 2; }
 [ $# -ge 2 ] || usage
-file=$(realpath "$1") version=$2 update="" shots=""
+file=$(realpath "$1") version=$2 update="" shots="" claude=""
+here=$(cd "$(dirname "$0")" && pwd)
 shift 2
 while [ $# -gt 0 ]; do
   case "$1" in
-    --update) update=$(realpath "$2"); shift 2 ;;
+    --claude) claude=1; shift ;;
+    --update) if [ "$2" = released ]; then update=released; else update=$(realpath "$2"); fi; shift 2 ;;
     --shots) mkdir -p "$2"; shots=$(realpath "$2"); shift 2 ;;
     *) usage ;;
   esac
@@ -52,14 +62,21 @@ if [ "$kind" = deb ]; then app=/usr/bin/midna-app cli=/usr/bin/midna; else app=$
 [ ! -e "$home" ] && [ ! -e "$unit_file" ] && [ ! -e /usr/lib/midna ] && [ ! -e "$link" ] || { echo "Midna is already on this machine." >&2; exit 2; }
 
 work=$(mktemp -d)
-pids=()
+pids=() claude_terminal=""
 fail() {
+  trap - ERR
+  set +e # an empty log is no reason to stop here
   {
     for log in "$home/app.log" "$home/midnad.log" "$work"/*.log; do
       [ -f "$log" ] || continue
       echo "--- $log"
       grep -v 'keysym\|xkbcomp' "$log" | tail -60
     done
+    if [ -n "$claude_terminal" ]; then
+      echo "--- Claude's terminal"
+      "$cli" read "$claude_terminal" --screen || true
+      "$cli" explain "$claude_terminal" || true
+    fi
     echo "--- journal"
     journalctl --user -n 40 --no-pager 2>&1 || true
     pgrep -a -f midna || true
@@ -121,8 +138,49 @@ reported() { local s; s=$(update_state) && [ -n "$s" ] && [ "$s" != unknown ]; }
 reported_at() { "$cli" updates --json | jq -r '(.status // .).reported_at'; }
 reported_since() { reported && [ "$(reported_at)" != "$1" ]; }
 refused_app() { grep -q "gets an agent's role" "$home/midnad.log"; }
+setting() { "$cli" settings get "$1" --json | jq -r .value; }
+state_of() { "$cli" get "$1" --json | jq -r .status.state; }
+in_state() { grep -qxE "$2" <<<"$(state_of "$1")"; }
+shot() { # shot <name>: a picture of the display in use
+  [ -n "$shots" ] || return 0
+  sleep 3 # let the window draw
+  if [ -n "${WAYLAND_DISPLAY:-}" ]; then grim "$shots/$kind-$1.png"; else import -window root "$shots/$kind-$1.png"; fi
+}
 role_of() { "$1" call daemon.info | jq -r .role; }
+appimage_is() { [ "$(sha256sum <"$appimage")" = "$1  -" ]; }
 no_process() { ! pgrep -x 'midnad|midna-app|midna' && ! app_pid; }
+
+# Claude Code, with what a person's first run answers: the theme, the key and this folder's trust.
+install_claude() {
+  local key=sk-ant-stub-0000000000000000000000000000
+  curl -fsSL --retry 5 https://claude.ai/install.sh | bash >"$work/claude-install.log" 2>&1 || fail "Claude Code installs"
+  echo "  ok  Claude Code is installed: $("$HOME/.local/bin/claude" --version)"
+  mkdir -p "$work/project" "$HOME/.claude"
+  jq -n --arg key "$key" '{env: {ANTHROPIC_BASE_URL: "http://127.0.0.1:8765", ANTHROPIC_API_KEY: $key,
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1"}}' >"$HOME/.claude/settings.json"
+  jq -n --arg key "${key: -20}" --arg project "$work/project" '{hasCompletedOnboarding: true, theme: "dark",
+    customApiKeyResponses: {approved: [$key], rejected: []},
+    projects: {($project): {hasTrustDialogAccepted: true}}}' >"$HOME/.claude.json"
+}
+# claude_turn <x11|wayland>: run it in a terminal and watch midna follow its turn.
+claude_turn() {
+  local id said
+  start stub python3 "$here/stub-claude-api.py" 8765
+  id=$("$cli" open --agent claude --name "claude-$1" --cwd "$work/project" --prompt 'What does the stub say?')
+  "$cli" focus "$id" >/dev/null
+  claude_terminal=$id
+  until_ok 90 "midna shows Claude working" in_state "$id" working
+  shot "$1-claude-working"
+  until_ok 90 "then done" in_state "$id" 'done|idle'
+  until_ok 10 "Claude shows the stub's answer" shows "$id" 40217
+  shot "$1-claude-done"
+  # Only Claude's own hooks tell midna the prompt's words and the conversation's id.
+  said=$("$cli" explain "$id")
+  ok "the state came from Claude's hooks" grep -q 'agent\.prompt_submitted.*What does the stub say' <<<"$said"
+  ok "midna knows the conversation" test "$("$cli" get "$id" --json | jq -r '.agent_info.conversation_id // empty')"
+  claude_terminal=""
+  kill "${pids[-1]}"
+}
 
 # ---------------------------------------------------------------- a signed-in user
 echo "==> $(basename "$file") on $(. /etc/os-release && echo "$PRETTY_NAME")"
@@ -134,11 +192,13 @@ unset DISPLAY WAYLAND_DISPLAY
 export LIBGL_ALWAYS_SOFTWARE=1
 for icd in /usr/share/vulkan/icd.d/lvp_icd*.json; do export VK_DRIVER_FILES=$icd; done
 
-# Setup is done, and the updater looks at the feed step 4 serves. Without --update it looks
+# Setup is done, and the updater looks at the feed step 5 serves. Without --update it looks
 # where it always does.
 mkdir -p "$home"
 echo '{"onboarding":{"finished":true}}' >"$home/app-state.json"
-if [ -n "$update" ]; then
+if [ "$update" = released ]; then
+  echo '{"version":1,"settings":{"agents.may_install_updates":true}}' >"$home/state.json"
+elif [ -n "$update" ]; then
   start feed python3 -m http.server 8791 --bind 127.0.0.1 --directory "$update"
   echo '{"version":1,"settings":{"updates.feed_url":"http://127.0.0.1:8791/linux-feed.json","agents.may_install_updates":true}}' >"$home/state.json"
 fi
@@ -178,8 +238,8 @@ echo "==> Open a terminal"
 # shellcheck disable=SC2016
 terminal=$("$cli" open --name install-check -- bash -c 'echo $((40000 + 217)); exec sleep 1000')
 until_ok 30 "the terminal shows what its program printed" shows "$terminal" 40217
-sleep 3
-if [ -n "$shots" ]; then import -window root "$shots/$kind-x11.png"; fi
+"$cli" focus "$terminal" >/dev/null
+shot x11
 ok "the app is still running" app_pid
 
 echo "==> Only the app is the owner"
@@ -190,27 +250,57 @@ cp "$home/bin/current/midna" "$work/copy/midna-app"
 ok "a copy of midna named midna-app is an agent" test "$(role_of "$work/copy/midna-app")" = agent
 ok "it can't stop midnad" not "$work/copy/midna-app" call daemon.stop
 ok "midnad still runs" daemon_is
+ok "agents.may_force_close is off" test "$(setting agents.may_force_close)" = false
+# shellcheck disable=SC2016
+refused=$("$cli" open --name renamed-copy -- bash -c '"$0" settings set agents.may_force_close true --no-wait; echo "exit=$?"; exec sleep 1000' "$work/copy/midna-app")
+until_ok 30 "the copy is refused an owner-only setting in a terminal" shows "$refused" 'exit=[1-9]'
+ok "agents.may_force_close is still off" test "$(setting agents.may_force_close)" = false
+"$cli" focus "$refused" >/dev/null
+shot x11-refused
+
+if [ -n "$claude" ]; then
+  echo "==> Claude Code"
+  install_claude
+  claude_turn x11
+fi
 
 if [ -n "$update" ]; then
   echo "==> Update"
-  newer=$(jq -r .version "$update/linux-feed.json")
+  if [ "$update" = released ]; then
+    feed="$work/linux-feed.json"
+    curl -fsSL --retry 5 https://github.com/mrgnhnt96/midna/releases/download/channels/linux-beta.json -o "$feed"
+    for s in updates.channel updates.feed_url; do
+      ok "$s is at its default" test "$("$cli" settings get "$s" --json | jq '.value == .default')" = true
+    done
+  else
+    feed="$update/linux-feed.json"
+  fi
+  newer=$(jq -r .version "$feed")
   before=$(app_pid) old_sum=$(sha256sum <"$(realpath "$app")")
   "$cli" updates check >/dev/null
   if [ "$kind" = deb ]; then
     until_ok 60 "it says $newer is out" state_is available
     ok "it names the version" test "$("$cli" updates --json | jq -r '(.status // .).available_version')" = "$newer"
     ok "it didn't replace itself" test "$(sha256sum <"$(realpath "$app")")" = "$old_sum"
+    shot x11-update-out
   else
-    until_ok 120 "it has $newer ready" state_is ready
+    until_ok 300 "it has $newer ready" state_is ready
+    shot x11-update-ready
     "$cli" updates install >/dev/null
-    until_ok 60 "the AppImage is $newer" cmp "$appimage" "$update/$(jq -r '.url | split("/") | last' "$update/linux-feed.json")"
+    until_ok 60 "the AppImage is $newer" appimage_is "$(jq -r .sha256 "$feed")"
     until_ok 60 "the app started again" app_changed "$before"
     until_ok 60 "its window is open" xdotool search --onlyvisible --class "$id"
     said=$(reported_at)
+    sleep 2 # it's in whole seconds
     "$cli" updates check >/dev/null
     until_ok 60 "it's still the owner's" reported_since "$said"
     ok "midnad didn't turn it down" not refused_app
     ok "it runs $newer" grep -q "^Midna $newer appimage\." "$(dirname "$(readlink "/proc/$(app_pid)/exe")")/midna-bundle.txt"
+    if [ "$update" = released ]; then
+      version=$newer
+      until_ok 120 "midnad is $newer too" daemon_is
+    fi
+    shot x11-updated
   fi
   ok "the terminal is still running" shows "$terminal" 40217
 fi
@@ -243,9 +333,9 @@ until_ok 60 "its window is open" window_up
 until_ok 60 "it's the owner's" reported
 ok "midnad didn't turn it down" not refused_app
 until_ok 30 "it opened the folder" folder_open
-sleep 3
-if [ -n "$shots" ]; then grim "$shots/$kind-wayland.png"; fi
+shot wayland
 ok "the app is still running" app_pid
+if [ -n "$claude" ]; then claude_turn wayland; fi
 
 echo "==> Uninstall"
 if [ "$kind" = deb ]; then
