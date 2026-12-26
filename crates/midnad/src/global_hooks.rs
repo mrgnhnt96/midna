@@ -7,7 +7,9 @@
 //!
 //! Nothing here may affect other apps:
 //! - every entry is guarded in the shell: outside a midna terminal (`MIDNA_SESSION` unset) the
-//!   `midna` binary never even runs, and a missing binary is skipped instead of failing the hook;
+//!   `midna` binary never even runs, and a missing binary is skipped instead of failing the hook.
+//!   Windows has no shell that is always there, so `midna.exe` itself runs and does nothing
+//!   outside a midna terminal;
 //! - Codex has a single `notify` command, so midna's wraps the one already there and runs it
 //!   with the same arguments; uninstall puts the original back;
 //! - Claude's other settings (its own `statusLine`, the user's hooks) are left as they are, and
@@ -56,13 +58,21 @@ pub fn codex_path(d: &Daemon) -> PathBuf {
 
 // ------------------------------------------------------------------ claude
 
-pub fn claude_command(cli: &str) -> String {
+#[cfg(unix)]
+fn claude_hook(cli: &str) -> Value {
     let q = sh_quote(cli);
-    format!(r#"[ -n "$MIDNA_SESSION" ] && [ -x {q} ] && exec {q} hook claude {GLOBAL_FLAG} || true"#)
+    json!({ "type": "command", "command": format!(r#"[ -n "$MIDNA_SESSION" ] && [ -x {q} ] && exec {q} hook claude {GLOBAL_FLAG} || true"#) })
+}
+
+/// Windows: no shell to check anything first (see `hooks::claude_hook`). The CLI itself reports
+/// nothing outside a midna terminal, and `global_cli` stays in place across updates.
+#[cfg(windows)]
+fn claude_hook(cli: &str) -> Value {
+    crate::hooks::claude_hook(cli, &["hook", "claude", GLOBAL_FLAG])
 }
 
 fn claude_entry(ev: &str, cli: &str) -> Value {
-    let mut h = json!({ "type": "command", "command": claude_command(cli) });
+    let mut h = claude_hook(cli);
     if ev == "PreToolUse" {
         h["timeout"] = json!(600);
     }
@@ -74,8 +84,9 @@ fn claude_entry(ev: &str, cli: &str) -> Value {
     Value::Object(entry)
 }
 
+/// Either form: the shell line, which older versions wrote on Windows too, or the program with `args`.
 fn is_ours(hook: &Value) -> bool {
-    hook.get("command").and_then(Value::as_str).is_some_and(|c| c.contains(&format!(" hook claude {GLOBAL_FLAG}")))
+    hook.get("command").and_then(Value::as_str).is_some_and(|c| c.contains(&format!(" hook claude {GLOBAL_FLAG}"))) || hook.get("args") == Some(&json!(["hook", "claude", GLOBAL_FLAG]))
 }
 
 /// midna's entries per event (an entry counts if any of its hooks is ours).
@@ -138,8 +149,8 @@ fn claude_state(settings: &Value, cli: &str) -> (&'static str, Option<String>) {
     if ours.len() == want.len() && want.iter().all(|w| ours.contains(w)) {
         return ("current", None);
     }
-    let expected = claude_command(cli);
-    let old_path = ours.iter().flat_map(|(_, e)| e["hooks"].as_array().cloned().unwrap_or_default()).filter(is_ours).any(|h| h["command"] != json!(expected));
+    let expected = claude_hook(cli);
+    let old_path = ours.iter().flat_map(|(_, e)| e["hooks"].as_array().cloned().unwrap_or_default()).filter(is_ours).any(|h| h["command"] != expected["command"] || h["args"] != expected["args"]);
     let missing: Vec<&str> = CLAUDE_EVENTS.iter().copied().filter(|ev| !ours.iter().any(|(e, _)| e == ev)).collect();
     let detail = if old_path {
         "They run an older midna, or one from another location.".to_string()
@@ -580,12 +591,37 @@ mod tests {
         assert!(detail.unwrap().contains("PermissionRequest"));
     }
 
+    /// A Windows install from before the hooks ran without a shell shows as out of date, and
+    /// both forms are recognized: installing again replaces the old one, and uninstall removes either.
+    #[test]
+    fn claude_recognizes_the_shell_and_the_direct_form() {
+        let sh = json!({ "type": "command", "command": format!(r#"[ -n "$MIDNA_SESSION" ] && [ -x '{CLI}' ] && exec '{CLI}' hook claude --global || true"#) });
+        let direct = json!({ "type": "command", "command": CLI, "args": ["hook", "claude", "--global"] });
+        let other = if cfg!(windows) { &sh } else { &direct };
+        assert_eq!(claude_hook(CLI), if cfg!(windows) { direct.clone() } else { sh.clone() });
+        let mut v = claude_with(&json!({}), CLI);
+        for entries in v["hooks"].as_object_mut().unwrap().values_mut() {
+            entries[0]["hooks"][0] = other.clone();
+        }
+        let (st, detail) = claude_state(&v, CLI);
+        assert_eq!(st, "stale");
+        assert!(detail.unwrap().contains("older midna"));
+        assert_eq!(claude_with(&v, CLI), claude_with(&json!({}), CLI));
+        claude_strip(&mut v);
+        assert_eq!(v, json!({}));
+        // someone else's hook with arguments isn't ours
+        assert!(!is_ours(&json!({ "type": "command", "command": CLI, "args": ["hook", "claude"] })));
+    }
+
+    // Windows has no shell line (midna-cli's `hook_claude_…` tests cover midna.exe outside midna).
+    #[cfg(unix)]
     #[test]
     fn claude_command_is_inert_outside_midna() {
-        let cmd = claude_command("/nonexistent/midna");
+        let hook = claude_hook("/nonexistent/midna");
+        let cmd = hook["command"].as_str().unwrap();
         let run = |envs: &[(&str, &str)]| {
             let mut c = std::process::Command::new(crate::sys::posix_sh());
-            c.arg("-c").arg(&cmd).env_remove("MIDNA_SESSION");
+            c.arg("-c").arg(cmd).env_remove("MIDNA_SESSION");
             for (k, v) in envs {
                 c.env(k, v);
             }
