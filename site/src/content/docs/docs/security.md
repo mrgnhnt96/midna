@@ -22,7 +22,10 @@ When an agent tries one of these, it becomes a [Needs you](/docs/agents/#needs-y
 
 midna decides from the process on the other end of its socket:
 
-- **The Midna app is you.** Release builds check the caller's code signature: Midna, signed by the same Apple team as the daemon.
+- **The Midna app is you.** How a release build knows it depends on the system:
+  - On a Mac, by its code signature: Midna, signed by the same Apple team as the daemon.
+  - On Linux, by midna's release signature on the app's file. It must also run as you and not have come from the daemon or one of its terminals.
+  - On Windows, where the builds aren't code-signed, by the installed app's file and its hash. It must also run as you and not have come from a midna terminal.
 - **Anything running inside a midna terminal is an agent**, including a copy of the app started from a shell.
 - **Everything else is an agent too.**
 
@@ -30,9 +33,9 @@ A connection can lower its role, never raise it, and a terminal can only speak f
 
 ## The same-user limitation
 
-`midnad`, the app and every agent run as the same macOS user, and macOS doesn't isolate one user's processes from each other. Outside midna's interfaces, an agent could read and write midna's state files, kill `midnad`, or reach webhook secrets in your Keychain behind its own access prompt.
+`midnad`, the app and every agent run as the same user, and your system doesn't fully isolate one user's processes from each other. Outside midna's interfaces, an agent could read and write midna's state files, kill `midnad`, or try to reach webhook secrets in your Keychain, Credential Manager or Linux keyring.
 
-So the boundary is a **guardrail, not a security boundary** against a malicious local process. It keeps a well-meaning or confused agent from acting as you through midna. If you run untrusted code with agents, run them as a different macOS user.
+So the boundary is a **guardrail, not a security boundary** against a malicious local process. It keeps a well-meaning or confused agent from acting as you through midna. If you run untrusted code with agents, run them as a different user.
 
 ## Accessibility
 
@@ -43,15 +46,15 @@ macOS may treat a process in a midna terminal as part of Midna for privacy permi
 - Every delivery must be signed with the trigger's secret (HMAC-SHA256, compared in constant time). Unsigned or wrongly signed requests run nothing.
 - A delivery runs once, even if the same signed body is sent again under a new id.
 - The receiver limits request size and requests in flight.
-- Secrets live in your Keychain and are never shown again, returned to agents or logged.
+- Secrets live in your Keychain, Credential Manager or Linux keyring and are never shown again, returned to agents or logged.
 - Webhook text is marked as untrusted in prompts, and agents started by webhooks run supervised. See [Triggers](/docs/triggers/#untrusted-input).
 
 Replaying a stored delivery doesn't re-check its signature, and agents may replay.
 
 ## Files and builds
 
-midna's data folder and socket are private to your user (`0700` and `0600`).
+midna's data folder and socket are private to your user (`0700` and `0600` on Mac and Linux; on Windows, by being in your own `%LOCALAPPDATA%`).
 
-The checks above rely on code signing. A build you make yourself without a Developer ID certificate recognizes the app by name, which another program can imitate. Use the signed releases for real work.
+The Mac check relies on code signing. A Mac build you make yourself without a Developer ID certificate recognizes the app by name, which another program can imitate. Use the released builds for real work.
 
 If you find a way around the boundary, please [open an issue](https://github.com/mrgnhnt96/midna/issues/new/choose).
