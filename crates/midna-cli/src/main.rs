@@ -617,13 +617,11 @@ fn run(a: &Args) -> Res {
 
 /// Hand `path` (a file: its folder) to the Midna app, the way Finder's "Open in Midna" does: it
 /// comes to the front on a shell already there, else a new one. Launches the app if it's not running.
+#[cfg(target_os = "macos")]
 fn open_folder(a: &Args, path: &str) -> Res {
     a.check(&[])?;
     if a.pos.len() > 1 {
         return Err(Fail::Usage(format!("one folder at a time: `midna {path}`")));
-    }
-    if cfg!(not(target_os = "macos")) {
-        return Err(Fail::Usage(format!("`midna {path}` opens a folder in the app on macOS only for now; use `midna open --cwd {path}`")));
     }
     let abs = std::fs::canonicalize(path).map_err(|e| Fail::Usage(format!("{path}: {e}")))?;
     let bundle = midna_proto::paths::app_id();
@@ -633,6 +631,57 @@ fn open_folder(a: &Args, path: &str) -> Res {
         Ok(_) => Err(Fail::Other(format!("could not open {} in the Midna app ({bundle}); is it installed?", abs.display()))),
         Err(e) => Err(Fail::Other(format!("open: {e}"))),
     }
+}
+
+/// The same on Linux, with the app the last launch left the path of ([`paths::app_path_file`]).
+/// The user's systemd starts it, not this process: an app started from one of Midna's terminals
+/// would count as that terminal's agent (docs/SECURITY.md, Role detection).
+///
+/// [`paths::app_path_file`]: midna_proto::paths::app_path_file
+#[cfg(target_os = "linux")]
+fn open_folder(a: &Args, path: &str) -> Res {
+    a.check(&[])?;
+    if a.pos.len() > 1 {
+        return Err(Fail::Usage(format!("one folder at a time: `midna {path}`")));
+    }
+    let abs = std::fs::canonicalize(path).map_err(|e| Fail::Usage(format!("{path}: {e}")))?;
+    let dir = if abs.is_dir() { abs.as_path() } else { abs.parent().unwrap_or(&abs) };
+    let home = midna_proto::paths::midna_home();
+    let app = std::fs::read_to_string(midna_proto::paths::app_path_file(&home)).unwrap_or_default();
+    let app = std::path::Path::new(app.trim_end_matches('\n'));
+    if !app.is_file() {
+        return Err(Fail::Other("can't tell where the Midna app is; open it once yourself, then try again".into()));
+    }
+    let o = systemd_run(app, dir, &home, |k| std::env::var(k).ok()).output().map_err(|e| Fail::Other(format!("systemd-run: {e}")))?;
+    if o.status.success() {
+        return Ok(());
+    }
+    Err(Fail::Other(format!("could not start the Midna app: {}", String::from_utf8_lossy(&o.stderr).trim())))
+}
+
+/// `systemd-run` starting `app` on `dir` in a service of its own. `KillMode=process`: what the app
+/// starts (a browser, its own next version after an update) stays when it quits.
+#[cfg(target_os = "linux")]
+fn systemd_run(app: &std::path::Path, dir: &std::path::Path, home: &std::path::Path, env: impl Fn(&str) -> Option<String>) -> std::process::Command {
+    let mut cmd = std::process::Command::new("systemd-run");
+    cmd.args(["--user", "--collect", "--quiet", "-p", "KillMode=process"]);
+    // A desktop gives systemd these itself; a bare window manager may not.
+    for k in ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE"] {
+        if let Some(v) = env(k).filter(|v| !v.is_empty()) {
+            cmd.arg(format!("--setenv={k}={v}"));
+        }
+    }
+    if home != midna_proto::paths::production_home() && !midna_proto::paths::is_dev() {
+        cmd.arg(format!("--setenv=MIDNA_HOME={}", home.display()));
+    }
+    // systemd fills in $NAME in a service's arguments; `$$` is a plain `$`.
+    cmd.arg("--").arg(app).arg(dir.to_string_lossy().replace('$', "$$"));
+    cmd
+}
+
+#[cfg(windows)]
+fn open_folder(_a: &Args, path: &str) -> Res {
+    Err(Fail::Usage(format!("`midna {path}` doesn't open a folder in the app on Windows yet; use `midna open --cwd {path}`")))
 }
 
 fn open(a: &Args, out: OutFn) -> Res {
@@ -2114,6 +2163,21 @@ mod tests {
         assert_eq!(split_commands(&words(&["make"])), Ok(words(&["make"])));
         assert!(split_commands(&words(&["git", "commit", "-m", "fix it"])).unwrap_err().contains("`-m`"));
         assert!(split_commands(&[]).is_err());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_folder_opens_through_the_users_systemd() {
+        use std::path::Path;
+        let env = |k: &str| match k {
+            "DISPLAY" => Some(":0".to_string()),
+            "WAYLAND_DISPLAY" => Some(String::new()),
+            _ => None,
+        };
+        let args = |home: &Path| super::systemd_run(Path::new("/usr/bin/midna-app"), Path::new("/a/$HOME b"), home, env).get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let usual = args(&midna_proto::paths::production_home());
+        assert_eq!(usual, ["--user", "--collect", "--quiet", "-p", "KillMode=process", "--setenv=DISPLAY=:0", "--", "/usr/bin/midna-app", "/a/$$HOME b"]);
+        assert_eq!(args(Path::new("/tmp/h")).contains(&"--setenv=MIDNA_HOME=/tmp/h".to_string()), !midna_proto::paths::is_dev());
     }
 
     fn params(args: &[&str]) -> serde_json::Value {

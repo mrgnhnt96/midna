@@ -22,6 +22,9 @@ const MARKER: &str = "# Added by Midna (setting finder.quick_action).";
 /// extension (`<bundle id>.finder-sync`); dev builds outside a bundle have none.
 pub fn sync(enabled: bool) {
     static LAST: Mutex<Option<bool>> = Mutex::new(None);
+    if !cfg!(target_os = "macos") {
+        return;
+    }
     let crate::install::Mode::Installed { bundle } = crate::install::mode() else {
         return;
     };
@@ -88,8 +91,11 @@ fn uninstall(dir: &Path) -> std::io::Result<bool> {
 
 /// The folder a URL from macOS names (a file: its folder): a `file://` URL, or the Finder
 /// extension's `<bundle id>://open?path=<path>` (the sandbox keeps it from sending file URLs).
-/// None for other URLs.
+/// None for other URLs. On Linux also a plain absolute path (`midna <folder>`).
 pub fn folder_of(url: &str) -> Option<String> {
+    if cfg!(target_os = "linux") && url.starts_with('/') {
+        return dir_of(PathBuf::from(url));
+    }
     let raw = match url.strip_prefix("file://") {
         Some(p) => p,
         None => {
@@ -103,7 +109,11 @@ pub fn folder_of(url: &str) -> Option<String> {
     // Windows: `file:///C:/x` names `C:/x`.
     #[cfg(windows)]
     let raw = raw.strip_prefix('/').filter(|r| r.as_bytes().get(1) == Some(&b':')).unwrap_or(raw);
-    let path = PathBuf::from(percent_decode(raw));
+    dir_of(PathBuf::from(percent_decode(raw)))
+}
+
+/// `path`, or the folder it's in when it isn't one, with no separator at the end.
+fn dir_of(path: PathBuf) -> Option<String> {
     let dir = if path.is_dir() { path } else { path.parent()?.to_path_buf() };
     let s = midna_proto::paths::trim_end_sep(&dir.to_string_lossy()).to_string();
     Some(if s.is_empty() { "/".into() } else { s })
@@ -187,6 +197,9 @@ mod tests {
         assert_eq!(folder_of(&format!("com.mrgnhnt.midna.dev://open?path={t}/missing%20file.txt")).as_deref(), Some(t.as_str()));
         assert_eq!(folder_of(&format!("com.mrgnhnt.midna://open?path={t}")).as_deref(), Some(t.as_str()));
         assert_eq!(folder_of(&format!("other://open?path={t}")), None);
+        // `midna <folder>` on Linux hands over the plain path, whatever it holds.
+        assert_eq!(folder_of(&t).as_deref(), cfg!(target_os = "linux").then_some(t.as_str()));
+        assert_eq!(folder_of(&format!("{t}/50%25 gone")).as_deref(), cfg!(target_os = "linux").then_some(t.as_str()));
     }
 
     #[test]

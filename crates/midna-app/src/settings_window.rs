@@ -2232,6 +2232,17 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
             Who::Human,
             false,
         ),
+        Some(UpdateState::Available { version, .. }) => row(
+            "Update",
+            t.accent,
+            format!("{version} is out"),
+            t.fg,
+            Some(("Get it".into(), Act::Url(crate::lifecycle::release_page(version)), true)),
+            why_by_hand(),
+            "midna updates check",
+            Who::Human,
+            false,
+        ),
         Some(UpdateState::Applying { version }) => {
             row("Update", t.accent, format!("Installing {version}…"), t.fg, None, "midna restarts in a moment.".into(), "midna updates check", Who::Human, false)
         }
@@ -2304,7 +2315,7 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
     let cli = match snap.as_ref().map(|s| &s.cli) {
         _ if dev => row("midna CLI", t.dim, "Dev build: target/debug/midna".into(), t.dim, None, why_cli.into(), "midna --help", Who::Human, false),
         Some(CliLink::Linked { link }) => {
-            let note = os(why_cli, "The midna command for agents outside Midna. Its folder is on your Path: a terminal opened before the install needs reopening to have it.");
+            let note = os(why_cli, midna_proto::pc!("The midna command for agents outside Midna. Its folder is on your Path: a terminal opened before the install needs reopening to have it.", "The midna command for agents outside Midna (Midna's own terminals already have it)."));
             row("midna CLI", t.ok, link.display().to_string(), t.fg, None, note.into(), "midna --help", Who::Human, false)
         }
         // Windows: midna.exe is copied there, and the button puts the folder back on the user's
@@ -2331,7 +2342,13 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
                 if installed { format!("In {} (not on PATH)", dir.display()) } else { "Not installed".into() },
                 t.need,
                 (!installed).then(|| (format!("Install to {}", dir.display()), Act::Life(Cmd::InstallCli), false)),
-                format!("{} isn't on your shell's PATH. Add it yourself (midna never edits shell files): export PATH=\"{}:$PATH\"", dir.display(), dir.display()),
+                format!(
+                    "{} isn't on your shell's PATH. {}Add it yourself (midna never edits shell files): export PATH=\"{}:$PATH\"",
+                    dir.display(),
+                    // Ubuntu's and Fedora's own shell files add ~/.local/bin once it exists.
+                    if cfg!(target_os = "linux") { "Signing out and in may be enough. " } else { "" },
+                    dir.display()
+                ),
                 "midna --help",
                 Who::Human,
                 false,
@@ -2343,7 +2360,7 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
             format!("{} is something else", link.display()),
             t.need,
             None,
-            os("Left alone. Remove it to let midna link its CLI there.", "Left alone. Remove it and reopen Midna to let it copy its CLI there.").into(),
+            os("Left alone. Remove it to let midna link its CLI there.", midna_proto::pc!("Left alone. Remove it and reopen Midna to let it copy its CLI there.", "Left alone. Remove it and reopen Midna to let it link its CLI there.")).into(),
             "",
             Who::Human,
             false,
@@ -2354,6 +2371,15 @@ fn lifecycle_rows(t: &Theme) -> LifeRows {
         Some(CliLink::Dev) | None => row("midna CLI", t.dim, "Checking…".into(), t.dim, None, why_cli.into(), "", Who::Human, false),
     };
     LifeRows { update, login, cli }
+}
+
+/// The note of an update this install can't put in itself (Linux only).
+fn why_by_hand() -> String {
+    #[cfg(target_os = "linux")]
+    let why = crate::install::why_not_itself();
+    #[cfg(not(target_os = "linux"))]
+    let why = String::new();
+    format!("{why} Download the new version, install it, then quit and reopen Midna.").trim_start().to_string()
 }
 
 /// Placeholder color for plain text values (resolved to `t.fg` at render).

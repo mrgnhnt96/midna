@@ -8,7 +8,7 @@
 //! - `MIDNA_UPDATE_CHECK_SECS` overrides the 6h interval (first check is ~5s after launch).
 //! - `MIDNA_DEBUG_UPDATE=apply` installs an update (and relaunches) as soon as it's ready.
 //! - `MIDNA_DEBUG_DAEMON_WAITING=a,b` shows the daemon's restart waiting for agents a and b.
-//! - `MIDNA_DEBUG_UPDATE_STATE=ready:0.2.0` (or `downloading:`, `applying:`, `failed:<error>`)
+//! - `MIDNA_DEBUG_UPDATE_STATE=ready:0.2.0` (or `available:`, `downloading:`, `applying:`, `failed:<error>`)
 //!   shows that update state, for screenshots of a development build.
 //!
 //! A busy Mac (midnad answers daemon.upgrade with BUSY) postpones moving the daemon onto the
@@ -34,6 +34,10 @@ pub enum UpdateState {
     Idle,
     Checking,
     UpToDate { at: Instant },
+    /// Linux: a newer version is out, but this install doesn't replace itself (a .deb): the human
+    /// gets it from [`release_page`].
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    Available { version: String, notes: String },
     Downloading { version: String },
     Ready { version: String, notes: String, app: PathBuf },
     Applying { version: String },
@@ -213,6 +217,7 @@ fn debug_update_state() -> Option<UpdateState> {
     let version = arg.to_string();
     Some(match state {
         "ready" => UpdateState::Ready { version, notes: String::new(), app: PathBuf::new() },
+        "available" => UpdateState::Available { version, notes: String::new() },
         "downloading" => UpdateState::Downloading { version },
         "applying" => UpdateState::Applying { version },
         "failed" => UpdateState::Failed { error: arg.to_string(), at: Instant::now() },
@@ -237,6 +242,11 @@ pub fn updates_status() -> Value {
         UpdateState::UpToDate { at } => {
             v["state"] = json!("up_to_date");
             v["last_checked_at"] = json!(ago(at));
+        }
+        UpdateState::Available { version, notes } => {
+            v["state"] = json!("available");
+            v["available_version"] = json!(version);
+            v["notes"] = json!(notes);
         }
         UpdateState::Downloading { version } => {
             v["state"] = json!("downloading");
@@ -283,8 +293,20 @@ pub fn on_daemon_command(action: &str, cx: &mut App) -> Option<String> {
             command(Cmd::Apply, cx);
             None
         }
+        #[cfg(target_os = "linux")]
+        ("install", UpdateState::Available { version, .. }) => Some(format!("{} Get {version} from {}.", install::why_not_itself(), release_page(version))),
         ("install", _) => Some("No update is ready to install yet.".into()),
         _ => None,
+    }
+}
+
+/// The web page of `version`'s release, on the site this build's updates come from. `version` is
+/// the feed's signed one; the feed's own URL is never opened.
+pub fn release_page(version: &str) -> String {
+    let base = [midna_proto::settings::DEFAULT_FEED_URL, midna_proto::settings::UPSTREAM_FEED_URL].iter().find_map(|u| u.split_once("/releases/download/")).map_or("", |(base, _)| base);
+    match semver::Version::parse(version) {
+        Ok(v) => format!("{base}/releases/tag/v{v}"),
+        Err(_) => format!("{base}/releases"),
     }
 }
 
@@ -416,13 +438,26 @@ impl Worker {
                 log(&format!("settings apps entry: {e}"));
             }
         }
+        // Linux: how `midna <folder>` and the desktop start the app.
+        #[cfg(target_os = "linux")]
+        {
+            if let Err(e) = install::note_program(bundle, &home) {
+                log(&format!("app path: {e}"));
+            }
+            if let Err(e) = install::sync_desktop_entry(bundle) {
+                log(&format!("desktop entry: {e}"));
+            }
+        }
         // 2. the login item
+        #[cfg(target_os = "linux")]
+        let mut login = install::register_at_launch(bundle);
+        #[cfg(not(target_os = "linux"))]
         let mut login = install::register(bundle);
         log(&format!("login item: {login:?}"));
         self.send(Msg::Login(login.clone()));
-        // 3. the CLI for agents (macOS: a symlink, shell files are never edited; Windows: a copy,
-        // its folder added to the user's Path)
-        let cli = self.link_cli(&home, false);
+        // 3. the CLI for agents (macOS and Linux: a symlink, shell files are never edited; Windows: a
+        // copy, its folder added to the user's Path)
+        let cli = self.link_cli(bundle, &home, false);
         self.send(Msg::Cli(cli));
         // 4. the daemon: running, and running the installed build
         let socket = crate::backend::daemon::socket_path();
@@ -474,7 +509,7 @@ impl Worker {
                     upgrade(&self, false, false, &mut retry_upgrade, &mut asked);
                 } else if !kicked && matches!(login, LoginItem::Enabled | LoginItem::Legacy) && started.elapsed() > Duration::from_secs(4) {
                     kicked = true;
-                    log("daemon not answering; launchctl kickstart");
+                    log("daemon not answering; starting its service");
                     install::kickstart(bundle);
                 }
             }
@@ -502,7 +537,7 @@ impl Worker {
                 }
                 Ok(Cmd::OpenLoginItems) => install::open_login_items(),
                 Ok(Cmd::InstallCli) => {
-                    let cli = self.link_cli(&home, true);
+                    let cli = self.link_cli(bundle, &home, true);
                     self.send(Msg::Cli(cli));
                 }
                 Ok(Cmd::UpgradeDaemon) => upgrade(&self, false, true, &mut retry_upgrade, &mut asked),
@@ -522,10 +557,17 @@ impl Worker {
         }
     }
 
-    fn link_cli(&self, home: &Path, force: bool) -> CliLink {
-        // Already ours and current: no need to ask the login shell for PATH.
+    #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
+    fn link_cli(&self, bundle: &Path, home: &Path, force: bool) -> CliLink {
+        // A .deb put it on everyone's PATH.
+        #[cfg(target_os = "linux")]
+        if let Some(link) = install::packaged_cli(bundle) {
+            return CliLink::Linked { link };
+        }
+        // Already ours and current: no need to ask the login shell for PATH. (On Linux it's linked
+        // even where PATH doesn't have it yet, so that says nothing.)
         let link = install::cli_link_dir().join("midna");
-        if !force && std::fs::read_link(&link).is_ok_and(|t| t == home.join("bin/current/midna")) {
+        if !force && !cfg!(target_os = "linux") && std::fs::read_link(&link).is_ok_and(|t| t == home.join("bin/current/midna")) {
             return CliLink::Linked { link };
         }
         let shell_path = if install::cli_link_dir_pinned() { None } else { install::login_shell_path() };
@@ -614,6 +656,10 @@ impl Worker {
                 return Ok(UpdateState::UpToDate { at: Instant::now() });
             }
             log(&format!("update {} available ({url})", e.version));
+            #[cfg(target_os = "linux")]
+            if !install::updates_itself() {
+                return Ok(UpdateState::Available { version: e.version, notes: e.notes });
+            }
             self.send(Msg::Update(UpdateState::Downloading { version: e.version.clone() }));
             let dir = home.join("updates").join(&e.version);
             let archive = updater::download(&e, &dir)?;
@@ -673,7 +719,9 @@ impl Worker {
 ///   where Settings ▸ Apps' Uninstall runs it: first quit the app, which would start midnad
 ///   again; also remove the CLI copy, the folder the install added to the user's Path, the Start
 ///   menu entry and the Settings ▸ Apps entry, and,
-///   once this has exited, the app's folder.)
+///   once this has exited, the app's folder. Linux, which a .deb's removal runs too: first quit the
+///   app; also remove the desktop entry and icon an AppImage added. Not from one of midna's own
+///   terminals, which it would close under itself.)
 /// - `--start-daemon` (Windows, what the login entry runs): start the installed midnad, with no
 ///   window, unless it's already answering.
 /// - `--install` (Windows, a packaged build): install it with no window and exit
@@ -736,7 +784,18 @@ pub fn headless(args: &[String]) -> Option<i32> {
             }
         };
     }
-    #[cfg(windows)]
+    #[cfg(target_os = "linux")]
+    {
+        if install::in_own_terminal() {
+            eprintln!("midna-app --uninstall: this terminal is one of Midna's, and would close halfway. Run it in another one.");
+            return Some(1);
+        }
+        if let Some(other) = install::other_program(&bundle, &midna_proto::paths::midna_home()) {
+            println!("Midna now runs from {}; nothing to remove", other.display());
+            return Some(0);
+        }
+    }
+    #[cfg(any(windows, target_os = "linux"))]
     if crate::instance::ask_to_quit() {
         println!("quitting the app");
         let t0 = Instant::now();
@@ -770,6 +829,16 @@ pub fn headless(args: &[String]) -> Option<i32> {
     if std::fs::read_link(&link).is_ok_and(|t| t.ends_with("bin/current/midna")) && std::fs::remove_file(&link).is_ok() {
         println!("removed {}", link.display());
     }
+    #[cfg(target_os = "linux")]
+    {
+        for removed in install::remove_desktop_entry() {
+            println!("removed {}", removed.display());
+        }
+        let _ = std::fs::remove_file(midna_proto::paths::app_path_file(&midna_proto::paths::midna_home()));
+        if let Some(file) = install::appimage() {
+            println!("Midna is off this account; delete {} to finish", file.display());
+        }
+    }
     #[cfg(windows)]
     {
         for removed in [install::unlink_cli(), install::remove_from_start_menu()].into_iter().flatten() {
@@ -798,7 +867,23 @@ pub fn headless(args: &[String]) -> Option<i32> {
 pub fn status_text(u: &UpdateState) -> Option<String> {
     match u {
         UpdateState::Ready { version, .. } => Some(format!("Update ready ({version}) · restart to apply")),
+        UpdateState::Available { version, .. } => Some(format!("Midna {version} is out")),
         UpdateState::Applying { version } => Some(format!("Installing {version}…")),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::release_page;
+
+    #[test]
+    fn a_release_page_is_the_versions_own_or_the_list() {
+        if midna_proto::settings::DEFAULT_FEED_URL != midna_proto::settings::UPSTREAM_FEED_URL {
+            return;
+        }
+        let base = "https://github.com/mrgnhnt96/midna/releases";
+        assert_eq!(release_page("0.1.0-beta.77"), format!("{base}/tag/v0.1.0-beta.77"));
+        assert_eq!(release_page("../../evil"), base);
     }
 }

@@ -74,6 +74,8 @@ mod theme;
 mod ui;
 mod updater;
 mod used;
+#[cfg(target_os = "linux")]
+mod update_linux;
 #[cfg(windows)]
 mod update_windows;
 mod windows;
@@ -87,6 +89,8 @@ use theme::Theme;
 fn main() {
     #[cfg(unix)]
     unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
+    #[cfg(target_os = "linux")]
+    install::take_appimage_env();
     if let Some(code) = lifecycle::headless(&std::env::args().collect::<Vec<_>>()) {
         std::process::exit(code);
     }
@@ -102,10 +106,27 @@ fn main() {
     // exits (macOS does this itself). A fake backend, Slate and snapshot runs stand apart.
     #[cfg(any(windows, target_os = "linux"))]
     let (stx, srx) = async_channel::unbounded::<()>();
+    // Folders from Finder's "Open in Midna" (finder.rs), dropped on the Dock icon, or on Linux from
+    // `midna <folder>`; they can arrive before the windows exist, so they wait in a channel.
+    let (otx, orx) = async_channel::unbounded::<Vec<String>>();
+    #[cfg(windows)]
+    let first = || instance::claim(move || drop(stx.try_send(())));
+    #[cfg(target_os = "linux")]
+    let first = || {
+        // `midna-app <folder>`: this app opens it, or the one already running does.
+        let folder = std::env::args().skip(1).find(|a| !a.starts_with('-')).and_then(|a| std::path::absolute(a).ok()).filter(|p| p.is_dir()).map(|p| p.to_string_lossy().into_owned());
+        let handed = otx.clone();
+        let first = instance::claim(folder.as_deref(), move |folder| match folder {
+            Some(f) => drop(handed.try_send(vec![f])),
+            None => drop(stx.try_send(())),
+        });
+        if let Some(f) = folder.filter(|_| first) {
+            let _ = otx.try_send(vec![f]);
+        }
+        first
+    };
     #[cfg(any(windows, target_os = "linux"))]
-    if single_instance() && !instance::claim(move || {
-        let _ = stx.try_send(());
-    }) {
+    if single_instance() && !first() {
         lifecycle::log(&format!("launch: already running for {}, brought it to the front", midna_proto::paths::midna_home().display()));
         return;
     }
@@ -113,9 +134,6 @@ fn main() {
     std::thread::spawn(annotate::sweep);
     let w: f32 = std::env::var("MIDNA_W").ok().and_then(|v| v.parse().ok()).unwrap_or(1280.);
     let h: f32 = std::env::var("MIDNA_H").ok().and_then(|v| v.parse().ok()).unwrap_or(800.);
-    // Folders from Finder's "Open in Midna" (finder.rs) or dropped on the Dock icon; they can
-    // arrive before the windows exist, so they wait in a channel.
-    let (otx, orx) = async_channel::unbounded::<Vec<String>>();
     let app = hidden::application(gpui_kit::application()).with_assets(icons::Assets);
     app.on_open_urls(move |urls| drop(otx.try_send(urls)));
     app.run(move |cx| {
