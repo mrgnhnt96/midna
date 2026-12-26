@@ -391,7 +391,7 @@ mod tests {
         assert_eq!(tip(0, &[tab("Home Mac Studio", 1, false)]), "Nothing on this Mac · 1 on Home Mac Studio");
         assert_eq!(tip(3, &[tab("Studio", 0, false), tab("Air", 2, true)]), "3 on this Mac · nothing on Studio · 2 on Air (asleep)");
         let both = keys("⌘J", "⌥⌘J");
-        assert_eq!(spoken(2, &[tab("Studio", 1, false)], &both), "Needs you: 2 on this Mac · 1 on Studio. ⌘J next on this window's Mac · ⌥⌘J next anywhere");
+        assert_eq!(spoken(2, &[tab("Studio", 1, false)], &both), format!("Needs you: 2 on this Mac · 1 on Studio. {both}"));
         assert_eq!(spoken(2, &[tab("Studio", 1, false)], ""), "Needs you: 2 on this Mac · 1 on Studio");
     }
 
@@ -414,9 +414,10 @@ mod tests {
 
     #[test]
     fn the_keys_follow_their_bindings() {
-        assert_eq!(keys("⌘J", "⌥⌘J"), "⌘J next on this window's Mac · ⌥⌘J next anywhere");
-        assert_eq!(keys("⌃J", "⇧⌃J"), "⌃J next on this window's Mac · ⇧⌃J next anywhere");
-        assert_eq!(keys("⌘J", ""), "⌘J next on this window's Mac");
+        let next = os("next on this window's Mac", "next");
+        assert_eq!(keys("⌘J", "⌥⌘J"), format!("⌘J {next} · ⌥⌘J next anywhere"));
+        assert_eq!(keys("⌃J", "⇧⌃J"), format!("⌃J {next} · ⇧⌃J next anywhere"));
+        assert_eq!(keys("⌘J", ""), format!("⌘J {next}"));
         assert_eq!(keys("", ""), "");
     }
 

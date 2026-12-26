@@ -367,14 +367,15 @@ mod tests {
 
     #[test]
     fn a_calm_cpu_still_says_when_memory_or_the_load_is_the_trouble() {
-        use crate::ui::system_window::verdict;
+        use crate::ui::system_window::{COMPUTER, verdict};
+        use midna_proto::wording::os;
         use midna_proto::{SystemLoad, system::MemoryPressure};
         let calm = SystemLoad { cpu_percent: 30, load1: 4., cpus: 12, ..Default::default() };
-        assert_eq!(verdict(&calm).0, "Your Mac has calmed down");
+        assert_eq!(verdict(&calm).0, format!("Your {COMPUTER} has calmed down"));
         let short = SystemLoad { memory_pressure: MemoryPressure::Warning, memory_held: true, memory_available_bytes: 60 << 20, busy: true, ..calm.clone() };
-        assert_eq!(verdict(&short), ("Your Mac is short of memory".into(), "macOS's memory pressure is warning, 60 MB free. Agents wait before starting more builds, tests or subagents.".into()));
+        assert_eq!(verdict(&short), (format!("Your {COMPUTER} is short of memory"), format!("{}'s memory pressure is warning, 60 MB free. Agents wait before starting more builds, tests or subagents.", os("macOS", "Windows"))));
         let loaded = SystemLoad { load1: 280., load_percent: 2333, busy: true, ..calm };
-        assert_eq!(verdict(&loaded).0, "Your Mac's load is high");
+        assert_eq!(verdict(&loaded).0, format!("Your {COMPUTER}'s load is high"));
         assert!(verdict(&loaded).1.starts_with("load 280.0 on 12 cores (2333%)"), "{:?}", verdict(&loaded));
     }
 }

@@ -56,7 +56,8 @@ impl Glides {
     /// The slot is now at `index` among `rows` (ids with their heights) in `group`: when it
     /// was elsewhere in the same group, the rows between start where they were drawn (a slot
     /// of height `h` away) and the slot starts where it was, and all ease to their places.
-    pub fn aim(&mut self, group: Option<&str>, index: usize, rows: &[(String, f32)], h: f32, now: Instant) {
+    /// `still` (reduce motion) puts them there at once.
+    pub fn aim(&mut self, group: Option<&str>, index: usize, rows: &[(String, f32)], h: f32, now: Instant, still: bool) {
         let was = std::mem::replace(&mut self.at, group.map(|g| (g.to_string(), index)));
         self.rows.retain(|_, g| glide_value(*g, now).abs() >= 0.01);
         self.slot = self.slot.filter(|g| glide_value(*g, now).abs() >= 0.01);
@@ -67,7 +68,7 @@ impl Glides {
                 return;
             }
         };
-        if from == index || crate::ui::queue::reduce_motion() {
+        if from == index || still {
             return;
         }
         let (lo, hi) = (from.min(index), from.max(index).min(rows.len()));
@@ -493,10 +494,10 @@ mod tests {
     #[test]
     fn the_slot_and_the_rows_it_passes_glide_to_their_new_places() {
         let (mut g, t0) = (Glides::default(), Instant::now());
-        g.aim(Some("p"), 0, &rows(), 34., t0);
+        g.aim(Some("p"), 0, &rows(), 34., t0, false);
         assert!(!g.moving(t0), "a slot that just appeared opens; nothing glides");
         // Down past b and c: they start a slot lower (where they were drawn), the slot 60 up.
-        g.aim(Some("p"), 2, &rows(), 34., t0);
+        g.aim(Some("p"), 2, &rows(), 34., t0, false);
         assert_eq!((g.row("a", t0), g.row("b", t0), g.row("c", t0)), (34., 34., 0.));
         assert_eq!(g.slot(t0), -60.);
         // Eased by cubic-bezier(.2,.8,.2,1): most of the way in the first half.
@@ -509,12 +510,12 @@ mod tests {
     #[test]
     fn a_glide_turned_back_starts_from_where_it_is_drawn() {
         let (mut g, t0) = (Glides::default(), Instant::now());
-        g.aim(Some("p"), 1, &rows(), 34., t0);
-        g.aim(Some("p"), 2, &rows(), 34., t0);
+        g.aim(Some("p"), 1, &rows(), 34., t0, false);
+        g.aim(Some("p"), 2, &rows(), 34., t0, false);
         let mid = t0 + Duration::from_millis(40);
         let (b, slot) = (g.row("b", mid), g.slot(mid));
         // Back up past b again: b goes on from where it's drawn, now a slot further up.
-        g.aim(Some("p"), 1, &rows(), 34., mid);
+        g.aim(Some("p"), 1, &rows(), 34., mid, false);
         assert!((g.row("b", mid) - (b - 34.)).abs() < 1e-3);
         assert!((g.slot(mid) - (slot + 30.)).abs() < 1e-3);
     }
@@ -522,12 +523,12 @@ mod tests {
     #[test]
     fn another_group_or_no_slot_stops_the_glides() {
         let (mut g, t0) = (Glides::default(), Instant::now());
-        g.aim(Some("p"), 0, &rows(), 34., t0);
-        g.aim(Some("p"), 3, &rows(), 34., t0);
-        g.aim(Some("q"), 3, &rows(), 34., t0);
+        g.aim(Some("p"), 0, &rows(), 34., t0, false);
+        g.aim(Some("p"), 3, &rows(), 34., t0, false);
+        g.aim(Some("q"), 3, &rows(), 34., t0, false);
         assert!(!g.moving(t0) && g.row("a", t0) == 0. && g.slot(t0) == 0.);
-        g.aim(Some("q"), 1, &rows(), 34., t0);
-        g.aim(None, 0, &[], 0., t0);
+        g.aim(Some("q"), 1, &rows(), 34., t0, false);
+        g.aim(None, 0, &[], 0., t0, false);
         assert!(!g.moving(t0));
     }
 

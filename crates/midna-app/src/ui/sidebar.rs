@@ -261,7 +261,9 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         let g = m.groups().into_iter().find(|g| g.project.map_or("root", |p| p.id.as_str()) == h.group);
         g.map_or(vec![], |g| g.sessions.iter().map(|s| (s.id.clone(), heights.get(&s.id).map_or(h.h, |r| r.1))).collect())
     });
-    m.drop_glide.borrow_mut().aim(aimed.map(|h| h.group.as_str()), aimed.map_or(0, |h| h.index), &aimed_rows, aimed.map_or(0., |h| h.h), now);
+    // Asked only during a drag: the first answer can wait on `defaults`.
+    let still = aimed.is_some() && super::queue::reduce_motion();
+    m.drop_glide.borrow_mut().aim(aimed.map(|h| h.group.as_str()), aimed.map_or(0, |h| h.index), &aimed_rows, aimed.map_or(0., |h| h.h), now, still);
     let slot_dy = m.drop_glide.borrow().slot(now);
     if slide < 1. || m.drop_glide.borrow().moving(now) || hint.as_ref().is_some_and(|h| h.adds && h.since.elapsed().as_secs_f32() < 0.2) {
         window.request_animation_frame();

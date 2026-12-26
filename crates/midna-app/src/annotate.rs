@@ -1676,7 +1676,7 @@ fn load(src: Source) -> anyhow::Result<Item> {
     if let Source::Path(p) = &src && (looks_like_audio(p) || !is_image_file(p)) {
         match crate::audio::read(p) {
             Some((dur, peaks)) => return Ok(Item { name: src.name(), path: p.clone(), kind: Kind::Clip(Clip::new(dur, peaks)), notes: vec![] }),
-            None if looks_like_audio(p) => anyhow::bail!("{} {}", src.name(), os("is not audio macOS can read", "is audio, and midna on Windows attaches only images")),
+            None if looks_like_audio(p) => anyhow::bail!("{} is not audio macOS can read", src.name()),
             None => {}
         }
     }
