@@ -1,8 +1,9 @@
 # Linux status
 
 midnad, its terminals, the `midna` CLI and the app build and run on x86_64 Linux, the app under X11
-and Wayland. Packages, updates and releases aren't here yet, so there's nothing to install: this is
-for building and testing. It's built and tested on Ubuntu 24.04.
+and Wayland. Every release carries a `.deb` and an AppImage ([INSTALL-linux.md](INSTALL-linux.md));
+how they're made is in [RELEASING.md](RELEASING.md#linux). They run on glibc 2.35 or later. The tests
+run on Ubuntu 24.04.
 
 Terminals, live upgrade and the socket are the same `cfg(unix)` code macOS runs. Linux code is in
 `cfg(target_os = "linux")` modules or branches, and Apple-only code stays `cfg(target_os = "macos")`.
@@ -74,6 +75,20 @@ Two things about Linux ptys that differ from macOS (`pty.rs`):
 | Reduced motion | GNOME's Reduce Animation, read at launch. | `ui/twilight.rs` |
 | Symbols | ⎿, ⏵ and ⏺ are drawn as └, ▶ and ●: desktops often have no font with them. | `terminal.rs` (`drawn`) |
 
+## Install and updates
+
+Only a packaged build installs itself: one with `midna-bundle.txt` beside `midna-app`, whose first
+line says which package it came in. Any other build is dev mode.
+
+| Piece | On Linux | Where in `midna-app/src` |
+|---|---|---|
+| First launch | Copies midnad and `midna` into `MIDNA_HOME/bin/current` and registers the service (below). An AppImage also writes its own desktop entry and icon, and links `~/.local/bin/midna`. | `nonmac/install_linux.rs` |
+| Updates | An AppImage replaces its own file. A `.deb` says what's out, and apt replaces it. | `updater.rs`, `update_linux.rs` |
+| `midna <folder>` | The user's systemd starts the app (`systemd-run --user`), so that it isn't an agent of the terminal it was typed in. The app writes where it is to `MIDNA_HOME/bin/app-path` at each launch. | `midna-cli/src/main.rs` |
+| Uninstall | `midna-app --uninstall`. The `.deb`'s `prerm` runs it for each signed-in account. | `lifecycle.rs`, `packaging/linux/prerm` |
+
+## Shortcuts and wording
+
 Shortcuts are Windows' (docs/STATUS-windows.md, "Shortcuts and wording") except in a terminal, where
 **Ctrl+C and Ctrl+V always go to the shell**, selection or not. Copy is Ctrl+Shift+C; paste is
 Ctrl+Shift+V or Shift+Insert (`actions::term_keys`).
@@ -102,8 +117,10 @@ has the details and what this can't stop.
 For the app to be recognized:
 
 - Build midnad with `MIDNA_UPDATE_PUBKEY`, and sign `midna-app` with that key's secret half after
-  every other change to the file (`docs/RELEASING.md`, "Signing the Linux app").
-- Start the app from the desktop. One started inside a Midna terminal, or by midnad, is an agent.
+  every other change to the file. `packaging/package-linux.sh` does (`docs/RELEASING.md`, "Signing
+  the Linux app").
+- Start the app from the desktop or with `midna <folder>`. One started directly inside a Midna
+  terminal, or by midnad, is an agent.
 
 Debug builds can name the app by path instead (`MIDNA_APP_PATH`) or trust another key
 (`MIDNA_APP_PUBKEY`, base64).
@@ -116,5 +133,4 @@ These are off, and left out of `midna settings list`; `midna help` leaves Nearby
   calls say "Nearby isn't on Linux yet".
 - **Scheduled wakes** (`keep_awake.wake`): setting an RTC alarm takes root.
 
-`midna <folder>` and `midna permissions open` say they aren't on Linux: the first has to start the
-app through the desktop (above), which isn't built yet, and the second opens a macOS settings pane.
+`midna permissions open` says it isn't on Linux: it opens a macOS settings pane.
