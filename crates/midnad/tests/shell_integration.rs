@@ -129,10 +129,12 @@ fn fish_keeps_the_shims_first_and_routes_aliases() {
     // fish fires its prompt events only on a terminal: `script` gives it one.
     let run = format!("{fish} -il");
     let args = if cfg!(target_os = "linux") { vec!["-q", "-c", &run, "/dev/null"] } else { vec!["-q", "/dev/null", &fish, "-il"] };
-    let out = h.run("/usr/bin/script", &args, &[("XDG_DATA_DIRS", format!("{}:/usr/local/share:/usr/share", h.p("mid")))], "claude a\ncodex b\necho xdg=(set -q XDG_DATA_DIRS; and echo set; or echo unset)\nexit\n");
+    let out = h.run("/usr/bin/script", &args, &[("XDG_DATA_DIRS", format!("{}:/usr/local/share:/usr/share", h.p("mid")))], "claude a\ncodex b\necho \"xdg=[$XDG_DATA_DIRS]\"\nexit\n");
     assert!(out.contains("SHIM claude real= args=a"), "PATH, after config.fish rebuilt it:\n{out}");
     assert!(out.contains(&format!("SHIM codex real={} args=--yolo b", h.p("home/tools/codex"))), "an alias to a full path:\n{out}");
-    assert!(out.contains("xdg=unset"), "XDG_DATA_DIRS is the user's again:\n{out}");
+    // Not always unset: other vendor files (Ubuntu's snapd.fish) set their own after midna's.
+    let xdg = out.lines().find(|l| l.contains("xdg=[") && !l.contains("echo"));
+    assert!(xdg.is_some_and(|l| !l.contains(&h.p("mid"))), "XDG_DATA_DIRS is the user's again:\n{out}");
 }
 
 #[test]

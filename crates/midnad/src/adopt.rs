@@ -396,9 +396,26 @@ fn sid_of(ctx: &crate::rpc::Ctx, session: &Option<Id>) -> Result<Id, RpcError> {
     session.clone().or(ctx.session.clone()).ok_or_else(|| RpcError::bad_params("no session: run inside a midna terminal or pass session"))
 }
 
+/// Whether `pid` runs in terminal `sid`. A terminal's process starts before the terminal is
+/// registered (or, restarted, before its new pid is), and an agent that is its first command can
+/// ask before that: give it a moment. The shim gives up on us after 3 seconds.
+fn in_terminal(d: &Daemon, sid: &str, pid: i32) -> bool {
+    let t0 = std::time::Instant::now();
+    loop {
+        if d.rt(sid).is_some_and(|rt| crate::procs::tree(rt.pid).iter().any(|x| x.pid == pid)) {
+            return true;
+        }
+        if t0.elapsed() >= Duration::from_secs(1) || !alive(pid) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 pub fn adopt(d: &Arc<Daemon>, ctx: &crate::rpc::Ctx, p: SessionAdoptParams) -> Result<SessionAdoptResult, RpcError> {
     let sid = sid_of(ctx, &p.session)?;
     let none = Ok(SessionAdoptResult::default());
+    let ours = in_terminal(d, &sid, p.pid);
     let s = d.core().state.session(&sid).cloned().ok_or_else(|| RpcError::not_found(format!("no session {sid}")))?;
     // A shell terminal, or one an adopted agent holds (kind `agent` until it is released).
     if (s.kind != SessionKind::Shell && s.adopted.is_none()) || !d.core().state.setting_bool("agents.adopt_typed") {
@@ -410,8 +427,7 @@ pub fn adopt(d: &Arc<Daemon>, ctx: &crate::rpc::Ctx, p: SessionAdoptParams) -> R
     }
     // Only a process in this terminal can hand its agent to midna: the shell's child, or the
     // terminal's own process when the shell `exec`ed the agent.
-    let Some(rt) = d.rt(&sid) else { return none };
-    if !crate::procs::tree(rt.pid).iter().any(|x| x.pid == p.pid) {
+    if !ours {
         return none;
     }
     if !spec_for(p.agent, &p.bin, false).parse(&p.args).interactive(p.agent) {

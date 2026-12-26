@@ -99,10 +99,15 @@ pub fn enabled() -> bool {
 /// so its own environment may not say.
 const DESKTOP_VARS: [&str; 6] = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "SSH_AUTH_SOCK"];
 
+/// More handles than a call on the session bus opens.
+const BUS_HANDLES: usize = 32;
+
 /// The desktop's variables midnad itself doesn't have, from the user's systemd (desktops hand
-/// theirs to it as they start). Empty when midnad has a display already, or there's no systemd.
+/// theirs to it as they start). Empty when midnad has a display already, or there's no systemd,
+/// or midnad is nearly out of file handles: the D-Bus client panics when it can't open its own,
+/// and a terminal without a display beats one that doesn't start.
 pub fn desktop_env() -> Vec<(String, String)> {
-    if ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|v| std::env::var_os(v).is_some()) {
+    if ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|v| std::env::var_os(v).is_some()) || !crate::fd_limit::room_for(BUS_HANDLES) {
         return vec![];
     }
     manager_env().map(|e| pick(&e)).unwrap_or_default().into_iter().filter(|(k, _)| std::env::var_os(k).is_none()).collect()
