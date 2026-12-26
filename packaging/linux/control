@@ -1,0 +1,14 @@
+Package: midna
+Version: @VERSION@
+Architecture: amd64
+Maintainer: Midna <mrgnhnt96@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: x11
+Priority: optional
+Homepage: https://midna.mrgnhnt.com
+Depends: libc6 (>= 2.35), libgcc-s1, libfontconfig1, libfreetype6, libwayland-client0, libx11-6, libx11-xcb1, libxcb1, libxcb-xkb1, libxkbcommon0, libxkbcommon-x11-0, libvulkan1, xdg-utils
+Recommends: mesa-vulkan-drivers | vulkan-icd, xdg-desktop-portal, xdg-desktop-portal-gtk | xdg-desktop-portal-backend
+Description: terminal for working with AI agents
+ Midna runs shells and AI agents such as Claude Code and Codex side by side,
+ and tells you which ones need you. A background service, started when you
+ sign in, owns every terminal, so closing or updating the app never ends one.

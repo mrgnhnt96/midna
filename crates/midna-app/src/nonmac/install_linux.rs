@@ -1,6 +1,6 @@
 //! Linux's half of the install (`nonmac/install.rs`).
 //!
-//! A packaged build (`packaging/build-linux.sh`) is the folder `usr/lib/midna`, holding
+//! A packaged build (`packaging/package-linux.sh`) is the folder `usr/lib/midna`, holding
 //! `midna-app`, `midnad`, `midna` and [`BUNDLE_MARKER`], whose first line says which package it
 //! came in ([`Package`]):
 //!
