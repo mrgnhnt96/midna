@@ -1,11 +1,11 @@
 # Page brief
 
-- Type and state: Product site for a free, open source Mac app, live on a public beta. Stable hasn't shipped (newest release v0.1.0-beta.46, checked 2026-11-06).
-- Audience: Developers on Apple Silicon Macs who already run Claude Code or Codex in a terminal, often several at once, and know what an approval prompt is.
+- Type and state: Product site for a free, open source Mac and Windows app, live on a public beta. Stable hasn't shipped (newest release v0.1.0-beta.76, checked 2026-12-25).
+- Audience: Developers on Apple Silicon Macs or 64-bit Windows PCs who already run Claude Code or Codex in a terminal, often several at once, and know what an approval prompt is.
 - The page's one job: Get that developer to download midna and try it on a real project.
-- Primary CTA: "Download for Mac", to `/download/`. Wording and target wait on the download decision below.
+- Primary CTA: "Download for Mac and Windows", to `/download/`, which starts the visitor's own system's file.
 - Secondary action: "Read the docs", to `/docs/`.
-- Search phrases: terminal for Claude Code; macOS terminal for AI agents; run multiple Claude Code sessions; approve Claude Code prompts in one place; Claude Code terminal app Mac.
+- Search phrases: terminal for Claude Code; macOS terminal for AI agents; Windows terminal for Claude Code; run multiple Claude Code sessions; approve Claude Code prompts in one place; Claude Code terminal app Mac.
 - Objections: Does it work with my agent? Will my shells die when it updates? Is it safe to let agents drive my terminal? Is it signed? What does it send, and to whom? Is it free?
 - Analytics and cookies: none. Fonts are served from the site. The download page calls `api.github.com` from the browser.
 
@@ -22,6 +22,10 @@ Checked 2026-11-06.
 | Approving for 15 minutes, 1 hour, the session or always adds a rule | `approve-menu.png`, a real render; `docs/DECISIONS.md` |
 | Shells keep running when the app restarts or updates | Daemon owns the shells: `AGENTS.md`, `README.md` |
 | Free and open source (MIT) | `LICENSE`, Copyright 2026 Morgan Hunt |
+| Windows 10 1809 or later, x64, not code-signed | `docs/INSTALL-windows.md`, `docs/STATUS-windows.md` "Not done yet", checked 2026-12-25 |
+| Windows zip is published and downloadable | `v0.1.0-beta.76` assets; HTTP 206 for both files, 2026-12-25 |
+| Windows: SmartScreen warning, install steps, start at sign-in, uninstall | `docs/INSTALL-windows.md` |
+| Windows: data folder, Credential Manager, shortcuts, what's missing | `docs/STATUS-windows.md` |
 | Apple Silicon | arm64-only DMG: `.github/workflows/release.yml:155` |
 | macOS 12 or later | `LSMinimumSystemVersion` 12.0 in `packaging/build-app.sh` and the shipped `Info.plist`. Never run on macOS 12: see below |
 | Signed, notarized, updates itself | beta.46 DMG: `spctl` accepted as Notarized Developer ID (Developer ID Application: Morgan Hunt, U2G2XV3688); `stapler validate` passes on the DMG and `Midna.app`. Updates: `crates/midna-app/src/updater.rs` |
