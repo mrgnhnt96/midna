@@ -1,0 +1,290 @@
+name: Package (Linux)
+
+# Builds Midna for Linux the way it ships, makes the .deb and the AppImage and signs the AppImage's
+# update, then installs each on a clean machine, uses it under X11 and Wayland and uninstalls it
+# (packaging/e2e/install-check-linux.sh).
+#
+# release.yml calls it with release: true, on the version tag. The packages and the signed feed
+# entry go to the release-linux artifact, and nothing publishes unless this passes. Without
+# release, it's a rehearsal of the same steps: it signs with a key made for the run, and nothing is
+# published. A rehearsal also makes a newer version, which the AppImage updates itself to and the
+# .deb says is out. That runs on PRs that touch what's packaged, and whenever build-linux.yml is
+# run by hand.
+#
+# Three jobs:
+#   build    compile the release binaries (the slow part) and the release tool
+#   package  sign the app, make both packages and the signed feed entry
+#   check    each package on its own clean machine
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+    secrets:
+      MIDNA_UPDATE_KEY:
+        required: false
+  pull_request:
+    paths:
+      - .github/workflows/package-linux.yml
+      - .github/workflows/release.yml
+      - packaging/**
+      - '!packaging/**/*.md'
+      - '!packaging/**/*.ps1'
+      - scripts/setup-toolchain.sh
+      - crates/midna-app/src/lifecycle.rs
+      - crates/midna-app/src/nonmac/install.rs
+      - crates/midna-app/src/nonmac/install_linux.rs
+      - crates/midna-app/src/update_linux.rs
+      - crates/midna-app/src/updater.rs
+      - crates/midnad/src/peer_linux.rs
+      - crates/midnad/src/service.rs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # A program needs the glibc it was built with or a newer one, so this builds on Ubuntu 22.04's
+    # (2.35). In a container: GitHub retires its ubuntu-22.04 machines in April 2027.
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 75
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      # The container starts with nearly nothing. Then the libraries GPUI links.
+      - name: Install build tools
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            binutils build-essential ca-certificates curl git pkg-config python3 unzip xz-utils zstd \
+            libfontconfig-dev libwayland-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev
+
+      - uses: actions/checkout@v4
+
+      # The checkout belongs to the machine's user, not the container's.
+      - name: Let git read the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      # A release is the tag's version, which scripts/release.sh wrote into every file before
+      # tagging. A rehearsal is whatever Cargo.toml says.
+      - name: Version
+        id: version
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ "$RELEASE" = true ]; then
+            version="${GITHUB_REF_NAME#v}"
+            ./scripts/set-version.sh --check "$version"
+          else
+            version="$(awk '/^\[workspace.package\]/{p=1} p && /^version *=/{gsub(/[" ]/,""); sub(/version=/,""); print; exit}' Cargo.toml)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # The same Rust as build-linux.yml.
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      # Kept for a re-run of this tag or branch; a PR's own cache nothing else can read.
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          shared-key: linux-package
+          workspaces: ". -> target/package"
+          cache-directories: packaging/release-tool/target
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh') }}
+
+      - name: Set up toolchain
+        run: ./scripts/setup-toolchain.sh
+
+      # It signs in the package job, which has no Rust.
+      - name: Build release tool
+        run: |
+          cargo build --release -q --manifest-path packaging/release-tool/Cargo.toml --target-dir packaging/release-tool/target
+          mkdir -p build
+          cp packaging/release-tool/target/release/midna-release build/
+
+      # The release public key is compiled in: without it the app would never accept an update, and
+      # midnad would never accept the app, so refuse to build rather than ship that. A rehearsal
+      # signs with a key made here, which goes along to the package job and is worth nothing.
+      - name: Build
+        env:
+          RELEASE: ${{ inputs.release }}
+          VERSION: ${{ steps.version.outputs.version }}
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          if [ "$RELEASE" = true ]; then
+            [ -n "$MIDNA_UPDATE_PUBKEY" ] || { echo "::error::Set the MIDNA_UPDATE_PUBKEY repository variable"; exit 1; }
+          else
+            build/midna-release keygen build/rehearsal.key > /dev/null
+            MIDNA_UPDATE_PUBKEY="$(build/midna-release pubkey build/rehearsal.key)"
+          fi
+          packaging/build-linux.sh --version "$VERSION" --out build
+
+      # upload-artifact's own zip would drop the exec bits.
+      - name: Pack build
+        run: tar -C build -cf linux-build.tar .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-build
+          path: linux-build.tar
+          retention-days: 7
+
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-build
+
+      # FUSE is how an AppImage opens itself.
+      - name: Unpack build
+        run: |
+          mkdir build && tar -C build -xf linux-build.tar
+          sudo apt-get update -q && sudo apt-get install -y -q squashfs-tools fuse3 desktop-file-utils
+          desktop-file-validate packaging/linux/com.mrgnhnt.midna.desktop
+
+      # The packages, and the AppImage's signed feed entry (docs/RELEASING.md), which points at this
+      # release's copy of it.
+      - name: Make packages and feed entry
+        env:
+          RELEASE: ${{ inputs.release }}
+          UPDATE_KEY: ${{ inputs.release && secrets.MIDNA_UPDATE_KEY || '' }}
+        run: |
+          export MIDNA_RELEASE_TOOL="$PWD/build/midna-release"
+          key="$RUNNER_TEMP/update-ed25519.key"
+          trap 'rm -f "$key"' EXIT
+          if [ "$RELEASE" = true ]; then
+            (umask 077; printf '%s\n' "$UPDATE_KEY" > "$key")
+          else
+            cp build/rehearsal.key "$key"
+          fi
+          # It checks that the key is the one midnad was built with.
+          packaging/package-linux.sh --from build/Midna --version "$VERSION" --key "$key" --out release
+          packaging/make-update.sh --linux "release/Midna-$VERSION-x86_64.AppImage" --key "$key" \
+            --url-base "https://github.com/${GITHUB_REPOSITORY}/releases/download/v$VERSION" \
+            --channel feed --notes "$(packaging/release-notes.sh "$VERSION")" --out release
+          if [ "$RELEASE" != true ]; then
+            # The same programs, saying they're a newer version. Never with the real key.
+            packaging/package-linux.sh --from build/Midna --version 99.0.0 --key "$key" --out newer
+            rm newer/*.deb
+            packaging/make-update.sh --linux newer/Midna-99.0.0-x86_64.AppImage --key "$key" \
+              --url-base http://127.0.0.1:8791 --channel feed --notes "A rehearsal" --out newer
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: release/
+          compression-level: 0
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.release }}
+        with:
+          name: linux-newer
+          path: newer/
+          compression-level: 0
+          retention-days: 7
+
+  check:
+    needs: [build, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: deb
+            file: amd64.deb
+          - package: AppImage
+            file: x86_64.AppImage
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-linux
+          path: release
+
+      - uses: actions/download-artifact@v4
+        if: ${{ !inputs.release }}
+        with:
+          name: linux-newer
+          path: newer
+
+      # What the .deb depends on is all its programs need, on the oldest Ubuntu and this one.
+      - name: Install the .deb on a bare system
+        if: matrix.package == 'deb'
+        run: |
+          for os in ubuntu:22.04 ubuntu:24.04; do
+            echo "==> $os"
+            docker run --rm -v "$PWD/release:/release:ro" -e VERSION "$os" bash -euc '
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update -q >/dev/null
+              apt-get install -y -q --no-install-recommends "/release/Midna-$VERSION-amd64.deb" >/dev/null
+              for f in midna-app midnad midna; do
+                ldd "/usr/lib/midna/$f" > /tmp/libs
+                if grep "not found" /tmp/libs; then exit 1; fi
+              done
+              midna --version
+              apt-get remove -y -q midna >/dev/null
+              [ ! -e /usr/lib/midna ] && [ ! -e /usr/bin/midna ]'
+          done
+
+      # Virtual displays, a software Vulkan driver, and what a desktop has anyway.
+      - name: Install displays
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q dbus-user-session desktop-file-utils fuse3 jq mesa-vulkan-drivers \
+            xvfb openbox xdotool imagemagick sway grim fonts-dejavu-core fonts-noto-color-emoji
+
+      - name: Install it, use it, update it and uninstall it
+        env:
+          RELEASE: ${{ inputs.release }}
+          FILE: ${{ matrix.file }}
+        run: |
+          update=()
+          [ "$RELEASE" = true ] || update=(--update newer)
+          packaging/e2e/install-check-linux.sh "release/Midna-$VERSION-$FILE" "$VERSION" "${update[@]}" --shots shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: linux-${{ matrix.package }}-screenshots
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 7

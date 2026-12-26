@@ -8,6 +8,10 @@ name: Build and test (Linux)
 # The toolchain is the one scripts/setup-toolchain.sh pins (Zig, Ghostty's source); env.sh points
 # the build at it. macOS's and Windows' workflows are separate.
 #
+# Run by hand, it also rehearses the release's Linux half (package-linux.yml): the shipped build,
+# its packages, and an install, an update and an uninstall of each. PRs that touch those files get
+# that from package-linux.yml itself.
+#
 # Doc-only changes don't build: nothing they touch is compiled or tested.
 on:
   pull_request:
@@ -192,3 +196,7 @@ jobs:
           name: linux-screenshots
           path: screenshots
           retention-days: 14
+
+  package:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/package-linux.yml

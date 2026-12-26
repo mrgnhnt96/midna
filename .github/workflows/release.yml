@@ -2,14 +2,15 @@ name: Release
 
 # Running this workflow on a version tag (v0.2.0) builds the Apple
 # Silicon app, signs and notarizes it, packs it in a DMG, builds the Windows
-# zip, and publishes both in one GitHub release. The website's Download
-# button links to the latest release.
+# zip and the Linux packages, and publishes them all in one GitHub release.
+# The website's Download button links to the latest release.
 # scripts/release.sh pushes the tag, then runs
 # `gh workflow run release.yml --ref v0.2.0`, so the run's ref name is the tag.
 #
 # The app's updater reads releases/download/channels/{channel}.json:
 # stable.json names the newest public release, beta.json the newest of any.
-# Windows reads windows-stable.json and windows-beta.json, by the same rules.
+# Windows reads windows-stable.json and windows-beta.json, and Linux
+# linux-stable.json and linux-beta.json, by the same rules.
 # A beta tag (v0.3.0-beta.1) is published as a prerelease, which the website
 # and the stable channel skip.
 #
@@ -19,8 +20,10 @@ name: Release
 #   package  notarize the app, make and notarize the DMG, make the update
 #   windows  package-windows.yml: build the Windows zip and its update, then
 #            install it on a clean machine, open a terminal and uninstall it
-#   publish  the GitHub release and the channel manifests. It needs both
-#            platforms, so a release never goes out with only one.
+#   linux    package-linux.yml: build the .deb, the AppImage and its update,
+#            then install, use and uninstall each on a clean machine
+#   publish  the GitHub release and the channel manifests. It needs every
+#            platform, so a release never goes out without one.
 # Calls to Apple go through scripts/retry.sh, since its service drops
 # connections now and then.
 on:
@@ -218,16 +221,24 @@ jobs:
     secrets:
       MIDNA_UPDATE_KEY: ${{ secrets.MIDNA_UPDATE_KEY }}
 
-  # Both platforms or nothing: a failed package or windows job skips this one.
+  linux:
+    if: github.actor == 'mrgnhnt96'
+    uses: ./.github/workflows/package-linux.yml
+    with:
+      release: true
+    secrets:
+      MIDNA_UPDATE_KEY: ${{ secrets.MIDNA_UPDATE_KEY }}
+
+  # Every platform or nothing: a failed package, windows or linux job skips this one.
   publish:
-    needs: [package, windows]
+    needs: [package, windows, linux]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
 
-      # release (Mac) and release-windows, side by side.
+      # release (Mac), release-windows and release-linux, side by side.
       - uses: actions/download-artifact@v4
         with:
           pattern: release*
@@ -244,8 +255,10 @@ jobs:
             "release/Midna-$version-macos-arm64.dmg"
             "release/Midna-$version.app.tar.gz"
             "release/Midna-$version-windows-x86_64.zip"
+            "release/Midna-$version-amd64.deb"
+            "release/Midna-$version-x86_64.AppImage"
           )
-          for file in "${files[@]}" release/feed.json release/windows-feed.json; do
+          for file in "${files[@]}" release/feed.json release/windows-feed.json release/linux-feed.json; do
             [ -s "$file" ] || { echo "::error::$file is missing, so nothing is published"; exit 1; }
           done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
@@ -262,7 +275,7 @@ jobs:
           fi
 
       # What the updater reads: releases/download/channels/{stable,beta}.json,
-      # and windows-{stable,beta}.json on Windows.
+      # with windows- in front on Windows and linux- on Linux.
       # stable.json follows public releases (scripts/release.sh only tags
       # ones newer than the last). beta.json names the newest release, beta
       # or not; a stable hotfix older than the current beta leaves it alone,
@@ -277,7 +290,7 @@ jobs:
               --notes "Where midna's updater looks for new versions. Not a release to download."
           fi
           files=()
-          for os in "" windows-; do
+          for os in "" windows- linux-; do
             if [[ "$version" != *-beta.* ]]; then
               cp "release/${os}feed.json" "${os}stable.json"
               files+=("${os}stable.json")

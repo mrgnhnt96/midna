@@ -2,8 +2,8 @@
 # Print a version's release notes: its section of CHANGELOG.md, or the Unreleased section when
 # the version has none yet, or a link to the changelog when that's empty too.
 #   packaging/release-notes.sh 0.2.0
-# release.yml and package-windows.yml both use it, so the release page and each platform's update
-# feed say the same.
+# release.yml, package-windows.yml and package-linux.yml use it, so the release page and each
+# platform's update feed say the same.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="${1:?usage: release-notes.sh VERSION}"

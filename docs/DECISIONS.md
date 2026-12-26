@@ -520,7 +520,7 @@ All items from the TODO sections above and the "Remaining gaps" list. New method
 
 **Updates over RPC: the GUI owns the updater, the daemon proxies.** The updater (feed, signature, staging, the bundle swap and relaunch) lives in midna-app's lifecycle thread and needs the app's bundle and process, so moving it into midnad would duplicate it. Instead:
 - `updates.report{status}` (human only, special-cased so an agent gets a plain refusal, not a deferred approval): the app reports its state on every change and on every (re)connect. The daemon keeps it in memory and emits `updates.status` when it changes.
-- `updates.status` returns that report (`state: unknown|disabled|idle|checking|up_to_date|downloading|ready|installing|error`, versions, notes, channel, last check, `gui_connected`).
+- `updates.status` returns that report (`state: unknown|disabled|idle|checking|up_to_date|downloading|ready|available|installing|error`, versions, notes, channel, last check, `gui_connected`). `available`: a newer version is out, and this Linux install can't replace itself (a .deb, or an AppImage in a folder the user can't write to).
 - `updates.check` (agents may: harmless) and `updates.install` (human only → needs-you approval; approving runs it) are forwarded to every GUI connection as an `updates.command{action, by}` notification, the `window.command` pattern; `updates.requested` is logged with `delivered`. The client's `Notification::Other` now reaches the app as `BackendEvent::Notification`. "install" with nothing ready, or in a dev build, toasts why.
 - CLI `midna updates [status]|check|install`. Settings' update rows show those commands.
 

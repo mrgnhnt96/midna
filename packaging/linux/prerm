@@ -1,0 +1,32 @@
+#!/bin/sh
+# Before the files go: take Midna off each signed-in account the way its own --uninstall does
+# (quit the app, stop midnad, drop its sign-in service). apt runs this as root, and each account's
+# service is that account's own, so it runs as them. Their projects and settings stay. Someone
+# who isn't signed in keeps a service that has its own midnad; docs/INSTALL-linux.md says how to
+# take that out.
+#
+# An upgrade leaves everything running: the app brings midnad up to date when it next starts.
+set -e
+[ "$1" = remove ] || exit 0
+unit=com.mrgnhnt.midna.daemon.service
+# Stopping midnad ends its terminals, and one of them may be where apt is running.
+if grep -q "/$unit" /proc/self/cgroup 2>/dev/null; then
+  echo "Midna: this terminal is one of Midna's, and would close halfway. Remove Midna from another one." >&2
+  exit 1
+fi
+for run in /run/user/*; do
+  uid=${run##*/}
+  case $uid in *[!0-9]*) continue ;; esac
+  [ "$uid" -ge 1000 ] || continue
+  entry=$(getent passwd "$uid") || continue
+  user=${entry%%:*}
+  home=$(echo "$entry" | cut -d: -f6)
+  # Only this account's own words about where its files are; a home moved with XDG_* in a shell
+  # startup file isn't seen from here.
+  [ -e "$home/.config/systemd/user/$unit" ] || [ -e "$home/.local/share/com.mrgnhnt.midna" ] || continue
+  timeout 60 runuser -u "$user" -- env -i HOME="$home" USER="$user" LOGNAME="$user" PATH=/usr/bin:/bin \
+    XDG_RUNTIME_DIR="$run" DBUS_SESSION_BUS_ADDRESS="unix:path=$run/bus" \
+    /usr/lib/midna/midna-app --uninstall ||
+    echo "Midna: couldn't stop it for $user; see 'Uninstall' in its install guide" >&2
+done
+exit 0

@@ -7,8 +7,11 @@
 //! --install-self`), starts it at login with a value under `HKCU\…\Run` (`midna-app.exe
 //! --start-daemon`, which starts it with no window and exits), copies the `midna` CLI into
 //! `~\.local\bin`, adds that folder to the user's `Path` and adds itself to the Start menu and
-//! Settings ▸ Apps. Anything else (a `cargo` build, Linux) is dev mode: if midnad isn't
-//! answering, the `midnad` next to this executable is started directly (opt out:
+//! Settings ▸ Apps.
+//!
+//! Linux: a .deb or an AppImage; see `install_linux.rs`.
+//!
+//! Anything else (a `cargo` build) is dev mode: if midnad isn't answering, the `midnad` next to this executable is started directly (opt out:
 //! `MIDNA_NO_SPAWN=1`), and the installed-only calls report that they aren't available.
 //!
 //! All functions here block; `lifecycle` runs them off the UI thread.
@@ -16,10 +19,13 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-#[cfg(not(windows))]
-const NOT_YET: &str = "not available on this platform yet";
+#[cfg(target_os = "linux")]
+#[path = "install_linux.rs"]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::*;
 
-/// A packaged Windows build has this file next to `midna-app.exe`.
+/// A packaged build has this file next to `midna-app`.
 pub const BUNDLE_MARKER: &str = "midna-bundle.txt";
 
 #[derive(Clone, Debug, PartialEq)]
@@ -29,8 +35,19 @@ pub enum Mode {
     Installed { bundle: PathBuf },
 }
 
-/// Installed when this executable is in a packaged build and `MIDNA_DEV` isn't set.
+/// Installed when this executable is in a packaged build and `MIDNA_DEV` isn't set. Settled at the
+/// first call on Linux, where a package upgrade can delete this executable while it runs.
 pub fn mode() -> Mode {
+    #[cfg(target_os = "linux")]
+    {
+        static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
+        MODE.get_or_init(find_mode).clone()
+    }
+    #[cfg(not(target_os = "linux"))]
+    find_mode()
+}
+
+fn find_mode() -> Mode {
     if std::env::var("MIDNA_DEV").is_ok_and(|v| !v.is_empty() && v != "0") {
         return Mode::Dev;
     }
@@ -40,10 +57,10 @@ pub fn mode() -> Mode {
     }
 }
 
-/// The packaged build `exe` is in (its folder, with [`BUNDLE_MARKER`] in it). Windows only.
+/// The packaged build `exe` is in (its folder, with [`BUNDLE_MARKER`] in it).
 pub fn bundle_of(exe: &Path) -> Option<PathBuf> {
     let dir = exe.parent()?;
-    (cfg!(windows) && dir.join(BUNDLE_MARKER).is_file()).then(|| dir.to_path_buf())
+    dir.join(BUNDLE_MARKER).is_file().then(|| dir.to_path_buf())
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,43 +76,6 @@ pub enum LoginItem {
     /// macOS 12: a plain `~/Library/LaunchAgents` plist.
     Legacy,
     Failed(String),
-}
-
-#[cfg(not(windows))]
-pub fn read_plist(_path: &Path) -> Option<Value> {
-    None
-}
-
-/// Not macOS. (Windows reads its own version: `updater::windows_version`.)
-#[cfg_attr(windows, allow(dead_code))]
-pub fn macos_version() -> (u32, u32) {
-    (0, 0)
-}
-
-#[cfg(not(windows))]
-pub fn login_status(_bundle: &Path) -> LoginItem {
-    LoginItem::Failed(NOT_YET.into())
-}
-
-#[cfg(not(windows))]
-pub fn register(_bundle: &Path) -> LoginItem {
-    LoginItem::Failed(NOT_YET.into())
-}
-
-#[cfg(not(windows))]
-pub fn unregister(_bundle: &Path) -> Result<(), String> {
-    Err(NOT_YET.into())
-}
-
-#[cfg(not(windows))]
-pub fn open_login_items() {}
-
-#[cfg(not(windows))]
-pub fn kickstart(_bundle: &Path) {}
-
-#[cfg(not(windows))]
-pub fn install_daemon(_bundle: &Path, _home: &Path) -> Result<PathBuf, String> {
-    Err(NOT_YET.into())
 }
 
 /// The login entry: a value under `HKCU\…\Run` that runs `midna-app.exe --start-daemon`.
@@ -569,13 +549,9 @@ pub fn cli_link_dir_pinned() -> bool {
 }
 
 /// The user's PATH. A Windows app inherits it from Explorer, with no login shell to ask.
+#[cfg(windows)]
 pub fn login_shell_path() -> Option<String> {
     std::env::var("PATH").ok()
-}
-
-#[cfg(not(windows))]
-pub fn link_cli(_home: &Path, _shell_path: Option<&str>, _force_dir: bool) -> CliLink {
-    CliLink::Failed(NOT_YET.into())
 }
 
 /// Where the CLI goes: `midna.exe` in [`cli_link_dir`].
@@ -909,7 +885,6 @@ fn same_dir(a: &Path, b: &Path) -> bool {
 
 /// A build's version from its [`BUNDLE_MARKER`]'s text (`Midna 1.2.3. With this file…`): the
 /// first word of the first line that is a version.
-#[cfg(windows)]
 pub fn marker_version(text: &str) -> Option<String> {
     let line = text.lines().next()?;
     line.split_whitespace().map(|w| w.trim_end_matches(['.', ','])).find(|w| semver::Version::parse(w).is_ok()).map(str::to_string)
@@ -1211,14 +1186,6 @@ fn tell(msg: &str) {
     }
 }
 
-// ------------------------------------------------------------------ relaunch
-
-/// Windows relaunches through the update's own helper (`update_windows::apply_main`).
-#[cfg(not(windows))]
-pub fn relaunch_after_exit(_app: &Path) -> Result<(), String> {
-    Err(NOT_YET.into())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1237,6 +1204,7 @@ mod tests {
         assert_eq!(d.file_stem().unwrap(), "midnad");
     }
 
+    #[cfg(windows)]
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("midna-install-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);

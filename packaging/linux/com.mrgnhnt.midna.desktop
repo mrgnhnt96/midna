@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Midna
+GenericName=Terminal
+Comment=A terminal for working with AI agents
+Exec=midna-app
+Icon=com.mrgnhnt.midna
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=terminal;shell;agent;claude;codex;
+StartupWMClass=com.mrgnhnt.midna
+StartupNotify=false

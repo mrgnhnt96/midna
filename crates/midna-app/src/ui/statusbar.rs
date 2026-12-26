@@ -675,11 +675,13 @@ fn moved(items: &[String], dragged: &str, target: &str) -> Vec<String> {
 }
 
 /// "Update ready · restart to apply" (quiet; click installs and relaunches). Shells live in
-/// midnad, so restarting the app loses nothing.
+/// midnad, so restarting the app loses nothing. "Midna X is out" on Linux, where a .deb doesn't
+/// replace itself: click opens the release's page.
 fn update_item(t: &Theme, _cx: &mut Context<MainWindow>) -> Option<AnyElement> {
     let l = crate::lifecycle::snapshot()?;
     let text = crate::lifecycle::status_text(&l.update)?;
     let ready = matches!(l.update, crate::lifecycle::UpdateState::Ready { .. });
+    let page = if let crate::lifecycle::UpdateState::Available { version, .. } = &l.update { Some(crate::lifecycle::release_page(version)) } else { None };
     Some(
         div()
             .id("update-ready")
@@ -688,6 +690,7 @@ fn update_item(t: &Theme, _cx: &mut Context<MainWindow>) -> Option<AnyElement> {
             .gap(px(4.))
             .text_color(t.accent)
             .when(ready, |d| d.cursor_pointer().hover(|s| s.text_color(t.fg)).on_click(|_, _, cx| crate::lifecycle::command(crate::lifecycle::Cmd::Apply, cx)))
+            .when_some(page, |d, page| d.cursor_pointer().hover(|s| s.text_color(t.fg)).on_click(move |_, _, _| crate::opener::open(&page)))
             .child("↻")
             .child(text)
             .into_any_element(),

@@ -131,6 +131,13 @@ pub fn midna_home() -> PathBuf {
     resolve_home(DEV_HOME, std::env::var_os("MIDNA_HOME"))
 }
 
+/// The file that names the program that starts the Linux app (its AppImage, or
+/// `/usr/bin/midna-app`): the app writes it at each launch, `midna <folder>` reads it.
+#[cfg(target_os = "linux")]
+pub fn app_path_file(home: &Path) -> PathBuf {
+    home.join("bin").join("app-path")
+}
+
 pub fn socket_path() -> PathBuf {
     resolve_socket(DEV_HOME, std::env::var_os("MIDNA_SOCKET"), midna_home())
 }
@@ -165,10 +172,17 @@ pub fn production_paths() -> Vec<PathBuf> {
     ]
 }
 
-/// What Midna Dev must never write on Linux: production's home, CLI link and systemd user unit.
+/// What Midna Dev must never write on Linux: production's home, CLI link, systemd user unit, and
+/// the desktop entry and icon its AppImage writes.
 #[cfg(target_os = "linux")]
 pub fn production_paths() -> Vec<PathBuf> {
-    vec![production_home(), user_home().join(".local/bin/midna"), config_dir().join("systemd/user").join(format!("{DAEMON_LABEL}.service"))]
+    vec![
+        production_home(),
+        user_home().join(".local/bin/midna"),
+        config_dir().join("systemd/user").join(format!("{DAEMON_LABEL}.service")),
+        app_data_dir().join("applications").join(format!("{BUNDLE_ID}.desktop")),
+        app_data_dir().join("icons/hicolor/256x256/apps").join(format!("{BUNDLE_ID}.png")),
+    ]
 }
 
 /// What Midna Dev must never write on Windows: production's home, install dir, CLI and Start

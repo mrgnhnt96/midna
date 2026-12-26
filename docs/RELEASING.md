@@ -1,7 +1,7 @@
 # Releasing midna
 
-How Midna is built, signed, published as an update, and installed, on the Mac and on Windows
-("Windows", below). Code: `packaging/`, `crates/midna-app/src/{install,updater,lifecycle}.rs`, and
+How Midna is built, signed, published as an update, and installed, on the Mac, on Windows
+("Windows", below) and on Linux ("Linux", below). Code: `packaging/`, `crates/midna-app/src/{install,updater,lifecycle}.rs`, and
 `midnad --launchd` (`crates/midnad/src/main.rs`). Design decisions are in `docs/DECISIONS.md` ("Packaging,
 install and auto-update").
 
@@ -32,13 +32,18 @@ The tag runs `.github/workflows/release.yml`, in jobs that hand their files on a
   9. builds the Windows app with the same public key compiled in, makes its zip and signed feed
      entry, then installs that zip on a clean runner, opens a terminal in it and uninstalls it
      ("Windows", below)
-- **publish** (`ubuntu-latest`), only once **package** and **windows** have both passed, so a
-  release never has only one platform's files
-  10. publishes the GitHub release (DMG, Mac archive and Windows zip; betas as prereleases), or
-      replaces its files when a re-run finds it already made
-  11. updates the feeds on the `channels` release: `stable.json` (public releases) and `beta.json`
+- **linux** (`ubuntu-24.04`, alongside them; `.github/workflows/package-linux.yml`)
+  10. builds the Linux programs in an Ubuntu 22.04 container with the same public key compiled in,
+      signs the app, makes the `.deb`, the AppImage and the AppImage's signed feed entry, then
+      installs, uses and uninstalls each package on a clean runner of its own ("Linux", below)
+- **publish** (`ubuntu-latest`), only once **package**, **windows** and **linux** have all passed, so
+  a release carries every platform's files or isn't published
+  11. publishes the GitHub release (DMG, Mac archive, Windows zip, `.deb` and AppImage; betas as
+      prereleases), or replaces its files when a re-run finds it already made
+  12. updates the feeds on the `channels` release: `stable.json` (public releases) and `beta.json`
       (newest of any; a stable hotfix older than the current beta leaves it alone), and
-      `windows-stable.json` and `windows-beta.json` by the same rules
+      `windows-stable.json`, `windows-beta.json`, `linux-stable.json` and `linux-beta.json` by the
+      same rules
 
 Apple's notary and timestamp services drop connections now and then (`The network connection
 was lost`, `stapler` error 68). `notarize.sh` and the DMG's `codesign --timestamp` retry those
@@ -78,7 +83,7 @@ without publishing anything.
 | `MIDNA_UPDATE_KEY` | secret | contents of `~/.config/midna-release/update-ed25519.key` |
 | `DEVELOPER_ID_IDENTITY` | variable | `Developer ID Application: Morgan Hunt (U2G2XV3688)` |
 | `APP_STORE_CONNECT_KEY_ID` / `APP_STORE_CONNECT_ISSUER_ID` | variable | the API key's ids |
-| `MIDNA_UPDATE_PUBKEY` | variable | contents of `update-ed25519.pub`; the workflow checks it matches the secret. Both platforms use this key |
+| `MIDNA_UPDATE_PUBKEY` | variable | contents of `update-ed25519.pub`; the workflow checks it matches the secret. Every platform uses this key, and on Linux midnad also knows the app by it |
 
 ### By hand (no CI)
 
@@ -179,6 +184,40 @@ A runner can't sign in again. For that, use a throwaway Windows PC: run the scri
 `signed-in -Throwaway -Version <v>`. The script installs the real Midna and writes that user's Claude
 Code config, so never run it on a PC someone uses.
 
+## Linux
+
+A release carries two Linux files, with the same version as the Mac's: `Midna-<v>-amd64.deb` and
+`Midna-<v>-x86_64.AppImage`. People follow [INSTALL-linux.md](INSTALL-linux.md); how Midna works on
+Linux is in [STATUS-linux.md](STATUS-linux.md). Three scripts make them:
+
+- `packaging/build-linux.sh --version <v> --out <dir>` compiles the programs and collects them in
+  `<dir>/Midna`, with the font licenses and the libraries the AppImage carries.
+- `packaging/check-linux-runtime.sh`, which it runs last, fails when a program needs a newer glibc
+  than 2.35 or a library that neither the AppImage carries nor the system is expected to have. A
+  library added there also goes in `packaging/linux/control`, as a package the `.deb` depends on.
+- `packaging/package-linux.sh --from <dir>/Midna --out <dir>` signs the app ("Signing the Linux app",
+  below) and makes both packages.
+
+Set `MIDNA_UPDATE_PUBKEY` for the first and give the last the matching private key with `--key <file>`.
+It refuses a build made for another key, or for none.
+
+They run on Linux only. A program needs the glibc it was built with or a newer one, so the build runs
+in an `ubuntu:22.04` container (glibc 2.35), and that's the oldest system the packages run on.
+
+`package-linux.yml` runs all three, signs the AppImage's feed entry (`make-update.sh --linux`), then
+runs `packaging/e2e/install-check-linux.sh` for each package on a runner that built nothing. That
+installs the package, opens the app under X11 and Wayland, reads what a terminal printed, checks that
+midnad takes the app for the owner's but not a `midna` CLI renamed `midna-app`, restarts the user's systemd as signing out
+and in does, then uninstalls and checks that everything is gone but Midna's home. The `.deb` is also
+installed in bare Ubuntu 22.04 and 24.04 containers, to check that it names every library it needs.
+Pictures of the app are in the run's `linux-deb-screenshots` and `linux-AppImage-screenshots`.
+
+The release calls it with the real key. It also runs, with a throwaway key and nothing published, on
+PRs that touch the installer, the updater or `packaging/`, and from a branch with
+`gh workflow run build-linux.yml --ref <branch>`. Only those runs check updating: they also make a
+version 99.0.0 with the throwaway key, which the AppImage updates itself to and the `.deb` says is
+out.
+
 ## Notarization (`packaging/notarize.sh`)
 
 It uploads the app to Apple, so only the release workflow runs it on its own: the **package**
@@ -207,7 +246,7 @@ idempotent, so later launches only check:
    watchdog's fallback. A symlinked `bin/current` is turned into a directory with one atomic
    swap first.
 2. **Register the LaunchAgent**: `SMAppService.agent(plistName:)` on macOS 13+. If macOS says
-   *requires approval*, Settings ▸ Permissions ▸ Login item shows "Needs your OK in Login Items"
+   *requires approval*, Settings ▸ System ▸ Login item shows "Needs your OK in Login Items"
    with **Fix** (`SMAppService.openSystemSettingsLoginItems()`), and the app polls until it's on.
    On macOS 12 it writes `~/Library/LaunchAgents/<label>.plist` (program = `bin/current/midnad`)
    and runs `launchctl bootstrap`.
@@ -274,10 +313,18 @@ and has no `minimum_macos`.
   picks a channel (`midna_proto::settings::DEFAULT_CHANNEL`). The Mac's default is `stable`. While
   no public release exists, a missing `windows-stable.json` reads as up to date.
 
+**Linux feed.** Linux reads `linux-<channel>`, and only an AppImage downloads what it names. A Linux
+entry has `"os": "linux"` and `minimum_glibc` (`2.35` when absent), and no `minimum_macos`. It's
+signed over the v2 message with `minimum_glibc=<min>` as the last line in place of
+`minimum_windows=<min>`. `arch` is `x86_64`, and the file is the AppImage itself. The channel rules
+are Windows', with `linux-stable.json`.
+
 **Several keys.** `MIDNA_UPDATE_PUBKEY` can list keys, separated by commas or spaces, and an entry
 signed by any of them passes. To move to a new key: release once with both listed, signed with the
 old one, then sign with the new one, and drop the old one when nobody runs a build from before.
-The Mac's **package** job compares the secret with the whole variable, so change that check first.
+Two things take only one key today, so change them first: the Mac's **package** job compares the
+secret with the whole variable, and midnad on Linux knows the app by a single key
+(`crates/midnad/src/peer_linux.rs`), which `build-linux.sh` checks.
 
 **Client flow** (`updater.rs`). It runs about 5s after launch, then every 6h (Settings has
 "Check now"):
@@ -299,6 +346,12 @@ The Mac's **package** job compares the secret with the whole variable, so change
 6. The new app's launch path (above) installs its midnad into `bin/` and `daemon.upgrade`s the
    running daemon in place. Terminals keep running, with the same session ids, pids and screens
    (`crates/midnad/tests/upgrade.rs`, and the e2e test below).
+
+**On Linux** steps 3 to 5 differ. An AppImage is checked by running it with `--appimage-extract` to
+read the version in its `midna-bundle.txt`, and applied by renaming the new file over the old one
+(`update_linux.rs`). A `.deb`, or an AppImage in a folder the user can't write to, stops after step 1
+with the state **Available**: the status bar says "Midna <v> is out", and Settings links to the
+release's page.
 
 Debug: `MIDNA_UPDATE_CHECK_SECS=N` changes the interval, and `MIDNA_DEBUG_UPDATE=apply`
 applies as soon as an update is ready. The app logs to `MIDNA_HOME/app.log`, the daemon to
@@ -324,8 +377,8 @@ applies as soon as an update is ready. The app logs to `MIDNA_HOME/app.log`, the
 ## Signing the Linux app
 
 midnad on Linux knows the owner's app by a signature at the end of its executable
-(`docs/SECURITY.md`, "Role detection"). Sign it with the release update key, and build midnad with
-the matching `MIDNA_UPDATE_PUBKEY`:
+(`docs/SECURITY.md`, "Role detection"). `packaging/package-linux.sh` signs it with the update key,
+after checking that midnad was built with the matching `MIDNA_UPDATE_PUBKEY`. By hand:
 
 ```sh
 midna-release sign-app ~/.config/midna-release/update-ed25519.key path/to/midna-app
@@ -361,4 +414,4 @@ reuses them, `--keep` skips deleting the installs):
 - [ ] `tb release cut v<version>` (a beta first for anything risky)
 - [ ] the Release workflow is green; the DMG opens without a Gatekeeper warning on another Mac
 - [ ] `check-release-windows.yml` is green for the version
-- [ ] an installed copy on that channel picks the update up (Settings › Updates › Check now), on the Mac and on Windows
+- [ ] an installed copy on that channel picks the update up (Settings › Updates › Check now), on the Mac, on Windows and from a Linux AppImage; a `.deb` says the version is out

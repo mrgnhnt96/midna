@@ -1227,7 +1227,8 @@ pub static VERBS: &[Verb] = &[
         summary: "the midna app's auto-updater",
         details: "status shows the running and available version as the app reported it. check asks the app to\n\
                   check its feed now (harmless). install applies a downloaded update and relaunches the app;\n\
-                  it is human only, so from an agent it asks the human. Terminals keep running either way.",
+                  it is human only, so from an agent it asks the human. Terminals keep running either way.\n\
+                  On Linux only an AppImage replaces itself; from a .deb, status says `available`.",
         methods: &["updates.status", "updates.check", "updates.install"],
     },
     Verb {

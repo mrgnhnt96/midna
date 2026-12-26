@@ -8,11 +8,12 @@
 //! ```
 //!
 //! A Windows entry also carries `"os": "windows"` and `"minimum_windows": "10.0.17763"`, and
-//! lives in its own feed file (`windows-<channel>.json`, see [`feed_url`]).
+//! lives in its own feed file (`windows-<channel>.json`, see [`feed_url`]). A Linux entry
+//! (`linux-<channel>.json`) is an AppImage's, with `"os": "linux"` and `"minimum_glibc": "2.35"`.
 //!
 //! The ed25519 signature covers [`signed_message`]: `midna-update-v1` (version, sha256,
 //! minimum macOS, arch) for a macOS entry, `midna-update-v2` (os, version, sha256, arch,
-//! minimum Windows) for any other, so a feed can't pair a signed archive with a different
+//! minimum Windows or glibc) for any other, so a feed can't pair a signed archive with a different
 //! version and a macOS entry can never pass as a Windows one. The archive is checked against
 //! `sha256` before anything is extracted. The public keys are embedded at build time
 //! (`MIDNA_UPDATE_PUBKEY`: one or more base64 raw 32-byte keys, separated by commas or
@@ -24,12 +25,13 @@
 //!
 //! Windows has no such swap for a folder: once the app has quit, the staged build's own
 //! `midna-app.exe --apply-update` replaces the install file by file, with rollback
-//! (`update_windows.rs`).
+//! (`update_windows.rs`). A Linux AppImage is one file, replaced by a rename
+//! (`update_linux.rs`).
 use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 use std::process::Command;
 
 /// The update keys this build trusts, as a list (see [`keys`]). Several keys let one release
@@ -43,6 +45,8 @@ pub const PUBKEY: Option<&str> = match (midna_proto::paths::DEV_HOME, midna_prot
 pub const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 /// Windows 10 1809, the first with ConPTY.
 pub const DEFAULT_MIN_WINDOWS: &str = "10.0.17763";
+/// The C library of Ubuntu 22.04, which builds the Linux releases (package-linux.yml).
+pub const DEFAULT_MIN_GLIBC: &str = "2.35";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct FeedEntry {
@@ -55,7 +59,7 @@ pub struct FeedEntry {
     pub sha256: String,
     #[serde(default)]
     pub size: Option<u64>,
-    /// `windows` for a Windows build. Empty (or `macos`) is a macOS build: its entries predate
+    /// `windows` or `linux` for those builds. Empty (or `macos`) is a macOS build: its entries predate
     /// the field and are signed with v1, which doesn't cover it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub os: String,
@@ -64,6 +68,9 @@ pub struct FeedEntry {
     /// The oldest Windows a Windows build runs on ([`DEFAULT_MIN_WINDOWS`] when absent).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minimum_windows: Option<String>,
+    /// The oldest C library a Linux build runs with ([`DEFAULT_MIN_GLIBC`] when absent).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub minimum_glibc: Option<String>,
     /// `aarch64`, `x86_64` or `universal` (default; macOS only).
     #[serde(default = "default_arch")]
     pub arch: String,
@@ -86,6 +93,10 @@ impl FeedEntry {
     pub fn minimum_windows(&self) -> &str {
         self.minimum_windows.as_deref().unwrap_or(DEFAULT_MIN_WINDOWS)
     }
+
+    pub fn minimum_glibc(&self) -> &str {
+        self.minimum_glibc.as_deref().unwrap_or(DEFAULT_MIN_GLIBC)
+    }
 }
 
 /// The exact bytes the release key signs. Keep in sync with `packaging/release-tool`.
@@ -94,12 +105,13 @@ pub fn signed_message(e: &FeedEntry) -> String {
     let sha = e.sha256.to_ascii_lowercase();
     match e.os() {
         "macos" => format!("midna-update-v1\nversion={}\nsha256={sha}\nminimum_macos={}\narch={}\n", e.version, e.minimum_macos, e.arch),
+        "linux" => format!("midna-update-v2\nos=linux\nversion={}\nsha256={sha}\narch={}\nminimum_glibc={}\n", e.version, e.arch, e.minimum_glibc()),
         os => format!("midna-update-v2\nos={os}\nversion={}\nsha256={sha}\narch={}\nminimum_windows={}\n", e.version, e.arch, e.minimum_windows()),
     }
 }
 
 /// The feed for `channel` on this OS: `{channel}` in `template` becomes `<channel>` on macOS
-/// and `windows-<channel>` on Windows, so each platform reads only its own file.
+/// and `windows-<channel>` or `linux-<channel>` elsewhere, so each platform reads only its own file.
 pub fn feed_url(template: &str, channel: &str) -> String {
     feed_url_for(template, channel, std::env::consts::OS)
 }
@@ -132,17 +144,17 @@ pub fn fetch_feed(url: &str, missing_ok: bool) -> Result<Option<FeedEntry>, Stri
     serde_json::from_str(&body).map(Some).map_err(|e| format!("feed {url}: {e}"))
 }
 
-/// Whether a feed file that doesn't exist means there's nothing newer: on Windows' stable
-/// channel of the feed this build was made with (`template` is
-/// [`midna_proto::settings::DEFAULT_FEED_URL`]), which has no windows-stable.json until the
-/// first Windows build of a stable base is released. Anywhere else, a feed set by hand
+/// Whether a feed file that doesn't exist means there's nothing newer: on Windows' or Linux's
+/// stable channel of the feed this build was made with (`template` is
+/// [`midna_proto::settings::DEFAULT_FEED_URL`]), which has no windows-stable.json (or
+/// linux-stable.json) until the first such build of a stable base is released. Anywhere else, a feed set by hand
 /// included, a missing feed is an error worth showing: it's likely a typo.
 pub fn missing_feed_is_current(template: &str, channel: &str) -> bool {
     missing_feed_is_current_for(template, channel, std::env::consts::OS)
 }
 
 fn missing_feed_is_current_for(template: &str, channel: &str, os: &str) -> bool {
-    os == "windows" && channel == "stable" && template == midna_proto::settings::DEFAULT_FEED_URL
+    matches!(os, "windows" | "linux") && channel == "stable" && template == midna_proto::settings::DEFAULT_FEED_URL
 }
 
 /// The keys in a list like `MIDNA_UPDATE_PUBKEY`: separated by commas or whitespace.
@@ -160,7 +172,7 @@ pub fn verify_signature(e: &FeedEntry, pubkeys: &str) -> Result<(), String> {
         return Err("this build has no update key".into());
     }
     // One field per line: a line break inside one could shift the others.
-    let signed = [&e.version, &e.sha256, &e.os, &e.minimum_macos, e.minimum_windows(), &e.arch];
+    let signed = [&e.version, &e.sha256, &e.os, &e.minimum_macos, e.minimum_windows(), e.minimum_glibc(), &e.arch];
     if signed.iter().any(|f| f.contains(['\n', '\r'])) {
         return Err("the update feed has a line break in a signed field".into());
     }
@@ -196,7 +208,9 @@ struct Host {
 fn this_host() -> Host {
     #[cfg(windows)]
     let version = windows_version();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let version = glibc_version();
+    #[cfg(target_os = "macos")]
     let version = {
         let (major, minor) = crate::install::macos_version();
         [major, minor, 0]
@@ -226,6 +240,14 @@ fn windows_version() -> [u32; 3] {
     if unsafe { RtlGetVersion(&mut info) } == 0 { [info.major, info.minor, info.build] } else { [0; 3] }
 }
 
+/// The C library this system runs on, or zeros if it can't be read.
+#[cfg(target_os = "linux")]
+fn glibc_version() -> [u32; 3] {
+    // SAFETY: gnu_get_libc_version returns a static, NUL-terminated string.
+    let v = unsafe { std::ffi::CStr::from_ptr(libc::gnu_get_libc_version()) };
+    version_parts(&v.to_string_lossy())
+}
+
 /// `universal` is a macOS bundle with both slices; elsewhere the arch must match exactly.
 fn arch_fits(arch: &str, host: &Host) -> bool {
     (arch == "universal" && host.os == "macos") || arch == host.arch
@@ -235,6 +257,7 @@ fn os_name(os: &str) -> &str {
     match os {
         "macos" => "macOS",
         "windows" => "Windows",
+        "linux" => "Linux",
         other => other,
     }
 }
@@ -261,10 +284,12 @@ fn check_entry_on(e: &FeedEntry, current: &str, pubkeys: &str, host: &Host) -> R
             let [major, minor, _] = version_parts(&e.minimum_macos);
             ([major, minor, 0], e.minimum_macos.as_str())
         }
+        "linux" => (version_parts(e.minimum_glibc()), e.minimum_glibc()),
         _ => (version_parts(e.minimum_windows()), e.minimum_windows()),
     };
     if host.version < need {
-        return Err(format!("midna {} needs {} {min}", e.version, os_name(e.os())));
+        let what = if e.os() == "linux" { "glibc" } else { os_name(e.os()) };
+        return Err(format!("midna {} needs {what} {min}", e.version));
     }
     Ok(true)
 }
@@ -307,9 +332,13 @@ pub fn download(e: &FeedEntry, dir: &Path) -> Result<PathBuf, String> {
 #[cfg(windows)]
 pub use crate::update_windows::stage;
 
+/// Linux: check the AppImage and replace the one in use (`update_linux.rs`).
+#[cfg(target_os = "linux")]
+pub use crate::update_linux::{apply, stage};
+
 /// Extract `archive` (`.tar.gz` / `.tgz` / `.zip`) into `dir` and validate the `Midna.app` in
 /// it: bundle id, version, a valid code signature, and the same signing team as this app.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub fn stage(archive: &Path, dir: &Path, expect_version: &str, installed: &Path) -> Result<PathBuf, String> {
     let _ = std::fs::remove_dir_all(dir);
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -350,7 +379,7 @@ pub fn stage(archive: &Path, dir: &Path, expect_version: &str, installed: &Path)
 }
 
 /// The Developer ID team of a signed bundle (`None` for ad-hoc / unsigned).
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub fn team_id(app: &Path) -> Option<String> {
     let o = Command::new("/usr/bin/codesign").args(["-dv", "--verbose=2"]).arg(app).output().ok()?;
     let text = String::from_utf8_lossy(&o.stderr).to_string();
@@ -360,7 +389,7 @@ pub fn team_id(app: &Path) -> Option<String> {
 /// Swap `staged` into `installed` atomically. The staged copy is moved next to `installed`
 /// first (same volume; a copy if it was elsewhere), then exchanged with `renamex_np`
 /// `RENAME_SWAP`; the old bundle ends up at the staging path and is deleted.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub fn apply(staged: &Path, installed: &Path) -> Result<(), String> {
     let parent = installed.parent().ok_or("app has no parent directory")?;
     let side = parent.join(format!(".{}.update-{}", installed.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
@@ -379,12 +408,6 @@ pub fn apply(staged: &Path, installed: &Path) -> Result<(), String> {
     // `side` now holds the old bundle.
     let _ = std::fs::remove_dir_all(&side);
     Ok(())
-}
-
-/// Off macOS there's no bundle to swap (Windows applies with `update_windows::start_apply`).
-#[cfg(not(any(target_os = "macos", windows)))]
-fn swap(_a: &Path, _b: &Path) -> Result<(), String> {
-    Err("updates aren't available on this platform yet".into())
 }
 
 #[cfg(target_os = "macos")]
@@ -427,6 +450,7 @@ mod tests {
             os: String::new(),
             minimum_macos: "12.0".into(),
             minimum_windows: None,
+            minimum_glibc: None,
             arch: "universal".into(),
             signature: String::new(),
         }
@@ -437,6 +461,16 @@ mod tests {
             url: "http://x/Midna-0.1.1-windows-x86_64.zip".into(),
             os: "windows".into(),
             minimum_windows: Some(DEFAULT_MIN_WINDOWS.into()),
+            arch: "x86_64".into(),
+            ..entry()
+        }
+    }
+
+    fn linux_entry() -> FeedEntry {
+        FeedEntry {
+            url: "http://x/Midna-0.1.1-x86_64.AppImage".into(),
+            os: "linux".into(),
+            minimum_glibc: Some(DEFAULT_MIN_GLIBC.into()),
             arch: "x86_64".into(),
             ..entry()
         }
@@ -462,6 +496,8 @@ mod tests {
 
     const MAC: Host = Host { os: "macos", version: [14, 5, 0], arch: "aarch64" };
     const PC: Host = Host { os: "windows", version: [10, 0, 19045], arch: "x86_64" };
+    /// Ubuntu 24.04.
+    const PENGUIN: Host = Host { os: "linux", version: [2, 39, 0], arch: "x86_64" };
 
     /// Every macOS build ever shipped checks these bytes; they must never change.
     #[test]
@@ -530,6 +566,43 @@ mod tests {
     }
 
     #[test]
+    fn v2_message_covers_linux_and_minimum_glibc() {
+        let want = format!("midna-update-v2\nos=linux\nversion=0.1.1\nsha256={}\narch=x86_64\nminimum_glibc=2.35\n", "ab".repeat(32));
+        assert_eq!(signed_message(&linux_entry()), want);
+        assert_eq!(signed_message(&FeedEntry { minimum_glibc: None, ..linux_entry() }), want);
+    }
+
+    #[test]
+    fn linux_entries_check_on_linux_only() {
+        let k = key();
+        let e = signed(linux_entry(), &k);
+        assert_eq!(check_entry_on(&e, "0.1.0", &k.public, &PENGUIN), Ok(true));
+        assert_eq!(check_entry_on(&e, "0.1.1", &k.public, &PENGUIN), Ok(false));
+        assert!(check_entry_on(&e, "0.1.0", &k.public, &PC).unwrap_err().contains("for Linux, not Windows"));
+        assert!(check_entry_on(&signed(windows_entry(), &k), "0.1.0", &k.public, &PENGUIN).unwrap_err().contains("for Windows, not Linux"));
+        for tampered in [
+            FeedEntry { os: "windows".into(), ..e.clone() },
+            FeedEntry { minimum_glibc: Some("2.17".into()), ..e.clone() },
+            FeedEntry { arch: "aarch64".into(), ..e.clone() },
+            FeedEntry { version: "9.9.9".into(), ..e.clone() },
+            FeedEntry { sha256: "cd".repeat(32), ..e.clone() },
+        ] {
+            assert!(verify_signature(&tampered, &k.public).is_err(), "{tampered:?}");
+        }
+        assert_eq!(check_entry_on(&e, "0.1.0", &k.public, &Host { version: [2, 35, 0], ..PENGUIN }), Ok(true));
+        // Debian 11.
+        assert!(check_entry_on(&e, "0.1.0", &k.public, &Host { version: [2, 31, 0], ..PENGUIN }).unwrap_err().contains("needs glibc 2.35"));
+        assert!(check_entry_on(&e, "0.1.0", &k.public, &Host { arch: "aarch64", ..PENGUIN }).unwrap_err().contains("built for x86_64"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn reads_the_real_glibc_version() {
+        let v = glibc_version();
+        assert!(v[0] == 2 && v[1] >= 31, "{v:?}");
+    }
+
+    #[test]
     fn any_listed_key_may_sign() {
         let (old, new, stranger) = (key(), key(), key());
         let e = signed(windows_entry(), &new);
@@ -551,6 +624,8 @@ mod tests {
         assert!(verify_signature(&e, &k.public).unwrap_err().contains("line break"));
         let e = signed(FeedEntry { minimum_windows: Some("10.0.17763\r".into()), ..windows_entry() }, &k);
         assert!(verify_signature(&e, &k.public).unwrap_err().contains("line break"));
+        let e = signed(FeedEntry { minimum_glibc: Some("2.35\n".into()), ..linux_entry() }, &k);
+        assert!(verify_signature(&e, &k.public).unwrap_err().contains("line break"));
     }
 
     #[test]
@@ -560,7 +635,7 @@ mod tests {
         let e: FeedEntry = serde_json::from_str(mac).unwrap();
         assert_eq!((e.os(), e.minimum_windows.as_deref()), ("macos", None));
         let back = serde_json::to_value(&e).unwrap();
-        assert!(back.get("os").is_none() && back.get("minimum_windows").is_none(), "{back}");
+        assert!(back.get("os").is_none() && back.get("minimum_windows").is_none() && back.get("minimum_glibc").is_none(), "{back}");
         let win = r#"{"version":"0.1.1","url":"u","sha256":"ab","os":"windows","minimum_windows":"10.0.17763","arch":"x86_64","signature":"s"}"#;
         let e: FeedEntry = serde_json::from_str(win).unwrap();
         assert_eq!((e.os(), e.minimum_windows(), e.arch.as_str()), ("windows", "10.0.17763", "x86_64"));
@@ -573,14 +648,17 @@ mod tests {
         assert_eq!(feed_url_for(t, "beta", "macos"), "https://h/releases/download/channels/beta.json");
         assert_eq!(feed_url_for(t, "stable", "windows"), "https://h/releases/download/channels/windows-stable.json");
         assert_eq!(feed_url_for(t, "beta", "windows"), "https://h/releases/download/channels/windows-beta.json");
+        assert_eq!(feed_url_for(t, "beta", "linux"), "https://h/releases/download/channels/linux-beta.json");
         assert_eq!(feed_url_for("http://127.0.0.1:8791/feed.json", "beta", "windows"), "http://127.0.0.1:8791/feed.json");
     }
 
     #[test]
-    fn only_windows_stable_takes_a_missing_feed_as_current() {
+    fn only_a_stable_feed_off_macos_may_be_missing() {
         let built = midna_proto::settings::DEFAULT_FEED_URL;
         assert!(missing_feed_is_current_for(built, "stable", "windows"));
+        assert!(missing_feed_is_current_for(built, "stable", "linux"));
         assert!(!missing_feed_is_current_for(built, "beta", "windows"));
+        assert!(!missing_feed_is_current_for(built, "beta", "linux"));
         assert!(!missing_feed_is_current_for(built, "stable", "macos"));
         assert!(!missing_feed_is_current_for(built, "beta", "macos"));
         // A feed set by hand (updates.feed_url, MIDNA_UPDATE_FEED_URL) keeps the error: a typo.

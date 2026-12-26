@@ -2,8 +2,9 @@
 //!
 //! The app listens on an abstract Unix socket named after its user and MIDNA_HOME, so there's no
 //! file to be left behind: the name goes with the process, however it ends. A launch that finds
-//! the name taken asks the app holding it to come to the front ("show"), and exits ([`claim`]).
-//! `midna-app --quit` asks it to quit ("quit").
+//! the name taken asks the app holding it to come to the front ("show"), or to open the folder it
+//! was started with ("open", a line break and the path), and exits ([`claim`]). `midna-app --quit`
+//! asks it to quit ("quit").
 //!
 //! Every user on the machine shares the abstract names, so each end checks that the other is the
 //! same user: another one's socket never stops midna from starting, nor quits it.
@@ -16,6 +17,9 @@ use std::time::Duration;
 
 const SHOW: &str = "show";
 const QUIT: &str = "quit";
+const OPEN: &str = "open\n";
+/// The longest request read: a path is at most 4096 bytes.
+const MAX: u64 = 8192;
 /// How long either end waits for the other.
 const TIMEOUT: Duration = Duration::from_secs(2);
 
@@ -82,7 +86,7 @@ fn serve(listener: UnixListener, mut f: impl FnMut(&str) + Send + 'static) -> st
                     continue;
                 }
                 let mut what = String::new();
-                if (&s).take(16).read_to_string(&mut what).is_ok() {
+                if (&s).take(MAX).read_to_string(&mut what).is_ok() {
                     f(&what);
                 }
             }
@@ -90,20 +94,24 @@ fn serve(listener: UnixListener, mut f: impl FnMut(&str) + Send + 'static) -> st
         .map(drop)
 }
 
-/// Be this home's one app: true, and `show` is called (on another thread) whenever another
-/// launch hands over to this one. False when another copy already runs: it has been asked to
-/// come to the front, and this one should exit. A socket that can't be made doesn't stop the
-/// launch.
-pub fn claim(mut show: impl FnMut() + Send + 'static) -> bool {
+/// Be this home's one app: true, and `handed` is called (on another thread) whenever another
+/// launch hands over to this one, with the folder it was asked to open. False when another copy
+/// already runs: it has been asked to open `folder`, or to come to the front, and this one should
+/// exit. A socket that can't be made doesn't stop the launch.
+pub fn claim(folder: Option<&str>, mut handed: impl FnMut(Option<String>) + Send + 'static) -> bool {
     let name = name();
     let made = SocketAddr::from_abstract_name(&name).and_then(|a| UnixListener::bind_addr(&a));
     let served = match made {
         Ok(l) => serve(l, move |what| match what {
-            SHOW => show(),
+            SHOW => handed(None),
             QUIT => quit_asked(),
-            _ => {}
+            _ => {
+                if let Some(folder) = what.strip_prefix(OPEN) {
+                    handed(Some(folder.to_string()));
+                }
+            }
         }),
-        Err(e) if e.kind() == ErrorKind::AddrInUse => match ask(&name, SHOW) {
+        Err(e) if e.kind() == ErrorKind::AddrInUse => match ask(&name, &folder.map_or(SHOW.into(), |f| format!("{OPEN}{f}"))) {
             Ok(shown) => return !shown,
             Err(e) => Err(e),
         },
@@ -135,6 +143,15 @@ pub fn on_quit_request(quit: impl FnOnce() + Send + 'static) {
     }
 }
 
+/// Is an app using this home still running?
+pub fn running() -> bool {
+    listening(&name())
+}
+
+fn listening(name: &str) -> bool {
+    SocketAddr::from_abstract_name(name).and_then(|a| UnixStream::connect_addr(&a)).is_ok_and(|s| same_user(&s))
+}
+
 /// Ask the app using this home to quit. False when none is running.
 pub fn ask_to_quit() -> bool {
     ask(&name(), QUIT).unwrap_or_else(|e| {
@@ -150,7 +167,7 @@ mod tests {
     #[test]
     fn the_first_to_take_the_name_hears_what_the_next_one_asks() {
         let name = format!("midna-app-test-{}", std::process::id());
-        assert!(!ask(&name, SHOW).unwrap(), "nothing listens yet");
+        assert!(!ask(&name, SHOW).unwrap() && !listening(&name), "nothing listens yet");
         let addr = SocketAddr::from_abstract_name(&name).unwrap();
         let (tx, rx) = std::sync::mpsc::channel();
         serve(UnixListener::bind_addr(&addr).unwrap(), move |what| {
@@ -158,10 +175,13 @@ mod tests {
         })
         .unwrap();
         assert_eq!(UnixListener::bind_addr(&addr).unwrap_err().kind(), ErrorKind::AddrInUse);
-        for what in [SHOW, SHOW, QUIT] {
+        let folder = format!("{OPEN}/{}", "long ".repeat(800));
+        for what in [SHOW, SHOW, &folder, QUIT] {
             assert!(ask(&name, what).unwrap());
             assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), what);
         }
+        assert!(listening(&name));
+        assert_eq!(rx.recv_timeout(Duration::from_secs(5)).unwrap(), "", "looking asks for nothing");
     }
 
     #[test]

@@ -2666,7 +2666,8 @@ pub struct UpdatesStatus {
     #[serde(default)]
     pub gui_connected: bool,
     /// unknown (no GUI report yet) | disabled (dev build) | idle | checking | up_to_date |
-    /// downloading | ready (restart to apply) | error.
+    /// downloading | ready (restart to apply) | available (Linux: a newer version is out, but this
+    /// install, a .deb, doesn't replace itself) | installing | error.
     pub state: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_version: Option<String>,

@@ -628,14 +628,14 @@ pub const DEFAULT_FEED_URL: &str = match option_env!("MIDNA_DEFAULT_FEED_URL") {
     _ => UPSTREAM_FEED_URL,
 };
 
-/// The feed Midna's own release workflow (.github/workflows/release.yml) keeps. Windows builds put
-/// `windows-` in front of the file's name (`midna-app`'s `updater`).
+/// The feed Midna's own release workflow (.github/workflows/release.yml) keeps. Windows and
+/// Linux builds put `windows-` or `linux-` in front of the file's name (`midna-app`'s `updater`).
 pub const UPSTREAM_FEED_URL: &str = "https://github.com/mrgnhnt96/midna/releases/download/channels/{channel}.json";
 
-/// `updates.channel` until the user picks one: beta on a Windows build whose own version is a
-/// beta (Windows betas are published only to windows-beta.json, so stable would never offer
-/// them their next build), else stable.
-pub const DEFAULT_CHANNEL: &str = if cfg!(windows) && is_beta(crate::VERSION) { "beta" } else { "stable" };
+/// `updates.channel` until the user picks one: beta on a Windows or Linux build whose own version
+/// is a beta (their betas are published only to windows-beta.json and linux-beta.json, so stable
+/// would never offer them their next build), else stable.
+pub const DEFAULT_CHANNEL: &str = if cfg!(any(windows, target_os = "linux")) && is_beta(crate::VERSION) { "beta" } else { "stable" };
 
 /// A version with `-beta` in it (0.1.0-beta.58), the rule release.yml picks its feeds by.
 pub const fn is_beta(version: &str) -> bool {
@@ -1065,7 +1065,7 @@ mod tests {
         for v in ["0.2.0", "0.2.0-w.1", "0.1.0-alpha.1", "beta", ""] {
             assert!(!is_beta(v), "{v}");
         }
-        let want = if cfg!(windows) && is_beta(crate::VERSION) { "beta" } else { "stable" };
+        let want = if cfg!(any(windows, target_os = "linux")) && is_beta(crate::VERSION) { "beta" } else { "stable" };
         assert_eq!(setting("updates.channel").unwrap().default.to_json(), serde_json::json!(want));
         if option_env!("MIDNA_DEFAULT_FEED_URL").is_none() {
             assert_eq!(DEFAULT_FEED_URL, UPSTREAM_FEED_URL);

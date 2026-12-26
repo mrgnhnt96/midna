@@ -3,9 +3,10 @@
 //!   midna-release keygen <secret.key>            write a PKCS#8 ed25519 key (0600), print the public key (base64)
 //!   midna-release pubkey <secret.key>            print the public key (base64, raw 32 bytes)
 //!   midna-release feed <secret.key> <archive> --version V --url URL [--notes TEXT]
-//!       [--os macos|windows] [--min-macos 12.0] [--min-windows 10.0.17763] [--arch universal|x86_64|aarch64]
+//!       [--os macos|windows|linux] [--min-macos 12.0] [--min-windows 10.0.17763] [--min-glibc 2.35]
+//!       [--arch universal|x86_64|aarch64]
 //!                                                print a signed feed entry (JSON); macOS entries are
-//!                                                signed with midna-update-v1, Windows ones with v2
+//!                                                signed with midna-update-v1, the others with v2
 //!   midna-release verify <feed.json> <pubkeys> [archive]   check a feed entry (and the archive's sha256);
 //!                                                <pubkeys> is one base64 key or several, comma- or space-separated
 //!   midna-release sign-app <secret.key> <midna-app>           Linux: sign the app's executable in place, so midnad
@@ -22,6 +23,8 @@ use std::io::Read;
 const DEFAULT_MIN_MACOS: &str = "12.0";
 /// Windows 10 1809, the first with ConPTY.
 const DEFAULT_MIN_WINDOWS: &str = "10.0.17763";
+/// Ubuntu 22.04's, which builds the Linux releases.
+const DEFAULT_MIN_GLIBC: &str = "2.35";
 
 fn b64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
@@ -34,13 +37,14 @@ fn die(msg: &str) -> ! {
 
 /// The signed fields of a feed entry.
 struct Signed {
-    /// `macos` (signed with v1, which predates the field) or `windows` (v2).
+    /// `macos` (signed with v1, which predates the field), `windows` or `linux` (v2).
     os: String,
     version: String,
     sha256: String,
     arch: String,
     min_macos: String,
     min_windows: String,
+    min_glibc: String,
 }
 
 impl Signed {
@@ -55,6 +59,7 @@ impl Signed {
             arch: s("arch", "universal"),
             min_macos: s("minimum_macos", DEFAULT_MIN_MACOS),
             min_windows: s("minimum_windows", DEFAULT_MIN_WINDOWS),
+            min_glibc: s("minimum_glibc", DEFAULT_MIN_GLIBC),
         }
     }
 
@@ -64,18 +69,19 @@ impl Signed {
         let Signed { os, version, arch, .. } = self;
         match os.as_str() {
             "macos" => format!("midna-update-v1\nversion={version}\nsha256={sha}\nminimum_macos={}\narch={arch}\n", self.min_macos),
+            "linux" => format!("midna-update-v2\nos=linux\nversion={version}\nsha256={sha}\narch={arch}\nminimum_glibc={}\n", self.min_glibc),
             _ => format!("midna-update-v2\nos={os}\nversion={version}\nsha256={sha}\narch={arch}\nminimum_windows={}\n", self.min_windows),
         }
     }
 
     fn check(&self) -> Result<(), String> {
-        if !matches!(self.os.as_str(), "macos" | "windows") {
-            return Err(format!("--os is macos or windows, not {:?}", self.os));
+        if !matches!(self.os.as_str(), "macos" | "windows" | "linux") {
+            return Err(format!("--os is macos, windows or linux, not {:?}", self.os));
         }
-        if self.os == "windows" && self.arch == "universal" {
-            return Err("a Windows build names its CPU (--arch x86_64), universal is a macOS bundle".into());
+        if self.os != "macos" && self.arch == "universal" {
+            return Err("a Windows or Linux build names its CPU (--arch x86_64), universal is a macOS bundle".into());
         }
-        let fields = [&self.version, &self.sha256, &self.arch, &self.min_macos, &self.min_windows];
+        let fields = [&self.version, &self.sha256, &self.arch, &self.min_macos, &self.min_windows, &self.min_glibc];
         if fields.iter().any(|f| f.is_empty() || f.contains(['\n', '\r'])) {
             return Err("a signed field is empty or has a line break".into());
         }
@@ -95,7 +101,11 @@ fn entry(kp: &Ed25519KeyPair, s: &Signed, url: &str, notes: &str, size: u64, pub
         m.insert("minimum_macos".into(), json!(s.min_macos));
     } else {
         m.insert("os".into(), json!(s.os));
-        m.insert("minimum_windows".into(), json!(s.min_windows));
+        if s.os == "linux" {
+            m.insert("minimum_glibc".into(), json!(s.min_glibc));
+        } else {
+            m.insert("minimum_windows".into(), json!(s.min_windows));
+        }
     }
     m.insert("arch".into(), json!(s.arch));
     m.insert("signature".into(), json!(sig));
@@ -105,7 +115,7 @@ fn entry(kp: &Ed25519KeyPair, s: &Signed, url: &str, notes: &str, size: u64, pub
 /// Ok with the key that signed `v`, if any key in `keys` (comma- or space-separated) did.
 fn verify(v: &Value, keys: &str) -> Result<String, String> {
     let s = Signed::from_entry(v);
-    if [&s.version, &s.sha256, &s.os, &s.arch, &s.min_macos, &s.min_windows].iter().any(|f| f.contains(['\n', '\r'])) {
+    if [&s.version, &s.sha256, &s.os, &s.arch, &s.min_macos, &s.min_windows, &s.min_glibc].iter().any(|f| f.contains(['\n', '\r'])) {
         return Err("a signed field has a line break".into());
     }
     let sig = b64().decode(v.get("signature").and_then(Value::as_str).unwrap_or("").trim()).map_err(|_| "signature isn't base64")?;
@@ -224,13 +234,14 @@ fn main() {
             let url = flag(&args, "--url").unwrap_or_else(|| die("--url is required"));
             let notes = flag(&args, "--notes").unwrap_or_default();
             let os = flag(&args, "--os").unwrap_or_else(|| "macos".into());
-            let default_arch = if os == "windows" { "x86_64" } else { "universal" };
+            let default_arch = if os == "macos" { "universal" } else { "x86_64" };
             let kp = load_key(key);
             let (sha256, size) = sha256_file(archive);
             let s = Signed {
                 arch: flag(&args, "--arch").unwrap_or_else(|| default_arch.into()),
                 min_macos: flag(&args, "--min-macos").unwrap_or_else(|| DEFAULT_MIN_MACOS.into()),
                 min_windows: flag(&args, "--min-windows").unwrap_or_else(|| DEFAULT_MIN_WINDOWS.into()),
+                min_glibc: flag(&args, "--min-glibc").unwrap_or_else(|| DEFAULT_MIN_GLIBC.into()),
                 os,
                 version,
                 sha256,
@@ -310,11 +321,16 @@ mod tests {
             arch: "universal".into(),
             min_macos: DEFAULT_MIN_MACOS.into(),
             min_windows: DEFAULT_MIN_WINDOWS.into(),
+            min_glibc: DEFAULT_MIN_GLIBC.into(),
         }
     }
 
     fn windows() -> Signed {
         Signed { os: "windows".into(), arch: "x86_64".into(), ..mac() }
+    }
+
+    fn linux() -> Signed {
+        Signed { os: "linux".into(), ..windows() }
     }
 
     /// The same bytes as the app's `updater::tests::v1_message_is_frozen` / `v2_message_…`.
@@ -323,6 +339,7 @@ mod tests {
         let sha = "ab".repeat(32);
         assert_eq!(mac().message(), format!("midna-update-v1\nversion=0.1.1\nsha256={sha}\nminimum_macos=12.0\narch=universal\n"));
         assert_eq!(windows().message(), format!("midna-update-v2\nos=windows\nversion=0.1.1\nsha256={sha}\narch=x86_64\nminimum_windows=10.0.17763\n"));
+        assert_eq!(linux().message(), format!("midna-update-v2\nos=linux\nversion=0.1.1\nsha256={sha}\narch=x86_64\nminimum_glibc=2.35\n"));
     }
 
     #[test]
@@ -357,6 +374,20 @@ mod tests {
     }
 
     #[test]
+    fn linux_entries_sign_os_and_minimum_glibc() {
+        let (kp, public) = key();
+        let e = entry(&kp, &linux(), "https://x/Midna-0.1.1-x86_64.AppImage", "", 7, "");
+        assert_eq!((e["os"].as_str(), e["minimum_glibc"].as_str(), e["arch"].as_str()), (Some("linux"), Some("2.35"), Some("x86_64")));
+        assert!(e.get("minimum_macos").is_none() && e.get("minimum_windows").is_none(), "{e}");
+        assert_eq!(verify(&e, &public), Ok(public.clone()));
+        for (k, v) in [("os", json!("windows")), ("minimum_glibc", json!("2.17")), ("arch", json!("aarch64")), ("version", json!("9.9.9"))] {
+            let mut t = e.clone();
+            t[k] = v;
+            assert!(verify(&t, &public).is_err(), "{k}");
+        }
+    }
+
+    #[test]
     fn verify_takes_a_key_list() {
         let ((kp, new), (_, old)) = (key(), key());
         let e = entry(&kp, &windows(), "u", "", 1, "");
@@ -368,8 +399,9 @@ mod tests {
 
     #[test]
     fn checks_what_it_signs() {
-        assert!(mac().check().is_ok() && windows().check().is_ok());
-        assert!(Signed { os: "linux".into(), ..windows() }.check().is_err());
+        assert!(mac().check().is_ok() && windows().check().is_ok() && linux().check().is_ok());
+        assert!(Signed { os: "freebsd".into(), ..windows() }.check().is_err());
+        assert!(Signed { arch: "universal".into(), ..linux() }.check().is_err());
         assert!(Signed { arch: "universal".into(), ..windows() }.check().is_err());
         assert!(Signed { version: "0.1.1\nx".into(), ..windows() }.check().is_err());
     }

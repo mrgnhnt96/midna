@@ -12,7 +12,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-crates=(midna-proto midnad midna-cli midna-app)
+crates=(midna-proto midna-pty midnad midna-cli midna-app)
 
 versions() {
   echo "Cargo.toml $(awk '/^\[workspace.package\]/{p=1} p && /^version *=/{gsub(/[" ]/,""); sub(/version=/,""); print; exit}' Cargo.toml)"
