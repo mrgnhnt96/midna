@@ -48,7 +48,8 @@ fn a_published_event_is_logged_with_its_envelope_and_fires_local_triggers() {
     let posted = wait_for(5, "notification", || events(&mut h, "notify.posted").into_iter().find(|e| e["data"]["category"] == "from_trigger"));
     let body = posted["data"]["body"].as_str().unwrap();
     assert!(body.contains("slack/message/1700000000.0001") && body.contains(text), "{posted}");
-    let fired = call(&mut h, "trigger.deliveries", json!({ "trigger_id": t["id"] }));
+    // The delivery is recorded once its action has run, so just after the notification.
+    let fired = wait_for(5, "delivery", || Some(call(&mut h, "trigger.deliveries", json!({ "trigger_id": t["id"] }))).filter(|f| f.as_array().is_some_and(|f| !f.is_empty())));
     assert_eq!(fired.as_array().unwrap().len(), 1, "{fired}");
     assert_eq!(fired[0]["event"], "stream.slack.message");
     assert_eq!(fired[0]["event_seq"], p["seq"], "the delivery names the event it answered: {fired}");
