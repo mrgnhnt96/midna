@@ -81,7 +81,7 @@ try {
     $entry = Get-ItemProperty $appsKey
     Check "Settings > Apps lists $Version" ($entry.DisplayName -eq 'Midna' -and $entry.DisplayVersion -eq $Version)
     Check 'the login entry starts midnad' ((Login-Entry) -eq "`"$app`" --start-daemon")
-    Check 'the midna command is this version' ((& $cli --version | Out-String).Trim().EndsWith(" $Version"))
+    Check 'the midna command is the installed one' ((Get-FileHash $cli).Hash -eq (Get-FileHash "$install\midna.exe").Hash)
     Check 'its folder is on the user Path' (((User-Path) -split ';') -contains (Split-Path $cli))
     # The rest must come from the installed copy alone.
     Remove-Item -Recurse -Force "$work\unzipped"
@@ -101,11 +101,10 @@ try {
     }
 
     Write-Host '==> Open a terminal'
-    # Printed as a sum, so the command line itself never matches.
-    $opened = & $cli open --name install-check --json -- powershell.exe -NoLogo -NoProfile -Command 'Write-Output "printed-$(40 + 2)"; Start-Sleep 300' | Out-String | ConvertFrom-Json
-    $id = $opened.id ?? $opened.session.id
-    Check 'midna open gives a terminal' ([bool]$id)
-    Wait-For 'the terminal shows what its program printed' 60 { (& $cli read $id --screen | Out-String) -match 'printed-42' }
+    # It prints a sum, so the command line itself never matches.
+    $id = (& $cli open --name install-check -- powershell.exe -NoLogo -NoProfile -Command 'Write-Output (40000 + 217); Start-Sleep 300' | Out-String).Trim()
+    Check "midna open gives a terminal ($id)" ($LASTEXITCODE -eq 0 -and $id -match '^\w+$')
+    Wait-For 'the terminal shows what its program printed' 60 { (& $cli read $id --screen | Out-String) -match '40217' }
     Check 'the terminal keeper holds it' ((Processes 'midna-pty' "$midnaHome\bin").Count -gt 0)
     Check 'the app is still running' (-not $gui.HasExited)
 
