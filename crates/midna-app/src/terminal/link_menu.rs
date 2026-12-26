@@ -443,7 +443,7 @@ pub(super) fn entries(kind: &Kind, ide: Option<&str>, agent: bool, body: Option<
         Kind::File { line } => {
             let mut v = vec![
                 item(Act::OpenIde, &open_in, "↩"),
-                item(Act::Reveal, os("Reveal in Finder", "Reveal in File Explorer"), ""),
+                item(Act::Reveal, os("Reveal in Finder", midna_proto::pc!("Reveal in File Explorer", "Reveal in Files")), ""),
                 Entry::Sep,
                 item(Act::CopyPath, "Copy path", "⌘C"),
                 item(Act::CopyRelative, "Copy relative path", ""),
@@ -459,7 +459,7 @@ pub(super) fn entries(kind: &Kind, ide: Option<&str>, agent: bool, body: Option<
         Kind::Folder => vec![
             item(Act::NewTerminal, "New terminal here", "↩"),
             item(Act::OpenIde, &open_in, ""),
-            item(Act::Reveal, os("Reveal in Finder", "Reveal in File Explorer"), ""),
+            item(Act::Reveal, os("Reveal in Finder", midna_proto::pc!("Reveal in File Explorer", "Reveal in Files")), ""),
             Entry::Sep,
             item(Act::CopyPath, "Copy path", "⌘C"),
             item(Act::CopyRelative, "Copy relative path", ""),
@@ -1316,7 +1316,7 @@ mod tests {
     use midna_proto::AppLinkActions;
     use serde_json::json;
 
-    const REVEAL: &str = super::os("Reveal in Finder", "Reveal in File Explorer");
+    const REVEAL: &str = super::os("Reveal in Finder", midna_proto::pc!("Reveal in File Explorer", "Reveal in Files"));
 
     fn vite() -> midna_proto::ServedBy {
         midna_proto::ServedBy { session: "s2".into(), name: "dev".into(), command: "vite".into(), pid: 4242, port: 5173 }

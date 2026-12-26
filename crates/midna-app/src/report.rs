@@ -2,7 +2,6 @@
 //! filled in. The repo is public, so the body carries versions and hardware only: no paths,
 //! project names, terminal output or logs (the reporter can paste those if they choose).
 use serde_json::Value;
-use std::process::Command;
 
 pub const REPO: &str = "mrgnhnt96/midna";
 
@@ -42,22 +41,14 @@ pub struct Known {
 }
 
 pub fn gather(k: Known) -> Facts {
-    let run = |cmd: &str, args: &[&str]| -> String {
-        Command::new(cmd).args(args).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
-    };
-    let sysctl = |name: &str| run("/usr/sbin/sysctl", &["-n", name]);
-    let version = run("/usr/bin/sw_vers", &["-productVersion"]);
-    let build = run("/usr/bin/sw_vers", &["-buildVersion"]);
-    let mem_gb = sysctl("hw.memsize").parse::<u64>().map(|b| format!("{} GB", b >> 30)).unwrap_or_default();
-    let hardware = [sysctl("hw.model"), sysctl("machdep.cpu.brand_string"), mem_gb].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
-    let rosetta = sysctl("sysctl.proc_translated") == "1";
+    let (os, hardware, rosetta) = system();
     let info = k.daemon_info.as_ref();
     Facts {
         app: midna_proto::VERSION.into(),
         daemon: info.and_then(|v| v.get("version")).and_then(Value::as_str).map(str::to_string),
         daemon_uptime: info.and_then(|v| v.get("uptime_secs")).and_then(Value::as_u64),
         channel: k.channel,
-        macos: if build.is_empty() { version } else { format!("{version} ({build})") },
+        macos: os,
         hardware,
         arch: format!("{}{}", std::env::consts::ARCH, if rosetta { " (Rosetta)" } else { "" }),
         install: install_kind(&std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(), &midna_proto::paths::home_var().unwrap_or_default()),
@@ -67,6 +58,42 @@ pub fn gather(k: Known) -> Facts {
         terminals: format!("{} terminal{}, {} agent{}", k.terminals, plural(k.terminals), k.agent_count, plural(k.agent_count)),
         agents: k.agents,
     }
+}
+
+/// The system's version, the computer, and whether this runs under Rosetta.
+#[cfg(not(target_os = "linux"))]
+fn system() -> (String, String, bool) {
+    let run = |cmd: &str, args: &[&str]| -> String {
+        std::process::Command::new(cmd).args(args).output().ok().filter(|o| o.status.success()).map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string()).unwrap_or_default()
+    };
+    let sysctl = |name: &str| run("/usr/sbin/sysctl", &["-n", name]);
+    let version = run("/usr/bin/sw_vers", &["-productVersion"]);
+    let build = run("/usr/bin/sw_vers", &["-buildVersion"]);
+    let mem_gb = sysctl("hw.memsize").parse::<u64>().map(|b| format!("{} GB", b >> 30)).unwrap_or_default();
+    let hardware = [sysctl("hw.model"), sysctl("machdep.cpu.brand_string"), mem_gb].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    let rosetta = sysctl("sysctl.proc_translated") == "1";
+    (if build.is_empty() { version } else { format!("{version} ({build})") }, hardware, rosetta)
+}
+
+/// The distribution with the desktop it runs ("Ubuntu 24.04.1 LTS · GNOME · wayland"), and the
+/// computer.
+#[cfg(target_os = "linux")]
+fn system() -> (String, String, bool) {
+    let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
+    let var = |n: &str| std::env::var(n).unwrap_or_default();
+    let join = |parts: [String; 3]| parts.into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    let os = field(&read("/etc/os-release"), "PRETTY_NAME", '=');
+    let cpu = field(&read("/proc/cpuinfo"), "model name", ':');
+    let kb = field(&read("/proc/meminfo"), "MemTotal", ':').trim_end_matches(" kB").parse::<u64>();
+    // The kernel keeps some of the memory for itself, so this rounds up.
+    let mem = kb.map(|kb| format!("{} GB", kb.div_ceil(1 << 20))).unwrap_or_default();
+    (join([os, var("XDG_CURRENT_DESKTOP"), var("XDG_SESSION_TYPE")]), join([read("/sys/class/dmi/id/product_name").trim().to_string(), cpu, mem]), false)
+}
+
+/// The value of the first `name<sep>value` line, without quotes.
+#[cfg(target_os = "linux")]
+fn field(text: &str, name: &str, sep: char) -> String {
+    text.lines().filter_map(|l| l.split_once(sep)).find(|(k, _)| k.trim() == name).map(|(_, v)| v.trim().trim_matches('"').to_string()).unwrap_or_default()
 }
 
 fn plural(n: usize) -> &'static str {
@@ -99,7 +126,7 @@ pub fn body(f: &Facts) -> String {
     let mut rows = vec![
         ("midna", format!("{} ({})", f.app, f.channel)),
         ("midnad", daemon),
-        (midna_proto::wording::os("macOS", "Windows"), f.macos.clone()),
+        (midna_proto::wording::os("macOS", midna_proto::pc!("Windows", "Linux")), f.macos.clone()),
         (midna_proto::wording::MAC, f.hardware.clone()),
         ("Arch", f.arch.clone()),
         ("Installed in", f.install.clone()),
@@ -158,12 +185,21 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_field_is_read_from_linuxs_own_files() {
+        assert_eq!(field("NAME=\"Ubuntu\"\nPRETTY_NAME=\"Ubuntu 24.04.1 LTS\"\n", "PRETTY_NAME", '='), "Ubuntu 24.04.1 LTS");
+        assert_eq!(field("processor\t: 0\nmodel name\t: AMD Ryzen 7\n", "model name", ':'), "AMD Ryzen 7");
+        assert_eq!(field("", "MemTotal", ':'), "");
+        assert!(system().1.contains(" GB"));
+    }
+
     #[test]
     fn body_lists_the_environment() {
         let b = body(&facts());
         assert!(b.contains("| midna | 0.3.0 (beta) |"));
         assert!(b.contains("| midnad | 0.3.0 |"));
-        assert!(b.contains(&format!("| {} | 15.1 (24B83) |", midna_proto::wording::os("macOS", "Windows"))));
+        assert!(b.contains(&format!("| {} | 15.1 (24B83) |", midna_proto::wording::os("macOS", midna_proto::pc!("Windows", "Linux")))));
         assert!(b.contains("| Accessibility | granted |"));
         assert!(b.contains("| Agents | Claude 2.1.3 (opus) |"));
         assert!(b.starts_with("### What happened"));

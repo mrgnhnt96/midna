@@ -59,6 +59,13 @@ pub enum Icon {
     ChevronDown,
     Cross,
     Plus,
+    /// The title row's buttons on Linux (`ui/caption.rs`); its close is `Cross`.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    WindowMin,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    WindowMax,
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    WindowRestore,
     Search,
     Lock,
     Bell,
@@ -175,6 +182,9 @@ impl Icon {
             Icon::ChevronDown => "icons/chevron-down.svg",
             Icon::Cross => "icons/cross.svg",
             Icon::Plus => "icons/plus.svg",
+            Icon::WindowMin => "icons/window-min.svg",
+            Icon::WindowMax => "icons/window-max.svg",
+            Icon::WindowRestore => "icons/window-restore.svg",
             Icon::Search => "icons/search.svg",
             Icon::Lock => "icons/lock.svg",
             Icon::Bell => "icons/bell.svg",
@@ -279,6 +289,25 @@ impl Icon {
     pub fn el(self, size: f32, color: Hsla) -> Svg {
         svg().path(self.path()).size(px(size)).flex_none().text_color(color)
     }
+}
+
+/// The app's icon for a window's title bar and the task list. Only X11 takes one from the app;
+/// elsewhere it comes from the bundle, the executable or the desktop entry.
+pub fn window() -> Option<std::sync::Arc<image::RgbaImage>> {
+    #[cfg(target_os = "linux")]
+    {
+        const MIDNA: &[u8] = include_bytes!("../../../packaging/assets/Midna.png");
+        const DEV: &[u8] = include_bytes!("../../../packaging/assets/MidnaDev.png");
+        static ICON: std::sync::OnceLock<Option<std::sync::Arc<image::RgbaImage>>> = std::sync::OnceLock::new();
+        ICON.get_or_init(|| {
+            let png = image::load_from_memory(if midna_proto::paths::is_dev() { DEV } else { MIDNA }).ok()?;
+            // The property holds 4 bytes a pixel, and one X request holds 256 KB.
+            Some(std::sync::Arc::new(png.resize(128, 128, image::imageops::FilterType::Triangle).into_rgba8()))
+        })
+        .clone()
+    }
+    #[cfg(not(target_os = "linux"))]
+    None
 }
 
 /// A spinning ring (the design's `.spin`, one turn every 0.9s). `id` tells spinners on the
@@ -443,6 +472,15 @@ fn source(path: &str) -> Option<&'static str> {
         }
         "icons/cross.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>"##
+        }
+        "icons/window-min.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><path d="M3.5 8.5h9"/></svg>"##
+        }
+        "icons/window-max.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>"##
+        }
+        "icons/window-restore.svg" => {
+            r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"><rect x="3.5" y="5.5" width="7" height="7" rx="1"/><path d="M6 3.5h5.5a1 1 0 0 1 1 1V10"/></svg>"##
         }
         "icons/plus.svg" => {
             r##"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>"##

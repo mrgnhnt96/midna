@@ -3,6 +3,7 @@
 //! line from here, and the whole catalog description on hover. Keep each to one sentence that
 //! fits a line or two beside its control (a test checks the length).
 
+use midna_proto::pc;
 use midna_proto::wording::os;
 
 /// A setting's line under its name, or None to fall back to the catalog's first sentence.
@@ -23,11 +24,11 @@ pub(super) fn blurb(key: &str) -> Option<&'static str> {
         "nearby.visibility" => "Everyone lasts 10 minutes, then it's paired devices only again.",
         "nearby.name" => "Empty uses this Mac's computer name.",
         "nearby.downloads" => "Where files you accept are saved; empty is ~/Downloads/Midna.",
-        "finder.quick_action" => os("Right-click a folder in Finder to open it in midna.", "Not on Windows yet: would add “Open in Midna” to File Explorer."),
+        "finder.quick_action" => os("Right-click a folder in Finder to open it in midna.", pc!("Not on Windows yet: would add “Open in Midna” to File Explorer.", "Not on Linux yet: would add “Open in Midna” to the file manager.")),
         // Appearance
         "theme" => "Colors for the app and its terminals.",
-        "theme.dark" => os("Used while macOS is in dark mode.", "Used while Windows is in dark mode."),
-        "theme.light" => os("Used while macOS is in light mode.", "Used while Windows is in light mode."),
+        "theme.dark" => os("Used while macOS is in dark mode.", pc!("Used while Windows is in dark mode.", "Used while the desktop is in dark mode.")),
+        "theme.light" => os("Used while macOS is in light mode.", pc!("Used while Windows is in light mode.", "Used while the desktop is in light mode.")),
         "theme.colors" => "Change single colors from the CLI: midna explain theme.colors.",
         "density" => "Spacing of sidebar rows and headers.",
         "ui.haptics" => "A light tap on a Force Touch trackpad when you click.",
@@ -78,7 +79,7 @@ pub(super) fn blurb(key: &str) -> Option<&'static str> {
         "keep_awake.days" => "The days the hours apply.",
         "keep_awake.min_battery" => "On battery, stop below this charge.",
         "keep_awake.linger_mins" => "Stay awake a little after the last work.",
-        "keep_awake.wake" => os("Wakes the Mac 2 minutes before scheduled work.", "Not on Windows yet: would wake the PC before scheduled work."),
+        "keep_awake.wake" => os("Wakes the Mac 2 minutes before scheduled work.", pc!("Not on Windows yet: would wake the PC before scheduled work.", "Not on Linux yet: would wake the PC before scheduled work.")),
         "system.busy_load" => os("Load per core that counts as busy; a busy Mac delays daemon updates.", "Load per core that counts as busy; a busy PC delays daemon updates."),
         "system.busy_cpu" => "CPU use across all cores that counts as busy.",
         "guard.agent_nice" => "Agents' builds and tests give way to your apps; 0 = normal, 20 = lowest.",
@@ -88,7 +89,7 @@ pub(super) fn blurb(key: &str) -> Option<&'static str> {
         "guard.build_slots" => "Across every terminal, the rest wait in line; 0 = no limit",
         "guard.heavy_commands" => "Your own build and test scripts (scripts/test*.sh) wait for a slot too",
         "guard.model_slots" => "mflux, MLX, ollama and model downloads; the rest wait in line; 0 = no limit",
-        "system.busy_memory" => os("macOS's memory pressure (yellow or red) that holds new heavy work back.", "Windows' memory load (85% or 95% in use) that holds new heavy work back."),
+        "system.busy_memory" => os("macOS's memory pressure (yellow or red) that holds new heavy work back.", pc!("Windows' memory load (85% or 95% in use) that holds new heavy work back.", "Memory in use (85% or 95%) that holds new heavy work back.")),
         "guard.hold_agents_at" => "Agents others open wait their turn; yours start anyway; 0 = never",
         "guard.panic_hold" => "Triggers and other agents can't start agents until you dismiss the notice.",
         "guard.memory_alert" => "Agents still wait while memory is short; this only drops the notice.",

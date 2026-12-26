@@ -8,16 +8,15 @@
 //!
 //! With no session bus or no notification service (a server, a bare window manager) nothing is
 //! shown: the log says so once, and the sound still plays if it can.
+use midna_proto::freedesktop::{DESKTOP_ENTRY, NOTIFICATIONS, NOTIFICATIONS_PATH, escape, file_uri, play_sound, run_player};
 use midna_proto::notify::Posted;
 use std::collections::HashMap;
 use std::path::Path;
-use std::process::{Command, Stdio};
 use std::sync::{OnceLock, mpsc};
 use std::time::Duration;
 use zbus::blocking::{Connection, connection::Builder};
 use zbus::zvariant::Value;
 
-const NAME: &str = "org.freedesktop.Notifications";
 const TIMEOUT: Duration = Duration::from_secs(5);
 /// How many shown notifications are remembered, to be replaced by a newer one.
 const REMEMBERED: usize = 200;
@@ -90,25 +89,15 @@ fn connect() -> zbus::Result<Connection> {
 
 fn send(bus: &Connection, note: &Note, shown: &[(String, u32)]) -> zbus::Result<u32> {
     let replaces = note.id.as_ref().and_then(|id| shown.iter().find(|(i, _)| i == id)).map_or(0, |(_, n)| *n);
-    let mut hints: HashMap<&str, Value<'_>> = HashMap::from([("suppress-sound", Value::from(true)), ("desktop-entry", Value::from("com.mrgnhnt.midna"))]);
+    let mut hints: HashMap<&str, Value<'_>> = HashMap::from([("suppress-sound", Value::from(true)), ("desktop-entry", Value::from(DESKTOP_ENTRY))]);
     if let Some(image) = &note.image {
-        hints.insert("image-path", Value::from(format!("file://{}", uri_path(image))));
+        hints.insert("image-path", Value::from(file_uri(image)));
     }
     // -1: as long as the desktop likes. 0: until it's dismissed.
     let expires = if note.stays { 0i32 } else { -1 };
     let actions: &[&str] = &[];
-    let reply = bus.call_method(Some(NAME), "/org/freedesktop/Notifications", Some(NAME), "Notify", &("Midna", replaces, "", note.summary.as_str(), escape(&note.body), actions, hints, expires))?;
+    let reply = bus.call_method(Some(NOTIFICATIONS), NOTIFICATIONS_PATH, Some(NOTIFICATIONS), "Notify", &("Midna", replaces, "", note.summary.as_str(), escape(&note.body), actions, hints, expires))?;
     reply.body().deserialize()
-}
-
-/// The body may hold markup, so a terminal's text is escaped.
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
-}
-
-/// A path as a `file://` URI holds it.
-fn uri_path(path: &str) -> String {
-    path.bytes().map(|b| if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
 /// Play a sound file at `volume` (1–100) with the first player there is: PipeWire's, then
@@ -116,24 +105,11 @@ fn uri_path(path: &str) -> String {
 pub fn play(home: &Path, file: &str, volume: u8) {
     let (home, file) = (home.to_path_buf(), file.to_string());
     let _ = std::thread::Builder::new().name("notify-sound".into()).spawn(move || {
-        let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-        let share = f32::from(volume.min(100)) / 100.;
-        if run("pw-play", &[&format!("--volume={share:.2}"), &file]) || run("paplay", &[&format!("--volume={}", (share * 65536.) as u32), &file]) {
+        if play_sound(&file, volume) {
             return;
         }
         if let Some(wav) = crate::notify_media::rendered(&home, &file, volume) {
-            run("aplay", &["-q", &wav.to_string_lossy()]);
+            run_player("aplay", &["-q", &wav.to_string_lossy()]);
         }
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn text_and_paths_are_escaped() {
-        assert_eq!(escape("a <b> & c"), "a &lt;b&gt; &amp; c");
-        assert_eq!(uri_path("/home/me/My pic#1.png"), "/home/me/My%20pic%231.png");
-    }
 }

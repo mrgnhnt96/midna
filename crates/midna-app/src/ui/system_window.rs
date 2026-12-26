@@ -65,16 +65,13 @@ pub fn show(kind: Kind, load: SystemLoad, backend: Arc<dyn Backend>, cx: &mut Ap
         Kind::UpgradePostponed => (WIDTH, 262.),
         Kind::Overloaded => OVERLOAD_SIZE,
     };
-    let title = match kind {
-        Kind::UpgradePostponed => "Midna update waiting".to_string(),
-        Kind::Overloaded => format!("Your {COMPUTER} is overloaded"),
-    };
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(width), px(height)), cx))),
-        titlebar: Some(TitlebarOptions { title: Some(title.into()), appears_transparent: true, traffic_light_position: Some(point(px(14.), px(15.))) }),
+        titlebar: Some(TitlebarOptions { title: Some(title(kind)), appears_transparent: true, traffic_light_position: Some(point(px(14.), px(15.))) }),
         kind: WindowKind::Normal,
         is_resizable: false,
-        app_id: Some("com.mrgnhnt.midna".into()),
+        app_id: Some(midna_proto::paths::app_id().into()),
+        icon: crate::icons::window(),
         ..Default::default()
     };
     let opened = cx.open_window(opts, |_, cx| {
@@ -122,12 +119,19 @@ fn busy_for(l: &SystemLoad) -> String {
     if mins >= 1 { format!("busy {mins} min") } else { "busy".into() }
 }
 
-/// What these windows call the computer ("your PC" on Windows).
-pub const COMPUTER: &str = if cfg!(windows) { "PC" } else { "Mac" };
+fn title(kind: Kind) -> SharedString {
+    match kind {
+        Kind::UpgradePostponed => "Midna update waiting".into(),
+        Kind::Overloaded => format!("Your {COMPUTER} is overloaded").into(),
+    }
+}
+
+/// What these windows call the computer ("your PC" off macOS).
+pub const COMPUTER: &str = midna_proto::wording::MAC;
 /// The row for the system's own processes.
-const SYSTEM_NAME: &str = if cfg!(windows) { "Windows" } else { "macOS" };
+const SYSTEM_NAME: &str = midna_proto::wording::os("macOS", midna_proto::pc!("Windows", "Linux"));
 /// The system's own view of every process.
-const MONITOR: &str = if cfg!(windows) { "Task Manager" } else { "Activity Monitor" };
+const MONITOR: &str = midna_proto::wording::os("Activity Monitor", midna_proto::pc!("Task Manager", "System Monitor"));
 
 /// The color of other apps' share of the CPU, beside `t.work` for midna's terminals.
 pub fn other_apps_color(t: &Theme) -> Hsla {
@@ -182,6 +186,32 @@ fn open_monitor() {
     let _ = std::process::Command::new("open").args(["-a", MONITOR]).spawn();
     #[cfg(windows)]
     crate::opener::open("taskmgr.exe");
+    #[cfg(target_os = "linux")]
+    if let Some(m) = monitor() {
+        // Waited for on a thread, so it leaves no zombie.
+        std::thread::spawn(move || std::process::Command::new(m).stdin(std::process::Stdio::null()).status());
+    }
+}
+
+/// The desktop's system monitor. Each desktop has its own, and some have none.
+#[cfg(target_os = "linux")]
+fn monitor() -> Option<&'static std::path::Path> {
+    static FOUND: std::sync::OnceLock<Option<std::path::PathBuf>> = std::sync::OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            const NAMES: [&str; 6] = ["gnome-system-monitor", "plasma-systemmonitor", "mate-system-monitor", "xfce4-taskmanager", "resources", "missioncenter"];
+            let path = std::env::var_os("PATH")?;
+            NAMES.iter().find_map(|n| std::env::split_paths(&path).map(|d| d.join(n)).find(|p| p.is_file()))
+        })
+        .as_deref()
+}
+
+/// Whether there's a monitor to open (`open_monitor`).
+fn has_monitor() -> bool {
+    #[cfg(target_os = "linux")]
+    return monitor().is_some();
+    #[cfg(not(target_os = "linux"))]
+    true
 }
 
 /// One column of the overload window: a colored heading with its share, rows, a line under them.
@@ -327,7 +357,7 @@ impl SystemWindow {
             .child(div().text_color(t.dim).text_size(px(12.)).child(format!("Load {:.1} on {} cores", l.load1, l.cpus)))
             .children(self.error.as_ref().map(|e| div().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().text_color(t.err).text_size(px(12.)).child(e.clone())))
             .child(div().flex_1())
-            .child(btn(t, "overload-activity", format!("Open {MONITOR}")).on_click(|_, _, _| open_monitor()))
+            .when(has_monitor(), |d| d.child(btn(t, "overload-activity", format!("Open {MONITOR}")).on_click(|_, _, _| open_monitor())))
             .child(btn_primary(t, "overload-ok", "OK").on_click(|_, window, _| window.remove_window()));
         div()
             .flex()
@@ -439,7 +469,7 @@ impl Render for SystemWindow {
                     .children(aside.map(|a| div().text_color(t.dim).text_size(px(12.)).child(a))),
             )
             .child(div().flex().flex_col().flex_1().min_h_0().child(body));
-        super::caption::wrap(&t, w, root)
+        super::caption::wrap(&t, w, cx, || title(self.kind), root)
     }
 }
 

@@ -93,11 +93,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
         .child(
             // empty header space drags the window like a titlebar
             div().id("header-drag").flex_1().h(px(44.)).on_mouse_down(MouseButton::Left, |ev: &MouseDownEvent, window, _| {
-                if ev.click_count >= 2 {
-                    window.titlebar_double_click();
-                } else {
-                    window.start_window_move();
-                }
+                crate::ui::caption::drag(ev, window);
             }),
         )
         .child(toolbar(m, t, cx))

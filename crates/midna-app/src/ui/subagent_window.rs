@@ -24,11 +24,17 @@ const PROMPT_LINES: usize = 4;
 struct Open(HashMap<(String, String), WindowHandle<SubagentWindow>>);
 impl Global for Open {}
 
+/// Before a tool's result. Linux desktops often have no font with ⎿.
+const RESULT: &str = if cfg!(target_os = "linux") { "└" } else { "⎿" };
+
 pub struct SubagentWindow {
     backend: Arc<dyn Backend>,
     session: String,
     /// The terminal's name, for "from api-refactor".
     from: String,
+    /// The window's title.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
+    title: SharedString,
     agent_id: String,
     agent: Option<Subagent>,
     entries: Vec<SubagentLogEntry>,
@@ -191,8 +197,8 @@ impl Render for SubagentWindow {
                         .into_any_element()
                 }
                 "tool" => div().mt(px(6.)).text_color(t.accent).child(format!("⏺ {}", e.text)).into_any_element(),
-                "result" => div().pl(px(16.)).text_color(t.dim).child(format!("⎿ {}", e.text)).into_any_element(),
-                "error" => div().pl(px(16.)).text_color(t.err).child(format!("⎿ {}", e.text)).into_any_element(),
+                "result" => div().pl(px(16.)).text_color(t.dim).child(format!("{RESULT} {}", e.text)).into_any_element(),
+                "error" => div().pl(px(16.)).text_color(t.err).child(format!("{RESULT} {}", e.text)).into_any_element(),
                 _ => div().mt(px(6.)).text_color(t.fg).child(format!("⏺ {}", e.text)).into_any_element(),
             });
         }
@@ -246,7 +252,7 @@ impl Render for SubagentWindow {
             .child(header)
             .child(body)
             .child(footer);
-        super::caption::wrap(&t, window, root)
+        super::caption::wrap(&t, window, cx, || self.title.clone(), root)
     }
 }
 
@@ -261,11 +267,13 @@ pub fn open(m: &MainWindow, session: String, agent: Subagent, window: &mut Windo
     let from = m.sessions.iter().find(|s| s.id == session).map(|s| s.name.clone()).unwrap_or_else(|| session.clone());
     let (backend, main, main_window) = (m.backend.clone(), cx.entity().downgrade(), window.window_handle());
     let title = if agent.description.is_empty() { format!("{} subagent", agent.agent_type) } else { agent.description.clone() };
+    let title: SharedString = format!("{title} · {from}").into();
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(860.), px(620.)), cx))),
-        titlebar: Some(TitlebarOptions { title: Some(format!("{title} · {from}").into()), appears_transparent: true, traffic_light_position: Some(point(px(14.), px(15.))) }),
+        titlebar: Some(TitlebarOptions { title: Some(title.clone()), appears_transparent: true, traffic_light_position: Some(point(px(14.), px(15.))) }),
         kind: WindowKind::Normal,
-        app_id: Some("com.mrgnhnt.midna".into()),
+        app_id: Some(midna_proto::paths::app_id().into()),
+        icon: crate::icons::window(),
         ..Default::default()
     };
     let k = key.clone();
@@ -283,6 +291,7 @@ pub fn open(m: &MainWindow, session: String, agent: Subagent, window: &mut Windo
                 backend,
                 session,
                 from,
+                title,
                 agent_id: agent.id.clone(),
                 running: agent.ended_at.is_none(),
                 agent: Some(agent),

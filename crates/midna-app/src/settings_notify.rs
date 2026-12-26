@@ -433,10 +433,10 @@ impl SettingsWindow {
 
     /// File picker → `notify.import` (copied into midna) → used for `key`.
     fn import_media(&mut self, kind: &'static str, key: String, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Import".into()) });
+        let paths = crate::opener::pick(PathPromptOptions { files: true, directories: false, multiple: false, prompt: Some("Import".into()) }, cx);
         let backend = self.backend.clone();
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else { return };
+            let Some(paths) = paths.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
             let k = key.clone();
             let r = cx.background_executor().spawn(async move { backend.call("notify.import", json!({ "path": path, "use_for": [k] })) }).await;

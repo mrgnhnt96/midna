@@ -382,15 +382,15 @@ impl TerminalView {
         let body = if adding {
             os(
                 "Stored in your Keychain. Agents use it with `midna secret exec NAME -- <command>` and never see the value.",
-                "Stored in Credential Manager. Agents use it with `midna secret exec NAME -- <command>` and never see the value.",
+                midna_proto::pc!("Stored in Credential Manager. Agents use it with `midna secret exec NAME -- <command>` and never see the value.", "Stored in your keyring. Agents use it with `midna secret exec NAME -- <command>` and never see the value."),
             )
             .to_string()
         } else if self.is_agent() {
-            format!("Anything pasted here is sent to {who}'s model. Store it in {} and paste a reference instead; the agent uses it with `midna secret exec`.", os("your Keychain", "Credential Manager"))
+            format!("Anything pasted here is sent to {who}'s model. Store it in {} and paste a reference instead; the agent uses it with `midna secret exec`.", os("your Keychain", midna_proto::pc!("Credential Manager", "your keyring")))
         } else {
             os(
                 "Store it in your Keychain and paste a reference. Agents use it with `midna secret exec NAME -- <command>`.",
-                "Store it in Credential Manager and paste a reference. Agents use it with `midna secret exec NAME -- <command>`.",
+                midna_proto::pc!("Store it in Credential Manager and paste a reference. Agents use it with `midna secret exec NAME -- <command>`.", "Store it in your keyring and paste a reference. Agents use it with `midna secret exec NAME -- <command>`."),
             )
             .to_string()
         };

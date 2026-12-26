@@ -864,9 +864,9 @@ pub fn choose_file(m: &mut MainWindow, window: &mut Window, cx: &mut Context<Mai
     if let Some(mac) = that_mac(m) {
         return m.toast(format!("This window sends from {mac}, so a file on this Mac can't go from here. Send it from this Mac's own window."), cx);
     }
-    let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: true, multiple: false, prompt: Some("Send".into()) });
+    let paths = crate::opener::pick(PathPromptOptions { files: true, directories: true, multiple: false, prompt: Some("Send".into()) }, cx);
     cx.spawn_in(window, async move |this, cx| {
-        let Ok(Ok(Some(paths))) = paths.await else { return };
+        let Some(paths) = paths.await else { return };
         let _ = this.update_in(cx, |m, w, cx| match dropped_file(&paths) {
             Ok(path) => open_file(m, path, w, cx),
             Err(e) => m.toast(e, cx),

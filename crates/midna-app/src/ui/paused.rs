@@ -373,7 +373,7 @@ mod tests {
         let calm = SystemLoad { cpu_percent: 30, load1: 4., cpus: 12, ..Default::default() };
         assert_eq!(verdict(&calm).0, format!("Your {COMPUTER} has calmed down"));
         let short = SystemLoad { memory_pressure: MemoryPressure::Warning, memory_held: true, memory_available_bytes: 60 << 20, busy: true, ..calm.clone() };
-        assert_eq!(verdict(&short), (format!("Your {COMPUTER} is short of memory"), format!("{}'s memory pressure is warning, 60 MB free. Agents wait before starting more builds, tests or subagents.", os("macOS", "Windows"))));
+        assert_eq!(verdict(&short), (format!("Your {COMPUTER} is short of memory"), format!("{}'s memory pressure is warning, 60 MB free. Agents wait before starting more builds, tests or subagents.", os("macOS", midna_proto::pc!("Windows", "Linux")))));
         let loaded = SystemLoad { load1: 280., load_percent: 2333, busy: true, ..calm };
         assert_eq!(verdict(&loaded).0, format!("Your {COMPUTER}'s load is high"));
         assert!(verdict(&loaded).1.starts_with("load 280.0 on 12 cores (2333%)"), "{:?}", verdict(&loaded));

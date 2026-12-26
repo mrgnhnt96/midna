@@ -1170,9 +1170,9 @@ impl AnnotateView {
     }
 
     pub fn pick_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Add".into()) });
+        let paths = crate::opener::pick(PathPromptOptions { files: true, directories: false, multiple: true, prompt: Some("Add".into()) }, cx);
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else {
+            let Some(paths) = paths.await else {
                 return;
             };
             let _ = this.update_in(cx, |v, window, cx| v.add(paths.into_iter().map(Source::Path).collect(), window, cx));
@@ -1714,7 +1714,7 @@ fn load_image(src: Source) -> anyhow::Result<Item> {
         None => {
             let path = dir.join(format!("{stem}.png"));
             let Some(png) = to_png(&dir, &stem, &bytes) else {
-                anyhow::bail!("{name} is not an image {} can read", midna_proto::wording::os("macOS", "midna on Windows"))
+                anyhow::bail!("{name} is not an image {} can read", midna_proto::wording::os("macOS", midna_proto::pc!("midna on Windows", "midna on Linux")))
             };
             std::fs::write(&path, &png)?;
             (ImageFormat::Png, path, png)

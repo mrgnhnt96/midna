@@ -873,8 +873,8 @@ impl TriggersView {
         self.secret.clear(cx);
         self.replacing = None;
         self.call("trigger.set_secret", json!({"id": id, "secret": secret.trim()}), cx, |v, _, cx| {
-            let store = v.status.as_ref().map(|s| s.secret_store.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| os("Keychain", "Credential Manager").into());
-            v.toast(format!("Secret saved to {}. It is never shown again.", if store == "keychain" { os("Keychain", "Credential Manager") } else { &store }), cx);
+            let store = v.status.as_ref().map(|s| s.secret_store.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| os("Keychain", midna_proto::pc!("Credential Manager", "your keyring")).into());
+            v.toast(format!("Secret saved to {}. It is never shown again.", if store == "keychain" { os("Keychain", midna_proto::pc!("Credential Manager", "your keyring")) } else { &store }), cx);
             let _ = v.main.update(cx, |m, cx| m.request_refresh(refresh::NEEDS, cx));
             v.refetch(cx);
         });
@@ -1626,10 +1626,10 @@ impl TriggersView {
                                      with the header Authorization: Bearer <token> and X-Midna-Event: {}. Agents can’t see or set it; it goes straight to {}.",
                                     http_url,
                                     s.event,
-                                    os("Keychain", "Credential Manager")
+                                    os("Keychain", midna_proto::pc!("Credential Manager", "your keyring"))
                                 )
                             } else {
-                                format!("{drafted}. Agents can’t see or set secrets; it goes straight to {}.", os("Keychain", "Credential Manager"))
+                                format!("{drafted}. Agents can’t see or set secrets; it goes straight to {}.", os("Keychain", midna_proto::pc!("Credential Manager", "your keyring")))
                             })),
                     )
                     .child(
@@ -1741,7 +1741,7 @@ impl TriggersView {
         } else {
             let store = match s.secret_store.as_deref() {
                 Some("file") => "file",
-                _ => os("Keychain", "Credential Manager"),
+                _ => os("Keychain", midna_proto::pc!("Credential Manager", "your keyring")),
             };
             match &s.secret_set_at {
                 Some(at) => format!("Set {} · {store}", kit::day_label(at)),

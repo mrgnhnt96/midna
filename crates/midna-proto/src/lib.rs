@@ -8,6 +8,8 @@ pub mod client;
 pub mod cmd_shim;
 pub mod cron;
 pub mod error;
+#[cfg(target_os = "linux")]
+pub mod freedesktop;
 pub mod image_chips;
 pub mod ipc;
 pub mod frame;

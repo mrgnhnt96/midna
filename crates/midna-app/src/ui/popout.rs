@@ -35,6 +35,9 @@ pub struct PopOut {
 
 impl PopOut {
     fn set_on_top(&mut self, on: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !can_stay_on_top(cx) {
+            return self.show_toast("Your desktop doesn't let apps keep a window on top".into(), cx);
+        }
         self.on_top = on;
         set_level(window, on);
         cx.notify();
@@ -154,11 +157,11 @@ impl Render for PopOut {
             .pt(px(28.))
             .child(div().flex_1().min_h_0().child(self.term.clone()))
             .children(tray)
-            .child(div().absolute().top(px(4.)).right(px(8.)).flex().items_center().gap(px(6.)).child(dock).child(pill))
+            .child(div().absolute().top(px(4.)).right(px(8.)).flex().items_center().gap(px(6.)).child(dock).when(can_stay_on_top(cx), |d| d.child(pill)))
             .when(self.queue.read(cx).is_open(), |d| d.child(self.queue.clone()))
             .when(self.annot.read(cx).is_open(), |d| d.child(self.annot.clone()))
             .when_some(self.toast.clone(), |d, (msg, _)| d.child(super::toast(&t, msg).bottom(px(16.))));
-        super::caption::wrap(&t, window, root)
+        super::caption::wrap(&t, window, cx, || window_title(&self.session), root)
     }
 }
 
@@ -202,9 +205,10 @@ pub fn open(m: &mut MainWindow, session: String, window: &mut Window, cx: &mut C
     let mac = backend.mac().map(|x| x.peer.clone());
     let opts = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(720.), px(440.)), cx))),
-        titlebar: Some(TitlebarOptions { title: Some(format!("midna · {session}").into()), appears_transparent: true, traffic_light_position: Some(point(px(10.), px(9.))) }),
+        titlebar: Some(TitlebarOptions { title: Some(window_title(&session)), appears_transparent: true, traffic_light_position: Some(point(px(10.), px(9.))) }),
         kind: WindowKind::Normal,
-        app_id: Some("com.mrgnhnt.midna".into()),
+        app_id: Some(midna_proto::paths::app_id().into()),
+        icon: crate::icons::window(),
         ..Default::default()
     };
     let id = session.clone();
@@ -305,8 +309,20 @@ fn set_level(window: &Window, on_top: bool) {
     unsafe { SetWindowPos(h.hwnd.get() as _, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) };
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
-fn set_level(_window: &Window, _on_top: bool) {}
+/// Above other windows or not: X11 only (`can_stay_on_top`).
+#[cfg(target_os = "linux")]
+fn set_level(window: &Window, on_top: bool) {
+    super::badge::keep_above(window, on_top);
+}
+
+fn window_title(session: &str) -> SharedString {
+    format!("midna · {session}").into()
+}
+
+/// Whether a window can be kept above the others. Wayland has no way to ask.
+fn can_stay_on_top(cx: &App) -> bool {
+    !cfg!(target_os = "linux") || cx.compositor_name() != "Wayland"
+}
 
 /// Floating (above other apps' normal windows) or normal level for the native window.
 #[cfg(target_os = "macos")]

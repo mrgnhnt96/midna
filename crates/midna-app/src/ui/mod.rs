@@ -274,7 +274,8 @@ impl Render for MainWindow {
                     }
                 }))
                 .children(setup_screen::render(self, &t, window, cx));
-            return caption::wrap(&t, window, crate::composer::register(MainWindow::register_actions(root, cx), cx));
+            let root = crate::composer::register(MainWindow::register_actions(root, cx), cx);
+            return caption::wrap(&t, window, cx, || crate::windows::title_of(self.id, cx), root);
         }
         twilight::sync_lights(self, window);
         crate::windows::shows_now(self.id, window_move::base_name(self), self.shown_name(), cx);
@@ -448,7 +449,8 @@ impl Render for MainWindow {
                     .with_priority(0),
                 )
             });
-        caption::wrap(&t, window, crate::composer::register(MainWindow::register_actions(root, cx), cx))
+        let root = crate::composer::register(MainWindow::register_actions(root, cx), cx);
+        caption::wrap(&t, window, cx, || crate::windows::title_of(self.id, cx), root)
     }
 }
 
