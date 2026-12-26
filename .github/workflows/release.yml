@@ -1,21 +1,26 @@
 name: Release
 
 # Running this workflow on a version tag (v0.2.0) builds the Apple
-# Silicon app, signs and notarizes it, packs it in a DMG and publishes a
-# GitHub release. The website's Download button links to the latest release.
+# Silicon app, signs and notarizes it, packs it in a DMG, builds the Windows
+# zip, and publishes both in one GitHub release. The website's Download
+# button links to the latest release.
 # scripts/release.sh pushes the tag, then runs
 # `gh workflow run release.yml --ref v0.2.0`, so the run's ref name is the tag.
 #
 # The app's updater reads releases/download/channels/{channel}.json:
 # stable.json names the newest public release, beta.json the newest of any.
+# Windows reads windows-stable.json and windows-beta.json, by the same rules.
 # A beta tag (v0.3.0-beta.1) is published as a prerelease, which the website
 # and the stable channel skip.
 #
-# Three jobs, so a failure late in the run doesn't cost a rebuild: "Re-run
+# Separate jobs, so a failure late in the run doesn't cost a rebuild: "Re-run
 # failed jobs" runs only the failed job and the ones after it.
-#   build    compile and sign the app (the slow part)
+#   build    compile and sign the Mac app (the slow part)
 #   package  notarize the app, make and notarize the DMG, make the update
-#   publish  the GitHub release and the channel manifests
+#   windows  package-windows.yml: build the Windows zip and its update, then
+#            install it on a clean machine, open a terminal and uninstall it
+#   publish  the GitHub release and the channel manifests. It needs both
+#            platforms, so a release never goes out with only one.
 # Calls to Apple go through scripts/retry.sh, since its service drops
 # connections now and then.
 on:
@@ -177,15 +182,7 @@ jobs:
       # The release notes are this version's section of CHANGELOG.md, or its
       # Unreleased section when the version has none yet.
       - name: Release notes
-        run: |
-          section() {
-            awk -v v="$1" '
-              /^## / { if (found) exit; found = ($2 == v || $2 == "[" v "]"); next }
-              found' CHANGELOG.md
-          }
-          section "${GITHUB_REF_NAME#v}" > release/notes.md
-          [ -s release/notes.md ] || section Unreleased > release/notes.md
-          [ -s release/notes.md ] || echo "See the [changelog](https://midna.mrgnhnt.com/changelog/)." > release/notes.md
+        run: packaging/release-notes.sh "${GITHUB_REF_NAME#v}" > release/notes.md
 
       # The update archive and its signed feed entry (docs/RELEASING.md). The
       # entry points at this release's copy of the archive.
@@ -213,18 +210,29 @@ jobs:
           compression-level: 0
           retention-days: 7
 
+  windows:
+    if: github.actor == 'mrgnhnt96'
+    uses: ./.github/workflows/package-windows.yml
+    with:
+      release: true
+    secrets:
+      MIDNA_UPDATE_KEY: ${{ secrets.MIDNA_UPDATE_KEY }}
+
+  # Both platforms or nothing: a failed package or windows job skips this one.
   publish:
-    needs: package
+    needs: [package, windows]
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - uses: actions/checkout@v4
 
+      # release (Mac) and release-windows, side by side.
       - uses: actions/download-artifact@v4
         with:
-          name: release
+          pattern: release*
           path: release
+          merge-multiple: true
 
       # A re-run finds the release already made and replaces its files.
       - name: Publish release
@@ -232,7 +240,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          files=("release/Midna-$version-macos-arm64.dmg" "release/Midna-$version.app.tar.gz")
+          files=(
+            "release/Midna-$version-macos-arm64.dmg"
+            "release/Midna-$version.app.tar.gz"
+            "release/Midna-$version-windows-x86_64.zip"
+          )
+          for file in "${files[@]}" release/feed.json release/windows-feed.json; do
+            [ -s "$file" ] || { echo "::error::$file is missing, so nothing is published"; exit 1; }
+          done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
             gh release edit "$GITHUB_REF_NAME" --notes-file release/notes.md
@@ -246,7 +261,8 @@ jobs:
               --title "Midna $version" --notes-file release/notes.md "${flags[@]}"
           fi
 
-      # What the updater reads: releases/download/channels/{stable,beta}.json.
+      # What the updater reads: releases/download/channels/{stable,beta}.json,
+      # and windows-{stable,beta}.json on Windows.
       # stable.json follows public releases (scripts/release.sh only tags
       # ones newer than the last). beta.json names the newest release, beta
       # or not; a stable hotfix older than the current beta leaves it alone,
@@ -261,16 +277,18 @@ jobs:
               --notes "Where midna's updater looks for new versions. Not a release to download."
           fi
           files=()
-          if [[ "$version" != *-beta.* ]]; then
-            cp release/feed.json stable.json
-            files+=(stable.json)
-          fi
-          current=$(gh release download channels --pattern beta.json --output - 2>/dev/null \
-            | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])' || true)
-          if [ -z "$current" ] || [ "$(./scripts/newest-version.py "$current" "$version")" = "$version" ]; then
-            cp release/feed.json beta.json
-            files+=(beta.json)
-          else
-            echo "beta.json stays on $current, newer than $version."
-          fi
+          for os in "" windows-; do
+            if [[ "$version" != *-beta.* ]]; then
+              cp "release/${os}feed.json" "${os}stable.json"
+              files+=("${os}stable.json")
+            fi
+            current=$(gh release download channels --pattern "${os}beta.json" --output - 2>/dev/null \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin)["version"])' || true)
+            if [ -z "$current" ] || [ "$(./scripts/newest-version.py "$current" "$version")" = "$version" ]; then
+              cp "release/${os}feed.json" "${os}beta.json"
+              files+=("${os}beta.json")
+            else
+              echo "${os}beta.json stays on $current, newer than $version."
+            fi
+          done
           [ ${#files[@]} -eq 0 ] || gh release upload channels "${files[@]}" --clobber

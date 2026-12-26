@@ -1,0 +1,182 @@
+name: Package (Windows)
+
+# Builds Midna for Windows the way it ships, packs and signs its update, then installs the zip on
+# a clean machine, opens a terminal in it and uninstalls it (packaging/e2e/install-check-windows.ps1).
+#
+# release.yml calls it with release: true, on the version tag. The zip and its signed feed entry
+# go to the release-windows artifact, and nothing publishes unless this passes. Without release,
+# it's a rehearsal of the same steps: it signs with a key made for the run, and nothing is
+# published. That runs on PRs that touch what's packaged, and whenever build-windows.yml is run by
+# hand.
+#
+# Two jobs, like the Mac's:
+#   build    compile the release binaries (the slow part) and the release tool
+#   package  the zip, its signed feed entry and the install check, on a runner that built nothing
+on:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+    secrets:
+      MIDNA_UPDATE_KEY:
+        required: false
+  pull_request:
+    paths:
+      - .github/workflows/package-windows.yml
+      - .github/workflows/release.yml
+      - packaging/**
+      - '!packaging/**/*.md'
+      - scripts/setup-toolchain.sh
+      - scripts/setup-conpty.sh
+      - crates/midna-app/build.rs
+      - crates/midna-app/src/lifecycle.rs
+      - crates/midna-app/src/nonmac/install.rs
+      - crates/midna-app/src/update_windows.rs
+      - crates/midna-app/src/updater.rs
+      - crates/midnad/src/install_windows.rs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-windows-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # Not windows-latest, and a pinned Rust: build-windows.yml says why.
+    runs-on: windows-2022
+    timeout-minutes: 75
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Long paths
+        run: git config --global core.longpaths true
+
+      - uses: actions/checkout@v4
+
+      # A release is the tag's version, which scripts/release.sh wrote into every file before
+      # tagging. A rehearsal is whatever Cargo.toml says.
+      - name: Version
+        id: version
+        env:
+          RELEASE: ${{ inputs.release }}
+        run: |
+          if [ "$RELEASE" = true ]; then
+            version="${GITHUB_REF_NAME#v}"
+            ./scripts/set-version.sh --check "$version"
+          else
+            version="$(awk '/^\[workspace.package\]/{p=1} p && /^version *=/{gsub(/[" ]/,""); sub(/version=/,""); print; exit}' Cargo.toml)"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      # Kept for a re-run of this tag or branch; a PR's own cache nothing else can read.
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          shared-key: windows-package
+          workspaces: ". -> target/package"
+          cache-directories: packaging/release-tool/target
+          save-if: ${{ github.event_name != 'pull_request' }}
+
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh', 'scripts/setup-conpty.sh') }}
+
+      - name: Set up toolchain
+        run: |
+          ./scripts/setup-toolchain.sh
+          ./scripts/setup-conpty.sh
+
+      # The release public key is compiled in; without it the app would never accept an update, so
+      # refuse to build rather than ship that. The update feed is midna-proto's default, this
+      # repository's channels release.
+      - name: Build
+        env:
+          RELEASE: ${{ inputs.release }}
+          VERSION: ${{ steps.version.outputs.version }}
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          if [ "$RELEASE" = true ] && [ -z "$MIDNA_UPDATE_PUBKEY" ]; then
+            echo "::error::Set the MIDNA_UPDATE_PUBKEY repository variable"; exit 1
+          fi
+          packaging/build-windows.sh --version "$VERSION" --out build
+
+      # It signs the update feed in the package job, which has no Rust.
+      - name: Build release tool
+        run: |
+          cargo build --release -q --manifest-path packaging/release-tool/Cargo.toml --target-dir packaging/release-tool/target
+          cp packaging/release-tool/target/release/midna-release.exe build/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: build/
+          retention-days: 7
+
+  package:
+    needs: build
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-build
+          path: build
+
+      # The archive and its signed feed entry (docs/RELEASING.md). The entry points at this
+      # release's copy of the archive.
+      - name: Update archive and feed entry
+        env:
+          RELEASE: ${{ inputs.release }}
+          UPDATE_KEY: ${{ inputs.release && secrets.MIDNA_UPDATE_KEY || '' }}
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          export MIDNA_RELEASE_TOOL="$PWD/build/midna-release.exe"
+          key="$RUNNER_TEMP/update-ed25519.key"
+          trap 'rm -f "$key"' EXIT
+          if [ "$RELEASE" = true ]; then
+            (umask 077; printf '%s\n' "$UPDATE_KEY" > "$key")
+            # The key in the secret has to be one the app was built to accept.
+            pub="$("$MIDNA_RELEASE_TOOL" pubkey "$key" | tr -d '\r')"
+            tr ', ' '\n\n' <<< "$MIDNA_UPDATE_PUBKEY" | grep -qxF -- "$pub" ||
+              { echo "::error::MIDNA_UPDATE_KEY doesn't match MIDNA_UPDATE_PUBKEY"; exit 1; }
+          else
+            "$MIDNA_RELEASE_TOOL" keygen "$key" > /dev/null
+          fi
+          packaging/make-update.sh --windows build/Midna --key "$key" \
+            --url-base "https://github.com/${GITHUB_REPOSITORY}/releases/download/v$VERSION" \
+            --channel feed --notes "$(packaging/release-notes.sh "$VERSION")" --out release
+
+      - name: Install it, open a terminal and uninstall it
+        shell: pwsh
+        run: packaging/e2e/install-check-windows.ps1 -Zip "release/Midna-$env:VERSION-windows-x86_64.zip" -Version $env:VERSION
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: release/
+          compression-level: 0
+          retention-days: 7

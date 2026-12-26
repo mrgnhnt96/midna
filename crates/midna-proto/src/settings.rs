@@ -621,14 +621,15 @@ pub const STATUS_ITEMS: &[&str] = &["daemon", "usage", "cache", "policy", "webho
 pub const THEME_CHOICES: &[&str] = &["system", "twilight", "nord", "dracula", "gruvbox", "tokyo-night", "daylight", "solarized-light", "latte"];
 
 /// Where the app looks for updates by default: the manifests a release workflow keeps on its
-/// repository's `channels` GitHub release. `MIDNA_DEFAULT_FEED_URL` at build time names that feed
-/// (release-windows.yml passes its own repository's); without it, upstream's (release.yml).
+/// repository's `channels` GitHub release. A build from another repository names its own feed with
+/// `MIDNA_DEFAULT_FEED_URL` at build time; Midna's own releases leave it unset.
 pub const DEFAULT_FEED_URL: &str = match option_env!("MIDNA_DEFAULT_FEED_URL") {
     Some(u) if !u.is_empty() => u,
     _ => UPSTREAM_FEED_URL,
 };
 
-/// The feed upstream's release workflow (.github/workflows/release.yml) keeps.
+/// The feed Midna's own release workflow (.github/workflows/release.yml) keeps. Windows builds put
+/// `windows-` in front of the file's name (`midna-app`'s `updater`).
 pub const UPSTREAM_FEED_URL: &str = "https://github.com/mrgnhnt96/midna/releases/download/channels/{channel}.json";
 
 /// `updates.channel` until the user picks one: beta on a Windows build whose own version is a
@@ -636,8 +637,7 @@ pub const UPSTREAM_FEED_URL: &str = "https://github.com/mrgnhnt96/midna/releases
 /// them their next build), else stable.
 pub const DEFAULT_CHANNEL: &str = if cfg!(windows) && is_beta(crate::VERSION) { "beta" } else { "stable" };
 
-/// A version with `-beta` in it (0.1.0-beta.58, 0.1.0-beta.58.w.1), the rule release-windows.yml
-/// picks its feeds by.
+/// A version with `-beta` in it (0.1.0-beta.58), the rule release.yml picks its feeds by.
 pub const fn is_beta(version: &str) -> bool {
     let (v, pat) = (version.as_bytes(), b"-beta");
     let mut i = 0;
