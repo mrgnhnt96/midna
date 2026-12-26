@@ -56,7 +56,7 @@ export default defineConfig({
       title: 'midna',
       // The 404 page is src/pages/404.astro.
       disable404Route: true,
-      description: 'A terminal for Mac and Windows, built for working with AI agents.',
+      description: 'A terminal for Mac, Windows and Linux, built for working with AI agents.',
       logo: { src: './src/assets/icon.png', alt: 'midna icon' },
       favicon: '/favicon.svg',
       head: [

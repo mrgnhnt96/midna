@@ -34,6 +34,23 @@ export const PLATFORMS = [
       '<b>Start Midna from the Start menu</b> from then on. The first run copies it into your user profile (no administrator rights needed), so you can delete the zip and the extracted folder.',
     ],
   },
+  {
+    id: 'linux',
+    name: 'Linux',
+    asset: '-x86_64.AppImage',
+    button: 'Download for Linux',
+    // A second file for the same system, offered beside the first and never started by itself.
+    also: { asset: '-amd64.deb', button: 'Download the .deb', note: 'On Ubuntu or Debian you can take the .deb instead.' },
+    needs: 'x86_64 Linux with glibc 2.35 or later, on X11 or Wayland',
+    os: 'Linux x86_64 with glibc 2.35 or later',
+    // Android says Linux too; the download page rules phones and Arm out first.
+    userAgent: 'Linux',
+    steps: [
+      '<b>AppImage:</b> move it somewhere it can stay and let it run: <code>mkdir -p ~/Applications &amp;&amp; mv ~/Downloads/Midna-*.AppImage ~/Applications/Midna.AppImage &amp;&amp; chmod +x ~/Applications/Midna.AppImage</code>. It updates itself there. It needs FUSE (the <code>fuse3</code> package).',
+      '<b>Or the .deb,</b> on Ubuntu or Debian: <code>sudo apt install ~/Downloads/Midna-*-amd64.deb</code>. It tells you when a new version is out.',
+      '<b>Open Midna</b> (<code>~/Applications/Midna.AppImage</code>, or from your list of apps). From then on its daemon starts when you sign in. Midna draws with Vulkan, so you need a Vulkan driver.',
+    ],
+  },
 ];
 export const PLATFORM_NAMES = new Intl.ListFormat('en').format(PLATFORMS.map((p) => p.name));
 

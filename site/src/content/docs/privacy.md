@@ -11,11 +11,11 @@ midna is made by Morgan Hunt. If you have a question about this page, [open an i
 
 ## What stays on your computer
 
-Projects, rules, triggers, settings, logs and the event log are kept in `~/Library/Application Support/com.mrgnhnt.midna` on a Mac and `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows. Secrets are kept in the macOS Keychain or Windows Credential Manager. Nothing in that folder is uploaded by midna.
+Projects, rules, triggers, settings, logs and the event log are kept in `~/Library/Application Support/com.mrgnhnt.midna` on a Mac, `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows and `~/.local/share/com.mrgnhnt.midna` on Linux. Secrets are kept in the macOS Keychain, Windows Credential Manager or your Linux keyring. Nothing in that folder is uploaded by midna.
 
 midna keeps this until you delete it, with two limits: a project's Summary keeps closed terminals for 7 days (`summary.keep_days`), and cleanup keeps its last 100 runs.
 
-To remove all of it, first delete your secrets, because uninstalling leaves them in the Keychain or Credential Manager: `midna secret --all` lists them, `midna secret rm NAME` removes one (for a project's secret, run it in that project's folder), and removing a webhook trigger removes its secret. Then follow [Uninstall](/docs/install/#uninstall) and delete the folder.
+To remove all of it, first delete your secrets, because uninstalling leaves them in the Keychain, Credential Manager or keyring: `midna secret --all` lists them, `midna secret rm NAME` removes one (for a project's secret, run it in that project's folder), and removing a webhook trigger removes its secret. Then follow [Uninstall](/docs/install/#uninstall) and delete the folder.
 
 ## What the app sends
 
