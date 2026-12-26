@@ -26,6 +26,7 @@ use crate::ui::onboarding::{self as ob, STEPS, Step};
 use midna_proto::themes::ThemeDef;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::pc;
 use midna_proto::wording::os;
 use std::cell::Cell;
 use std::time::Duration;
@@ -322,18 +323,18 @@ fn copy(s: Step) -> Copy {
     match s {
         Step::Daemon => Copy {
             name: "Background daemon",
-            kicker: os("JUMP 01 / 05 · macOS", "JUMP 01 / 05 · Windows"),
+            kicker: os("JUMP 01 / 05 · macOS", pc!("JUMP 01 / 05 · Windows", "JUMP 01 / 05 · Linux")),
             title: "Keep shells alive when midna quits",
             body: os(
                 "Install midnad and your terminals survive quitting midna and updating it. macOS then asks you to allow it under Login Items.",
-                "Install midnad and your terminals survive quitting midna. It starts when you sign in; switch it on and off in Settings ▸ Apps ▸ Startup.",
+                pc!("Install midnad and your terminals survive quitting midna. It starts when you sign in; switch it on and off in Settings ▸ Apps ▸ Startup.", "Install midnad and your terminals survive quitting midna. It starts when you sign in."),
             ),
             human: true,
             ask: None,
         },
         Step::Notifications => Copy {
             name: "Notifications",
-            kicker: os("JUMP 02 / 05 · macOS", "JUMP 02 / 05 · Windows"),
+            kicker: os("JUMP 02 / 05 · macOS", pc!("JUMP 02 / 05 · Windows", "JUMP 02 / 05 · Linux")),
             title: "Get a ping when a terminal needs you",
             body: "Approvals, questions and failures. Clicking one jumps straight to that terminal.",
             human: true,
@@ -1056,9 +1057,9 @@ fn mode_control(md: &Model, ui: &ThemeUi, mut cx: Option<&mut Context<MainWindow
     row = row.child(clickable(chain, "setup-theme-link", Action::ThemeMatch(!p.sys), cx.as_deref_mut()));
     row = row.child(clickable(card(false), "setup-theme-slot-light", Action::ThemeSlot(false), cx.as_deref_mut()));
     let hint = if p.sys {
-        os("Unlinked: midna switches when macOS does. Tap the chain to use one.", "Unlinked: midna switches when Windows does. Tap the chain to use one.")
+        os("Unlinked: midna switches when macOS does. Tap the chain to use one.", pc!("Unlinked: midna switches when Windows does. Tap the chain to use one.", "Unlinked: midna switches when your desktop does. Tap the chain to use one."))
     } else {
-        os("Linked: one theme, day and night. Tap the chain to follow macOS.", "Linked: one theme, day and night. Tap the chain to follow Windows.")
+        os("Linked: one theme, day and night. Tap the chain to follow macOS.", pc!("Linked: one theme, day and night. Tap the chain to follow Windows.", "Linked: one theme, day and night. Tap the chain to follow your desktop."))
     };
     div().flex().flex_col().child(row).child(div().mt(md.u(8.)).font_family(PLEX).text_size(md.u(13.)).text_color(dim).child(hint))
 }

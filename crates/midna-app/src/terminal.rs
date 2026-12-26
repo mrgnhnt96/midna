@@ -231,7 +231,7 @@ pub struct TerminalView {
     /// Claude's input text before each ⌘Z, latest last: ⇧⌘Z / ⌘Y types it back (Claude Code
     /// has undo but no redo). Any other input empties it.
     redo: Vec<String>,
-    /// Off macOS: the selection Ctrl+C last copied. Ctrl+C on it again is ^C, as when there's
+    /// On Windows: the selection Ctrl+C last copied. Ctrl+C on it again is ^C, as when there's
     /// no selection (Windows Terminal drops the selection on copy instead).
     ctrl_c_copied: Option<SelMark>,
     font_family: SharedString,
@@ -2270,7 +2270,7 @@ impl TerminalView {
         self.kbd_sel.is_some_and(|k| k.all) || self.long_selected() || self.kbd_range().is_some() || !self.ext.selection.is_empty()
     }
 
-    /// Off macOS, Ctrl+C copies the selection, as in Windows Terminal. With nothing selected,
+    /// On Windows, Ctrl+C copies the selection, as in Windows Terminal. With nothing selected,
     /// or on a selection it copied already, the key goes on to the terminal as ^C.
     fn on_copy_or_interrupt(&mut self, _: &TermCopyOrInterrupt, window: &mut Window, cx: &mut Context<Self>) {
         let mark = self.sel_mark();
@@ -3028,6 +3028,17 @@ fn there_editor_command(path: &str, line: Option<u32>) -> String {
     format!("f={}; {pick}; {run}", sh_quote(path))
 }
 
+/// The character drawn for `ch`. Agents print a few that midna's font lacks and Linux desktops
+/// often have no other font for, or only a colour emoji: each has a close one the font has.
+fn drawn(ch: char) -> char {
+    match ch {
+        '⎿' if cfg!(target_os = "linux") => '└',
+        '⏵' if cfg!(target_os = "linux") => '▶',
+        '⏺' if cfg!(target_os = "linux") => '●',
+        _ => ch,
+    }
+}
+
 /// `$VISUAL` / `$EDITOR` as the user's login shell sees them (a GUI app's environment usually
 /// lacks them). Cached for the app's lifetime.
 fn login_editor() -> Option<String> {
@@ -3039,7 +3050,7 @@ fn login_editor() -> Option<String> {
             if from_env.is_some() || cfg!(windows) {
                 return from_env;
             }
-            let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
+            let shell = std::env::var("SHELL").unwrap_or_else(|_| if cfg!(target_os = "macos") { "/bin/zsh" } else { "/bin/sh" }.into());
             let out = std::process::Command::new(shell).args(["-l", "-c", "printf %s \"${VISUAL:-$EDITOR}\""]).stdin(std::process::Stdio::null()).output().ok()?;
             let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
             (!s.is_empty()).then_some(s)
@@ -3620,7 +3631,7 @@ fn paint_grid(
                 if let Some(v) = g.get(&key) {
                     return v.clone();
                 }
-                let text: String = extra.map(|s| s.to_string()).unwrap_or_else(|| c.ch.to_string());
+                let text: String = extra.map(|s| s.to_string()).unwrap_or_else(|| drawn(c.ch).to_string());
                 let run = TextRun { len: text.len(), font: mk_font(key_flags), color, background_color: None, underline: None, strikethrough: None };
                 let line = window.text_system().shape_line(SharedString::from(text), fs, &[run], None);
                 let base = (lh - f32::from(line.ascent) - f32::from(line.descent)) / 2. + f32::from(line.ascent);

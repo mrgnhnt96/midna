@@ -896,7 +896,7 @@ impl TriggersView {
                     cx.notify();
                 })))
                 .child(dim(if wake {
-                    os("Wakes the Mac for each run, even outside keep-awake hours", "Not on Windows yet: would wake the PC for each run")
+                    os("Wakes the Mac for each run, even outside keep-awake hours", midna_proto::pc!("Not on Windows yet: would wake the PC for each run", "Not on Linux yet: would wake the PC for each run"))
                 } else {
                     os("Runs only while the Mac is awake", "Runs only while the PC is awake")
                 })),

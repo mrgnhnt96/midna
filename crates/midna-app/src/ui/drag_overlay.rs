@@ -119,10 +119,20 @@ fn ghost(t: &Theme, b: Bounds<Pixels>, project: &Option<String>) -> Div {
         )
 }
 
-/// The dev preset's layer, drawn in the main window (Slate shoots only that window).
+/// The layer drawn in the main window: for the dev preset (Slate shoots only that window), and
+/// where no window can float over the others (`badge::can_float`). There the row shows while it's
+/// over this window, without the outline, which would lie outside it.
 pub fn in_window(m: &MainWindow, t: &Theme, cx: &App) -> Option<AnyElement> {
-    let f = m.row_drag.floating(cx).filter(|_| m.row_drag.forced())?;
-    Some(div().absolute().inset_0().children(layer(m, &f, point(px(0.), px(0.)), t, cx)).into_any_element())
+    let mut f = m.row_drag.floating(cx)?;
+    let origin = if m.row_drag.forced() {
+        point(px(0.), px(0.))
+    } else if super::badge::can_float(cx) {
+        return None;
+    } else {
+        f.ghost = None;
+        m.row_drag.origin()?
+    };
+    Some(div().absolute().inset_0().children(layer(m, &f, origin, t, cx)).into_any_element())
 }
 
 /// Shows what floats now, over the display under the pointer: opens the layer's window when the
@@ -130,7 +140,7 @@ pub fn in_window(m: &MainWindow, t: &Theme, cx: &App) -> Option<AnyElement> {
 /// it once nothing floats.
 pub fn sync(m: &MainWindow, cx: &mut Context<MainWindow>) {
     // Hidden runs (Slate) show nothing outside the main window; the dev preset draws in it.
-    let shown = m.row_drag.floating(cx).filter(|_| !m.row_drag.forced() && !crate::hidden::enabled());
+    let shown = m.row_drag.floating(cx).filter(|_| !m.row_drag.forced() && !crate::hidden::enabled() && super::badge::can_float(cx));
     let theme = m.row_drag.theme().cloned();
     let src = cx.weak_entity();
     cx.defer(move |cx| show(shown, theme, src, cx));
@@ -170,7 +180,7 @@ fn show(shown: Option<Floating>, theme: Option<Theme>, src: WeakEntity<MainWindo
         ..Default::default()
     };
     let h = cx.open_window(opts, |window, cx| {
-        #[cfg(windows)]
+        #[cfg(not(target_os = "macos"))]
         super::badge::pass_clicks(window);
         #[cfg(target_os = "macos")]
         if let Some(ns) = super::twilight::ns_window(window) {

@@ -332,6 +332,11 @@ impl RowDrag {
         self.live.as_ref().map(|l| &l.theme)
     }
 
+    /// The dragged-from window's top-left corner on screen, which `Floating` is placed from.
+    pub fn origin(&self) -> Option<Point<Pixels>> {
+        self.live.as_ref().map(|l| l.bounds.origin)
+    }
+
     /// The dev preset's drag: its layer draws in the window, for screenshots (`ui::drag_overlay`).
     pub fn forced(&self) -> bool {
         self.live.as_ref().is_some_and(|l| l.forced.is_some())
@@ -568,7 +573,9 @@ fn layout(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     let over = raw.filter(|w| *w != me);
     let same = over.filter(|w| crate::windows::same_mac(me, *w, cx));
     let target = same.and_then(|w| crate::windows::aim(w, &group, screen, cx).map(|a| (w, a)));
-    let edge_side = crate::windows::display_at(screen, cx).and_then(|d| pinned(screen, d));
+    // Wayland says neither where the window is nor, so, whether the pointer is at the screen's edge.
+    let placed = !cfg!(target_os = "linux") || cx.compositor_name() != "Wayland";
+    let edge_side = placed.then(|| crate::windows::display_at(screen, cx)).flatten().and_then(|d| pinned(screen, d));
     let leaves = crate::ui::window_move::closes(m, &out_ids);
     let sidebar_w = if m.sidebar_collapsed { crate::ui::sidebar::RAIL_WIDTH } else { m.sidebar_width };
     let Some(l) = m.row_drag.live.as_mut() else { return };

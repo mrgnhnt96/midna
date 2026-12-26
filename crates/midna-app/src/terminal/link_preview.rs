@@ -31,7 +31,9 @@ use midna_proto::LinkPreview;
 use midna_proto::link_preview::{GithubKind, GithubLink, read_path};
 use midna_proto::preview_cmd::{self, APP_TIMEOUT, PATTERN_TIMEOUT, run_capped};
 #[cfg(test)]
-use midna_proto::preview_cmd::{parse_preview_command, pattern_command, preview_command};
+use midna_proto::preview_cmd::{parse_preview_command, pattern_command};
+#[cfg(all(test, target_os = "macos"))]
+use midna_proto::preview_cmd::preview_command;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::{Duration, Instant};
@@ -591,7 +593,7 @@ impl TerminalView {
             #[cfg(not(target_os = "macos"))]
             crate::opener::reveal(&l.target);
         }
-        self.preview_flash(os("Revealed in Finder", "Revealed in File Explorer"), false, cx);
+        self.preview_flash(os("Revealed in Finder", midna_proto::pc!("Revealed in File Explorer", "Revealed in Files")), false, cx);
     }
 
     fn preview_copy(&mut self, cx: &mut Context<Self>) {
@@ -740,7 +742,7 @@ impl TerminalView {
         } else {
             let tip = match env.path_click {
                 _ if self.preview_elsewhere() => "Copy path".to_string(),
-                PathClick::Reveal => os("Reveal in Finder", "Reveal in File Explorer").to_string(),
+                PathClick::Reveal => os("Reveal in Finder", midna_proto::pc!("Reveal in File Explorer", "Reveal in Files")).to_string(),
                 PathClick::Copy => "Copy path".to_string(),
                 PathClick::Ide => c.ide.as_ref().map(|(i, _)| format!("Open in {}", i.name)).unwrap_or_else(|| "Open".into()),
             };
@@ -1991,7 +1993,9 @@ fn decode(s: &str) -> String {
 #[cfg(test)]
 mod tests {
     #[cfg_attr(not(unix), allow(unused_imports))] // the script-running tests are Unix only
-    use super::{AppPreview, Body, Check, Link, RunState, Tone, duration, fade, fetchable, github_issue, github_pr, github_run, load, load_pattern, page_meta, parse_app_preview, parse_issue, parse_pr, parse_preview_command, parse_run, path_title, pattern_command, pr_state, preview_command, run_link_state, run_pattern_on, run_preview, unix_time, url_title};
+    use super::{AppPreview, Body, Check, Link, RunState, Tone, duration, fade, fetchable, github_issue, github_pr, github_run, load, load_pattern, page_meta, parse_app_preview, parse_issue, parse_pr, parse_preview_command, parse_run, path_title, pattern_command, pr_state, run_link_state, run_pattern_on, unix_time, url_title};
+    #[cfg(target_os = "macos")]
+    use super::{preview_command, run_preview};
     use serde_json::json;
     use std::path::Path;
     #[cfg_attr(not(unix), allow(unused_imports))]

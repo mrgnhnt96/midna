@@ -18,6 +18,7 @@ use crate::ui::tooltip::sentences;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::settings::{SETTINGS, SettingKind};
+use midna_proto::pc;
 use midna_proto::wording::os;
 use serde_json::{Value, json};
 use std::rc::Rc;
@@ -106,7 +107,8 @@ pub fn open(backend: Arc<dyn Backend>, cx: &mut App) {
         window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx))),
         titlebar: Some(TitlebarOptions { title: Some(window_title(&*backend).into()), appears_transparent: true, traffic_light_position: Some(point(px(16.), px(17.))) }),
         window_min_size: Some(size(px(760.), px(440.))),
-        app_id: Some("com.mrgnhnt.midna".into()),
+        app_id: Some(midna_proto::paths::app_id().into()),
+        icon: crate::icons::window(),
         focus: !off_screen && std::env::var("MIDNA_NO_ACTIVATE").is_err(),
         show: !off_screen,
         ..Default::default()
@@ -153,13 +155,13 @@ enum Sec {
 #[cfg(target_os = "macos")]
 const SECS: [Sec; 11] =
     [Sec::General, Sec::Appearance, Sec::Terminal, Sec::Shortcuts, Sec::Agents, Sec::Limits, Sec::Notifications, Sec::Sounds, Sec::Nearby, Sec::Webhooks, Sec::System];
-/// Nearby isn't on Windows yet (midnad refuses it), so it has no section there.
+/// Nearby isn't on Windows or Linux yet (midnad refuses it), so it has no section there.
 #[cfg(not(target_os = "macos"))]
 const SECS: [Sec; 10] = [Sec::General, Sec::Appearance, Sec::Terminal, Sec::Shortcuts, Sec::Agents, Sec::Limits, Sec::Notifications, Sec::Sounds, Sec::Webhooks, Sec::System];
 
 /// Rows for what only macOS has, left out elsewhere: Finder's “Open in Midna”, a Force Touch
 /// trackpad's haptics, waking for scheduled work, noticing a kernel panic, Kass (a macOS app)
-/// and the Accessibility grant (Kass and window moves; Windows has no such grant).
+/// and the Accessibility grant (Kass and window moves; Windows and Linux have no such grant).
 const MAC_ONLY: &[&str] = &["finder.quick_action", "ui.haptics", "keep_awake.wake", "guard.panic_hold", "@kass", "kass.auto_send", "@accessibility"];
 
 /// Whether `LAYOUT`'s item has a row on this platform.
@@ -290,7 +292,7 @@ const LAYOUT: &[(Sec, &str, &[&str])] = &[
     (Sec::Nearby, "My other Macs' windows here", &["@nearby_looks"]),
     (Sec::Webhooks, "Delivery", &["webhooks.path", "webhooks.port", "webhooks.relay_url"]),
     (Sec::Webhooks, "Triggers", &["triggers.agent_mode"]),
-    (Sec::System, os("macOS", "Windows"), &["@accessibility", "@notifications", "@login"]),
+    (Sec::System, os("macOS", pc!("Windows", "Linux")), &["@accessibility", "@notifications", "@login"]),
     (Sec::System, "midna", &["@version", "@daemon"]),
     (Sec::System, "Reset", &["@reset_settings", "@reset_midna"]),
 ];
@@ -1137,8 +1139,8 @@ fn presets(key: &str) -> Option<&'static [(i64, &'static str)]> {
 pub(crate) fn label_for(key: &str) -> String {
     match key {
         "theme" => "Theme",
-        "theme.dark" => os("When macOS is dark", "When Windows is dark"),
-        "theme.light" => os("When macOS is light", "When Windows is light"),
+        "theme.dark" => os("When macOS is dark", pc!("When Windows is dark", "When the desktop is dark")),
+        "theme.light" => os("When macOS is light", pc!("When Windows is light", "When the desktop is light")),
         "theme.colors" => "Color overrides",
         "density" => "Sidebar density",
         "ui.header.script" => "Terminal header line",
@@ -1213,7 +1215,7 @@ pub(crate) fn label_for(key: &str) -> String {
         "summary.keep_days" => "Summary keeps closed terminals (days)",
         "ide.app" => "Open in IDE",
         "ide.rules" => "IDE per folder or file",
-        "finder.quick_action" => os("Finder “Open in Midna”", "File Explorer “Open in Midna”"),
+        "finder.quick_action" => os("Finder “Open in Midna”", pc!("File Explorer “Open in Midna”", "File manager “Open in Midna”")),
         "ui.haptics" => "Haptics",
         "ui.header.buttons" => "Terminal header buttons",
         "sidebar.footer.stats" => "Footer stats",
@@ -1245,7 +1247,7 @@ pub(crate) fn label_for(key: &str) -> String {
         "terminal.cmd_enter_sends" => os("⌘↩ to send", "Ctrl+Enter to send"),
         "terminal.preview_path_click" => "Clicking a preview's path",
         "terminal.pr_status" => "PR and Actions run status",
-        "terminal.image_paste" => os("⌘V of an image", "Ctrl+V of an image"),
+        "terminal.image_paste" => os("⌘V of an image", pc!("Ctrl+V of an image", "Ctrl+Shift+V of an image")),
         "terminal.link_patterns" => "Link patterns",
         "notify.enabled" => "Show notifications",
         "notify.turn_done_min_secs" => "“Agent finished” after",
@@ -1312,7 +1314,7 @@ pub(crate) fn option_label(key: &str, v: &str) -> String {
         ("terminal.prompt_bar", "always") => "Always".into(),
         ("cleanup.sessions", "agents") => "Agent terminals".into(),
         ("cleanup.sessions", "all") => "All terminals".into(),
-        ("terminal.preview_path_click", "reveal") => os("Reveal in Finder", "Reveal in File Explorer").into(),
+        ("terminal.preview_path_click", "reveal") => os("Reveal in Finder", pc!("Reveal in File Explorer", "Reveal in Files")).into(),
         ("terminal.preview_path_click", "ide") => "Open in IDE".into(),
         ("terminal.preview_path_click", "copy") => "Copy path".into(),
         ("terminal.image_paste", "sheet") => "Open the image sheet".into(),
@@ -1382,8 +1384,7 @@ pub(crate) fn accessibility_trusted() -> bool {
 }
 
 const PANE_AX: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
-const PANE_NOTIF: &str = midna_proto::paths::NOTIFICATIONS_PANE;
-
+const PANE_NOTIF: Option<&str> = crate::notify::PANE;
 
 impl SettingsWindow {
     fn spec_row(&self, key: &str) -> Option<RowSpec> {
@@ -1448,7 +1449,7 @@ impl SettingsWindow {
             "theme.light" => Some(false),
             _ => None,
         };
-        let first = (key == "theme").then(|| ("system".to_string(), os("Follow macOS", "Follow Windows").to_string()));
+        let first = (key == "theme").then(|| ("system".to_string(), os("Follow macOS", pc!("Follow Windows", "Follow the desktop")).to_string()));
         let k = key.clone();
         self.theme_chips(t, format!("theme-{key}"), &current, first, only, Rc::new(move |s, id, cx| s.set(&k, json!(id), cx)), cx)
     }
@@ -1777,15 +1778,15 @@ impl SettingsWindow {
             }
             "@accessibility" => {
                 let ax = accessibility_trusted();
-                vec![self.permission(t, "Accessibility", Some(ax), if ax { "Granted" } else { "Missing" }, "Lets Kass read and edit terminal input, and lets agents move windows.", PANE_AX)]
+                vec![self.permission(t, "Accessibility", Some(ax), if ax { "Granted" } else { "Missing" }, "Lets Kass read and edit terminal input, and lets agents move windows.", Some(PANE_AX))]
             }
             "@notifications" => {
                 use crate::notify::Permission as NP;
                 let (ok, state, why) = match crate::notify::permission() {
-                    NP::Allowed => (Some(true), "Allowed", os("midna shows approvals, failures and finished turns as macOS notifications.", "midna shows approvals, failures and finished turns as Windows notifications.")),
-                    NP::Denied => (Some(false), os("Off in System Settings", "Off in Settings"), os("Turn midna's notifications on to get approvals, failures and finished turns.", "Turn midna's notifications on in Settings ▸ System ▸ Notifications to get approvals, failures and finished turns.")),
-                    NP::NotAsked => (None, "Not requested yet", os("macOS asks the first time midna has something to tell you.", "Windows shows them unless midna's notifications are turned off.")),
-                    NP::Unknown => (None, "Checking…", os("Approvals, failures and finished turns show as macOS notifications.", "Approvals, failures and finished turns show as Windows notifications.")),
+                    NP::Allowed => (Some(true), "Allowed", os("midna shows approvals, failures and finished turns as macOS notifications.", pc!("midna shows approvals, failures and finished turns as Windows notifications.", "midna shows approvals, failures and finished turns as desktop notifications."))),
+                    NP::Denied => (Some(false), os("Off in System Settings", pc!("Off in Settings", "Not available")), os("Turn midna's notifications on to get approvals, failures and finished turns.", pc!("Turn midna's notifications on in Settings ▸ System ▸ Notifications to get approvals, failures and finished turns.", "Nothing on this desktop shows notifications. Start a notification service, such as dunst or mako, to get approvals, failures and finished turns."))),
+                    NP::NotAsked => (None, "Not requested yet", os("macOS asks the first time midna has something to tell you.", pc!("Windows shows them unless midna's notifications are turned off.", "Your desktop shows them unless its notifications are turned off."))),
+                    NP::Unknown => (None, "Checking…", os("Approvals, failures and finished turns show as macOS notifications.", pc!("Approvals, failures and finished turns show as Windows notifications.", "Approvals, failures and finished turns show as desktop notifications."))),
                     NP::Dev => (None, "Dev build", "Not running from Midna.app, so they show as Script Editor's."),
                 };
                 vec![self.permission(t, "Notifications", ok, state, why, PANE_NOTIF)]
@@ -2034,7 +2035,7 @@ impl SettingsWindow {
     }
 
     /// A macOS grant: agents can't change it; the button opens its System Settings pane.
-    fn permission(&self, t: &Theme, name: &str, ok: Option<bool>, state: &str, why: &str, pane: &str) -> RowSpec {
+    fn permission(&self, t: &Theme, name: &str, ok: Option<bool>, state: &str, why: &str, pane: Option<&str>) -> RowSpec {
         let (color, dot) = match ok {
             Some(true) => (t.fg, t.ok),
             Some(false) => (t.need, t.need),
@@ -2047,10 +2048,10 @@ impl SettingsWindow {
                 dot: Some(dot),
                 text: state.into(),
                 color,
-                action: (ok != Some(true)).then(|| ((if ok == Some(false) { "Fix" } else { "Open" }).to_string(), Act::Url(pane.into()), ok == Some(false))),
+                action: pane.filter(|_| ok != Some(true)).map(|p| ((if ok == Some(false) { "Fix" } else { "Open" }).to_string(), Act::Url(p.into()), ok == Some(false))),
             },
             // OS grants: nothing in midna can change them; this opens the same pane
-            cli: format!("midna permissions open {}", if pane == PANE_AX { "accessibility" } else { "notifications" }),
+            cli: format!("midna permissions open {}", if pane == Some(PANE_AX) { "accessibility" } else { "notifications" }),
             who: Who::Human,
             warn: ok == Some(false),
         }
@@ -2462,7 +2463,7 @@ impl Render for SettingsWindow {
                     .with_priority(1),
                 )
             });
-        crate::ui::caption::wrap(&t, window, root)
+        crate::ui::caption::wrap(&t, window, cx, || window_title(&*self.backend).into(), root)
     }
 }
 
@@ -2476,11 +2477,7 @@ struct Found<'a> {
 
 /// Drags the window from empty space; a double click zooms, like a title bar.
 fn drag_window(ev: &MouseDownEvent, window: &mut Window, _: &mut App) {
-    if ev.click_count >= 2 {
-        window.titlebar_double_click();
-    } else {
-        window.start_window_move();
-    }
+    crate::ui::caption::drag(ev, window);
 }
 
 impl SettingsWindow {
@@ -3473,7 +3470,7 @@ impl SettingsWindow {
             }
         }
         let ax = accessibility_trusted();
-        push("  ", "status", "{".into(), t.fg, os("// read-only · from midnad and macOS, not settings", "// read-only · from midnad and Windows, not settings").into(), t.fg);
+        push("  ", "status", "{".into(), t.fg, os("// read-only · from midnad and macOS, not settings", pc!("// read-only · from midnad and Windows, not settings", "// read-only · from midnad and Linux, not settings")).into(), t.fg);
         push("    ", "version", format!("\"{}\",", self.info.get("version").and_then(Value::as_str).unwrap_or("?")), t.ok, String::new(), t.dim);
         push(
             "    ",

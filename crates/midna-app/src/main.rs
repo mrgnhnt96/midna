@@ -47,7 +47,8 @@ mod haptics;
 mod hidden;
 mod icons;
 mod ide;
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
+#[cfg_attr(target_os = "linux", path = "instance_linux.rs")]
 mod instance;
 #[cfg_attr(not(target_os = "macos"), path = "nonmac/install.rs")]
 mod install;
@@ -97,11 +98,11 @@ fn main() {
     {
         std::process::exit(code);
     }
-    // Windows: one app per MIDNA_HOME. A second launch brings the running one to the front and
+    // Windows and Linux: one app per MIDNA_HOME. A second launch brings the running one to the front and
     // exits (macOS does this itself). A fake backend, Slate and snapshot runs stand apart.
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     let (stx, srx) = async_channel::unbounded::<()>();
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     if single_instance() && !instance::claim(move || {
         let _ = stx.try_send(());
     }) {
@@ -134,8 +135,8 @@ fn main() {
         });
         // ⌘Q outside the main window (Settings, pop-outs) has no hold overlay: quit at once.
         cx.on_action(|_: &HoldToQuit, cx| cx.dispatch_action(&Quit));
-        // Windows: `midna-app.exe --quit` (instance.rs) quits the same way.
-        #[cfg(windows)]
+        // Windows and Linux: `midna-app --quit` (instance.rs) quits the same way.
+        #[cfg(any(windows, target_os = "linux"))]
         {
             let (qtx, qrx) = async_channel::bounded::<()>(1);
             instance::on_quit_request(move || {
@@ -240,6 +241,8 @@ fn main() {
         if !hidden::enabled() {
             ui::badge::init(backend.clone(), cx);
         }
+        #[cfg(target_os = "linux")]
+        sounds::watch_active(cx);
         let b = backend.clone();
         cx.on_window_closed(move |cx, _| {
             // The badge (or a drag's layer) alone doesn't keep midna running.
@@ -255,7 +258,7 @@ fn main() {
 
 /// Whether this run is the home's one app (`instance::claim`): not with the fake backend, under
 /// Slate or for a snapshot, which run beside the real one.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn single_instance() -> bool {
     std::env::var("MIDNA_BACKEND").as_deref() != Ok("fake") && !hidden::enabled() && std::env::var_os("MIDNA_SNAPSHOT").is_none()
 }

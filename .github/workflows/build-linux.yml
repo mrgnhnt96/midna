@@ -1,9 +1,9 @@
 name: Build and test (Linux)
 
 # Every PR, whatever branch it goes into, and every push to main builds midna-proto, midnad and
-# midna-cli on Ubuntu 24.04 (x86_64) and runs all their tests (docs/STATUS-linux.md).
-#
-# midna-app isn't built: it doesn't run on Linux yet.
+# midna-cli on Ubuntu 24.04 (x86_64) and runs all their tests (docs/STATUS-linux.md). A second
+# job does midna-app: its unit tests, then the app opened on virtual displays, under X11 and
+# Wayland, with the pictures kept as the run's "linux-screenshots" artifact.
 #
 # The toolchain is the one scripts/setup-toolchain.sh pins (Zig, Ghostty's source); env.sh points
 # the build at it. macOS's and Windows' workflows are separate.
@@ -121,3 +121,74 @@ jobs:
         run: |
           . ./env.sh
           cargo test --locked -p midna-cli --no-fail-fast
+
+  app:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # What GPUI links to, then what scripts/linux-shots.sh runs: the software Vulkan driver,
+      # displays, a window manager, a compositor and a notification service.
+      - name: Install the desktop libraries and virtual displays
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libfontconfig-dev \
+            mesa-vulkan-drivers xvfb openbox picom xdotool imagemagick sway grim weston dunst dbus-daemon \
+            fonts-dejavu-core fonts-noto-color-emoji
+
+      # The same Rust as Windows' workflow.
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          shared-key: linux-app
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Restore toolchain
+        id: toolchain
+        uses: actions/cache/restore@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh') }}
+
+      - name: Set up toolchain
+        run: ./scripts/setup-toolchain.sh
+
+      - name: Save toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .toolchain
+          key: ${{ steps.toolchain.outputs.cache-primary-key }}
+
+      - name: Build
+        id: build
+        run: |
+          . ./env.sh
+          cargo build --locked -p midna-app
+          cargo test --locked -p midna-app --no-run
+
+      - name: midna-app
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          . ./env.sh
+          cargo test --locked -p midna-app --no-fail-fast
+
+      - name: Open it under X11 and Wayland
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: scripts/linux-shots.sh screenshots
+
+      - name: Keep the screenshots
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-screenshots
+          path: screenshots
+          retention-days: 14

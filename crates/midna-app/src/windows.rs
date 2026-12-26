@@ -458,9 +458,9 @@ pub fn ns_windows(cx: &mut App) -> Vec<crate::ui::twilight::NativeWindow> {
     r.ordered().into_iter().filter(|(m, _)| !r.is_hidden(m.id)).filter_map(|(m, _)| m.ns).collect()
 }
 
-/// The main windows on screen, most recently focused first: Windows' `ns_windows` (the badge
-/// docks only in these).
-#[cfg(windows)]
+/// The main windows on screen, most recently focused first: `ns_windows` off macOS (the
+/// badge docks only in these).
+#[cfg(not(target_os = "macos"))]
 pub fn main_handles(cx: &mut App) -> Vec<AnyWindowHandle> {
     let reg = shared(cx);
     let r = reg.borrow();
@@ -793,8 +793,7 @@ fn visible(_m: &Main) -> bool {
 }
 
 /// Bring the main window you used last (one on screen) to the front. False when there's none.
-/// The badge (macOS) and a second launch (Windows, `instance.rs`) call it.
-#[cfg_attr(not(any(target_os = "macos", windows)), allow(dead_code))]
+/// The badge and a second launch (off macOS, `instance.rs`) call it.
 pub fn focus_shown(cx: &mut App) -> bool {
     let target = {
         let reg = shared(cx);
@@ -875,6 +874,11 @@ pub fn command(id: EntityId, v: serde_json::Value, cx: &mut App) {
 /// Where a drag released at `screen` (global coordinates) lands: another main window, or
 /// nowhere (None: outside every window). `Some(me)` = still over the source window.
 pub fn window_at(screen: Point<Pixels>, me: EntityId, my_bounds: Bounds<Pixels>, cx: &mut App) -> Option<EntityId> {
+    // Wayland doesn't say where windows are: only the one it began in is known to be under it.
+    #[cfg(target_os = "linux")]
+    if cx.compositor_name() == "Wayland" {
+        return my_bounds.contains(&screen).then_some(me);
+    }
     let reg = shared(cx);
     let mains: Vec<Main> = reg.borrow().ordered().into_iter().map(|(m, _)| m).collect();
     // Front to back, so overlapping windows resolve to the one you see.
@@ -1105,6 +1109,24 @@ pub fn reapply_mac_themes(cx: &mut App) {
     }
 }
 
+/// Main window `id`'s title as last set (`retitle`).
+pub fn title_of(id: EntityId, cx: &App) -> SharedString {
+    cx.try_global::<Windows>().and_then(|w| w.0.borrow().mains.get(&id).map(|m| m.titled.clone())).filter(|t| !t.is_empty()).unwrap_or_else(|| EMPTY.into())
+}
+
+/// Closes `window` as its title bar's close button does: a main window may ask first.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn close_button(window: &mut Window, cx: &mut App) {
+    let here = window.window_handle().window_id();
+    let main = shared(cx).borrow().mains.values().find(|m| m.handle.window_id() == here).map(|m| m.entity.clone());
+    match main {
+        Some(m) => {
+            let _ = m.update(cx, |m, cx| crate::ui::close_window::request(m, window, cx));
+        }
+        None => window.remove_window(),
+    }
+}
+
 /// The title macOS shows for a window (Mission Control, ⌘`, the Window menu): its name, and the
 /// Mac name it shows (`shown_name`; another Mac's window always, this Mac's beside one).
 pub fn title(name: &str, mac: Option<&str>) -> SharedString {
@@ -1125,7 +1147,8 @@ pub fn open(backend: Arc<dyn Backend>, bounds: Option<Bounds<Pixels>>, cx: &mut 
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(TitlebarOptions { title: Some(title(EMPTY, name.as_deref())), appears_transparent: true, traffic_light_position: Some(point(px(16.), px(16.))) }),
         window_min_size: Some(size(px(MIN_W), px(MIN_H))),
-        app_id: Some("com.mrgnhnt.midna".into()),
+        app_id: Some(midna_proto::paths::app_id().into()),
+        icon: crate::icons::window(),
         // Keep rendering daemon updates at full rate while the window is in the background.
         inactive_frame_interval: None,
         // Screenshot runs float the window so it is never occluded (occluded windows stop drawing).

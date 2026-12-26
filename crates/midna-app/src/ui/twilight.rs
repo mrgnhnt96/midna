@@ -70,9 +70,18 @@ pub fn reduce_motion() -> bool {
     ok != 0 && on == 0
 }
 
+/// GNOME's Accessibility ▸ Reduce Animation, read once: asking starts a program
+/// (`MIDNA_REDUCE_MOTION=1|0` overrides). Desktops without the setting animate.
 #[cfg(not(any(target_os = "macos", windows)))]
 pub fn reduce_motion() -> bool {
-    std::env::var("MIDNA_REDUCE_MOTION").is_ok_and(|v| v != "0")
+    if let Ok(v) = std::env::var("MIDNA_REDUCE_MOTION") {
+        return v != "0";
+    }
+    static OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *OFF.get_or_init(|| {
+        let out = std::process::Command::new("gsettings").args(["get", "org.gnome.desktop.interface", "enable-animations"]).stdin(std::process::Stdio::null()).output();
+        out.is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "false")
+    })
 }
 
 /// macOS Accessibility ▸ Display ▸ Reduce motion (`MIDNA_REDUCE_MOTION=1|0` overrides).

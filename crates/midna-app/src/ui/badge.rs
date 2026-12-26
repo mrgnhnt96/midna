@@ -58,8 +58,11 @@
 //! drags by hand and drops straight into the corner (no sling), docks in the front main window
 //! the same way, and has no screen-reader label. Windows can't say when the screen's shared, so
 //! `notify.badge.sharing` `hide` and `count` keep it out of every capture and share, and `show`
-//! lets them see it (the sling's parts are unused there). Elsewhere the badge never opens
-//! (`init`), so most of this is unused there.
+//! lets them see it (the sling's parts are unused there).
+//!
+//! On Linux it's a window the window manager doesn't manage (`badge_x11.rs`), with Windows' tick:
+//! X11 with a compositor only. It can't tell that the screen is shared, nor stay out of a share.
+//! Under Wayland, and with no compositor, the badge never opens (`init`).
 #![cfg_attr(not(target_os = "macos"), allow(dead_code, unused_variables))]
 use crate::backend::Backend;
 use crate::icons::Icon;
@@ -276,7 +279,7 @@ fn screen_watched() -> bool {
     f.is_some_and(|f| unsafe { f() })
 }
 
-/// Windows has no call that says the screen is shared (`W32State::captured` keeps the badge
+/// Windows has no call that says the screen is shared (`NativeState::captured` keeps the badge
 /// out of captures instead); `MIDNA_DEBUG_SHARING=1` fakes one.
 #[cfg(not(target_os = "macos"))]
 fn screen_watched() -> bool {
@@ -737,22 +740,22 @@ pub struct Badge {
     /// The tooltip's keys line (`mac_tab::keys`), as `keys.next_needs_you` and
     /// `keys.next_needs_you_anywhere` are bound.
     keys: String,
-    /// The Windows window's own state (`w32`).
-    #[cfg(windows)]
-    w32: W32State,
+    /// The window's own state off macOS (`native`).
+    #[cfg(not(target_os = "macos"))]
+    native: NativeState,
     _ticker: Task<()>,
 }
 
-/// What the Windows tick last set on the window, and saw.
-#[cfg(windows)]
+/// What the tick last set on the window off macOS, and saw.
+#[cfg(not(target_os = "macos"))]
 #[derive(Default)]
-struct W32State {
-    /// Clicks go through it (`WS_EX_TRANSPARENT`).
+struct NativeState {
+    /// Clicks go through it.
     through: bool,
-    /// Screen captures see it (`SetWindowDisplayAffinity`), once set.
+    /// Screen captures see it, once set (Windows).
     captured: Option<bool>,
-    /// An app is full screen through Direct3D (a game): the badge stays in.
-    game: bool,
+    /// It mustn't show (`native::must_stay_in`: a game is full screen, or X11's compositor is off).
+    kept_in: bool,
 }
 
 struct BadgeWindow(Option<WindowHandle<Badge>>);
@@ -767,11 +770,11 @@ pub fn is_badge(window: AnyWindowHandle, cx: &App) -> bool {
     handle(cx).is_some_and(|h| h.window_id() == window.window_id())
 }
 
-/// Open the badge's window (hidden until there's something to show). Off macOS and Windows
-/// there's no badge: with no window, `takes` is false and the in-app cards (`ui/toast.rs`) show
+/// Open the badge's window (hidden until there's something to show). Where a window can't float
+/// (`can_float`: Wayland) there's no badge: with no window, `takes` is false and the in-app cards (`ui/toast.rs`) show
 /// notifications, as with `notify.badge` `off`.
 pub fn init(backend: Arc<dyn Backend>, cx: &mut App) {
-    if handle(cx).is_some() || !cfg!(any(target_os = "macos", windows)) {
+    if handle(cx).is_some() || !can_float(cx) {
         return;
     }
     let display = cx.primary_display();
@@ -800,12 +803,15 @@ pub fn init(backend: Arc<dyn Backend>, cx: &mut App) {
             ns.setCanHide(false);
             place(&ns, Corner::TopRight);
         }
-        #[cfg(windows)]
-        if let Some(h) = w32::hwnd(window) {
-            w32::setup(h);
-            if let Some(to) = w32::origin_at(h, window.scale_factor() as f64, Corner::TopRight, (PAD as f64, PAD as f64)) {
-                w32::move_to(h, to, cx);
+        #[cfg(not(target_os = "macos"))]
+        if let Some(h) = native::hwnd(window) {
+            native::setup(h);
+            if let Some(to) = origin_at(h, window.scale_factor() as f64, Corner::TopRight, (PAD as f64, PAD as f64)) {
+                native::move_to(h, to, cx);
             }
+            // GPUI shows every window it opens under X11.
+            #[cfg(target_os = "linux")]
+            native::hide(h, cx);
         }
         cx.new(|cx| Badge::new(backend, window, cx))
     });
@@ -1217,20 +1223,90 @@ fn nearest(ns: &objc2_app_kit::NSWindow, corner: Corner, ahead: (f64, f64)) -> C
 
 /// The main windows on screen, most recently focused first, with their scales (the badge docks
 /// only in these).
-#[cfg(windows)]
-fn main_windows(cx: &mut App) -> Vec<(w32::Hwnd, f64)> {
+#[cfg(not(target_os = "macos"))]
+fn main_windows(cx: &mut App) -> Vec<(native::Hwnd, f64)> {
     crate::windows::main_handles(cx)
         .into_iter()
-        .filter_map(|m| m.update(cx, |_, w, _| Some((w32::hwnd(w)?, w.scale_factor() as f64))).ok().flatten())
+        .filter_map(|m| m.update(cx, |_, w, _| Some((native::hwnd(w)?, w.scale_factor() as f64))).ok().flatten())
         .collect()
 }
 
 /// Make a `PopUp` window one that's only looked at, like the badge's: never activated, no frame,
 /// and every click goes through it (the layer a dragged row floats in, `drag_overlay.rs`).
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 pub fn pass_clicks(window: &Window) {
-    if let Some(h) = w32::hwnd(window) {
-        w32::setup(h);
+    if let Some(h) = native::hwnd(window) {
+        native::setup(h);
+    }
+}
+
+/// The window's own calls off macOS: `w32` on Windows, an X connection on Linux.
+#[cfg(target_os = "linux")]
+#[path = "badge_x11.rs"]
+mod native;
+#[cfg(windows)]
+use w32 as native;
+
+/// Whether midna can float a window here: placed by hand, over the others and see-through. Not
+/// under Wayland, nor under X11 with no compositor.
+pub fn can_float(cx: &App) -> bool {
+    #[cfg(target_os = "linux")]
+    return native::can_float(cx);
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = cx;
+        true
+    }
+}
+
+/// Keep `window` above other apps' windows, or stop.
+#[cfg(target_os = "linux")]
+pub use native::keep_above;
+
+/// The badge's center on screen, where the window is now.
+#[cfg(not(target_os = "macos"))]
+fn badge_center(h: native::Hwnd, s: f64) -> (f64, f64) {
+    let o = native::client_origin(h);
+    (o.0 + (MX + SIZE / 2.) as f64 * s, o.1 + (MY + SIZE / 2.) as f64 * s)
+}
+
+/// Where the window goes (its client origin) for the badge `inset` points from `corner` of
+/// its screen's work area. An inset too big for the screen keeps the badge on it.
+#[cfg(not(target_os = "macos"))]
+fn origin_at(h: native::Hwnd, s: f64, corner: Corner, inset: (f64, f64)) -> Option<(f64, f64)> {
+    let (x, y, w, ht) = native::work_area(badge_center(h, s))?;
+    let size = SIZE as f64 * s;
+    let ix = (inset.0 * s).clamp(0., (w - size).max(0.));
+    let iy = (inset.1 * s).clamp(0., (ht - size).max(0.));
+    let bx = if corner.right() { x + w - ix - size } else { x + ix };
+    let by = if corner.top() { y + iy } else { y + ht - iy - size };
+    Some((bx - MX as f64 * s, by - MY as f64 * s))
+}
+
+/// The badge's distance (points) from `corner`'s edges of its screen's work area, where it
+/// is now (a free drop), kept on the screen.
+#[cfg(not(target_os = "macos"))]
+fn inset_from(h: native::Hwnd, s: f64, corner: Corner) -> Option<(f64, f64)> {
+    let c = badge_center(h, s);
+    let (x, y, w, ht) = native::work_area(c)?;
+    let size = SIZE as f64 * s;
+    let (bx, by) = (c.0 - size / 2., c.1 - size / 2.);
+    let ix = if corner.right() { x + w - size - bx } else { bx - x };
+    let iy = if corner.top() { by - y } else { y + ht - size - by };
+    let keep = |v: f64, room: f64| (v.clamp(0., (room - size).max(0.)) / s).round();
+    Some((keep(ix, w), keep(iy, ht)))
+}
+
+/// The corner of its screen the badge is nearest, where the window is now.
+#[cfg(not(target_os = "macos"))]
+fn nearest(h: native::Hwnd, s: f64, corner: Corner) -> Corner {
+    let c = badge_center(h, s);
+    let Some((x, y, w, ht)) = native::work_area(c) else { return corner };
+    match (c.1 < y + ht / 2., c.0 > x + w / 2.) {
+        (true, true) => Corner::TopRight,
+        (true, false) => Corner::TopLeft,
+        (false, true) => Corner::BottomRight,
+        (false, false) => Corner::BottomLeft,
     }
 }
 
@@ -1244,7 +1320,7 @@ pub fn pass_clicks(window: &Window) {
 /// update a resize would never reach its layout, nor a new scale.
 #[cfg(windows)]
 mod w32 {
-    use super::{Corner, DOCK, MX, MY, SIZE, WIN_H, WIN_W};
+    use super::{DOCK, MX, MY, SIZE, WIN_H, WIN_W};
     use gpui_kit::{App, Window};
     use std::cell::Cell;
     use windows_sys::Win32::Foundation::{CloseHandle, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -1429,55 +1505,12 @@ mod w32 {
 
     /// The work area (clear of the taskbar) of the screen at `p`, or the nearest one: left,
     /// top, width, height.
-    fn work_area(p: (f64, f64)) -> Option<(f64, f64, f64, f64)> {
+    pub fn work_area(p: (f64, f64)) -> Option<(f64, f64, f64, f64)> {
         let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
         // SAFETY: `mi` is ours, its size set.
         let ok = unsafe { GetMonitorInfoW(MonitorFromPoint(POINT { x: p.0 as i32, y: p.1 as i32 }, MONITOR_DEFAULTTONEAREST), &mut mi) } != 0;
         let r = mi.rcWork;
         ok.then(|| (r.left as f64, r.top as f64, (r.right - r.left) as f64, (r.bottom - r.top) as f64))
-    }
-
-    /// The badge's center on screen, where the window is now.
-    fn badge_center(h: HWND, s: f64) -> (f64, f64) {
-        let o = client_origin(h);
-        (o.0 + (MX + SIZE / 2.) as f64 * s, o.1 + (MY + SIZE / 2.) as f64 * s)
-    }
-
-    /// Where the window goes (its client origin) for the badge `inset` points from `corner` of
-    /// its screen's work area. An inset too big for the screen keeps the badge on it.
-    pub fn origin_at(h: HWND, s: f64, corner: Corner, inset: (f64, f64)) -> Option<(f64, f64)> {
-        let (x, y, w, ht) = work_area(badge_center(h, s))?;
-        let size = SIZE as f64 * s;
-        let ix = (inset.0 * s).clamp(0., (w - size).max(0.));
-        let iy = (inset.1 * s).clamp(0., (ht - size).max(0.));
-        let bx = if corner.right() { x + w - ix - size } else { x + ix };
-        let by = if corner.top() { y + iy } else { y + ht - iy - size };
-        Some((bx - MX as f64 * s, by - MY as f64 * s))
-    }
-
-    /// The badge's distance (points) from `corner`'s edges of its screen's work area, where it
-    /// is now (a free drop), kept on the screen.
-    pub fn inset_from(h: HWND, s: f64, corner: Corner) -> Option<(f64, f64)> {
-        let c = badge_center(h, s);
-        let (x, y, w, ht) = work_area(c)?;
-        let size = SIZE as f64 * s;
-        let (bx, by) = (c.0 - size / 2., c.1 - size / 2.);
-        let ix = if corner.right() { x + w - size - bx } else { bx - x };
-        let iy = if corner.top() { by - y } else { y + ht - size - by };
-        let keep = |v: f64, room: f64| (v.clamp(0., (room - size).max(0.)) / s).round();
-        Some((keep(ix, w), keep(iy, ht)))
-    }
-
-    /// The corner of its screen the badge is nearest, where the window is now.
-    pub fn nearest(h: HWND, s: f64, corner: Corner) -> Corner {
-        let c = badge_center(h, s);
-        let Some((x, y, w, ht)) = work_area(c) else { return corner };
-        match (c.1 < y + ht / 2., c.0 > x + w / 2.) {
-            (true, true) => Corner::TopRight,
-            (true, false) => Corner::TopLeft,
-            (false, true) => Corner::BottomRight,
-            (false, false) => Corner::BottomLeft,
-        }
     }
 
     /// Where the window goes (its client origin, at the badge's scale `s`) for the badge docked
@@ -1541,7 +1574,7 @@ mod w32 {
 
     /// An app is full screen through Direct3D (most games): a topmost window over it can't be
     /// seen, and can knock it out of its full-screen mode.
-    pub fn full_screen_d3d() -> bool {
+    pub fn must_stay_in() -> bool {
         let mut state = 0;
         // SAFETY: `state` is ours.
         let ok = unsafe { SHQueryUserNotificationState(&mut state) } >= 0;
@@ -1680,8 +1713,8 @@ impl Badge {
             hover_part: None,
             middles: Vec::new(),
             spoken: String::new(),
-            #[cfg(windows)]
-            w32: W32State { through: true, ..Default::default() },
+            #[cfg(not(target_os = "macos"))]
+            native: NativeState { through: true, ..Default::default() },
             _ticker: ticker,
         }
     }
@@ -2045,17 +2078,15 @@ impl Badge {
             let mouse = (m.x, m.y);
             self.pressing = Some(Press { part, mouse, origin: (f.origin.x, f.origin.y), moved: false, last: (mouse, Instant::now()), vel: (0., 0.) });
         }
-        #[cfg(windows)]
-        if let Some(h) = w32::hwnd(window) {
+        #[cfg(not(target_os = "macos"))]
+        if let Some(h) = native::hwnd(window) {
             self.slide = None;
             let s = window.scale_factor() as f64;
-            let (m, o) = (w32::cursor(), w32::client_origin(h));
+            let (m, o) = (native::cursor(), native::client_origin(h));
             // Where in the window it's held (points), for the drag (`tick`).
             let held = ((m.0 - o.0) / s, (m.1 - o.1) / s);
             self.pressing = Some(Press { part, mouse: m, origin: held, moved: false, last: (m, Instant::now()), vel: (0., 0.) });
         }
-        #[cfg(not(any(target_os = "macos", windows)))]
-        let _ = (part, window);
         cx.notify();
     }
 
@@ -2983,19 +3014,9 @@ impl Badge {
             .detach();
     }
 
-    /// Off macOS and Windows the badge never opens (`init`), so it never moves or ticks.
-    #[cfg(not(any(target_os = "macos", windows)))]
-    fn snap(&mut self, corner: Corner, _vel: (f64, f64), _window: &mut Window, cx: &mut Context<Self>) {
-        self.corner = corner;
-        cx.notify();
-    }
-
-    #[cfg(not(any(target_os = "macos", windows)))]
-    fn tick(&mut self, _window: &mut Window, _cx: &mut Context<Self>) {}
-
-    /// Windows: put the badge at `corner`, straight there (no spring: the window moves only on
+    /// Off macOS: put the badge at `corner`, straight there (no spring: the window moves only on
     /// the tick, and a sling's dozens of moves a second would be a game's to share).
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     fn snap(&mut self, corner: Corner, _vel: (f64, f64), window: &mut Window, cx: &mut Context<Self>) {
         self.corner = corner;
         cx.notify();
@@ -3003,24 +3024,24 @@ impl Badge {
         if self.within {
             return;
         }
-        let Some(h) = w32::hwnd(window) else { return };
-        if let Some(to) = w32::origin_at(h, window.scale_factor() as f64, corner, self.inset) {
-            w32::move_to(h, to, cx);
+        let Some(h) = native::hwnd(window) else { return };
+        if let Some(to) = origin_at(h, window.scale_factor() as f64, corner, self.inset) {
+            native::move_to(h, to, cx);
         }
     }
 
-    /// Windows: macOS's tick on an always-on-top tool window that never activates (`w32`).
+    /// Off macOS: the tick on an always-on-top window that never activates (`native`).
     /// Screen coordinates are physical pixels, y down; the window's own are points.
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(h) = w32::hwnd(window) else { return };
+        let Some(h) = native::hwnd(window) else { return };
         let s = window.scale_factor() as f64;
         let now = Instant::now();
         // The window's size, as GPUI has it (made hidden, it isn't yet; a move to a screen of
         // another scale can change it).
         let vs = window.viewport_size();
         if (f32::from(vs.width) - WIN_W).abs() > 0.5 || (f32::from(vs.height) - WIN_H).abs() > 0.5 {
-            w32::fit(h, s, cx);
+            native::fit(h, s, cx);
         }
         let mut changed = false;
 
@@ -3028,7 +3049,7 @@ impl Badge {
         // Docked in midna's window, it stays put: a press is a click.
         let within = self.within;
         if let Some(p) = self.pressing.as_mut() {
-            let m = w32::cursor();
+            let m = native::cursor();
             let (dx, dy) = ((m.0 - p.mouse.0) / s, (m.1 - p.mouse.1) / s);
             let was = p.moved;
             p.moved |= !within && (dx.abs() > DRAG_SLOP || dy.abs() > DRAG_SLOP);
@@ -3040,14 +3061,14 @@ impl Badge {
             if p.moved {
                 // `origin` is where in the window it was held (points): it stays under the
                 // pointer, even onto a screen of another scale.
-                w32::move_to(h, (m.0 - p.origin.0 * s, m.1 - p.origin.1 * s), cx);
+                native::move_to(h, (m.0 - p.origin.0 * s, m.1 - p.origin.1 * s), cx);
             }
         }
 
         // Midna came to the front or went: onto its window's top right, or back to the corner.
         let mains = main_windows(cx);
         // `MIDNA_DEBUG_BADGE_DOCK` (dev screenshots): docked in the window, though it's not in front.
-        let in_main = if crate::dev::var("MIDNA_DEBUG_BADGE_DOCK").is_ok() { Some(true) } else { w32::here(h, &mains) };
+        let in_main = if crate::dev::var("MIDNA_DEBUG_BADGE_DOCK").is_ok() { Some(true) } else { native::here(h, &mains) };
         if let Some(within) = in_main
             && within != self.within
             && self.pressing.is_none()
@@ -3057,31 +3078,36 @@ impl Badge {
             if !within && self.list && self.list_closing.is_none() {
                 self.list_closing = Some(now);
             }
-            let to = if within { w32::dock_origin(&mains, s) } else { w32::origin_at(h, s, self.corner, self.inset) };
+            let to = if within { native::dock_origin(&mains, s) } else { origin_at(h, s, self.corner, self.inset) };
             if let Some(to) = to {
-                w32::move_to(h, to, cx);
+                native::move_to(h, to, cx);
             }
             changed = true;
         }
         // Docked: it follows its window.
         if self.within
             && self.pressing.is_none()
-            && let Some(to) = w32::dock_origin(&mains, s)
+            && let Some(to) = native::dock_origin(&mains, s)
         {
-            let at = w32::client_origin(h);
+            let at = native::client_origin(h);
             if (at.0 - to.0).abs() > 0.5 || (at.1 - to.1).abs() > 0.5 {
-                w32::move_to(h, to, cx);
+                native::move_to(h, to, cx);
             }
         }
 
         changed |= self.age(now, cx);
-        // A game (or anything) full screen through Direct3D: the badge stays in until it's done.
+        // A game (or anything) full screen, or X11's compositor off: it stays in until that's done.
         if self.watched_at.is_none_or(|t| now.duration_since(t) >= WATCH_EVERY) {
-            let game = w32::full_screen_d3d();
-            if game != self.w32.game {
-                self.w32.game = game;
-                crate::lifecycle::log(&format!("badge: a Direct3D app {} full screen", if game { "went" } else { "left" }));
+            let kept_in = native::must_stay_in();
+            if kept_in != self.native.kept_in {
+                self.native.kept_in = kept_in;
+                let what = if cfg!(windows) { "a Direct3D app is full screen" } else { "the X compositor is off" };
+                crate::lifecycle::log(&format!("badge: {what}: {kept_in}"));
                 changed = true;
+            }
+            #[cfg(target_os = "linux")]
+            if self.shown {
+                native::raise(h);
             }
         }
         changed |= self.hush(now);
@@ -3089,9 +3115,9 @@ impl Badge {
         // (`notify.badge.sharing` `show`), captures and shares never see it at all.
         // `MIDNA_DEBUG_BADGE` (dev screenshots): they do.
         let captured = self.sharing == Sharing::Show || crate::dev::var("MIDNA_DEBUG_BADGE").is_ok();
-        if self.w32.captured != Some(captured) {
-            self.w32.captured = Some(captured);
-            w32::let_capture(h, captured);
+        if self.native.captured != Some(captured) {
+            self.native.captured = Some(captured);
+            native::let_capture(h, captured);
         }
 
         // In another midna build, that one's shows instead (an open stack or menu closes); a
@@ -3102,14 +3128,14 @@ impl Badge {
             _ if crate::dev::var("MIDNA_DEBUG_BADGE").is_ok() => true,
             Mode::Off => false,
             Mode::Always => true,
-            Mode::Background => busy || self.within || !w32::midna_in_front(h),
+            Mode::Background => busy || self.within || !native::midna_in_front(h),
         } && !(self.shared && self.sharing == Sharing::Hide)
-            && !(self.w32.game && !busy);
+            && !(self.native.kept_in && !busy);
         if let Some(want) = self.showing(enabled, &mut changed) {
             if want {
-                w32::show(h, cx);
+                native::show(h, cx);
             } else {
-                w32::hide(h, cx);
+                native::hide(h, cx);
             }
         }
 
@@ -3121,7 +3147,7 @@ impl Badge {
         let mut through = true;
         if self.shown {
             // Where the pointer is, in the window's coordinates.
-            let (m, o) = (w32::cursor(), w32::client_origin(h));
+            let (m, o) = (native::cursor(), native::client_origin(h));
             let p = point(px(((m.0 - o.0) / s) as f32), px(((m.1 - o.1) / s) as f32));
             let (hover, keeps) = self.point_at(p, now, &mut changed, cx);
             keep = keeps;
@@ -3129,17 +3155,17 @@ impl Badge {
 
             // A press on the badge ended: a drag goes to the nearest corner, a click opens the stack.
             if self.pressing.is_some()
-                && !w32::primary_down()
+                && !native::primary_down()
                 && let Some(p) = self.pressing.take()
             {
                 // A click or a drag ends the wait to open the list by resting there.
                 self.hover_since = None;
                 if p.moved {
-                    let corner = w32::nearest(h, s, self.corner);
+                    let corner = nearest(h, s, self.corner);
                     if self.free {
                         // It stays where it lands (nudged back on if it's past the edge): saved
                         // as the nearest corner and its distances from it.
-                        let inset = w32::inset_from(h, s, corner).unwrap_or(self.inset);
+                        let inset = inset_from(h, s, corner).unwrap_or(self.inset);
                         self.save(corner, Some(inset), cx);
                         self.inset = inset;
                     } else {
@@ -3153,9 +3179,9 @@ impl Badge {
             }
         }
         // Clicks go through the window everywhere but the badge, the capsule and the stack.
-        if through != self.w32.through {
-            self.w32.through = through;
-            w32::click_through(h, through);
+        if through != self.native.through {
+            self.native.through = through;
+            native::click_through(h, through);
         }
         self.finish(now, keep, changed, cx);
     }

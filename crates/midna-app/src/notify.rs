@@ -28,9 +28,8 @@
 //! (with a custom dismiss action, so a dismissal is reported too). A click, button or dismissal
 //! comes back as `Clicked::response`, which the app reports with `notify.respond`.
 //!
-//! Windows shows toasts through `notify_windows.rs`, with the same API. Elsewhere there are no
-//! banners yet: the `fallback` module at the bottom keeps the API and opens URLs with
-//! `crate::opener`.
+//! Windows shows toasts through `notify_windows.rs`, and Linux desktop notifications through
+//! `notify_linux.rs`, with the same API.
 #[cfg(target_os = "macos")]
 use block2::{DynBlock, RcBlock};
 use midna_proto::notify::{Posted, Response, ResponseKind};
@@ -52,13 +51,19 @@ use std::ptr::NonNull;
 use std::sync::atomic::{AtomicI8, Ordering};
 #[cfg(target_os = "macos")]
 use std::sync::{Mutex, OnceLock};
-#[cfg(not(any(target_os = "macos", windows)))]
-pub use fallback::*;
-#[cfg(windows)]
-#[path = "notify_windows.rs"]
+#[cfg(not(target_os = "macos"))]
+#[cfg_attr(windows, path = "notify_windows.rs")]
+#[cfg_attr(target_os = "linux", path = "notify_linux.rs")]
 mod toasts;
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 pub use toasts::*;
+
+/// The system's settings page for midna's notifications. Linux has none that's the same on
+/// every desktop.
+#[cfg(not(target_os = "linux"))]
+pub const PANE: Option<&str> = Some(midna_proto::paths::NOTIFICATIONS_PANE);
+#[cfg(target_os = "linux")]
+pub const PANE: Option<&str> = None;
 
 /// A notification was clicked: select this terminal (empty = none), and show this needs-you
 /// item if it was about one. A `notify.send` one may open a URL instead, and reports what the
@@ -507,38 +512,6 @@ pub fn show(p: &Posted, looking: bool) -> Show {
         (false, true) if p.push => Show::SoundOnly,
         _ => Show::Nothing,
     }
-}
-
-/// Neither macOS nor Windows: no banners, sounds or clicks. URLs open with `crate::opener`.
-#[cfg(not(any(target_os = "macos", windows)))]
-mod fallback {
-    use super::{Clicked, Permission};
-    use midna_proto::notify::Posted;
-
-    /// There's no permission to ask for: report a dev build, which Settings explains.
-    pub fn permission() -> Permission {
-        Permission::Dev
-    }
-
-    pub fn start(_clicks: async_channel::Sender<Clicked>) {}
-
-    pub fn refresh_permission() {}
-
-    pub fn request_permission() {}
-
-    pub fn post(_p: &Posted, _session: Option<&str>) {}
-
-    pub fn withdraw(_id: &str) {}
-
-    pub fn clear_all() {}
-
-    pub fn clear(_session: &str) {}
-
-    pub fn open_url(url: &str) {
-        crate::opener::open(url);
-    }
-
-    pub fn play(_file: &str, _volume: u8) {}
 }
 
 #[cfg(test)]

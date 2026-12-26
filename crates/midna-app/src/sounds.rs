@@ -101,9 +101,26 @@ pub fn app_active() -> bool {
     pid == std::process::id()
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+/// Whether one of our windows has the keyboard, as of the last look (`watch_active`): only GPUI
+/// knows on Wayland, and sounds are played where there's no `App` to ask.
+#[cfg(target_os = "linux")]
+static ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(target_os = "linux")]
 pub fn app_active() -> bool {
-    false
+    ACTIVE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Keep `app_active` up to date, for as long as the app runs.
+#[cfg(target_os = "linux")]
+pub fn watch_active(cx: &mut gpui_kit::App) {
+    cx.spawn(async move |cx| {
+        loop {
+            cx.update(|cx| ACTIVE.store(cx.active_window().is_some(), std::sync::atomic::Ordering::Relaxed));
+            cx.background_executor().timer(std::time::Duration::from_millis(250)).await;
+        }
+    })
+    .detach();
 }
 
 #[cfg(test)]
@@ -140,11 +157,13 @@ mod tests {
         assert_eq!(resolve(&s, &home, "switched", true), Some((home.join("notify/twilight/Tick.wav"), 20)));
         assert_eq!(resolve(&s, &home, "failed", true), Some((home.join("notify/twilight/Uh-oh.wav"), 50)));
         assert_eq!(resolve(&s, &home, "nope", true), None);
-        // One of the system's sounds (macOS's, or Windows' own), and none.
-        let system = midna_proto::wording::os("Tink", "chimes");
+        // One of the system's sounds (macOS's, Windows' or the Linux sound theme's), and none.
+        let system = midna_proto::wording::os("Tink", midna_proto::pc!("chimes", "message"));
         let mac = with(&[("notify.sound.approved", json!(system)), ("notify.sound.copied", json!("none"))]);
-        let file = notify::system_sound_path(system).unwrap();
-        assert_eq!(resolve(&mac, &home, "approved", true), Some((file.into(), 100)));
+        // Linux: nothing when the sound theme isn't installed.
+        let file = notify::system_sound_path(system);
+        assert!(cfg!(target_os = "linux") || file.is_some());
+        assert_eq!(resolve(&mac, &home, "approved", true), file.map(|f| (f.into(), 100)));
         assert_eq!(resolve(&mac, &home, "copied", true), None);
         // Before midnad installed them, Twilight sounds play nothing.
         assert_eq!(resolve(&s, Path::new("/nonexistent"), "approved", true), None);

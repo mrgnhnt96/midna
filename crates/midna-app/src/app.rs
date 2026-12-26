@@ -2409,9 +2409,9 @@ impl MainWindow {
 
     /// Folder picker, then [`Self::add_project`].
     pub fn pick_project(&mut self, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Open Project".into()) });
+        let paths = crate::opener::pick(PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some("Open Project".into()) }, cx);
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else {
+            let Some(paths) = paths.await else {
                 return;
             };
             let Some(path) = paths.into_iter().next() else {

@@ -29,9 +29,9 @@ impl SettingsWindow {
 
     /// The folder picker; what's picked goes at the end of `key`'s list.
     fn add_folders(&mut self, key: String, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions { files: false, directories: true, multiple: true, prompt: Some("Add".into()) });
+        let paths = crate::opener::pick(PathPromptOptions { files: false, directories: true, multiple: true, prompt: Some("Add".into()) }, cx);
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = paths.await else {
+            let Some(paths) = paths.await else {
                 return;
             };
             let home = midna_proto::paths::home_var().unwrap_or_default();

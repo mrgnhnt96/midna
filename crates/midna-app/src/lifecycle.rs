@@ -289,10 +289,10 @@ pub fn on_daemon_command(action: &str, cx: &mut App) -> Option<String> {
 }
 
 /// Set when the app is asked to quit by someone about to change the install themselves
-/// (`midna-app.exe --quit`): quitting then leaves a ready update for next time.
+/// (`midna-app --quit`): quitting then leaves a ready update for next time.
 static KEEP_UPDATE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(target_os = "macos", allow(dead_code))]
 pub fn keep_update_on_quit() {
     KEEP_UPDATE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
@@ -678,7 +678,7 @@ impl Worker {
 ///   window, unless it's already answering.
 /// - `--install` (Windows, a packaged build): install it with no window and exit
 ///   (`install::install_main`), for a package manager or a script.
-/// - `--quit` (Windows, any build): ask the app using this MIDNA_HOME to quit; exit 1 when none
+/// - `--quit` (Windows and Linux, any build): ask the app using this MIDNA_HOME to quit; exit 1 when none
 ///   is running.
 /// - `--apply-update <install folder> --wait <pid> [--no-launch]` (Windows, run from a staged
 ///   update) and `--remove-install <install folder> --wait <pid>` (Windows, run by
@@ -687,8 +687,8 @@ impl Worker {
 /// Returns the exit code when one of them ran.
 pub fn headless(args: &[String]) -> Option<i32> {
     let cmd = args.get(1)?.as_str();
-    let windows_only = matches!(cmd, "--start-daemon" | "--install" | "--quit" | "--apply-update" | "--remove-install");
-    if !matches!(cmd, "--login-item-status" | "--uninstall" | "--start-daemon" | "--install" | "--quit" | "--apply-update" | "--remove-install") || (windows_only && !cfg!(windows)) {
+    let windows_only = matches!(cmd, "--start-daemon" | "--install" | "--apply-update" | "--remove-install");
+    if !matches!(cmd, "--login-item-status" | "--uninstall" | "--start-daemon" | "--install" | "--quit" | "--apply-update" | "--remove-install") || (windows_only && !cfg!(windows)) || (cmd == "--quit" && cfg!(target_os = "macos")) {
         return None;
     }
     // Helpers with no console to print to.
@@ -706,12 +706,12 @@ pub fn headless(args: &[String]) -> Option<i32> {
     // --install and --start-daemon start midnad, which mustn't keep the caller's output open.
     #[cfg(windows)]
     install::keep_std_handles();
-    #[cfg(windows)]
+    #[cfg(not(target_os = "macos"))]
     if cmd == "--quit" {
         return Some(if crate::instance::ask_to_quit() { 0 } else { 1 });
     }
     let Mode::Installed { bundle } = install::mode() else {
-        eprintln!("midna-app {cmd}: only works from inside {}", if cfg!(windows) { "an installed Midna" } else { "Midna.app" });
+        eprintln!("midna-app {cmd}: only works from inside {}", midna_proto::wording::os("Midna.app", "an installed Midna"));
         return Some(2);
     };
     if cmd == "--login-item-status" {

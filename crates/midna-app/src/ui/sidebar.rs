@@ -769,11 +769,7 @@ pub fn toggle_background(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
 /// Traffic lights are drawn by AppKit (transparent titlebar); this strip is the drag area.
 fn titlebar_strip() -> Stateful<Div> {
     div().id("titlebar-drag").h(px(44.)).flex_none().on_mouse_down(MouseButton::Left, |ev: &MouseDownEvent, window, _| {
-        if ev.click_count >= 2 {
-            window.titlebar_double_click();
-        } else {
-            window.start_window_move();
-        }
+        crate::ui::caption::drag(ev, window);
     })
 }
 

@@ -83,6 +83,17 @@ windows = { version = "0.62", features = ["UI_Notifications", "Data_Xml_Dom", "W
 # `#[implement]` (the COM class toast clicks call) expands to paths into this crate.
 windows-core = "0.62"
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# Desktop notifications (src/notify_linux.rs) and showing a file in the file manager (src/opener.rs).
+# The versions midnad and GPUI already use.
+zbus = "5"
+# The floating badge under X11 (src/ui/badge_x11.rs): GPUI can't move or hide a window.
+x11rb = { version = "0.13", features = ["randr", "shape"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# A stand-in notification service at the other end of a socket pair (src/notify_linux.rs).
+zbus = { version = "5", features = ["p2p"] }
+
 [dev-dependencies]
 # #[gpui_kit::test]: key dispatch through real windows (src/actions.rs)
 gpui-kit = { version = "0.7", default-features = false, features = ["test-support"] }

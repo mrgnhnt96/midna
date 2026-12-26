@@ -461,7 +461,7 @@ pub mod term_keys {
     use super::pick;
     pub const COPY: &str = pick("cmd-c", "ctrl-shift-c");
     pub const CUT: &str = pick("cmd-x", "ctrl-shift-x");
-    pub const PASTE: &str = pick("cmd-v", "ctrl-v");
+    pub const PASTE: &str = pick("cmd-v", midna_proto::pc!("ctrl-v", "ctrl-shift-v"));
     pub const PASTE_SECRET: &str = pick("cmd-alt-v", "alt-shift-v");
     pub const SELECT_ALL: &str = pick("cmd-a", "ctrl-shift-a");
     pub const TO_BOTTOM: &str = pick("cmd-down", "ctrl-shift-end");
@@ -483,10 +483,10 @@ pub const FIXED: &[Fixed] = &[
     #[cfg(target_os = "macos")]
     fixed(&["cmd-alt-h"], "Hide other apps", ANYWHERE),
     fixed(pick_all(&["cmd-c"], &["ctrl-shift-c"]), "Copy the selection", TERM),
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     fixed(&["ctrl-c"], "Copy the selection when there is one (again, or with none: ^C to the terminal)", TERM),
-    fixed(pick_all(&["cmd-v"], &["ctrl-v", "ctrl-shift-v"]), "Paste (an image on the clipboard opens the image sheet, or pastes its path with terminal.image_paste = inline; a secret pasted into an agent asks to store it)", TERM),
-    fixed(pick_all(&["cmd-alt-v"], &["alt-shift-v"]), pick("Paste as Secret: store the clipboard in the Keychain, paste [secret:NAME]", "Paste as Secret: store the clipboard in Credential Manager, paste [secret:NAME]"), TERM),
+    fixed(pick_all(&["cmd-v"], if cfg!(windows) { &["ctrl-v", "ctrl-shift-v"] } else { &["ctrl-shift-v", "shift-insert"] }), "Paste (an image on the clipboard opens the image sheet, or pastes its path with terminal.image_paste = inline; a secret pasted into an agent asks to store it)", TERM),
+    fixed(pick_all(&["cmd-alt-v"], &["alt-shift-v"]), pick("Paste as Secret: store the clipboard in the Keychain, paste [secret:NAME]", midna_proto::pc!("Paste as Secret: store the clipboard in Credential Manager, paste [secret:NAME]", "Paste as Secret: store the clipboard in your keyring, paste [secret:NAME]")), TERM),
     fixed(pick_all(&["cmd-a"], &["ctrl-shift-a"]), "Select all", TERM),
     fixed(pick_all(&["cmd-z", "cmd-shift-z", "cmd-y"], &["ctrl-z", "ctrl-shift-z"]), "Undo / redo in Claude Code's input", TERM),
     fixed(pick_all(&["cmd-f"], &["ctrl-shift-f"]), "Find in the terminal", TERM),
@@ -628,11 +628,14 @@ pub fn bind_keys(cx: &mut App, get: impl Fn(&str) -> Option<String>, when: &[Str
         b.push(KeyBinding::new("cmd-h", Hide, ANYWHERE));
         b.push(KeyBinding::new("cmd-alt-h", HideOthers, ANYWHERE));
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
     {
         b.push(KeyBinding::new("ctrl-c", TermCopyOrInterrupt, TERM));
         b.push(KeyBinding::new("ctrl-shift-v", TermPaste, TERM));
     }
+    // Linux terminals leave Ctrl+C and Ctrl+V to the shell: always, not only with no selection.
+    #[cfg(target_os = "linux")]
+    b.push(KeyBinding::new("shift-insert", TermPaste, TERM));
     for s in OVERLAY_KEYS {
         if let Some(k) = bound.0.get(s.setting).filter(|k| !k.is_empty()) {
             b.push((s.bind)(k, s.when));

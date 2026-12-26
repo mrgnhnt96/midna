@@ -19,6 +19,7 @@ use crate::notify::Permission;
 use crate::theme::Theme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::pc;
 use midna_proto::wording::os;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -274,7 +275,7 @@ pub(crate) fn view(m: &MainWindow, s: Step) -> View {
                 LoginItem::Enabled | LoginItem::Legacy => (Some(("midnad is running and starts at login.".to_string(), true)), None),
                 LoginItem::Dev => (Some(("Dev build: midnad runs without a login item.".to_string(), true)), None),
                 LoginItem::RequiresApproval => (
-                    Some((os("Waiting for you to switch on midna in System Settings ▸ Login Items.", "Waiting for you to switch on midna in Settings ▸ Apps ▸ Startup.").to_string(), false)),
+                    Some((os("Waiting for you to switch on midna in System Settings ▸ Login Items.", pc!("Waiting for you to switch on midna in Settings ▸ Apps ▸ Startup.", "Waiting for you to switch on midna in your desktop's startup apps.")).to_string(), false)),
                     Some(os("Open Login Items", "Open Startup apps")),
                 ),
                 LoginItem::Failed(e) => (Some((format!("Couldn't register: {e}"), false)), Some("Try again")),
@@ -290,7 +291,7 @@ pub(crate) fn view(m: &MainWindow, s: Step) -> View {
             let (status, action) = match crate::notify::permission() {
                 Permission::Allowed => (Some(("Allowed.".to_string(), true)), None),
                 Permission::Dev => (Some(("Dev build: notifications go through osascript.".to_string(), true)), None),
-                Permission::Denied => (Some((os("Off in System Settings ▸ Notifications ▸ midna.", "Off in Settings ▸ System ▸ Notifications ▸ midna.").to_string(), false)), Some("Open Notifications")),
+                Permission::Denied => (Some((os("Off in System Settings ▸ Notifications ▸ midna.", pc!("Off in Settings ▸ System ▸ Notifications ▸ midna.", "Nothing on this desktop shows notifications. Start a notification service, such as dunst or mako.")).to_string(), false)), Some(if crate::notify::PANE.is_some() { "Open Notifications" } else { "Check again" })),
                 Permission::NotAsked | Permission::Unknown => (None, Some("Allow notifications")),
             };
             View { status, action }
@@ -322,13 +323,11 @@ pub(crate) fn act(m: &mut MainWindow, s: Step, window: &mut Window, cx: &mut Con
             _ => crate::lifecycle::command(crate::lifecycle::Cmd::Register, cx),
         },
         Step::Notifications => {
-            if crate::notify::permission() == Permission::Denied {
-                cx.open_url(midna_proto::paths::NOTIFICATIONS_PANE);
-                poll_permission(cx);
-            } else {
-                crate::notify::request_permission();
-                poll_permission(cx);
+            match crate::notify::PANE.filter(|_| crate::notify::permission() == Permission::Denied) {
+                Some(pane) => cx.open_url(pane),
+                None => crate::notify::request_permission(),
             }
+            poll_permission(cx);
         }
         Step::Project => m.pick_project(cx),
         Step::Webhooks => {
