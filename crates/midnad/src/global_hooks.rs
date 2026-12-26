@@ -613,7 +613,7 @@ mod tests {
         assert!(!is_ours(&json!({ "type": "command", "command": CLI, "args": ["hook", "claude"] })));
     }
 
-    // Windows has no shell line (midna-cli's `hook_claude_…` tests cover midna.exe outside midna).
+    // Windows has no shell line; midna-cli's `hook_bridge_prints_claude_decision` covers midna.exe outside midna.
     #[cfg(unix)]
     #[test]
     fn claude_command_is_inert_outside_midna() {
