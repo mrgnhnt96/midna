@@ -1,8 +1,8 @@
 # Windows (native) status
 
 The whole workspace builds and runs natively on Windows 10/11 x64: midnad and its terminals, the
-`midna` CLI and the app (`midna-app`). The installer, starting at sign-in, updates and releases
-aren't here yet, so there's nothing to install: this is for building and testing.
+`midna` CLI and the app (`midna-app`). It installs itself, starts at sign-in and updates itself, and
+every release carries a Windows zip ([INSTALL-windows.md](INSTALL-windows.md)).
 slider9 wrote the port on a Windows PC, on v0.1.0-beta.58; results below marked "on the fork" are
 from there and weren't repeated since.
 
@@ -68,6 +68,102 @@ A program inside an MSIX package, such as a terminal in the Claude desktop app, 
 under AppData redirected into the package's own folder. A midnad started there gets a home only
 that package sees, and its socket there refuses every connection (WSAEINVAL). A test home under
 `%TEMP%` isn't redirected, and the integration tests use one.
+
+### Installing
+
+`packaging/build-windows.sh` builds release binaries and assembles a folder,
+`dist/<version>-windows/Midna`, holding `midna-app.exe`, `midnad.exe`, `midna.exe`, the newer
+ConPTY (`conpty.dll`, `OpenConsole.exe`), the fonts' and ConPTY's licenses and
+`midna-bundle.txt`. It won't build without the ConPTY (`--conpty FILE` names another copy). With
+that marker next to it, `midna-app.exe` runs as an installed Midna (`nonmac/install.rs`).
+
+There's no separate installer: the build installs itself (a person follows `docs/INSTALL-windows.md`). Its install folder is
+`%LOCALAPPDATA%\Programs\<its name>` (`Midna`; Midna Dev's `Midna Dev`, a test build's `Midna
+Test`; those two take `MIDNA_INSTALL_DIR` instead when it's set, else the folder their Settings ▸
+Apps entry names when it holds a build, so a test install started later without the variable
+stays put; never another Midna's folder, and Midna never looks anywhere but Programs). A build
+run from `Programs\<its name>` always runs there. Run from
+anywhere else, such as the folder a release zip unpacks to in Downloads, it doesn't run there
+(`install::place`, before anything else at launch):
+
+- nothing installed: it copies its folder in (`update_windows::swap_in`: each file as
+  `<name>.new`, then renamed into place, the marker last), starts that copy and exits;
+- the same version installed: it starts that copy and exits (a running one comes to the front);
+- an older version: it asks a running app to quit and hands the install to the update helper
+  (`update_windows::start_apply`), which swaps the files in with rollback once this launch has
+  exited and starts the new app, as an update does;
+- a newer version: it refuses, saying to uninstall that one first (Settings ▸ Apps).
+
+It refuses to install from a folder holding anything but the build (`not_the_build`), so a marker
+among someone's files never copies them. What it has to say goes to the console it was run from,
+else a message box. The first launch of the installed copy says in a toast that it's installed
+there (a note in `MIDNA_HOME\installed.txt` that it removes).
+
+`midna-app.exe --install` does the same with no window, for a package manager (winget, later) or
+a script (`install::install_main`): it copies the build in by the same rules, except that an older
+build is swapped in from that process with `swap_in` (it renames running files aside) instead of
+by the after-exit helper. Then it does what a launch from the install folder does (below) and
+exits, starting no app. An app it asked to quit stays closed, and a running midnad keeps its build
+until the app next starts and upgrades it. It prints each step to the console it was run from and
+exits 1 when any step failed (refusals included), else 0. A build already installed and run with
+`--install` brings its entries up to date. The headless commands (`--install`, `--start-daemon`)
+mark their own standard handles not inheritable first: Rust starts children with handle
+inheritance on, so the midnad they start would otherwise hold the caller's output pipe open, and
+a script reading `--install`'s output would never see it end.
+
+Explorer's Extract All marks every file of a downloaded zip with the Mark of the Web
+(`Zone.Identifier`, ZoneId=3), and a copy keeps it. The copy into the install folder drops it
+(`drop_web_mark`), so the installed `midna-app.exe` doesn't go through SmartScreen again when the
+Start menu starts it: the person already chose to run that very build from the zip. The zip and
+its unpacked folder keep their marks. The helpers and midnad are started with `CreateProcess`,
+which SmartScreen never checks.
+
+On each launch from its install folder it:
+
+- installs midnad and the ConPTY files beside it (`midnad --install-self`) into
+  `MIDNA_HOME\bin\<version>-<hash>`, unless that build is already there;
+- adds itself to the Start menu (`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Midna.lnk`);
+- adds itself to Settings ▸ Apps (and Programs and Features), or brings that entry's version and
+  folder up to date: a key under `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall`
+  named for the bundle id (`com.mrgnhnt.midna`, Midna Dev's `com.mrgnhnt.midna.dev`), with its
+  name, version, publisher, icon, folder and size. Its Uninstall button runs `midna-app.exe
+  --uninstall`; there's no Modify or Repair;
+- registers the login entry and starts midnad if it isn't answering;
+- copies the `midna` CLI into `~\.local\bin` and, unless it's on PATH already, adds that folder
+  to the user's `Path` (`HKCU\Environment`, kept a `REG_EXPAND_SZ`, then `WM_SETTINGCHANGE`),
+  noting it as `MidnaAddedToPath` under the Settings ▸ Apps key. A folder the human took off `Path`
+  since stays off until Settings ▸ Agents ▸ midna CLI ▸ Add to Path. Midna Dev and
+  `MIDNA_CLI_LINK_DIR` never touch `Path`.
+
+`midna-app.exe --uninstall` (also what Settings ▸ Apps' Uninstall
+runs) quits the running app (it would start midnad again), stops midnad (closing its terminals)
+and removes the login entry, the CLI copy, the `Path` entry the install added (only that one),
+the Start menu entry and the Settings ▸ Apps entry.
+Once it has exited, a copy of it in `%TEMP%` (`--remove-install <folder> --wait <pid>`) removes
+the build's own files from the folder (`update_windows::remove_install`: the executables,
+ConPTY, `Fonts`, the marker last) and the folder once it's empty; anything else in it stays. The
+home stays.
+
+**Updates** (`updater.rs`, then `update_windows.rs`). A build with an update key reads
+`windows-<channel>.json`, checks its `midna-update-v2` signature against the key list and its
+version, OS, arch and `minimum_windows`, and downloads the zip to `MIDNA_HOME\updates\<version>\`,
+as macOS does. It unpacks it with the zip crate (no paths outside the folder, no links, 2 GiB at
+most) and checks the build: `midna-bundle.txt` is there and its `midnad.exe --selftest` reports
+the feed's version. Then Settings and the status bar say "Update ready", as on macOS. Restart to
+apply (or quitting) starts the staged `midna-app.exe --apply-update <install folder> --wait
+<pid>` and the app quits. That helper waits for it to exit, copies each new file in beside its
+old one as `<name>.new`, then one by one renames the old file to `<name>.old` (Windows renames a
+running exe) and the new one into place, `midna-bundle.txt` last; if any rename fails it renames
+everything back. A swap that went all the way lists the `.old` files it made in
+`midna-update-leftovers.txt`; nothing else is ever deleted, so after a failed or interrupted swap
+the old files stay. It starts the app (new or old) and exits. The new app deletes the listed
+`.old` files and the staged builds no newer than itself, and starts as usual, which brings midnad onto its
+build. An update that wasn't installed leaves its error in `updates\apply-failed.txt`, and the
+app it started shows it as a failed check. `midna-app.exe --quit` (a script about to change the
+install) leaves a ready update for next time. Builds aren't Authenticode-signed yet, so there's
+no signer check; the signed feed pins the zip's sha256.
+
+How releases build and publish it is in `docs/RELEASING.md` ("Windows").
 
 ## How each piece maps
 
@@ -189,8 +285,8 @@ On the fork, on Windows 10 19045:
 
 ## Not done yet
 
-1. **Installing, starting at sign-in, updates and releases.** `midna <path>` (open a folder in the
-   app) still says it's macOS only.
+1. **Opening a folder.** `midna <path>` (open a folder in the app) still says it's macOS only.
+   **Code signing**: the exes aren't signed, so SmartScreen warns the first time.
 2. **Owner check.** midnad knows the app by its exe name alone (`peer::is_gui_name`), so a renamed
    program passes for it. There's no signature check yet.
 3. **macOS wording.** The agents' reference (RPC catalog, `midna guide`, skill docs) still

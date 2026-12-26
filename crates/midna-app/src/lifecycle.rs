@@ -67,6 +67,9 @@ enum Msg {
     DaemonPostponed { load: Option<midna_proto::SystemLoad>, ask: bool },
     /// Windows: the daemon restarts onto the installed build once these agents are idle.
     DaemonWaiting(Option<Vec<String>>),
+    /// Windows: one line for the main window, once (a newly installed build says where it is).
+    #[cfg_attr(not(windows), allow(dead_code))]
+    Note(String),
     Quit,
 }
 
@@ -154,6 +157,9 @@ pub fn start(backend: Arc<dyn Backend>, cx: &mut App) {
                     return;
                 }
                 let is_update = matches!(msg, Msg::Update(_));
+                if let Msg::Note(line) = &msg {
+                    show_note(line.clone(), cx);
+                }
                 if let Msg::DaemonPostponed { load, ask } = &msg {
                     use crate::ui::system_window::{self as sw, Kind};
                     match load {
@@ -170,7 +176,7 @@ pub fn start(backend: Arc<dyn Backend>, cx: &mut App) {
                     Msg::DaemonUpgrade(e) => l.daemon_upgrade_error = e,
                     Msg::DaemonPostponed { load, .. } => l.daemon_postponed = load,
                     Msg::DaemonWaiting(w) => l.daemon_waiting = w,
-                    Msg::Quit => {}
+                    Msg::Note(_) | Msg::Quit => {}
                 });
                 if is_update && !fake {
                     report_updates(reporter.clone());
@@ -291,16 +297,21 @@ pub fn keep_update_on_quit() {
     KEEP_UPDATE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Quitting with an update ready installs it (no relaunch). Called from the Quit paths.
+/// Quitting with an update ready installs it (no relaunch). Called from the Quit paths. Windows
+/// starts the staged build's helper, which installs it once the app has exited.
 pub fn apply_on_quit(_cx: &mut App) {
     let Some(l) = snapshot() else { return };
     if KEEP_UPDATE.load(std::sync::atomic::Ordering::Relaxed) {
         return;
     }
     if let (Mode::Installed { bundle }, UpdateState::Ready { app, version, .. }) = (&l.mode, &l.update) {
-        match updater::apply(app, bundle) {
-            Ok(()) => eprintln!("midna-app: installed {version} on quit"),
-            Err(e) => eprintln!("midna-app: update on quit failed: {e}"),
+        #[cfg(windows)]
+        let r = crate::update_windows::start_apply(app, bundle, false);
+        #[cfg(not(windows))]
+        let r = updater::apply(app, bundle);
+        match r {
+            Ok(()) => log(&format!("installing {version} on quit")),
+            Err(e) => log(&format!("update on quit failed: {e}")),
         }
     }
 }
@@ -320,8 +331,30 @@ fn waiting_for(v: &Value) -> Option<Vec<String>> {
     Some(names.unwrap_or_default())
 }
 
+/// Show `line` in the main window's toast, once one is open (the first may not be yet).
+fn show_note(line: String, cx: &mut App) {
+    cx.spawn(async move |cx| {
+        for _ in 0..80 {
+            let shown = cx.update(|cx| {
+                let Some(w) = cx.windows().into_iter().find_map(|w| w.downcast::<crate::app::MainWindow>()) else { return false };
+                w.update(cx, |m, _, cx| m.toast_for(line.clone(), Duration::from_secs(12), cx)).is_ok()
+            });
+            if shown {
+                return;
+            }
+            cx.background_executor().timer(Duration::from_millis(250)).await;
+        }
+    })
+    .detach();
+}
+
 pub fn log(msg: &str) {
     eprintln!("midna-app: {msg}");
+    log_file(msg);
+}
+
+/// [`log`] without the stderr line, for a command that prints its own.
+pub fn log_file(msg: &str) {
     let home = midna_proto::paths::midna_home();
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(home.join("app.log")) {
         let _ = std::io::Write::write_all(&mut f, format!("{} v{} pid {} {msg}\n", midna_proto::time::now_rfc3339(), midna_proto::VERSION, std::process::id()).as_bytes());
@@ -355,6 +388,16 @@ impl Worker {
         let home = midna_proto::paths::midna_home();
         let _ = std::fs::create_dir_all(&home);
         log(&format!("launch from {} (home {})", bundle.display(), home.display()));
+        // Windows: clear what an update left in the install; an update that couldn't be applied
+        // says why (its helper put the old build back and started it).
+        #[cfg(windows)]
+        let apply_failed = crate::update_windows::after_update(bundle, &home);
+        // Windows: the first launch after a launch from elsewhere installed this build here.
+        #[cfg(windows)]
+        if let Some(line) = install::take_install_note(bundle) {
+            log(&line);
+            self.send(Msg::Note(line));
+        }
         // 1. the stable daemon binary
         match install::install_daemon(bundle, &home) {
             Ok(_) => self.send(Msg::Install(None)),
@@ -363,11 +406,22 @@ impl Worker {
                 self.send(Msg::Install(Some(e)));
             }
         }
+        // Windows: the Start menu entry (macOS lists the app wherever it was put).
+        #[cfg(windows)]
+        {
+            if let Err(e) = install::add_to_start_menu(bundle) {
+                log(&format!("start menu: {e}"));
+            }
+            if let Err(e) = install::add_to_apps(bundle) {
+                log(&format!("settings apps entry: {e}"));
+            }
+        }
         // 2. the login item
         let mut login = install::register(bundle);
         log(&format!("login item: {login:?}"));
         self.send(Msg::Login(login.clone()));
-        // 3. the CLI for agents (a symlink; shell files are never edited)
+        // 3. the CLI for agents (macOS: a symlink, shell files are never edited; Windows: a copy,
+        // its folder added to the user's Path)
         let cli = self.link_cli(&home, false);
         self.send(Msg::Cli(cli));
         // 4. the daemon: running, and running the installed build
@@ -378,6 +432,14 @@ impl Worker {
         let mut update = UpdateState::Idle;
         if updater::PUBKEY.is_none() {
             update = UpdateState::Off("this build has no update key".into());
+            self.send(Msg::Update(update.clone()));
+        }
+        #[cfg(windows)]
+        if let Some(error) = apply_failed
+            && !matches!(update, UpdateState::Off(_))
+        {
+            log(&format!("the last update wasn't installed: {error}"));
+            update = UpdateState::Failed { error: format!("The update wasn't installed: {error}"), at: Instant::now() };
             self.send(Msg::Update(update.clone()));
         }
         let started = Instant::now();
@@ -473,11 +535,14 @@ impl Worker {
     }
 
     /// The running daemon must be the installed build at `bin/current/midnad`; if not (the app
-    /// was just updated), upgrade it in place. Every build runs from that one path, so the build
-    /// id from `daemon.info` tells them apart (see [`install::runs_installed`]). Terminals
-    /// survive: macOS execs the new midnad in the same process with the PTYs handed over; Windows
-    /// starts it and hands it each terminal's keeper (`midnad/src/upgrade_windows.rs`), so
-    /// midnad's pid changes. A busy machine postpones it unless `force`.
+    /// was just updated), upgrade it in place. On macOS every build runs from that one path, so
+    /// the build id from `daemon.info` tells them apart (see [`install::runs_installed`]); on
+    /// Windows each has its own folder. Terminals survive: macOS execs the new midnad in the same
+    /// process with the PTYs handed over; Windows starts it and hands it each terminal's keeper
+    /// (`midnad/src/upgrade_windows.rs`), so midnad's pid changes. A busy machine postpones it
+    /// unless `force`. When the running or the new Windows midnad is from before the keepers,
+    /// midnad instead restarts once every agent is idle (at once with `force`) and reopens the
+    /// terminals ([`waiting_for`]).
     fn ensure_daemon_current(&self, home: &Path, force: bool) -> Upgrade {
         let want = install::current_daemon(home);
         let fail = |e: String| {
@@ -498,7 +563,8 @@ impl Worker {
             self.send(Msg::DaemonUpgrade(None));
             self.send(Msg::DaemonWaiting(None));
             log(&format!("daemon {version} ({id}) is current ({running})"));
-            // No daemon runs from a bin/<version>-<hash>/ directory now.
+            // No daemon runs from a bin/<version>-<hash>/ directory now (Windows keeps the ones
+            // it may still need).
             install::prune_old_installs(home);
             return Upgrade::Done;
         }
@@ -540,7 +606,10 @@ impl Worker {
             .unwrap_or_else(|| midna_proto::settings::DEFAULT_FEED_URL.into());
         let url = updater::feed_url(&template, &channel);
         let r = (|| -> Result<UpdateState, String> {
-            let e: FeedEntry = updater::fetch_feed(&url)?;
+            let Some(e): Option<FeedEntry> = updater::fetch_feed(&url, updater::missing_feed_is_current(&template, &channel))? else {
+                log(&format!("update check: no {url} yet, so nothing newer on {channel}"));
+                return Ok(UpdateState::UpToDate { at: Instant::now() });
+            };
             if !updater::check_entry(&e, midna_proto::VERSION, pubkey)? {
                 return Ok(UpdateState::UpToDate { at: Instant::now() });
             }
@@ -564,14 +633,26 @@ impl Worker {
     fn apply(&self, bundle: &Path, app: &Path, version: &str) -> UpdateState {
         // Returns only on failure (success ends the process).
         self.send(Msg::Update(UpdateState::Applying { version: version.into() }));
-        log(&format!("applying {version}: swapping {}", bundle.display()));
-        if let Err(e) = updater::apply(app, bundle) {
+        // Windows: the staged build's helper swaps its files in once this app has exited, then
+        // starts the new one.
+        #[cfg(windows)]
+        let r = {
+            log(&format!("applying {version}: {} installs it into {} once the app quits", app.display(), bundle.display()));
+            crate::update_windows::start_apply(app, bundle, true)
+        };
+        #[cfg(not(windows))]
+        let r = {
+            log(&format!("applying {version}: swapping {}", bundle.display()));
+            updater::apply(app, bundle)
+        };
+        if let Err(e) = r {
             log(&format!("apply failed: {e}"));
             let s = UpdateState::Failed { error: e, at: Instant::now() };
             self.send(Msg::Update(s.clone()));
             return s;
         }
         // The new app upgrades the daemon in place when it starts (ensure_daemon_current).
+        #[cfg(not(windows))]
         match install::relaunch_after_exit(bundle) {
             Ok(()) => log("relaunching"),
             Err(e) => log(&format!("relaunch helper failed: {e}; restart midna by hand")),
@@ -588,19 +669,46 @@ impl Worker {
 /// Headless subcommands of the bundle executable (no window):
 /// - `--login-item-status`: print the SMAppService state.
 /// - `--uninstall`: stop midnad (`daemon.stop`, which hangs up every terminal), unregister the
-///   login item and remove our `midna` CLI link. MIDNA_HOME's data is left in place.
+///   login item and remove our `midna` CLI link. MIDNA_HOME's data is left in place. (Windows,
+///   where Settings ▸ Apps' Uninstall runs it: first quit the app, which would start midnad
+///   again; also remove the CLI copy, the folder the install added to the user's Path, the Start
+///   menu entry and the Settings ▸ Apps entry, and,
+///   once this has exited, the app's folder.)
+/// - `--start-daemon` (Windows, what the login entry runs): start the installed midnad, with no
+///   window, unless it's already answering.
+/// - `--install` (Windows, a packaged build): install it with no window and exit
+///   (`install::install_main`), for a package manager or a script.
 /// - `--quit` (Windows, any build): ask the app using this MIDNA_HOME to quit; exit 1 when none
 ///   is running.
+/// - `--apply-update <install folder> --wait <pid> [--no-launch]` (Windows, run from a staged
+///   update) and `--remove-install <install folder> --wait <pid>` (Windows, run by
+///   `--uninstall` from a copy in `%TEMP%`): the after-exit steps in `update_windows.rs`.
 ///
 /// Returns the exit code when one of them ran.
 pub fn headless(args: &[String]) -> Option<i32> {
     let cmd = args.get(1)?.as_str();
+    let windows_only = matches!(cmd, "--start-daemon" | "--install" | "--quit" | "--apply-update" | "--remove-install");
+    if !matches!(cmd, "--login-item-status" | "--uninstall" | "--start-daemon" | "--install" | "--quit" | "--apply-update" | "--remove-install") || (windows_only && !cfg!(windows)) {
+        return None;
+    }
+    // Helpers with no console to print to.
+    #[cfg(windows)]
+    match cmd {
+        "--apply-update" => return Some(crate::update_windows::apply_main(args)),
+        "--remove-install" => return Some(crate::update_windows::remove_main(args)),
+        _ => {}
+    }
+    // A release build has no console of its own: print to the one it was run from, if any.
+    #[cfg(windows)]
+    unsafe {
+        windows_sys::Win32::System::Console::AttachConsole(windows_sys::Win32::System::Console::ATTACH_PARENT_PROCESS);
+    }
+    // --install and --start-daemon start midnad, which mustn't keep the caller's output open.
+    #[cfg(windows)]
+    install::keep_std_handles();
     #[cfg(windows)]
     if cmd == "--quit" {
         return Some(if crate::instance::ask_to_quit() { 0 } else { 1 });
-    }
-    if !matches!(cmd, "--login-item-status" | "--uninstall") {
-        return None;
     }
     let Mode::Installed { bundle } = install::mode() else {
         eprintln!("midna-app {cmd}: only works from inside {}", if cfg!(windows) { "an installed Midna" } else { "Midna.app" });
@@ -609,6 +717,32 @@ pub fn headless(args: &[String]) -> Option<i32> {
     if cmd == "--login-item-status" {
         println!("{:?}", install::login_status(&bundle));
         return Some(0);
+    }
+    #[cfg(windows)]
+    if cmd == "--install" {
+        return Some(install::install_main(&bundle));
+    }
+    #[cfg(windows)]
+    if cmd == "--start-daemon" {
+        if install::socket_alive(&crate::backend::daemon::socket_path()) {
+            return Some(0);
+        }
+        return match install::start_daemon() {
+            Ok(()) => Some(0),
+            Err(e) => {
+                log(&format!("--start-daemon: {e}"));
+                eprintln!("midna-app --start-daemon: {e}");
+                Some(1)
+            }
+        };
+    }
+    #[cfg(windows)]
+    if crate::instance::ask_to_quit() {
+        println!("quitting the app");
+        let t0 = Instant::now();
+        while crate::instance::running() && t0.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(100));
+        }
     }
     let socket = crate::backend::daemon::socket_path();
     if let Ok(mut c) = midna_proto::Client::connect(&socket) {
@@ -635,6 +769,27 @@ pub fn headless(args: &[String]) -> Option<i32> {
     let link = install::cli_link_dir().join("midna");
     if std::fs::read_link(&link).is_ok_and(|t| t.ends_with("bin/current/midna")) && std::fs::remove_file(&link).is_ok() {
         println!("removed {}", link.display());
+    }
+    #[cfg(windows)]
+    {
+        for removed in [install::unlink_cli(), install::remove_from_start_menu()].into_iter().flatten() {
+            println!("removed {}", removed.display());
+        }
+        // Before the Settings ▸ Apps entry, which records what the install added to Path.
+        match install::remove_from_user_path() {
+            Ok(Some(dir)) => println!("removed {} from your Path", dir.display()),
+            Ok(None) => {}
+            Err(e) => eprintln!("Path: {e}"),
+        }
+        match install::remove_from_apps() {
+            Ok(true) => println!("removed the Settings ▸ Apps entry"),
+            Ok(false) => {}
+            Err(e) => eprintln!("Settings ▸ Apps entry: {e}"),
+        }
+        match crate::update_windows::remove_after_exit(&bundle) {
+            Ok(_) => println!("removing {} once this exits", bundle.display()),
+            Err(e) => eprintln!("{}: {e}; delete the folder yourself", bundle.display()),
+        }
     }
     Some(code)
 }

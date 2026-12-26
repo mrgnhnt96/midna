@@ -16,6 +16,10 @@ name: Build and test (Windows)
 # Ghostty's source, Microsoft's newer ConPTY); env.sh points the build and the tests at it.
 # macOS's workflows (build-macos.yml, release.yml) are separate.
 #
+# Run by hand, it also rehearses the release's Windows half (package-windows.yml): the shipped
+# build, its update and an install, a terminal and an uninstall. PRs that touch those files get
+# that from package-windows.yml itself.
+#
 # Doc-only changes don't build: nothing they touch is compiled or tested.
 on:
   pull_request:
@@ -152,3 +156,7 @@ jobs:
         run: |
           . ./env.sh
           cargo test --locked -p midna-app -- --test-threads=1 --skip commands::tests::temp_folders_are_listed_only_with_a_terminal_open
+
+  package:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/package-windows.yml

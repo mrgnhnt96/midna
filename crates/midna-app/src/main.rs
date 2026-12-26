@@ -73,6 +73,8 @@ mod theme;
 mod ui;
 mod updater;
 mod used;
+#[cfg(windows)]
+mod update_windows;
 mod windows;
 #[cfg(windows)]
 mod winreg;
@@ -85,6 +87,14 @@ fn main() {
     #[cfg(unix)]
     unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
     if let Some(code) = lifecycle::headless(&std::env::args().collect::<Vec<_>>()) {
+        std::process::exit(code);
+    }
+    // Windows: a packaged build run from anywhere but its install folder (an unzipped release
+    // in Downloads) installs itself there and starts that copy instead (`install::place`).
+    #[cfg(windows)]
+    if single_instance()
+        && let Some(code) = install::place()
+    {
         std::process::exit(code);
     }
     // Windows: one app per MIDNA_HOME. A second launch brings the running one to the front and
@@ -134,7 +144,7 @@ fn main() {
             cx.spawn(async move |cx| {
                 if qrx.recv().await.is_ok() {
                     lifecycle::log("quit: asked by --quit");
-                    // Whoever asked (an uninstall, a reinstall) is about to change the install.
+                    // Whoever asked (`--uninstall`, a reinstall) is about to change the install.
                     lifecycle::keep_update_on_quit();
                     cx.update(|cx| cx.dispatch_action(&Quit));
                 }
