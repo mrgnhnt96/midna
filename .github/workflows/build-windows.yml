@@ -148,7 +148,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           . ./env.sh
-          cargo test --locked -p midnad --test owner_windows --no-fail-fast
+          cargo test --locked -p midnad --test owner_windows --no-fail-fast -- --show-output
 
       - name: midna-cli
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}

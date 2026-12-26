@@ -91,7 +91,11 @@ impl Bin {
     }
 
     fn terminal(&self, script: &str) -> String {
-        call(&mut self.agent(), "session.open", json!({ "kind": "shell", "cwd": self.home, "command": [sh(), "-c", script] }))["id"].as_str().unwrap().to_string()
+        self.open(&[&sh(), "-c", script])
+    }
+
+    fn open(&self, command: &[&str]) -> String {
+        call(&mut self.agent(), "session.open", json!({ "kind": "shell", "cwd": self.home, "command": command }))["id"].as_str().unwrap().to_string()
     }
 
     fn close(&self, id: &str) {
@@ -127,7 +131,16 @@ impl Bin {
 
     /// Wait for `case`'s app to be up and waiting for its go.
     fn up(&self, case: &str) {
-        wait_for(30, "the app to start", || up_file(&self.report_file(case)).exists().then_some(()));
+        let t0 = std::time::Instant::now();
+        while !up_file(&self.report_file(case)).exists() {
+            assert!(t0.elapsed().as_secs() < 30, "{case}: the app didn't start; its launcher said {:?}\n{}", self.how(case), self.log());
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+    }
+
+    /// What [`helper_launcher`] said of `case`.
+    fn how(&self, case: &str) -> Option<String> {
+        std::fs::read_to_string(how_file(&self.report_file(case))).ok()
     }
 
     fn go(&self, case: &str) {
@@ -188,6 +201,10 @@ fn up_file(report: &Path) -> PathBuf {
     report.with_extension("up")
 }
 
+fn how_file(report: &Path) -> PathBuf {
+    report.with_extension("how")
+}
+
 /// The "app": waits for `MIDNA_TEST_GO` to exist if it's set, connects, and writes what it was
 /// allowed to `MIDNA_TEST_OUT`.
 #[test]
@@ -212,16 +229,22 @@ fn helper_app() {
     std::fs::rename(&part, &out).unwrap();
 }
 
-/// Starts `MIDNA_TEST_APP` outside the job it's in itself, with no console, and exits.
+/// Starts `MIDNA_TEST_APP` with no console, outside the job it's in itself when Windows lets it,
+/// writes how that went beside the report, and exits.
 #[test]
 #[ignore]
 fn helper_launcher() {
     let Ok(app) = std::env::var("MIDNA_TEST_APP") else { return };
     let start = |flags| Command::new(&app).args(APP).creation_flags(flags).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     let apart = DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP;
-    // Refused only outside a terminal, in a job that keeps what it starts (a CI runner's).
-    let r = start(apart | CREATE_BREAKAWAY_FROM_JOB);
-    if std::env::var_os("MIDNA_SESSION").is_some() { r.unwrap() } else { r.or_else(|_| start(apart)).unwrap() };
+    let how = match start(apart | CREATE_BREAKAWAY_FROM_JOB) {
+        Ok(_) => "broke away".to_string(),
+        Err(e) => match start(apart) {
+            Ok(_) => format!("stayed: {e}"),
+            Err(e2) => format!("didn't start: {e}, {e2}"),
+        },
+    };
+    std::fs::write(how_file(Path::new(&std::env::var("MIDNA_TEST_OUT").unwrap())), how).unwrap();
 }
 
 #[test]
@@ -299,8 +322,9 @@ fn nothing_from_a_terminal_is_the_owner() {
     d.close(&id);
 }
 
-/// A process that left its terminal: started outside the terminal's own job with no console, its
-/// parent gone and the terminal closed. That it still reports shows that it got away.
+/// A process that left its terminal: outside the terminal's own job, with no console, its parent
+/// gone and the terminal closed, which ends what is still in that job. That it still reports shows
+/// that it got away.
 #[test]
 fn a_detached_process_is_not_the_owner() {
     let mut d = Bin::start();
@@ -309,16 +333,23 @@ fn a_detached_process_is_not_the_owner() {
     program(&launcher, "a tool");
     // Its keeper holds the name of the job they share, for the midnad started below.
     d.terminal("sleep 300");
-    let detach = |case: &str| {
-        let id = d.terminal(&format!("{}; sleep 300", line(&d.launch_env(&app, case), &launcher, &LAUNCHER)));
-        d.up(case);
-        d.close(&id);
-    };
-    detach("detached");
-    detach("after-a-crash");
+
+    // From PowerShell, which starts programs in its own job: the launcher leaves it by asking.
+    let script = d.home.join("detach.ps1");
+    let env: String = d.launch_env(&app, "detached").iter().map(|(k, v)| format!("$env:{k} = '{v}'\n")).collect();
+    std::fs::write(&script, format!("{env}& '{}' {}\nStart-Sleep 300\n", launcher.display(), LAUNCHER.join(" "))).unwrap();
+    let id = d.open(&["powershell.exe", "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", &script.to_string_lossy()]);
+    d.up("detached");
+    assert_eq!(wait_for(10, "the launcher", || d.how("detached")), "broke away");
+    d.close(&id);
     d.go("detached");
     d.refused("a detached process", &d.report("detached"));
 
+    // From Git Bash, which starts programs outside its job already, where that's allowed.
+    let id = d.terminal(&format!("{}; sleep 300", line(&d.launch_env(&app, "after-a-crash"), &launcher, &LAUNCHER)));
+    d.up("after-a-crash");
+    println!("from Git Bash the launcher said {:?}", wait_for(10, "the launcher", || d.how("after-a-crash")));
+    d.close(&id);
     d.crash_and_restart();
     d.go("after-a-crash");
     d.refused("a detached process, asked by the next midnad", &d.report("after-a-crash"));
