@@ -766,7 +766,8 @@ fn the_cli_is_never_the_owner_on_linux() {
     });
     let s = d.sock();
     let renamed = d.home.join("midna-app");
-    std::fs::copy(env!("CARGO_BIN_EXE_midna"), &renamed).unwrap();
+    // Not fs::copy: a program another test starts meanwhile would hold the copy open ("Text file busy").
+    assert!(Command::new("cp").arg(env!("CARGO_BIN_EXE_midna")).arg(&renamed).status().unwrap().success());
     for bin in [PathBuf::from(env!("CARGO_BIN_EXE_midna")), renamed] {
         let run = |args: &[&str]| Command::new(&bin).args(args).env("MIDNA_SOCKET", &s).env_remove("MIDNA_SESSION").env_remove("MIDNA_HOME").output().unwrap();
         let info: Value = serde_json::from_slice(&run(&["call", "daemon.info"]).stdout).unwrap();

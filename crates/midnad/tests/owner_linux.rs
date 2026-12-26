@@ -30,7 +30,12 @@ fn install(to: &Path, signer: Option<&SigningKey>) {
         bin.extend_from_slice(b"midna-app-sig-1\n");
     }
     std::fs::create_dir_all(to.parent().unwrap()).unwrap();
-    std::fs::write(to, bin).unwrap();
+    // `cp` writes the file that runs: a program another test is starting right now would inherit
+    // our own open handle on it, and running it would fail ("Text file busy").
+    let part = to.with_extension("part");
+    std::fs::write(&part, bin).unwrap();
+    sh(Command::new("cp").arg(&part).arg(to));
+    std::fs::remove_file(&part).unwrap();
     std::fs::set_permissions(to, PermissionsExt::from_mode(0o755)).unwrap();
 }
 
