@@ -158,6 +158,16 @@ fn main() {
         Ok(_) => {}
         Err(e) => eprintln!("midnad: could not raise the open-file limit: {e}"),
     }
+    // Before any terminal starts, so nothing that leaves one gets away (peer_linux.rs).
+    #[cfg(target_os = "linux")]
+    {
+        if let Err(e) = midnad::peer_linux::adopt_orphans() {
+            eprintln!("midnad: can't adopt orphans ({e}): a process that leaves its terminal won't be known as one");
+        }
+        if cfg.app_path.is_none() && cfg.app_key.is_none() {
+            eprintln!("midnad: built without MIDNA_UPDATE_PUBKEY, so no app is the owner's and owner-only calls are refused to everyone");
+        }
+    }
     match midnad::start_with(cfg.clone(), resume) {
         Ok(h) => {
             let c = &h.daemon.cfg;

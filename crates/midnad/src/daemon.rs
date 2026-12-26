@@ -25,6 +25,9 @@ pub struct Config {
     /// Code-signing requirement for the GUI, derived from this daemon's own signature (signed
     /// builds only). See peer.rs and docs/SECURITY.md.
     pub gui_requirement: Option<String>,
+    /// Linux: the public key that signs the app, which makes it the human GUI (peer_linux.rs).
+    #[cfg(target_os = "linux")]
+    pub app_key: Option<[u8; 32]>,
     /// The `midna` CLI binary (hooks call it; its dir is prepended to terminals' PATH).
     pub cli_path: String,
     /// Webhook receiver / secrets / tailscale knobs (MIDNA_SECRETS, MIDNA_WEBHOOKS_PORT, MIDNA_TAILSCALE).
@@ -56,6 +59,8 @@ impl Config {
             socket,
             app_path: app_path_from_env(),
             gui_requirement: crate::peer::codesign::gui_requirement(),
+            #[cfg(target_os = "linux")]
+            app_key: crate::peer_linux::app_key_from_env(),
             cli_path: default_cli_path(),
             webhooks: crate::webhooks::WebhookConfig::from_env(),
             agent_bin: std::env::var("MIDNA_AGENT_BIN").ok().filter(|s| !s.is_empty()),
@@ -72,6 +77,8 @@ impl Config {
             socket: home.join("midnad.sock"),
             app_path: None,
             gui_requirement: None,
+            #[cfg(target_os = "linux")]
+            app_key: None,
             cli_path: default_cli_path(),
             webhooks: crate::webhooks::WebhookConfig::from_env(),
             agent_bin: std::env::var("MIDNA_AGENT_BIN").ok().filter(|s| !s.is_empty()),

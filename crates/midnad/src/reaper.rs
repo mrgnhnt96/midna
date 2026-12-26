@@ -9,6 +9,9 @@
 //! one sweep to the next has no owner, and it's reaped then. A zombie its owner is about to reap
 //! is left alone, so no exit status is taken from code that is waiting for it.
 //!
+//! On Linux midnad also adopts what its terminals leave behind (`peer_linux::adopt_orphans`), so
+//! those are reaped here too.
+//!
 //! Only the real daemon process runs it (`main.rs`), never a daemon started inside a test
 //! binary, whose tests hold children of their own.
 use std::time::Duration;

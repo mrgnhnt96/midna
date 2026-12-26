@@ -63,9 +63,20 @@ on the `MIDNA_HOME` they're given.
 
 ## Who the caller is
 
-Every caller on the socket is an agent, so owner-only calls are refused whoever makes them: no
-program name makes a process the app (`peer.rs`). Telling the owner's app from an agent comes with
-the app. `MIDNA_APP_PATH` names the app in debug builds only, for the tests.
+Only the owner's app may make owner-only calls. Linux has no code signatures, so midnad checks what
+the kernel says about the process on the other end of the socket (`peer_linux.rs`): it runs as the
+same user, its program carries our signature, and it doesn't come from midnad or one of its
+terminals. Whatever can't be read makes the caller an agent. `docs/SECURITY.md` ("Role detection")
+has the details and what this can't stop.
+
+For the app to be recognized:
+
+- Build midnad with `MIDNA_UPDATE_PUBKEY`, and sign `midna-app` with that key's secret half after
+  every other change to the file (`docs/RELEASING.md`, "Signing the Linux app").
+- Start the app from the desktop. One started inside a Midna terminal, or by midnad, is an agent.
+
+Debug builds can name the app by path instead (`MIDNA_APP_PATH`) or trust another key
+(`MIDNA_APP_PUBKEY`, base64).
 
 ## Not on Linux
 

@@ -35,6 +35,14 @@ Things that would make this real authentication are out of scope today: a separa
 3. **Everything else is an agent.**
 4. **`caller.role: "agent"` downgrades a connection.** Nothing upgrades one.
 
+**On Linux** (`crates/midnad/src/peer_linux.rs`) there is no code signature and no audit token, so rule 1 is a check of its own. The caller is human only when all of these hold. Anything that can't be read makes it an agent:
+
+1. **Same user, and held.** `SO_PEERCRED` gives the user and the pid. `SO_PEERPIDFD` (Linux 6.5) gives a pidfd of the process that connected, so its pid can't be reused during the check. Older kernels get one from `pidfd_open` on that pid.
+2. **It runs midna's app.** The app's executable ends in an ed25519 signature over the rest of its bytes, made with the release update key (`midna-release sign-app`). midnad has the public half built in (`MIDNA_UPDATE_PUBKEY`) and reads the bytes through `/proc/<pid>/exe`, which is the file the process runs, even after an update replaced it on disk. Names and paths count for nothing, so the .deb and the AppImage pass the same check. A midnad built without the key knows no app.
+3. **It doesn't come from midnad.** No ancestor is a terminal's shell or midnad itself, it isn't in a terminal's POSIX session, and it isn't in midnad's systemd service. midnad adopts orphans (`PR_SET_CHILD_SUBREAPER`), so a process that leaves its terminal (`setsid`, `nohup`, a double fork) becomes midnad's child and is still refused. For the same reason, `bind_caller` trusts a `caller.session` claim only from a process in midnad's own session, which nothing can join.
+
+Debug builds only honour `MIDNA_APP_PATH`, as on the Mac, and `MIDNA_APP_PUBKEY`, a key to trust instead of the built-in one. A release build has no trusted clients on Linux. **Test:** `owner_linux::*`, `peer_linux::tests::*`, and `cli::the_cli_is_never_the_owner_on_linux`
+
 **Trusted clients** (`conn.rs::trusted_client`, `peer::trusted_client`). One method, `session.answer_question`, may also be called by a client the human listed in the human-only setting `agents.trusted_clients`, e.g. the Taskboard daemon acting on the owner's click in Taskboard.app. The connection keeps its agent role; the call just isn't refused. The caller qualifies only if all of these hold:
 - It is an agent-role connection with no `caller.session` claim (even one `bind_caller` dropped).
 - Its process does not run inside a midnad terminal (same ancestry and session-id check as rule 2).
@@ -202,6 +210,14 @@ Webhook content is attacker-controlled: anyone who can open a PR or push a branc
 ## Still open (not fixed here)
 
 - **The same-user limitation** (top of this file).
+- **Linux: a program that sets out to pass for the app.** The check stops an agent that uses midna's interfaces, not a program running as the same user on purpose. Such a program can:
+  - start the real app with its own code inside (`LD_PRELOAD`), or attach to a running one with a debugger where the system allows it (`kernel.yama.ptrace_scope=0`);
+  - connect, then `exec` the real app with the socket still open. The kernel names the process, not the program it ran when it connected. On the Mac the audit token does;
+  - have something outside midnad start the real app (`systemd-run --user`, D-Bus activation, cron), then drive its window. X11 lets any program send another's window keys and clicks. Wayland mostly doesn't;
+  - run an older signed Midna, bugs included: a signature doesn't expire;
+  - run its own midnad, or edit the files under `MIDNA_HOME`, as on the Mac.
+- **Linux before 6.5** has no `SO_PEERPIDFD`. A caller that exits right after connecting could have its pid reused before midnad holds it, but only by a process that passes every other check.
+- **Linux: the app is refused when it can't be told apart.** That happens when something in a terminal started it, when midnad did (a browser midnad opened, say), and where `/proc` hides other processes (`hidepid`). midnad's log says why.
 - **TCC responsibility.** Processes in midna terminals may inherit Midna.app's TCC grants (Accessibility) as their "responsible process". An agent could then use AX or CGEvents to click the GUI's own Approve button. Terminal emulators usually disclaim responsibility for their children (`responsibility_spawnattrs_setdisclaim`, private API). midnad doesn't yet. Worth doing before granting Midna.app Accessibility.
 - **Unsigned builds keep the name rule** (spoofable by renaming), plus the in-terminal check (bypassable by double-forking out of the terminal). Ship signed builds only.
 - **`--uninstall` from a terminal is now an agent,** so its `daemon.stop` is deferred. But unregistering the LaunchAgent still stops the daemon, as `launchctl bootout` would. Same-user.

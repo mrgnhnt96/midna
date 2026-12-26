@@ -43,9 +43,10 @@ jobs:
       - uses: actions/checkout@v4
 
       # The shells midna integrates with, a Secret Service for the webhook secrets' test, and the
-      # system sounds the notification tests pick from.
-      - name: Install zsh, fish, GNOME Keyring and the sound theme
-        run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish gnome-keyring dbus-daemon sound-theme-freedesktop
+      # system sounds the notification tests pick from. squashfs and FUSE are for an AppImage's mount
+      # (crates/midnad/tests/owner_linux.rs).
+      - name: Install zsh, fish, GNOME Keyring, the sound theme and squashfs
+        run: sudo apt-get update -q && sudo apt-get install -y -q zsh fish gnome-keyring dbus-daemon sound-theme-freedesktop squashfs-tools squashfuse fuse3
 
       # The same Rust as Windows' workflow.
       - name: Install Rust 1.99.1
@@ -109,6 +110,8 @@ jobs:
 
       - name: midnad
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          MIDNA_TEST_PACKAGES: 1
         run: |
           . ./env.sh
           cargo test --locked -p midnad --no-fail-fast

@@ -754,3 +754,25 @@ fn an_agent_keeps_the_monitor_rules_file() {
     assert_eq!(stdout(&midna(&s, &["monitor", "rules", "path"], None, None)).trim(), file.to_string_lossy());
     assert_ne!(code(&midna(&s, &["monitor", "rules", "remove", "9"], None, None)), 0);
 }
+
+/// Linux: a midnad that knows the app by its signature (peer_linux.rs), as a release does, takes
+/// the CLI for an agent, also under the app's name.
+#[cfg(target_os = "linux")]
+#[test]
+fn the_cli_is_never_the_owner_on_linux() {
+    let d = D::start_with(|c| {
+        c.app_path = None;
+        c.app_key = Some([7; 32]);
+    });
+    let s = d.sock();
+    let renamed = d.home.join("midna-app");
+    std::fs::copy(env!("CARGO_BIN_EXE_midna"), &renamed).unwrap();
+    for bin in [PathBuf::from(env!("CARGO_BIN_EXE_midna")), renamed] {
+        let run = |args: &[&str]| Command::new(&bin).args(args).env("MIDNA_SOCKET", &s).env_remove("MIDNA_SESSION").env_remove("MIDNA_HOME").output().unwrap();
+        let info: Value = serde_json::from_slice(&run(&["call", "daemon.info"]).stdout).unwrap();
+        assert_eq!(info["role"], "agent", "{bin:?}");
+        let o = run(&["call", "daemon.stop"]);
+        assert_ne!(code(&o), 0, "{bin:?}: {o:?}");
+        assert!(midna_proto::Client::connect(&s).is_ok(), "{bin:?} stopped midnad");
+    }
+}

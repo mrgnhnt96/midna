@@ -5,8 +5,12 @@
 //!   midna-release feed <secret.key> <archive> --version V --url URL [--notes TEXT] [--min-macos 12.0] [--arch universal]
 //!                                                print a signed feed entry (JSON)
 //!   midna-release verify <feed.json> <pubkey-b64> [archive]   check a feed entry (and the archive's sha256)
+//!   midna-release sign-app <secret.key> <midna-app>           Linux: sign the app's executable in place, so midnad
+//!                                                knows it as the owner's app (after any strip or patchelf)
+//!   midna-release verify-app <midna-app> <pubkey-b64>         check that signature
 //!
-//! The signed message must match `signed_message` in crates/midna-app/src/updater.rs.
+//! The feed's signed message must match `signed_message` in crates/midna-app/src/updater.rs, and
+//! the app's signature what crates/midnad/src/peer_linux.rs reads.
 use base64::Engine;
 use ring::signature::{ED25519, Ed25519KeyPair, KeyPair, UnparsedPublicKey};
 use serde_json::{Value, json};
@@ -46,6 +50,30 @@ fn sha256_file(path: &str) -> (String, u64) {
         ctx.update(&buf[..n]);
     }
     (ctx.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect(), n_total)
+}
+
+/// What ends a signed app: its executable's bytes, the 64-byte signature, then this.
+const APP_MAGIC: &[u8; 16] = b"midna-app-sig-1\n";
+
+fn app_message(body: &[u8]) -> String {
+    let sha: String = ring::digest::digest(&ring::digest::SHA256, body).as_ref().iter().map(|b| format!("{b:02x}")).collect();
+    format!("midna-app-v1\nsha256={sha}\n")
+}
+
+/// A signed app's executable and signature, or None for one that isn't signed.
+fn split_app(file: &[u8]) -> Option<(&[u8], &[u8])> {
+    let rest = file.strip_suffix(APP_MAGIC)?;
+    rest.split_at_checked(rest.len().checked_sub(64)?)
+}
+
+/// `file` signed with `kp`, in place of any signature it has.
+fn sign_app(kp: &Ed25519KeyPair, file: &[u8]) -> Vec<u8> {
+    let body = split_app(file).map_or(file, |(body, _)| body);
+    [body, kp.sign(app_message(body).as_bytes()).as_ref(), APP_MAGIC].concat()
+}
+
+fn verify_app(file: &[u8], pubkey: &[u8]) -> bool {
+    split_app(file).is_some_and(|(body, sig)| UnparsedPublicKey::new(&ED25519, pubkey).verify(app_message(body).as_bytes(), sig).is_ok())
 }
 
 fn flag(args: &[String], name: &str) -> Option<String> {
@@ -110,6 +138,58 @@ fn main() {
             }
             println!("ok: {} signed by {}", s("version", ""), key.trim());
         }
-        _ => die("usage: keygen | pubkey | feed | verify (see src/main.rs)"),
+        Some("sign-app") => {
+            let (key, app) = match (args.get(1), args.get(2)) {
+                (Some(k), Some(a)) => (k, a),
+                _ => die("sign-app <secret.key> <midna-app>"),
+            };
+            let kp = load_key(key);
+            let file = std::fs::read(app).unwrap_or_else(|e| die(&format!("{app}: {e}")));
+            if !file.starts_with(b"\x7fELF") {
+                die(&format!("{app} isn't a Linux executable"));
+            }
+            // Beside it, then renamed over it, so a failed write never leaves half an app.
+            let mode = std::fs::metadata(app).unwrap_or_else(|e| die(&format!("{app}: {e}"))).permissions();
+            let tmp = format!("{app}.signing");
+            std::fs::write(&tmp, sign_app(&kp, &file))
+                .and_then(|()| std::fs::set_permissions(&tmp, mode))
+                .and_then(|()| std::fs::rename(&tmp, app))
+                .unwrap_or_else(|e| die(&format!("{app}: {e}")));
+            println!("signed {app}");
+        }
+        Some("verify-app") => {
+            let (app, key) = match (args.get(1), args.get(2)) {
+                (Some(a), Some(k)) => (a, k),
+                _ => die("verify-app <midna-app> <pubkey-b64>"),
+            };
+            let pk = b64().decode(key.trim()).unwrap_or_else(|_| die("public key isn't base64"));
+            let file = std::fs::read(app).unwrap_or_else(|e| die(&format!("{app}: {e}")));
+            if !verify_app(&file, &pk) {
+                die(&format!("{app} is NOT signed by {}", key.trim()));
+            }
+            println!("ok: {app} signed by {}", key.trim());
+        }
+        _ => die("usage: keygen | pubkey | feed | verify | sign-app | verify-app (see src/main.rs)"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// midnad's own test checks the same file (crates/midnad/src/peer_linux.rs), so the two
+    /// can't drift apart.
+    #[test]
+    fn signs_an_app_the_way_midnad_reads_it() {
+        let kp = Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+        let app = b"\x7fELF an app";
+        let signed = sign_app(&kp, app);
+        assert_eq!(signed, include_bytes!("../../../crates/midnad/tests/fixtures/signed-app.bin"));
+        assert!(verify_app(&signed, kp.public_key().as_ref()));
+        assert_eq!(sign_app(&kp, &signed), signed, "signing again replaces the signature");
+        assert!(!verify_app(app, kp.public_key().as_ref()));
+        let mut other = signed.clone();
+        other[6] ^= 1;
+        assert!(!verify_app(&other, kp.public_key().as_ref()));
     }
 }

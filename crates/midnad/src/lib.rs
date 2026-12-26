@@ -57,6 +57,8 @@ pub mod notify_linux;
 pub mod notify_windows;
 pub mod panic;
 pub mod peer;
+#[cfg(target_os = "linux")]
+pub mod peer_linux;
 pub mod policy;
 pub mod procs;
 pub mod producers;
