@@ -5,7 +5,7 @@ import { NEW_ISSUE, PLATFORMS, PLATFORM_NAMES, RELEASES, REPO_API } from '../sit
 
 const title = `Download midna for ${PLATFORM_NAMES}`;
 const description =
-  'Download midna, the terminal built for working with AI agents. For Macs with Apple Silicon (macOS 12 or later) and 64-bit Windows 10 or 11.';
+  'Download midna, the terminal for AI agents. For Apple Silicon Macs (macOS 12+), 64-bit Windows 10 or 11, and x86_64 Linux as an AppImage or .deb.';
 ---
 
 <!doctype html>
@@ -23,7 +23,7 @@ const description =
 
       <h1 data-title>{title}</h1>
       <p class="lede" data-status>
-        For {PLATFORMS.map((p) => p.needs).join(', and for ')}.
+        For {PLATFORMS.map((p) => p.needs).join('; for ')}.
         <noscript
           >This page needs JavaScript to find the newest version. <a href={RELEASES}>Download it from GitHub</a
           > instead.</noscript
@@ -37,9 +37,16 @@ const description =
       <div class="others" data-others>
         {
           PLATFORMS.map((p) => (
-            <a class="btn btn-ghost" data-get={p.id} data-asset={p.asset} data-ua={p.userAgent} data-needs={p.needs} data-name={p.name} href={RELEASES}>
-              {p.button}
-            </a>
+            <>
+              <a class="btn btn-ghost" data-get={p.id} data-asset={p.asset} data-ua={p.userAgent} data-needs={p.needs} data-name={p.name} data-note={p.also?.note} href={RELEASES}>
+                {p.button}
+              </a>
+              {p.also && (
+                <a class="btn btn-ghost" data-also={p.id} data-asset={p.also.asset} href={RELEASES}>
+                  {p.also.button}
+                </a>
+              )}
+            </>
           ))
         }
       </div>
@@ -166,6 +173,10 @@ const description =
     color: var(--accent);
   }
 
+  .steps code {
+    overflow-wrap: anywhere;
+  }
+
   .steps b {
     color: var(--ink);
   }
@@ -186,12 +197,15 @@ const description =
   const page = document.querySelector<HTMLElement>('[data-api]')!;
   const $ = (name: string) => page.querySelector<HTMLElement>(`[data-${name}]`)!;
   const releases = page.dataset.releases!;
-  const buttons = [...page.querySelectorAll<HTMLAnchorElement>('[data-get]')];
+  const buttons = [...page.querySelectorAll<HTMLAnchorElement>('[data-asset]')];
 
-  // Phones and tablets get no download. An iPad can call itself a Macintosh.
+  // Phones and tablets get no download. An iPad can call itself a Macintosh, and an Android
+  // browser asking for desktop sites calls itself Linux but still reports an Arm processor,
+  // which there's no Linux build for anyway.
   const agent = navigator.userAgent;
-  const phone = /iPhone|iPad|Android/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
-  const mine = phone ? undefined : buttons.find((b) => agent.includes(b.dataset.ua!));
+  const arm = /Linux (arm|aarch64)/i.test(`${navigator.platform} ${agent}`);
+  const phone = /iPhone|iPad|Android/.test(agent) || arm || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const mine = phone ? undefined : buttons.find((b) => b.dataset.ua && agent.includes(b.dataset.ua));
 
   if (mine) {
     $('title').textContent = `Download midna for ${mine.dataset.name}`;
@@ -200,6 +214,9 @@ const description =
       section.hidden = section.dataset.platform !== mine.dataset.get;
     }
     mine.hidden = true;
+    // The system's second file goes first among the buttons left.
+    const also = page.querySelector(`[data-also="${mine.dataset.get}"]`);
+    if (also) also.parentElement!.prepend(also);
   }
 
   fetch(`${page.dataset.api}/releases`, { headers: { Accept: 'application/vnd.github+json' } })
@@ -225,8 +242,10 @@ const description =
       const file = newest(mine.dataset.asset!);
       if (!file) throw new Error('No release with a file for this system');
       $('title').textContent = `Downloading midna ${file.version} for ${mine.dataset.name}`;
-      $('status').textContent = `For ${mine.dataset.needs}. Your download should start right away.`;
+      $('status').textContent = `For ${mine.dataset.needs}. Your download should start right away.${mine.dataset.note ? ` ${mine.dataset.note}` : ''}`;
       $('direct').setAttribute('href', file.url);
+      // Install commands name this release's file, so an older download can't match too.
+      for (const version of page.querySelectorAll('[data-version]')) version.textContent = file.version;
       $('fallback').hidden = false;
       window.location.href = file.url;
     })

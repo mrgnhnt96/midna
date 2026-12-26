@@ -44,7 +44,7 @@ midna triggers add --name "Review new PRs" --event pull_request.opened \
 Only you can do this step.
 
 1. In the repository's **Settings › Webhooks**, add a webhook with the URL from step 1, content type `application/json`, a long random secret, and the events you want.
-2. In midna, select the trigger, paste the same secret and save. It's stored in your Keychain and never shown again.
+2. In midna, select the trigger, paste the same secret and save. It's stored in your Keychain (Credential Manager on Windows, your keyring on Linux) and never shown again.
 3. Switch the trigger on.
 
 If an agent later changes what an enabled webhook trigger does, it goes back to draft until you switch it on again.

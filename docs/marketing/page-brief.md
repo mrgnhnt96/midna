@@ -1,11 +1,11 @@
 # Page brief
 
-- Type and state: Product site for a free, open source Mac and Windows app, live on a public beta. Stable hasn't shipped (newest release v0.1.0-beta.76, checked 2026-12-25).
-- Audience: Developers on Apple Silicon Macs or 64-bit Windows PCs who already run Claude Code or Codex in a terminal, often several at once, and know what an approval prompt is.
+- Type and state: Product site for a free, open source Mac, Windows and Linux app, live on a public beta. Stable hasn't shipped (newest release v0.1.0-beta.77, checked 2026-12-25).
+- Audience: Developers on Apple Silicon Macs, 64-bit Windows PCs or x86_64 Linux who already run Claude Code or Codex in a terminal, often several at once, and know what an approval prompt is.
 - The page's one job: Get that developer to download midna and try it on a real project.
-- Primary CTA: "Download for Mac and Windows", to `/download/`, which starts the visitor's own system's file.
+- Primary CTA: "Download for Mac, Windows, and Linux", to `/download/`, which starts the visitor's own system's file (the AppImage on Linux, with the .deb beside it; nothing on phones).
 - Secondary action: "Read the docs", to `/docs/`.
-- Search phrases: terminal for Claude Code; macOS terminal for AI agents; Windows terminal for Claude Code; run multiple Claude Code sessions; approve Claude Code prompts in one place; Claude Code terminal app Mac.
+- Search phrases: terminal for Claude Code; macOS terminal for AI agents; Windows terminal for Claude Code; Linux terminal for Claude Code; run multiple Claude Code sessions; approve Claude Code prompts in one place; Claude Code terminal app Mac.
 - Objections: Does it work with my agent? Will my shells die when it updates? Is it safe to let agents drive my terminal? Is it signed? What does it send, and to whom? Is it free?
 - Analytics and cookies: none. Fonts are served from the site. The download page calls `api.github.com` from the browser.
 
@@ -26,6 +26,9 @@ Checked 2026-11-06.
 | Windows zip is published and downloadable | `v0.1.0-beta.76` assets; HTTP 206 for both files, 2026-12-25 |
 | Windows: SmartScreen warning, install steps, start at sign-in, uninstall | `docs/INSTALL-windows.md` |
 | Windows: data folder, Credential Manager, shortcuts, what's missing | `docs/STATUS-windows.md` |
+| Linux: x86_64, glibc 2.35 or later, X11 or Wayland, Vulkan driver, systemd, FUSE for the AppImage | `docs/INSTALL-linux.md`, `packaging/linux/control`, checked 2026-12-25 |
+| Linux `.deb` and AppImage are published, install and run on Ubuntu 24.04 and Fedora | `v0.1.0-beta.77` assets; release check run in PR #409, 2026-12-25 |
+| Linux: AppImage updates itself, `.deb` says a new version is out; uninstall; what's missing | `docs/INSTALL-linux.md`, `docs/STATUS-linux.md` "Not on Linux", `crates/midna-app/src/nonmac/` |
 | Apple Silicon | arm64-only DMG: `.github/workflows/release.yml:155` |
 | macOS 12 or later | `LSMinimumSystemVersion` 12.0 in `packaging/build-app.sh` and the shipped `Info.plist`. Never run on macOS 12: see below |
 | Signed, notarized, updates itself | beta.46 DMG: `spctl` accepted as Notarized Developer ID (Developer ID Application: Morgan Hunt, U2G2XV3688); `stapler validate` passes on the DMG and `Midna.app`. Updates: `crates/midna-app/src/updater.rs` |

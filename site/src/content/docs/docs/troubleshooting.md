@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: "Fix midna on Mac or Windows: the app won't open, midnad isn't running, or the midna command isn't found."
+description: "Fix midna on Mac, Windows or Linux: the app won't open, midnad isn't running, or the midna command isn't found."
 ---
 
 ## "midnad not running"
@@ -9,14 +9,15 @@ The app can't reach the daemon. It retries every second and reconnects on its ow
 
 - **midnad restarting…** is normal for a few seconds during an update or `midna daemon restart`.
 - On a Mac, check **Settings › Permissions › Login item**. If it isn't on, click **Fix**, which opens **System Settings › General › Login Items**, and allow Midna under **Allow in the Background**.
+- On Linux, **Couldn't register** next to **Settings › System › Login item** means systemd didn't take the service; the row says why. **Retry** tries again.
 - Quit and reopen midna. Every launch makes sure the daemon is installed and running.
 - Still stuck? Check `midnad.log` (see [Logs](#logs)).
 
-If the daemon crashed or was killed on a Mac, its terminals are gone and show as exited. On Windows they keep running and midna re-attaches to them, though scrollback is lost.
+If the daemon crashed or was killed on a Mac or Linux, its terminals are gone and show as exited. On Windows they keep running and midna re-attaches to them, though scrollback is lost.
 
 ## `midna: command not found`
 
-Inside a midna terminal, `midna` is always on `PATH`. On Windows, open a new terminal outside midna after installing; if it's still not found, **Settings › Agents › midna CLI** has **Add to Path**. On a Mac, outside a midna terminal, open **Settings › Agents › midna CLI**:
+Inside a midna terminal, `midna` is always on `PATH`. On Windows, open a new terminal outside midna after installing; if it's still not found, **Settings › Agents › midna CLI** has **Add to Path**. On Linux with the AppImage, make sure `~/.local/bin` is on your `PATH` (signing out and in is enough on Ubuntu and Fedora). On a Mac, outside a midna terminal, open **Settings › Agents › midna CLI**:
 
 - If `~/.local/bin` isn't on your `PATH`, it shows the line to add to your shell config, like `export PATH="$HOME/.local/bin:$PATH"`.
 - If it says **Not installed**, click **Install to ~/.local/bin**.
@@ -35,13 +36,20 @@ Inside a midna terminal, `midna` is always on `PATH`. On Windows, open a new ter
 - midna needs 64-bit (x64) Windows 10 version 1809 or later, or Windows 11.
 - If nothing happens, `%LOCALAPPDATA%\com.mrgnhnt.midna\app.log` says why.
 
+## Midna won't open on Linux
+
+- **The AppImage says it can't mount, or names `fusermount`:** install the `fuse3` package.
+- **No window opens:** run `midna-app`, or the AppImage, from another terminal app to see what it says. Midna draws with Vulkan; on Ubuntu and Debian, `mesa-vulkan-drivers` has the driver for Intel and AMD graphics. NVIDIA's comes with its own driver.
+- **The file picker won't open:** install `xdg-desktop-portal` and the backend for your desktop, such as `xdg-desktop-portal-gtk`, then sign in again.
+- **Midna refuses things only you may do:** an app started directly inside a midna terminal counts as an agent. Quit it and open it from your list of apps.
+
 ## An agent can't do something
 
 That's often on purpose. Most refusals say what to do next, and many raised a Needs you item. Use the **Test** field in [Rules](/docs/rules/#testing-an-action) or `midna check` to see what decides an action.
 
 ## A terminal is stuck on "needs you"
 
-Press <kbd>⌘</kbd> <kbd>J</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>J</kbd> on Windows) to see what it's waiting on. If the agent's dialog is already gone, **Dismiss** the item. `midna explain <terminal-id>` shows why the terminal has its status.
+Press <kbd>⌘</kbd> <kbd>J</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>J</kbd> on Windows and Linux) to see what it's waiting on. If the agent's dialog is already gone, **Dismiss** the item. `midna explain <terminal-id>` shows why the terminal has its status.
 
 ## A typed `claude` doesn't show its status
 
@@ -56,7 +64,7 @@ Agents typed into a shell are picked up through a small wrapper on `PATH`. If yo
 
 ## Logs
 
-Both logs are in `~/Library/Application Support/com.mrgnhnt.midna` on a Mac and `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows:
+Both logs are in `~/Library/Application Support/com.mrgnhnt.midna` on a Mac, `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows and `~/.local/share/com.mrgnhnt.midna` on Linux:
 
 - `app.log`: the app, including updates
 - `midnad.log`: the daemon

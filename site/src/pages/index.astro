@@ -45,7 +45,7 @@ const sections = [
     id: 'approvals',
     title: 'Approvals from every terminal in one place',
     body: [
-      'When Claude Code shows a permission prompt, or a rule says to ask, the terminal is marked in the sidebar and the request shows along the bottom of it. ⌘↩ approves, ⌘⌫ denies, and ⌘J steps through everything that’s waiting across all projects. On Windows: Ctrl+Enter, Ctrl+Backspace and Ctrl+Shift+J.',
+      'When Claude Code shows a permission prompt, or a rule says to ask, the terminal is marked in the sidebar and the request shows along the bottom of it. ⌘↩ approves, ⌘⌫ denies, and ⌘J steps through everything that’s waiting across all projects. On Windows and Linux: Ctrl+Enter, Ctrl+Backspace and Ctrl+Shift+J.',
       'Approving for 15 minutes, an hour, the session or always adds a rule, so you aren’t asked about the same thing again. Codex’s own approval prompts stay in its terminal: midna doesn’t queue them yet.',
     ],
     image: approveMenu,
@@ -78,7 +78,7 @@ const sections = [
     id: 'command-bar',
     title: 'Everything from the command bar',
     body: [
-      'Press ⌘K (Ctrl+Shift+K on Windows) to jump to a terminal, answer what’s waiting, run a project’s saved commands, or open Rules, Triggers and Settings. Type a sentence and press ⇧↩ to start an agent with it as the first prompt.',
+      'Press ⌘K (Ctrl+Shift+K on Windows and Linux) to jump to a terminal, answer what’s waiting, run a project’s saved commands, or open Rules, Triggers and Settings. Type a sentence and press ⇧↩ to start an agent with it as the first prompt.',
     ],
     image: commandBar,
     alt: 'The command bar listing waiting items, terminals and suggestions to ask an agent',
@@ -97,7 +97,7 @@ const details = [
   },
   {
     title: 'Terminal basics',
-    body: 'Splits, pop-out windows, find in scrollback, ⌘-click (Ctrl+click on Windows) for URLs and file:line paths, rectangular selection.',
+    body: 'Splits, pop-out windows, find in scrollback, ⌘-click (Ctrl+click on Windows and Linux) for URLs and file:line paths, rectangular selection.',
   },
   {
     title: 'Built for long agent sessions',
@@ -109,7 +109,7 @@ const details = [
   },
   {
     title: 'Native',
-    body: 'Written in Rust with GPUI for the window and libghostty for the terminal engine. It updates itself; the Mac app is also signed and notarized.',
+    body: 'Written in Rust with GPUI for the window and libghostty for the terminal engine. The Mac, Windows and AppImage builds update themselves, and the .deb tells you when a new version is out. The Mac app is also signed and notarized.',
   },
 ];
 ---
@@ -139,7 +139,7 @@ const details = [
             <a class="btn btn-accent" href={DOWNLOAD}>Download for {PLATFORM_NAMES}</a>
             <a class="btn btn-ghost" href="/docs/">Documentation</a>
           </div>
-          <p class="fineprint">Free and open source (MIT) · Apple Silicon Macs (macOS 12 or later) · 64-bit Windows 10 and 11</p>
+          <p class="fineprint">Free and open source (MIT) · Apple Silicon Macs (macOS 12 or later) · 64-bit Windows 10 and 11 · x86_64 Linux</p>
         </div>
         <div class="wrap shot-wrap">
           <figure class="shot hero-shot">
@@ -226,12 +226,12 @@ to ask the human</span>
           <div>
             <h2>Install</h2>
             <ol>
-              <li><a href={DOWNLOAD}>Download midna</a>. On a Mac, drag it into Applications. On Windows, extract the zip and run <code>midna-app.exe</code>.</li>
+              <li><a href={DOWNLOAD}>Download midna</a>. On a Mac, drag it into Applications. On Windows, extract the zip and run <code>midna-app.exe</code>. On Linux, run the AppImage or install the .deb.</li>
               <li>Open it. midna starts its daemon at sign-in and sets up the <code>midna</code> CLI.</li>
-              <li>Open a folder with ⌘O (Ctrl+Shift+O on Windows), or start an agent with ⌘T (Ctrl+Shift+T).</li>
+              <li>Open a folder with ⌘O (Ctrl+Shift+O on Windows and Linux), or start an agent with ⌘T (Ctrl+Shift+T).</li>
             </ol>
             <p class="fineprint">
-              Needs a Mac with Apple Silicon and macOS 12 or later, or 64-bit Windows 10 (version 1809 or later) or 11.
+              Needs a Mac with Apple Silicon and macOS 12 or later, or 64-bit Windows 10 (version 1809 or later) or 11, or x86_64 Linux with glibc 2.35 or later.
               The Windows app isn’t code-signed yet, so Windows may warn the first time. Install Claude Code or Codex
               yourself.
             </p>
