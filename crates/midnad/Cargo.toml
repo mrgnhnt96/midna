@@ -34,6 +34,12 @@ security-framework = "3"
 core-foundation = "0.10"
 core-foundation-sys = "0.8"
 
+# D-Bus, for the Secret Service (src/webhooks/secret_service.rs), desktop notifications
+# (src/notify_linux.rs) and logind's locks (src/keep_awake_linux.rs): the version the app's
+# ashpd uses.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
     "Wdk_System_Threading",

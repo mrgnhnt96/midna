@@ -283,6 +283,22 @@ fn cpu_ticks() -> Option<[u32; 4]> {
     Some([user, kernel.wrapping_sub(idle), idle, 0])
 }
 
+/// Linux: user, system (with interrupts and time a hypervisor took), idle (waiting for the disk
+/// included), nice, in clock ticks summed over every core.
+#[cfg(target_os = "linux")]
+fn cpu_ticks() -> Option<[u32; 4]> {
+    cpu_ticks_of(&std::fs::read_to_string("/proc/stat").ok()?)
+}
+
+/// The `cpu` line of `/proc/stat`: user nice system idle iowait irq softirq steal (guest time is
+/// already in user and nice).
+#[cfg(target_os = "linux")]
+fn cpu_ticks_of(stat: &str) -> Option<[u32; 4]> {
+    let v: Vec<u64> = stat.lines().find_map(|l| l.strip_prefix("cpu "))?.split_whitespace().map_while(|n| n.parse().ok()).collect();
+    let at = |i: usize| v.get(i).copied().unwrap_or(0);
+    (v.len() >= 4).then(|| [at(0), at(2) + at(5) + at(6) + at(7), at(3) + at(4), at(1)].map(|n| n as u32))
+}
+
 /// The kernel's CPU tick counters summed over every core: user, system, idle, nice.
 #[cfg(target_os = "macos")]
 #[allow(deprecated)] // libc's mach calls (the mach2 crate isn't worth adding for them)
@@ -325,6 +341,27 @@ fn memory_now() -> Memory {
     let committed = m.ullTotalPageFile.saturating_sub(m.ullAvailPageFile);
     let resident = m.ullTotalPhys.saturating_sub(m.ullAvailPhys);
     Memory { pressure: MemoryPressure::from_level(level), total: m.ullTotalPhys, compressed: 0, swap: committed.saturating_sub(resident), available: m.ullAvailPhys }
+}
+
+/// Linux: the share of memory programs can't get (all but `MemAvailable`) as the pressure, at
+/// Windows' levels, swap in use, and what zswap holds compressed.
+#[cfg(target_os = "linux")]
+fn memory_now() -> Memory {
+    memory_of(&std::fs::read_to_string("/proc/meminfo").unwrap_or_default())
+}
+
+#[cfg(target_os = "linux")]
+fn memory_of(meminfo: &str) -> Memory {
+    let get = |name| procs::kib(meminfo, name);
+    let total = get("MemTotal:").unwrap_or(0);
+    let available = get("MemAvailable:").unwrap_or(total);
+    let level = match (total.saturating_sub(available) * 100).checked_div(total).unwrap_or(0) {
+        0..85 => 1,
+        85..95 => 2,
+        _ => 4,
+    };
+    let swap = get("SwapTotal:").unwrap_or(0).saturating_sub(get("SwapFree:").unwrap_or(0));
+    Memory { pressure: MemoryPressure::from_level(level), total, compressed: get("Zswap:").unwrap_or(0), swap, available }
 }
 
 /// A sysctl by name, as `T` (an int, a struct).
@@ -771,7 +808,15 @@ pub fn hold(d: &Daemon, a: &PolicyAction, gone: &dyn Fn() -> bool) -> Option<Str
                 sys::bytes_label(l.swap_used_bytes),
                 l.busy_memory_at
             );
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(target_os = "linux")]
+            let why = format!(
+                "the PC is short of memory: its memory pressure is {} ({} available, {} of swap in use; busy from {}, setting system.busy_memory){biggest}",
+                l.memory_pressure.as_str(),
+                sys::bytes_label(l.memory_available_bytes),
+                sys::bytes_label(l.swap_used_bytes),
+                l.busy_memory_at
+            );
+            #[cfg(windows)]
             let why = format!(
                 "the PC is short of memory: Windows' memory load is {} ({} of the page file in use beyond memory; busy from {}, setting system.busy_memory){biggest}",
                 l.memory_pressure.as_str(),
@@ -1274,7 +1319,15 @@ fn memory_detail(l: &SystemLoad) -> String {
         sys::bytes_label(l.swap_used_bytes),
         sys::bytes_label(l.memory_total_bytes)
     );
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
+    let mut s = format!(
+        "The PC's memory pressure is {} ({} available, {} of swap in use, {} in all). New builds, tests, model runs and subagents wait until it drops (system.busy_memory). Past critical the PC can slow to a crawl, and Linux ends programs to free memory.",
+        l.memory_pressure.as_str(),
+        sys::bytes_label(l.memory_available_bytes),
+        sys::bytes_label(l.swap_used_bytes),
+        sys::bytes_label(l.memory_total_bytes)
+    );
+    #[cfg(windows)]
     let mut s = format!(
         "Windows' memory load is {} ({} available, {} of the page file in use beyond the {} of memory). New builds, tests, model runs and subagents wait until it drops (system.busy_memory). Past critical the PC can slow to a crawl as Windows pages memory out.",
         l.memory_pressure.as_str(),
@@ -1642,6 +1695,20 @@ mod tests {
     use super::*;
     #[cfg(target_os = "macos")]
     use std::process::Command;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cpu_and_memory_come_from_proc() {
+        let stat = "cpu  100 5 30 900 50 1 2 3 40 0\ncpu0 1 1 1 1\n";
+        assert_eq!(cpu_ticks_of(stat), Some([100, 36, 950, 5]));
+        assert_eq!(cpu_ticks_of("intr 1\n"), None);
+        let at = |available: u64| memory_of(&format!("MemTotal: 1000 kB\nMemFree: 1 kB\nMemAvailable: {available} kB\nSwapTotal: 500 kB\nSwapFree: 200 kB\n"));
+        assert_eq!((at(400).total, at(400).available, at(400).swap), (1000 << 10, 400 << 10, 300 << 10));
+        let level = |available| at(available).pressure.as_str();
+        assert_eq!([level(151), level(150), level(51), level(50)], ["normal", "warning", "warning", "critical"]);
+        assert_eq!(memory_of("").pressure.as_str(), "normal");
+        assert!(memory_now().total > 0 && cpu_ticks().is_some());
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

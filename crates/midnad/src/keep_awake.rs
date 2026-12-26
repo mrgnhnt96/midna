@@ -13,6 +13,8 @@
 //! taken or released to match; `keep_awake.changed` fires when that changes. A daemon inside
 //! another process (tests) never touches IOKit: it records what it would hold, and its battery
 //! is whatever `set_battery` says.
+//!
+//! Linux: `keep_awake_linux.rs` holds an idle lock from logind instead, the same way.
 use crate::daemon::Daemon;
 use midna_proto::keep_awake::{self as ka, Battery, BatteryGate, Closed, Plan};
 use midna_proto::*;
@@ -289,6 +291,7 @@ fn tick_with(d: &Daemon, force: bool) -> KeepAwakeStatus {
         reason = KeepAwakeReason::Failed;
     }
     let lingered = i.last_work.map(|at| at.elapsed());
+    #[cfg(not(target_os = "linux"))]
     let error = i.error;
     let held_since = i.held_since;
     let low = i.gate.low;
@@ -323,7 +326,9 @@ fn tick_with(d: &Daemon, force: bool) -> KeepAwakeStatus {
         NoWork => format!("Ready to keep awake{until}: no work right now"),
         #[cfg(target_os = "macos")]
         Failed => format!("Couldn't keep awake: macOS refused the power assertion (IOReturn {:#x}); retrying", error.unwrap_or_default()),
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(target_os = "linux")]
+        Failed => format!("Couldn't keep awake: logind refused the lock ({}); retrying", iokit::refused()),
+        #[cfg(windows)]
         Failed => format!("Couldn't keep awake: Windows refused the power request (error {:#x}); retrying", error.unwrap_or_default()),
     };
     let status = KeepAwakeStatus {
@@ -410,6 +415,11 @@ pub fn set(d: &Daemon, ctx: &crate::rpc::Ctx, p: KeepAwakeSetParams) -> crate::r
 }
 
 // ------------------------------------------------------------------ IOKit
+
+/// Linux: logind's inhibitor locks and sysfs' battery behind the same names.
+#[cfg(target_os = "linux")]
+#[path = "keep_awake_linux.rs"]
+mod iokit;
 
 /// Windows' equivalents behind the same names: a system-required power request (it keeps the
 /// PC from idle sleep, like the IOKit assertion, and shows in `powercfg /requests` under the

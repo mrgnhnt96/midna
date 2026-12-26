@@ -55,7 +55,7 @@ pub fn explain(e: io::Error) -> io::Error {
         return e;
     }
     let msg = match e.raw_os_error() {
-        Some(libc::ENFILE) => "the Mac is out of file handles (ENFILE): too many files open system-wide".to_string(),
+        Some(libc::ENFILE) => format!("the {} is out of file handles (ENFILE): too many files open system-wide", midna_proto::wording::MAC),
         _ => {
             let open = open_count().map_or("?".into(), |n| n.to_string());
             let limit = soft_limit().map_or("?".into(), |n| n.to_string());

@@ -1,4 +1,4 @@
-//! Nearby (pairing with other Midnas, sharing with them and driving them) isn't on Windows yet:
+//! Nearby (pairing with other Midnas, sharing with them and driving them) is only on the Mac yet:
 //! `nearby/` is built on Bonjour (`dns_sd`), CoreFoundation, `poll` and Unix file calls. This
 //! stands in for it there with the same calls: `peers.list` shows Nearby off, the RPCs refuse,
 //! and the hooks other modules call do nothing (no other Midna can be paired, asked or driven).
@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 /// Why every Nearby call is refused here.
-const NOT_YET: &str = "Nearby isn't on Windows yet";
+const NOT_YET: &str = midna_proto::pc!("Nearby isn't on Windows yet", "Nearby isn't on Linux yet");
 
 fn not_yet() -> R {
     Err(RpcError::new(midna_proto::error::NOT_IMPLEMENTED, NOT_YET))
@@ -80,14 +80,18 @@ pub fn list(d: &Daemon) -> R {
     })
 }
 
-/// This PC's name: the human's (`nearby.name`), else Windows' own.
+/// This PC's name: the human's (`nearby.name`), else the system's own.
 pub fn display_name(d: &Daemon) -> String {
     d.setting("nearby.name").as_str().map(str::trim).filter(|n| !n.is_empty()).map(str::to_string).unwrap_or_else(computer_name)
 }
 
 /// The PC's name, as other machines see it on the network.
 fn computer_name() -> String {
-    std::env::var("COMPUTERNAME").ok().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "PC".into())
+    #[cfg(windows)]
+    let name = std::env::var("COMPUTERNAME").ok();
+    #[cfg(not(windows))]
+    let name = std::fs::read_to_string("/proc/sys/kernel/hostname").ok().map(|n| n.trim().to_string());
+    name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "PC".into())
 }
 
 pub fn visibility_set(_d: &Daemon, _value: &Value) {}

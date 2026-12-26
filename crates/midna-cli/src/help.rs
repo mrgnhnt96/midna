@@ -398,7 +398,7 @@ pub static VERBS: &[Verb] = &[
                 notify play <kind>|<sound> [--volume 0-100] [--session <id>]\n       \
                 notify clear [--session <id>]\n       \
                 notify history [--unread] [--limit <n>] [--session <id>] | read [<seq>]",
-        summary: os("which macOS notifications midna posts, per terminal or globally; send the human one", "which Windows notifications midna posts, per terminal or globally; send the human one"),
+        summary: os("which macOS notifications midna posts, per terminal or globally; send the human one", concat!("which ", midna_proto::pc!("Windows", "desktop"), " notifications midna posts, per terminal or globally; send the human one")),
         details: os("Lists each kind (approval, attention, failed, turn_done, agent, requests, background, pr_checks,\n\
                   exited, triggers, restarted), whether it's on globally and for the terminal (default: yours).\n\
                   `set` overrides a kind for one terminal (default drops the override); --global changes the\n\
@@ -455,7 +455,7 @@ pub static VERBS: &[Verb] = &[
                   `history` lists what midna recorded, newest first, with its seq (• = unread, - = withdrawn;\n\
                   --unread shows only those). Kinds that don't push a banner (failures, finished turns) show up\n\
                   only here. `read` marks every notification so far read, or those up to <seq>; it never marks\n\
-                  any unread again. The app does it when the human opens Notifications; only do it when asked.", "Lists each kind (approval, attention, failed, turn_done, agent, requests, background, pr_checks,\n\
+                  any unread again. The app does it when the human opens Notifications; only do it when asked.", concat!("Lists each kind (approval, attention, failed, turn_done, agent, requests, background, pr_checks,\n\
                   exited, triggers, restarted), whether it's on globally and for the terminal (default: yours).\n\
                   `set` overrides a kind for one terminal (default drops the override); --global changes the\n\
                   `notify.<key>` setting. `mute` silences a terminal. Change these when the human asks (\"tell me\n\
@@ -489,11 +489,11 @@ pub static VERBS: &[Verb] = &[
                   hides the floating badge; notify.badge.corner says which corner it sits in.\n\
                   Each kind has a sound, a volume and an image: settings notify.sound.<kind> (none, one of midna's\n\
                   Twilight sounds, the defaults: Portal, Call, Uh-oh, Strum, Hm, Rise, Settle, Whoosh, Fwip, Tock,\n\
-                  Tick, Thump, Tick-tick, plus Nn-nn, Close, Fall, Step, Tap-tap, Cascade, Drop; a Windows sound like\n\
+                  Tick, Thump, Tick-tick, plus Nn-nn, Close, Fall, Step, Tap-tap, Cascade, Drop; ", midna_proto::pc!("a Windows sound like", "a Linux sound like"), "\n\
                   chimes; or an imported file), notify.volume.<kind>\n\
                   (0-100, times the master notify.volume) and notify.image.<kind> (empty = notify.image, every\n\
                   notification's image). `import` copies a sound\n\
-                  (wav) or image (png, jpg, gif) into midna, --for sets it for those kinds;\n\
+                  (", midna_proto::pc!("wav", "wav or ogg"), ") or image (png, jpg, gif) into midna, --for sets it for those kinds;\n\
                   `media` lists what's there; `test` shows a kind's notification even when it's off. Pick sounds\n\
                   and images only when the human asks.\n\
                   A kind's title and text are templates: `settings set notify.body.turn_done \"{{elapsed}} · {{reply}}\"`,\n\
@@ -511,7 +511,7 @@ pub static VERBS: &[Verb] = &[
                   `history` lists what midna recorded, newest first, with its seq (• = unread, - = withdrawn;\n\
                   --unread shows only those). Kinds that don't push a banner (failures, finished turns) show up\n\
                   only here. `read` marks every notification so far read, or those up to <seq>; it never marks\n\
-                  any unread again. The app does it when the human opens Notifications; only do it when asked."),
+                  any unread again. The app does it when the human opens Notifications; only do it when asked.")),
         methods: &["notify.list", "notify.set", "notify.send", "notify.kinds.list", "notify.kinds.add", "notify.kinds.remove", "notify.media", "notify.import", "notify.remove", "notify.test", "notify.play", "notify.clear", "notify.withdraw", "notify.response", "notify.history", "notify.read"],
     },
     Verb {
@@ -732,7 +732,7 @@ pub static VERBS: &[Verb] = &[
                   Templates: {{last_prompt}} {{event}} {{session.id|name|project_id|agent|status}} {{data.<path>}} or {{<path>}}.\n\
                   Example: triggers add --name \"Auto-compact\" --event agent.prompt_blocked \\\n\
                   \x20 --match 'message=*Compact first*' --send /compact --send '{{last_prompt}}' --enable\n\
-                  `midna explain triggers` has the full rules.", "Webhook triggers: agents draft freely; they start as needs_secret. Only the human pastes the signing\n\
+                  `midna explain triggers` has the full rules.", concat!("Webhook triggers: agents draft freely; they start as needs_secret. Only the human pastes the signing\n\
                   secret and enables one (`enable` from an agent asks the human). Anyone may pause.\n\
                   Templates: {{pr.number}} {{pr.title}} {{repo}} {{branch}} {{sender}} {{url}} or any payload path.\n\
                   --run opens a monitor terminal as a tab; --background opens it in the sidebar's Background group;\n\
@@ -760,7 +760,7 @@ pub static VERBS: &[Verb] = &[
                   with one it acts on each running match.\n\
                   Schedules also take --between HH:MM-HH:MM (local, end not included; may wrap midnight), --starts\n\
                   and --ends (local `2026-10-06 13:00` or a date), --max-runs N (1 = once; a new limit counts again).\n\
-                  --wake would wake a sleeping PC for each run; that isn't on Windows yet, where it only keeps the\n\
+                  --wake would wake a sleeping PC for each run; that isn't on ", midna_proto::pc!("Windows", "Linux"), " yet, where it only keeps the\n\
                   PC awake while the work goes on (--no-wake on update).\n\
                   stream.<name>.<kind> (globs: stream.slack.*) fires on what a program hands midna with `midna stream\n\
                   publish`; such an event has no terminal, and its envelope is {{stream.name|kind|id}}. `test\n\
@@ -773,7 +773,7 @@ pub static VERBS: &[Verb] = &[
                   Templates: {{last_prompt}} {{event}} {{session.id|name|project_id|agent|status}} {{data.<path>}} or {{<path>}}.\n\
                   Example: triggers add --name \"Auto-compact\" --event agent.prompt_blocked \\\n\
                   \x20 --match 'message=*Compact first*' --send /compact --send '{{last_prompt}}' --enable\n\
-                  `midna explain triggers` has the full rules."),
+                  `midna explain triggers` has the full rules.")),
         methods: &[
             "trigger.list", "trigger.add", "trigger.update", "trigger.set_enabled", "trigger.set_secret", "trigger.remove",
             "trigger.deliveries", "trigger.replay", "trigger.test", "trigger.run",
@@ -953,11 +953,11 @@ pub static VERBS: &[Verb] = &[
                   another waits in line before it starts and goes when a slot frees, in the order they asked. A\n\
                   build sent to the background holds its slot until it ends. `system load` lists who holds and waits.\n\
                   Wrappers are looked through (`fvm flutter build`, `xcrun xcodebuild`, `env`, `nice`, `timeout`); a\n\
-                  repo's own build scripts count once listed in guard.heavy_commands (globs like scripts/test*.sh).", "load    the PC's CPU in use (all cores) and what midna's terminals and other apps use of it\n\
+                  repo's own build scripts count once listed in guard.heavy_commands (globs like scripts/test*.sh).", concat!("load    the PC's CPU in use (all cores) and what midna's terminals and other apps use of it\n\
                   \x20       (busiest processes: rustc ×14), busy/overloaded, and the load average. Busy =\n\
                   \x20       system.busy_cpu (90% by default); busy for guard.overload_secs fires system.overloaded and\n\
                   \x20       the app says whether terminals or other apps are the cause. Agents are only held back when\n\
-                  \x20       midna's terminals use at least half of the CPU in use. Memory: Windows' memory load as\n\
+                  \x20       midna's terminals use at least half of the CPU in use. Memory: ", midna_proto::pc!("Windows' memory load as", "the share of it programs can't get as"), "\n\
                   \x20       pressure (warning at 85% in use, critical at 95%), and the terminals using the most. Pressure at system.busy_memory\n\
                   \x20       (warning by default) holds heavy work back whoever uses it.\n\
                   wait    block until agents aren't held back (the busy gate's own check: CPU or memory), then\n\
@@ -979,7 +979,7 @@ pub static VERBS: &[Verb] = &[
                   another waits in line before it starts and goes when a slot frees, in the order they asked. A\n\
                   build sent to the background holds its slot until it ends. `system load` lists who holds and waits.\n\
                   Wrappers are looked through (`fvm flutter build`, `xcrun xcodebuild`, `env`, `nice`, `timeout`); a\n\
-                  repo's own build scripts count once listed in guard.heavy_commands (globs like scripts/test*.sh)."),
+                  repo's own build scripts count once listed in guard.heavy_commands (globs like scripts/test*.sh).")),
         methods: &["system.load", "system.run_anyway", "session.pause", "session.resume", "session.stop_processes"],
     },
     Verb {
@@ -1025,7 +1025,7 @@ pub static VERBS: &[Verb] = &[
                 \x20     | forget <name|id> | tier <name|id> --as contact|my-device | auto-accept <name|id> <kinds|all> on|off\n\
                 \x20     | agent-send <name|id> <kinds|all> on|off | drive <name|id> on|off\n\
                 \x20     | visibility off|paired|everyone | name [<name>]",
-        summary: os("other Midnas on the same network (Nearby), and who can find this Mac", "other Midnas on the same network (Nearby), not on Windows yet"),
+        summary: os("other Midnas on the same network (Nearby), and who can find this Mac", concat!("other Midnas on the same network (Nearby), not on ", midna_proto::pc!("Windows", "Linux"), " yet")),
         details: "list        this Mac's name, device id and visibility, then the Midnas it can see over Bonjour.\n\
                   \x20           A device id (SHA-256 of the device's key) is what tells devices apart; names can repeat.\n\
                   sessions    the agent terminals open on one of your own devices (kept as my-device): id, name,\n\
@@ -1148,13 +1148,13 @@ pub static VERBS: &[Verb] = &[
                 keep-awake today off|on|until <time>|for <hours>|clear\n       \
                 keep-awake for <hours> | until <time>   (5h, 90 min; 1am: on past midnight)\n       \
                 keep-awake mode with_work|always | battery <percent> | linger <minutes>\n       \
-                keep-awake wake [on|off|setup|remove]   (wake the Mac for work scheduled inside the hours)", "keep-awake [status] | on | off\n       \
+                keep-awake wake [on|off|setup|remove]   (wake the Mac for work scheduled inside the hours)", concat!("keep-awake [status] | on | off\n       \
                 keep-awake hours <start> <end> [days]   (8am 6pm weekdays)\n       \
                 keep-awake days <days> | day <days> <9am-3pm|off|all day|default>\n       \
                 keep-awake today off|on|until <time>|for <hours>|clear\n       \
                 keep-awake for <hours> | until <time>   (5h, 90 min; 1am: on past midnight)\n       \
                 keep-awake mode with_work|always | battery <percent> | linger <minutes>\n       \
-                keep-awake wake [on|off|setup|remove]   (not on Windows yet: would wake the PC for scheduled work)"),
+                keep-awake wake [on|off|setup|remove]   (not on ", midna_proto::pc!("Windows", "Linux"), " yet: would wake the PC for scheduled work)")),
         summary: os("keep the Mac from idle-sleeping during work hours while agents have work", "keep the PC from idle-sleeping during work hours while agents have work"),
         details: os("Whether midnad holds its power assertion now, why or why not, and when the hours next open or\n\
                   close. Inside the hours (keep_awake.start/end/days, per-day keep_awake.hours) it holds one while\n\
@@ -1168,7 +1168,7 @@ pub static VERBS: &[Verb] = &[
                   `wake` (keep_awake.wake) also wakes a sleeping Mac 2 minutes before the next work due inside the\n\
                   hours (a schedule trigger, a message queued --at a time, an agent's wakeup) and holds it until the\n\
                   work runs. `wake setup` asks for an admin password once to install a helper that can only schedule\n\
-                  midna's own wakes; `wake remove` takes it out. It never wakes a Mac whose lid is closed.", "Whether midnad holds its power request now, why or why not, and when the hours next open or\n\
+                  midna's own wakes; `wake remove` takes it out. It never wakes a Mac whose lid is closed.", concat!("Whether midnad holds its power request now, why or why not, and when the hours next open or\n\
                   close. Inside the hours (keep_awake.start/end/days, per-day keep_awake.hours) it holds one while\n\
                   there is work: an agent working, queued input, an agent waiting to resume, a schedule trigger or\n\
                   wakeup due (mode always: the whole time). Only idle sleep: the display sleeps and the lid still\n\
@@ -1177,7 +1177,7 @@ pub static VERBS: &[Verb] = &[
                   (`until 5pm`, `for 5h`, or past midnight: `until 1am`; 24 hours at most) is on until then, and\n\
                   the schedule takes over after.\n\
                   Times: 8am, 5:30pm, 17:30. Days: weekdays, weekends, daily, mon-fri, mon,wed,fri.\n\
-                  `wake` (keep_awake.wake) isn't on Windows yet: midna doesn't wake a sleeping PC for scheduled work."),
+                  `wake` (keep_awake.wake) isn't on ", midna_proto::pc!("Windows", "Linux"), " yet: midna doesn't wake a sleeping PC for scheduled work.")),
         methods: &["keep_awake.status", "keep_awake.set", "keep_awake.wake_setup"],
     },
     Verb {
@@ -1214,10 +1214,10 @@ pub static VERBS: &[Verb] = &[
         details: os("list shows every theme (* = showing now) and custom theme files that failed to load. use <id>\n\
                   switches (settings theme; system follows macOS with theme.dark / theme.light). format prints\n\
                   the custom theme file shape. One color on top of any theme: setting theme.colors\n\
-                  (`midna settings set theme.colors \"accent = #FF79C6\"`).", "list shows every theme (* = showing now) and custom theme files that failed to load. use <id>\n\
-                  switches (settings theme; system follows Windows with theme.dark / theme.light). format prints\n\
+                  (`midna settings set theme.colors \"accent = #FF79C6\"`).", concat!("list shows every theme (* = showing now) and custom theme files that failed to load. use <id>\n\
+                  switches (settings theme; system follows ", midna_proto::pc!("Windows", "your desktop"), " with theme.dark / theme.light). format prints\n\
                   the custom theme file shape. One color on top of any theme: setting theme.colors\n\
-                  (`midna settings set theme.colors \"accent = #FF79C6\"`)."),
+                  (`midna settings set theme.colors \"accent = #FF79C6\"`).")),
         methods: &["themes.list"],
     },
     Verb {
@@ -1234,7 +1234,7 @@ pub static VERBS: &[Verb] = &[
         name: "permissions",
         aliases: &["permission"],
         usage: os("permissions [status] | open <accessibility|notifications|login-items>", "permissions [status] | open <notifications|login-items>"),
-        summary: os("macOS permissions midna uses, and the System Settings pane for each", "Windows settings midna uses, and the Settings page for each"),
+        summary: os("macOS permissions midna uses, and the System Settings pane for each", concat!(midna_proto::pc!("Windows settings", "settings"), " midna uses, and the Settings page for each")),
         details: os("status says what midnad can see. open opens the pane in System Settings; only the human can\n\
                   grant anything there (from an agent, raise `midna attention` to ask).", "status says what midnad can see. open opens its page in Settings; only the human can\n\
                   grant anything there (from an agent, raise `midna attention` to ask)."),
@@ -1349,8 +1349,10 @@ pub fn usage() -> String {
         "midna — drive the midna terminal from the shell, agents, or MCP\n\n\
          usage: midna <verb> [args] [--json]      midna <verb> --help for details\n\n",
     );
-    let w = VERBS.iter().map(|v| v.usage.lines().next().unwrap_or("").len()).max().unwrap_or(0).min(46);
-    for v in VERBS {
+    // Nearby has no Linux version, so its verbs aren't offered there.
+    let verbs = || VERBS.iter().filter(|v| !(cfg!(target_os = "linux") && matches!(v.name, "peers" | "share" | "inbox")));
+    let w = verbs().map(|v| v.usage.lines().next().unwrap_or("").len()).max().unwrap_or(0).min(46);
+    for v in verbs() {
         let first = v.usage.lines().next().unwrap_or("");
         if first.len() > w {
             out.push_str(&format!("  {first}\n  {:w$}  {}\n", "", v.summary));
@@ -1377,7 +1379,7 @@ mod tests {
     use super::*;
 
     /// Off macOS help names no Mac, macOS, Finder or Mac key, except Nearby's verbs (peers'
-    /// details, share and inbox), which aren't on Windows yet.
+    /// details, share and inbox), which aren't on Windows yet. On Linux it doesn't name Windows.
     #[cfg(not(target_os = "macos"))]
     #[test]
     fn help_says_this_platforms_words() {
@@ -1391,6 +1393,8 @@ mod tests {
             if !nearby && v.name != "peers" {
                 assert_eq!(mac_words(v.details), None, "{}: {}", v.name, v.details);
             }
+            #[cfg(target_os = "linux")]
+            assert!(![v.summary, v.usage, v.details].iter().any(|t| t.contains("Windows")), "{}", v.name);
         }
     }
 

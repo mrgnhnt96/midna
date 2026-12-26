@@ -1,4 +1,4 @@
-//! The OS process table (macOS libproc + sysctl): every process under a terminal, so midna
+//! The OS process table (macOS libproc + sysctl, Linux `/proc`): every process under a terminal, so midna
 //! sees what an agent spun up as processes (background shells, MCP servers, dev servers), not
 //! only what its hooks report.
 use midna_proto::{BackgroundTask, ProcessInfo, time};
@@ -11,6 +11,15 @@ mod windows;
 pub use windows::{all_pids, command_line, cpu_ns, cwd, exe_path, footprint, listening_pids, listening_ports, parent_of, priority_class, set_background, snapshot, start_time};
 #[cfg(windows)]
 use windows::{all_bsd, bsd_info};
+#[cfg(target_os = "linux")]
+#[path = "procs_linux.rs"]
+mod linux;
+#[cfg(target_os = "linux")]
+pub use linux::{all_pids, command_line, cpu_ns, cwd, exe_path, footprint, listening_pids, listening_ports, set_background};
+#[cfg(target_os = "linux")]
+pub(crate) use linux::{kib, stat};
+#[cfg(target_os = "linux")]
+use linux::{all_bsd, bsd_info};
 
 #[cfg(target_os = "macos")]
 pub fn all_pids() -> Vec<i32> {
@@ -268,7 +277,7 @@ fn parse_lsof_pids(out: &str) -> Vec<i32> {
 }
 
 /// The TCP ports each of `pids` listens on, any address. Missing when lsof can't say.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub fn listening_ports(pids: &[i32]) -> HashMap<i32, Vec<u16>> {
     if pids.is_empty() {
         return HashMap::new();
@@ -280,7 +289,7 @@ pub fn listening_ports(pids: &[i32]) -> HashMap<i32, Vec<u16>> {
 
 /// `lsof -Fpn` output: a `p<pid>` line, then an `n<address>:<port>` line per socket
 /// (`*:5173`, `127.0.0.1:8000`, `[::1]:3000`).
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn parse_lsof_ports(out: &str) -> HashMap<i32, Vec<u16>> {
     let mut ports: HashMap<i32, Vec<u16>> = HashMap::new();
     let mut pid = None;

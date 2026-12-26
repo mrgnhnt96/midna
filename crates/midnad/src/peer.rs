@@ -15,15 +15,21 @@
 //! executable from `QueryFullProcessImageNameW`, the ancestry from the process table. There is
 //! no code-signature check yet (an Authenticode one would go in `codesign`), so the GUI is
 //! matched by name, as in unsigned macOS builds.
+//!
+//! Linux: the peer pid comes from `SO_PEERCRED`, the executable and the ancestry from `/proc`.
+//! Nothing tells midna's app from any other program of the same user yet (any of them can be
+//! named `midna-app` or sit at a trusted path), so every caller is an agent: no name makes one
+//! the GUI, and a release build has no trusted clients. Debug builds and tests still name the
+//! GUI by path (`MIDNA_APP_PATH`).
 use midna_proto::ipc::UnixStream;
 #[cfg(unix)]
 use std::os::fd::RawFd;
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 const SOL_LOCAL: libc::c_int = 0;
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 const LOCAL_PEERPID: libc::c_int = 0x002;
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 const LOCAL_PEERTOKEN: libc::c_int = 0x006;
 
 /// The pid of the process on the other end of `s`.
@@ -67,7 +73,22 @@ pub fn stream_token(_: &UnixStream) -> Option<[u8; 32]> {
     None
 }
 
-#[cfg(unix)]
+/// The process that connected (or, from the connecting side, the one that listens).
+#[cfg(target_os = "linux")]
+pub fn peer_pid(fd: RawFd) -> Option<i32> {
+    let mut cred: libc::ucred = unsafe { std::mem::zeroed() };
+    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
+    let r = unsafe { libc::getsockopt(fd, libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cred as *mut _ as *mut _, &mut len) };
+    (r == 0 && cred.pid > 0).then_some(cred.pid)
+}
+
+/// Linux has no audit token.
+#[cfg(target_os = "linux")]
+pub fn peer_token(_: RawFd) -> Option<[u8; 32]> {
+    None
+}
+
+#[cfg(target_os = "macos")]
 pub fn peer_pid(fd: RawFd) -> Option<i32> {
     let mut pid: libc::pid_t = 0;
     let mut len = std::mem::size_of::<libc::pid_t>() as libc::socklen_t;
@@ -76,7 +97,7 @@ pub fn peer_pid(fd: RawFd) -> Option<i32> {
 }
 
 /// The peer's audit token (32 bytes), which names the exact process image (no pid reuse race).
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 pub fn peer_token(fd: RawFd) -> Option<[u8; 32]> {
     let mut tok = [0u8; 32];
     let mut len = tok.len() as libc::socklen_t;
@@ -84,7 +105,7 @@ pub fn peer_token(fd: RawFd) -> Option<[u8; 32]> {
     (r == 0 && len as usize == tok.len()).then_some(tok)
 }
 
-#[cfg(windows)]
+#[cfg(not(target_os = "macos"))]
 pub fn pid_path(pid: i32) -> Option<String> {
     crate::procs::exe_path(pid)
 }
@@ -110,6 +131,15 @@ pub fn parent_pid(pid: i32) -> Option<i32> {
     let size = std::mem::size_of::<libc::proc_bsdinfo>() as i32;
     let n = unsafe { libc::proc_pidinfo(pid, libc::PROC_PIDTBSDINFO, 0, &mut info as *mut _ as *mut _, size) };
     (n == size).then_some(info.pbi_ppid as i32)
+}
+
+/// Parent pid, or None for a gone process / pid 1.
+#[cfg(target_os = "linux")]
+pub fn parent_pid(pid: i32) -> Option<i32> {
+    if pid <= 1 {
+        return None;
+    }
+    crate::procs::parent(pid)
 }
 
 #[cfg(windows)]
@@ -149,7 +179,7 @@ pub fn ancestry(pid: i32) -> Vec<i32> {
     out
 }
 
-/// `pid` and its ancestors, nearest first (bounded, stops at launchd).
+/// `pid` and its ancestors, nearest first (bounded, stops at launchd or init).
 #[cfg(unix)]
 pub fn ancestry(pid: i32) -> Vec<i32> {
     let mut out = vec![pid];
@@ -204,7 +234,7 @@ impl GuiIdentity {
         if let Some(req) = &self.requirement {
             return codesign::satisfies(pid, token, req);
         }
-        is_gui_name(exe)
+        !cfg!(target_os = "linux") && is_gui_name(exe)
     }
 }
 
@@ -212,11 +242,12 @@ impl GuiIdentity {
 /// (None for an unsigned build). A code-signing identifier matches a process signed with that
 /// identifier by the same team; an absolute path matches that executable, but only when the
 /// daemon itself is unsigned (dev builds and tests), since any user process can sit at a path.
+/// Linux daemons are all unsigned, so there a path matches in debug builds only.
 pub fn trusted_client(entries: &[String], exe: &str, pid: i32, token: Option<&[u8; 32]>, team: Option<&str>) -> Option<String> {
     let team = team.filter(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric()));
     entries.iter().map(|e| e.trim()).find(|e| {
         if std::path::Path::new(e).is_absolute() {
-            return team.is_none() && canon(exe) == canon(e);
+            return team.is_none() && cfg!(any(not(target_os = "linux"), debug_assertions)) && canon(exe) == canon(e);
         }
         let Some(team) = team else { return false };
         let valid = !e.is_empty() && e.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'));
@@ -239,8 +270,9 @@ pub fn is_gui(exe: &str, app_path: Option<&str>) -> bool {
     }
 }
 
-/// No code-signature checks on Windows yet: no signed identity, no requirement, nothing
-/// satisfies one (so the GUI is matched by name and `agents.trusted_clients` by path).
+/// No code-signature checks on Windows or Linux yet: no signed identity, no requirement, nothing
+/// satisfies one (so on Windows the GUI is matched by name and `agents.trusted_clients` by path;
+/// on Linux nobody is the GUI, see the module docs).
 #[cfg(not(target_os = "macos"))]
 pub mod codesign {
     pub fn own_identity() -> Option<(String, Option<String>)> {
@@ -339,6 +371,20 @@ mod tests {
             assert!(!is_gui_name(r"C:\x\midna.exe"));
             assert!(!is_gui_name(r"C:\x\midna-app.exe.evil"));
         }
+    }
+
+    /// Until something tells the owner's app from an agent on Linux, its name must not.
+    #[test]
+    fn on_linux_no_name_makes_a_caller_the_gui() {
+        let me = std::process::id() as i32;
+        let by_name = GuiIdentity::default();
+        for exe in ["/usr/bin/midna-app", "/opt/midna/midna-app", "/x/Midna.app/Contents/MacOS/midna-app"] {
+            assert_eq!(by_name.matches(exe, me, None), !cfg!(target_os = "linux"), "{exe}");
+        }
+        assert!(!by_name.matches("/usr/bin/midna", me, None));
+        // Tests and debug builds say which executable is the human's.
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        assert!(GuiIdentity { app_path: Some(exe.clone()), requirement: None }.matches(&exe, me, None));
     }
 
     #[test]

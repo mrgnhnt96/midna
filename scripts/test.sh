@@ -43,7 +43,7 @@ case "$(uname -s)" in
     ;;
 esac
 if ! command -v lockf >/dev/null 2>&1; then
-  # No lockf (Git Bash on Windows): a lock directory holding its owner's pid. A dead owner's
+  # No lockf (Git Bash on Windows, Linux): a lock directory holding its owner's pid. A dead owner's
   # lock is taken over.
   waited=
   until mkdir "$LOCK.d" 2>/dev/null; do

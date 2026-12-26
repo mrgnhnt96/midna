@@ -59,6 +59,7 @@ pub fn zombie_children() -> Vec<Zombie> {
     children(me).into_iter().filter_map(|pid| zombie(pid, me)).collect()
 }
 
+#[cfg(target_os = "macos")]
 fn children(ppid: i32) -> Vec<i32> {
     let n = unsafe { libc::proc_listchildpids(ppid, std::ptr::null_mut(), 0) };
     if n <= 0 {
@@ -71,17 +72,36 @@ fn children(ppid: i32) -> Vec<i32> {
     buf
 }
 
+#[cfg(target_os = "linux")]
+fn children(ppid: i32) -> Vec<i32> {
+    crate::procs::all_pids().into_iter().filter(|&p| crate::procs::stat(p).is_some_and(|s| s.ppid == ppid)).collect()
+}
+
+/// `pid` as a [`Zombie`] if it is one and `parent` is its parent.
+#[cfg(target_os = "linux")]
+fn zombie(pid: i32, parent: i32) -> Option<Zombie> {
+    let s = crate::procs::stat(pid)?;
+    (s.state == 'Z' && s.ppid == parent).then(|| Zombie { pid, start: s.started(), name: s.comm })
+}
+
 // `struct kinfo_proc` from <sys/sysctl.h> (the same on arm64 and x86_64). libproc can't see a
 // zombie (proc_pidinfo fails), but this sysctl, which ps uses, still can. The libc crate doesn't
 // declare the struct, so it's read at its offsets, and `p_pid` is checked to match first.
+#[cfg(target_os = "macos")]
 const KINFO_SIZE: usize = 648;
+#[cfg(target_os = "macos")]
 const KP_STARTTIME: usize = 0; // kp_proc.p_starttime: struct timeval
+#[cfg(target_os = "macos")]
 const KP_STAT: usize = 36; // kp_proc.p_stat
+#[cfg(target_os = "macos")]
 const KP_PID: usize = 40; // kp_proc.p_pid
+#[cfg(target_os = "macos")]
 const KP_COMM: usize = 243; // kp_proc.p_comm: char[MAXCOMLEN + 1]
+#[cfg(target_os = "macos")]
 const KP_PPID: usize = 560; // kp_eproc.e_ppid
 
 /// `pid` as a [`Zombie`] if it is one and `parent` is its parent.
+#[cfg(target_os = "macos")]
 fn zombie(pid: i32, parent: i32) -> Option<Zombie> {
     let mut buf = [0u8; KINFO_SIZE];
     let mut mib = [libc::CTL_KERN, libc::KERN_PROC, libc::KERN_PROC_PID, pid];

@@ -200,7 +200,7 @@ fn set_cloexec(fd: RawFd, on: bool) {
 }
 
 #[cfg(unix)]
-fn fd_rdev(fd: RawFd) -> Option<(u16, u64)> {
+fn fd_rdev(fd: RawFd) -> Option<(libc::mode_t, u64)> {
     let mut st: libc::stat = unsafe { std::mem::zeroed() };
     (unsafe { libc::fstat(fd, &mut st) } == 0).then_some((st.st_mode & libc::S_IFMT, st.st_rdev as u64))
 }

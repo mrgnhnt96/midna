@@ -10,7 +10,9 @@ use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
 #[cfg(unix)]
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(target_os = "macos")]
+use std::time::Instant;
 
 #[cfg(windows)]
 #[path = "pty_windows.rs"]
@@ -20,10 +22,10 @@ pub use windows::{FILES as CONPTY_FILES, HOST_EXITED, Master, Owner, Spawned, Wr
 
 /// The most unread input a terminal holds. macOS stops taking a write here, wherever in the
 /// write that falls.
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 const INPUT_ROOM: usize = 1022;
 /// How long a write waits for an app that has stopped reading its input.
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 const ROOM_WAIT: Duration = Duration::from_secs(2);
 
 /// Inherited variables that would confuse programs in a fresh terminal (e.g. Claude Code
@@ -190,6 +192,8 @@ fn spawn_once(argv: &[String], cwd: &str, env: &[(String, String)], cols: u16, r
     let Some((prog, args)) = argv.split_first() else {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "empty command"));
     };
+    #[cfg(target_os = "linux")]
+    let desktop = crate::service::desktop_env();
     let _g = SPAWN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
     let (mut m, mut s) = (0, 0);
     let mut ws = libc::winsize { ws_row: rows, ws_col: cols, ws_xpixel: 0, ws_ypixel: 0 };
@@ -212,6 +216,8 @@ fn spawn_once(argv: &[String], cwd: &str, env: &[(String, String)], cols: u16, r
     for k in ENV_SCRUB {
         cmd.env_remove(k);
     }
+    #[cfg(target_os = "linux")]
+    cmd.envs(desktop);
     for (k, v) in env {
         cmd.env(k, v);
     }
@@ -243,7 +249,7 @@ pub fn resize(fd: RawFd, cols: u16, rows: u16) {
 }
 
 /// Bytes the app hasn't read from its input yet.
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn unread_input(fd: RawFd) -> Option<usize> {
     let mut n: libc::c_int = 0;
     (unsafe { libc::ioctl(fd, libc::FIONREAD, &mut n) } == 0).then_some(n as usize)
@@ -252,7 +258,10 @@ fn unread_input(fd: RawFd) -> Option<usize> {
 /// Wait for room for all of `len` bytes. A key's escape sequence that doesn't fit is cut where
 /// the room ends: an app that's behind reads `ESC [` of `ESC [ 3 ~`, gives up on it and takes the
 /// `3~` that follows for typing.
-#[cfg(unix)]
+///
+/// Not on Linux: the kernel keeps what doesn't fit and passes it on as the app reads, and
+/// FIONREAD on a master counts the terminal's output there, not the app's unread input.
+#[cfg(target_os = "macos")]
 fn wait_for_room(fd: RawFd, len: usize) {
     let by = Instant::now() + ROOM_WAIT;
     while unread_input(fd).is_some_and(|n| n + len > INPUT_ROOM) && Instant::now() < by {
@@ -260,10 +269,22 @@ fn wait_for_room(fd: RawFd, len: usize) {
     }
 }
 
+/// Nothing has the terminal open any more. Linux takes a write to it all the same, and drops it.
+#[cfg(target_os = "linux")]
+fn hung_up(fd: RawFd) -> bool {
+    let mut p = libc::pollfd { fd, events: 0, revents: 0 };
+    unsafe { libc::poll(&mut p, 1, 0) > 0 && p.revents & libc::POLLHUP != 0 }
+}
+
 /// Write everything (the master fd is blocking; retries on EINTR/EAGAIN), in one piece if it can
 /// be.
 #[cfg(unix)]
 pub fn write_all(fd: RawFd, mut b: &[u8]) -> bool {
+    #[cfg(target_os = "linux")]
+    if hung_up(fd) {
+        return false;
+    }
+    #[cfg(target_os = "macos")]
     if b.len() <= INPUT_ROOM {
         wait_for_room(fd, b.len());
     }
@@ -325,12 +346,24 @@ mod tests {
             std::thread::sleep(Duration::from_millis(2));
             let n = unsafe { libc::read(slave.as_raw_fd(), buf.as_mut_ptr() as *mut _, buf.len()) };
             assert!(n > 0);
-            assert_eq!(n as usize % KEY.len(), 0, "a read ended inside a key, {total} bytes in");
+            if cfg!(target_os = "macos") {
+                assert_eq!(n as usize % KEY.len(), 0, "a read ended inside a key, {total} bytes in");
+            }
             total += n as usize;
         }
         assert!(writer.join().unwrap());
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_terminal_nothing_has_open_takes_no_input() {
+        let (master, slave) = raw_pty();
+        assert!(write_all(master.as_raw_fd(), b"x"));
+        drop(slave);
+        assert!(!write_all(master.as_raw_fd(), b"x"));
+    }
+
+    #[cfg(target_os = "macos")]
     #[test]
     fn an_app_that_stops_reading_doesnt_hold_a_write_forever() {
         let (master, _slave) = raw_pty();

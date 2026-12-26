@@ -622,7 +622,7 @@ fn open_folder(a: &Args, path: &str) -> Res {
     if a.pos.len() > 1 {
         return Err(Fail::Usage(format!("one folder at a time: `midna {path}`")));
     }
-    if cfg!(windows) {
+    if cfg!(not(target_os = "macos")) {
         return Err(Fail::Usage(format!("`midna {path}` opens a folder in the app on macOS only for now; use `midna open --cwd {path}`")));
     }
     let abs = std::fs::canonicalize(path).map_err(|e| Fail::Usage(format!("{path}: {e}")))?;
@@ -997,6 +997,10 @@ fn permissions(a: &Args, out: OutFn) -> Res {
         "open" => {
             let name = a.need(2, midna_proto::wording::os("permission (accessibility|notifications|login-items)", "permission (notifications|login-items)"))?;
             let names = midna_proto::wording::os("accessibility, notifications, login-items", "notifications, login-items");
+            #[cfg(target_os = "linux")]
+            if ["notifications", "login-items", "login"].contains(&name) {
+                return Err(Fail::Usage(format!("Linux has no settings page midna can open for {name}; see `midna permissions`")));
+            }
             let url = permission_pane(name).ok_or_else(|| Fail::Usage(format!("unknown permission `{name}`; one of {names}")))?;
             // Opening a pane grants nothing; the human decides there.
             #[cfg(not(windows))]
@@ -1006,7 +1010,7 @@ fn permissions(a: &Args, out: OutFn) -> Res {
             #[cfg(windows)]
             cmd.args(["/C", "start", ""]);
             let ok = cmd.arg(url).status().is_ok_and(|s| s.success());
-            out(&json!({ "ok": ok, "url": url }), &|_| println!("opened {} → {name}", midna_proto::wording::os("System Settings", "Windows Settings")));
+            out(&json!({ "ok": ok, "url": url }), &|_| println!("opened {} → {name}", midna_proto::wording::os("System Settings", midna_proto::pc!("Windows Settings", "Settings"))));
         }
         other => return Err(Fail::Usage(format!("unknown permissions subcommand `{other}`"))),
     }
@@ -1023,8 +1027,14 @@ fn permission_pane(name: &str) -> Option<&'static str> {
     })
 }
 
+/// None on Linux: midnad's `permissions::pane_url` has none either.
+#[cfg(target_os = "linux")]
+fn permission_pane(_name: &str) -> Option<&'static str> {
+    None
+}
+
 /// Same URLs as midnad's `permissions::pane_url`.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn permission_pane(name: &str) -> Option<&'static str> {
     Some(match name {
         "accessibility" => "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
@@ -1371,6 +1381,7 @@ fn keep_awake(a: &Args, out: OutFn) -> Res {
         "mode" => Some(json!({ "mode": a.need(2, "mode (with_work or always)")? })),
         "battery" => Some(json!({ "min_battery": a.need(2, "percent")? })),
         "linger" => Some(json!({ "linger_mins": a.need(2, "minutes")? })),
+        "wake" if cfg!(target_os = "linux") => return Err(Fail::Usage("waking the PC for scheduled work isn't on Linux yet".into())),
         "wake" => match a.pos.get(2).map(String::as_str).unwrap_or("status") {
             "status" => None,
             "on" => Some(json!({ "wake": true })),

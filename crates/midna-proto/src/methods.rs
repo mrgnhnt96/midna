@@ -726,11 +726,13 @@ pub struct NotifyMedia {
     pub name: String,
     pub path: String,
     #[cfg_attr(target_os = "macos", doc = "Ships with midna or macOS (can't be removed).")]
-    #[cfg_attr(not(target_os = "macos"), doc = "Ships with midna or Windows (can't be removed).")]
+    #[cfg_attr(windows, doc = "Ships with midna or Windows (can't be removed).")]
+    #[cfg_attr(target_os = "linux", doc = "Ships with midna or Linux (can't be removed).")]
     #[serde(default)]
     pub builtin: bool,
     #[cfg_attr(target_os = "macos", doc = "Which set a built-in sound belongs to: `twilight` (midna's own) or `macos`.")]
-    #[cfg_attr(not(target_os = "macos"), doc = "Which set a built-in sound belongs to: `twilight` (midna's own) or `windows`.")]
+    #[cfg_attr(windows, doc = "Which set a built-in sound belongs to: `twilight` (midna's own) or `windows`.")]
+    #[cfg_attr(target_os = "linux", doc = "Which set a built-in sound belongs to: `twilight` (midna's own) or `linux`.")]
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub set: String,
     /// Settings that use it now.
@@ -749,7 +751,8 @@ pub struct NotifyMediaResult {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 pub struct NotifyImportParams {
     #[cfg_attr(target_os = "macos", doc = "Absolute path to a sound (aiff, aif, wav, mp3, m4a, caf; up to 10 MB) or an image (png,")]
-    #[cfg_attr(not(target_os = "macos"), doc = "Absolute path to a sound (wav; up to 10 MB) or an image (png,")]
+    #[cfg_attr(windows, doc = "Absolute path to a sound (wav; up to 10 MB) or an image (png,")]
+    #[cfg_attr(target_os = "linux", doc = "Absolute path to a sound (wav, ogg, oga; up to 10 MB) or an image (png,")]
     /// jpg, jpeg, gif; up to 10 MB). The file is copied; the original can go.
     pub path: String,
     /// Use it right away for these settings, e.g. `["notify.sound.approval"]` or `["notify.image"]`.
@@ -851,8 +854,10 @@ pub struct NotifyPlayParams {
     /// A kind, to play its sound at its volume: a notification category (approval, failed, …)
     #[cfg_attr(target_os = "macos", doc = "or a sound effect (approved, denied, queue_sent, …). Or a sound's name: a macOS sound")]
     #[cfg_attr(target_os = "macos", doc = "(Glass, Pop, …) or an imported file's name (see notify.media).")]
-    #[cfg_attr(not(target_os = "macos"), doc = "or a sound effect (approved, denied, queue_sent, …). Or a sound's name: a Windows sound")]
-    #[cfg_attr(not(target_os = "macos"), doc = "(chimes, tada, …) or an imported file's name (see notify.media).")]
+    #[cfg_attr(windows, doc = "or a sound effect (approved, denied, queue_sent, …). Or a sound's name: a Windows sound")]
+    #[cfg_attr(windows, doc = "(chimes, tada, …) or an imported file's name (see notify.media).")]
+    #[cfg_attr(target_os = "linux", doc = "or a sound effect (approved, denied, queue_sent, …). Or a sound's name: a Linux sound")]
+    #[cfg_attr(target_os = "linux", doc = "(message, bell, …) or an imported file's name (see notify.media).")]
     pub sound: String,
     /// 0–100 instead of the kind's volume (still scaled by `notify.volume`).
     #[serde(default, skip_serializing_if = "Option::is_none")]

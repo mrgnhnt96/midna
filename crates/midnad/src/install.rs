@@ -160,7 +160,7 @@ pub fn install_self(home: &Path) -> std::io::Result<Installed> {
 
 /// Make `bin/current` a real directory. An old symlink to `bin/<version>-<hash>/` is replaced
 /// by a directory holding the same builds (hard links), swapped in atomically where the volume
-/// allows (`renamex_np` RENAME_SWAP on APFS), so `bin/current/midnad` never goes missing.
+/// allows (`renamex_np` RENAME_SWAP on APFS, `renameat2` RENAME_EXCHANGE on Linux), so `bin/current/midnad` never goes missing.
 /// Returns whether it migrated.
 fn ensure_current_dir(root: &Path) -> std::io::Result<bool> {
     let cur = root.join("current");
@@ -198,6 +198,17 @@ fn ensure_current_dir(root: &Path) -> std::io::Result<bool> {
 }
 
 /// Exchange two entries on one volume atomically.
+#[cfg(target_os = "linux")]
+fn swap(a: &Path, b: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    let a = std::ffi::CString::new(a.as_os_str().as_bytes())?;
+    let b = std::ffi::CString::new(b.as_os_str().as_bytes())?;
+    let r = unsafe { libc::renameat2(libc::AT_FDCWD, a.as_ptr(), libc::AT_FDCWD, b.as_ptr(), libc::RENAME_EXCHANGE) };
+    if r == 0 { Ok(()) } else { Err(std::io::Error::last_os_error()) }
+}
+
+/// Exchange two entries on one volume atomically.
+#[cfg(target_os = "macos")]
 fn swap(a: &Path, b: &Path) -> std::io::Result<()> {
     use std::os::unix::ffi::OsStrExt;
     unsafe extern "C" {

@@ -4,8 +4,8 @@
 //! receiver reviews each against its own state and applies only what the review marks `+`.
 //! Rules, triggers and human-only settings take the human; triggers arrive turned off.
 //!
-//! Unix only: Nearby isn't on Windows yet (`src/nearby_windows.rs`).
-#![cfg(unix)]
+//! macOS only: Nearby is nowhere else yet (`src/nearby_none.rs`).
+#![cfg(target_os = "macos")]
 mod common;
 use common::*;
 use midna_proto::Actor;

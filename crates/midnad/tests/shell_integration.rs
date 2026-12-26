@@ -127,7 +127,9 @@ fn fish_keeps_the_shims_first_and_routes_aliases() {
     std::fs::create_dir_all(h.root.join("home/.config/fish")).unwrap();
     h.file("home/.config/fish/config.fish", &format!("set -gx PATH {} /usr/bin /bin\nalias codex='~/tools/codex --yolo'\n", h.p("realbin")));
     // fish fires its prompt events only on a terminal: `script` gives it one.
-    let out = h.run("/usr/bin/script", &["-q", "/dev/null", &fish, "-il"], &[("XDG_DATA_DIRS", format!("{}:/usr/local/share:/usr/share", h.p("mid")))], "claude a\ncodex b\necho xdg=(set -q XDG_DATA_DIRS; and echo set; or echo unset)\nexit\n");
+    let run = format!("{fish} -il");
+    let args = if cfg!(target_os = "linux") { vec!["-q", "-c", &run, "/dev/null"] } else { vec!["-q", "/dev/null", &fish, "-il"] };
+    let out = h.run("/usr/bin/script", &args, &[("XDG_DATA_DIRS", format!("{}:/usr/local/share:/usr/share", h.p("mid")))], "claude a\ncodex b\necho xdg=(set -q XDG_DATA_DIRS; and echo set; or echo unset)\nexit\n");
     assert!(out.contains("SHIM claude real= args=a"), "PATH, after config.fish rebuilt it:\n{out}");
     assert!(out.contains(&format!("SHIM codex real={} args=--yolo b", h.p("home/tools/codex"))), "an alias to a full path:\n{out}");
     assert!(out.contains("xdg=unset"), "XDG_DATA_DIRS is the user's again:\n{out}");
