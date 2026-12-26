@@ -4,7 +4,8 @@
 # 1. Unzips it and runs `midna-app.exe --install`: the app's folder, the daemon, the Start menu,
 #    Settings > Apps and login entries, and the midna command on the user's Path.
 # 2. Ends midnad and runs the login entry's own command, as signing in does: midnad is back.
-# 3. Starts the app and waits for its window.
+# 3. Starts the app and waits for its window. midnad takes it for the owner's app, and takes a copy
+#    of midna.exe named midna-app.exe for an agent.
 # 4. Opens a terminal with the installed midna command and reads what it printed.
 # 5. Runs the Settings > Apps uninstall command: everything step 1 added is gone, no Midna process
 #    is left, and the home (the person's projects and settings) stays.
@@ -107,6 +108,18 @@ try {
     Wait-For 'the terminal shows what its program printed' 60 { (& $cli read $id --screen | Out-String) -match '40217' }
     Check 'the terminal keeper holds it' ((Processes 'midna-pty' "$midnaHome\bin").Count -gt 0)
     Check 'the app is still running' (-not $gui.HasExited)
+
+    Write-Host '==> Only the app is the owner'
+    # midnad says so in its log when something named midna-app.exe isn't the owner's app.
+    $refusals = { @(Get-Content "$midnaHome\midnad.log" | Where-Object { $_ -match "gets an agent's role" }) }
+    $record = Get-Content "$midnaHome\app.json" -Raw | ConvertFrom-Json
+    Check 'the install recorded the app' ($record.path -eq $app -and $record.version -eq $Version -and $record.sha256 -eq (Get-FileHash $app).Hash)
+    Check 'midnad took the app for the owner''s' ((& $refusals).Count -eq 0)
+    New-Item -ItemType Directory "$work\copy" | Out-Null
+    Copy-Item $cli "$work\copy\midna-app.exe"
+    $role = (& "$work\copy\midna-app.exe" call daemon.info | Out-String | ConvertFrom-Json).role
+    Check "a renamed copy of midna.exe is an agent ($role)" ($role -eq 'agent')
+    Wait-For 'midnad.log says why' 10 { (& $refusals) -match "isn't the installed app" }
 
     Write-Host '==> Uninstall'
     Check 'the uninstall command exits 0' ((Run-Entry $entry.QuietUninstallString) -eq 0)

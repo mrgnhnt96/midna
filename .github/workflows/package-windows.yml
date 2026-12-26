@@ -34,7 +34,10 @@ on:
       - crates/midna-app/src/nonmac/install.rs
       - crates/midna-app/src/update_windows.rs
       - crates/midna-app/src/updater.rs
+      - crates/midna-proto/src/install_record.rs
       - crates/midnad/src/install_windows.rs
+      - crates/midnad/src/peer_windows.rs
+      - crates/midnad/src/terminal_jobs_windows.rs
 
 permissions:
   contents: read

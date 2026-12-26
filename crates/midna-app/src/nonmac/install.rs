@@ -957,13 +957,18 @@ pub fn place() -> Option<i32> {
         crate::lifecycle::log(&format!("launch from {}: {step:?} ({} in {})", bundle.display(), installed.as_deref().map_or("nothing", |v| if v.is_empty() { "a build" } else { v }), dest.display()));
     }
     let r = match step {
-        Placement::Here => return None,
+        Placement::Here => {
+            // Usually there already: this is for an install made by a build that didn't write it.
+            crate::update_windows::record_app(&bundle, &midna_proto::paths::midna_home());
+            return None;
+        }
         Placement::StartInstalled => start_installed(&dest),
         Placement::Newer(v) => Err(newer_installed(&v, &dest)),
         Placement::Install => foreign_files(&bundle)
             .and_then(|()| quit_running())
             .and_then(|()| crate::update_windows::swap_in(&bundle, &dest).map_err(|e| format!("Couldn't install {name} in {}: {e}", dest.display())))
             .and_then(|()| {
+                crate::update_windows::record_app(&dest, &midna_proto::paths::midna_home());
                 leave_install_note(&dest);
                 start_installed(&dest)
             }),
@@ -1074,6 +1079,7 @@ pub fn install_main(bundle: &Path) -> i32 {
     };
     let home = midna_proto::paths::midna_home();
     let _ = std::fs::create_dir_all(&home);
+    crate::update_windows::record_app(&target, &home);
     match install_daemon(&target, &home) {
         Ok(d) => say(format!("midnad: {}", d.display())),
         Err(e) => fail(format!("midnad: {e}")),

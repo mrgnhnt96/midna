@@ -11,6 +11,8 @@ pub mod error;
 #[cfg(target_os = "linux")]
 pub mod freedesktop;
 pub mod image_chips;
+#[cfg(any(windows, test))]
+pub mod install_record;
 pub mod ipc;
 pub mod frame;
 pub mod keep_awake;

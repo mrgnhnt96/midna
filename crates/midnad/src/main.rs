@@ -168,6 +168,11 @@ fn main() {
             eprintln!("midnad: built without MIDNA_UPDATE_PUBKEY, so no app is the owner's and owner-only calls are refused to everyone");
         }
     }
+    // The jobs of the terminals a last midnad left running (terminal_jobs_windows.rs).
+    #[cfg(windows)]
+    if let Err(e) = midnad::terminal_jobs_windows::hold(&cfg.home) {
+        eprintln!("midnad: can't open the running terminals' jobs ({e}), so nobody gets the owner's role until it can");
+    }
     match midnad::start_with(cfg.clone(), resume) {
         Ok(h) => {
             let c = &h.daemon.cfg;

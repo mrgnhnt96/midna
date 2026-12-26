@@ -59,6 +59,10 @@ pub mod panic;
 pub mod peer;
 #[cfg(target_os = "linux")]
 pub mod peer_linux;
+#[cfg(windows)]
+pub mod peer_windows;
+#[cfg(windows)]
+pub mod terminal_jobs_windows;
 pub mod policy;
 pub mod procs;
 pub mod producers;
