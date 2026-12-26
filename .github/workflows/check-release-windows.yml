@@ -9,6 +9,7 @@ name: Check a release (Windows)
 #              and is signed by a key the apps accept
 #   released   install it; run the real Claude Code in a terminal; the app may make owner-only
 #              calls and a renamed copy may not; uninstall it
+#   entries    every entry the install makes, and that the uninstall removes them
 #   old-build  the release's own source, built as a version older than any release. It's only ever
 #              an artifact of this run: never publish it
 #   update     install that build and let it update itself, from the real feed, to the release
@@ -97,9 +98,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download the release
         run: gh release download "v$env:VERSION" --pattern '*-windows-x86_64.zip' --dir release
-      - name: Everything the install adds and the uninstall removes
-        shell: pwsh
-        run: packaging/e2e/install-check-windows.ps1 -Zip "release/Midna-$env:VERSION-windows-x86_64.zip" -Version $env:VERSION
       - name: Install
         run: packaging/e2e/release-check-windows.ps1 install -Version $env:VERSION -Shots shots -Zip "release/Midna-$env:VERSION-windows-x86_64.zip"
       - name: Claude Code in a terminal
@@ -115,6 +113,23 @@ jobs:
         with:
           name: screenshots-released
           path: shots/
+
+  # On its own runner: an uninstall leaves Midna's home, and both checks need a PC that never had one.
+  entries:
+    needs: files
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.files.outputs.version }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the release
+        run: gh release download "v$env:VERSION" --pattern '*-windows-x86_64.zip' --dir release
+      - name: Everything the install adds and the uninstall removes
+        run: packaging/e2e/install-check-windows.ps1 -Zip "release/Midna-$env:VERSION-windows-x86_64.zip" -Version $env:VERSION
 
   # As in package-windows.yml's build job.
   old-build:
