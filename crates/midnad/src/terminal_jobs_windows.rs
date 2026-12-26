@@ -6,7 +6,9 @@
 //! second job before it starts its shell, one that doesn't allow leaving: everything the terminal
 //! ever starts is in it for good, whoever its parent was and however it was started.
 //! `peer_windows.rs` refuses the owner's role to whatever is in one. The jobs end nothing and
-//! limit nothing.
+//! limit nothing else. One cost: a process that is already out of the terminal's own job (Git Bash
+//! starts its programs that way) and asks for CREATE_BREAKAWAY_FROM_JOB gets "access denied", as
+//! in any job that doesn't allow it, and has to start its child without.
 //!
 //! They have names, so that the next midnad of the home finds them, and each keeper holds a
 //! handle to its own, because a job's name goes with its last handle, even while processes are
