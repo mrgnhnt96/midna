@@ -274,7 +274,7 @@ fn sh_c(cmd: &str) -> Vec<String> {
 
 /// An interactive shell and the text its prompt ends with.
 fn interactive() -> (Vec<String>, char) {
-    if cfg!(windows) { (vec![common::sh(), "-i".into()], '$') } else { (vec!["/bin/zsh".into(), "-f".into()], '%') }
+    if cfg!(target_os = "macos") { (vec!["/bin/zsh".into(), "-f".into()], '%') } else { (vec![common::sh(), "-i".into()], '$') }
 }
 
 fn strs(v: &[String]) -> Vec<&str> {
@@ -459,8 +459,9 @@ fn watchdog_falls_back_when_the_new_binary_dies() {
     let pid0 = d.info()["pid"].as_i64().unwrap();
     let hup = d.path("hup");
     let (loop_id, loop_pid) = open(&mut c, "monitor", &["/bin/sh", "-c", &counter_cmd(&hup)]);
-    let (sh_id, _) = open(&mut c, "shell", &["/bin/zsh", "-f"]);
-    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains('%').then_some(()));
+    let (shell, prompt) = interactive();
+    let (sh_id, _) = open(&mut c, "shell", &strs(&shell));
+    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains(prompt).then_some(()));
     // Passes the selftest (delegates to the real binary), then dies instead of resuming.
     let dies = d.path("dies");
     std::fs::write(&dies, format!("#!/bin/sh\n[ \"$1\" = --selftest ] && exec {} --selftest\necho 'v2 crashed: simulated' >&2\nexit 7\n", d.path("v1"))).unwrap();
@@ -1021,8 +1022,9 @@ fn installed_restart_runs_the_new_build_at_the_fixed_path() {
     let id = info["build_id"].as_str().unwrap().to_string();
     assert!(id.len() == 16 && id.chars().all(|c| c.is_ascii_hexdigit()), "{info}");
     let mut c = d.human();
-    let (sh_id, sh_pid) = open(&mut c, "shell", &["/bin/zsh", "-f"]);
-    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains('%').then_some(()));
+    let (shell, prompt) = interactive();
+    let (sh_id, sh_pid) = open(&mut c, "shell", &strs(&shell));
+    wait_for(10, "prompt", || screen(&mut c, &sh_id).contains(prompt).then_some(()));
     // A new build (another file with the same bytes) goes in over the fixed path.
     let new = d.home.join("bin/current/.midnad.new");
     std::fs::copy(built(), &new).unwrap();

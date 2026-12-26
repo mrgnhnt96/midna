@@ -13,6 +13,13 @@ fn set_soft(n: u64) {
     assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &r) }, 0, "{}", std::io::Error::last_os_error());
 }
 
+/// The soft limit that leaves room for exactly `room` more handles. The limit is on a handle's
+/// number, not on how many are open, so one inherited above it (CI runners pass some) takes no room.
+fn limit_for(room: usize) -> u64 {
+    let free = (0..).filter(|fd| unsafe { libc::fcntl(*fd, libc::F_GETFD) } == -1);
+    free.take(room).last().unwrap() as u64 + 1
+}
+
 fn start() -> std::io::Result<pty::Spawned> {
     pty::spawn(&["/usr/bin/true".to_string()], "/", &[], 80, 24, 0)
 }
@@ -29,7 +36,7 @@ fn out_of_handles_fails_clearly_without_leaking_then_raise_recovers() {
     // exec-error pipe.
     for room in 1..=4 {
         let open = fd_limit::open_count().unwrap();
-        set_soft((open + room) as u64);
+        set_soft(limit_for(room));
         let r = start();
         set_soft(after);
         let e = r.err().unwrap_or_else(|| panic!("started with room for only {room} more handles"));

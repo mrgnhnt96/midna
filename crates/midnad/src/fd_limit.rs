@@ -42,6 +42,12 @@ pub fn open_count() -> Option<usize> {
     std::fs::read_dir(dir).ok().map(|d| d.count().saturating_sub(1))
 }
 
+/// Whether this process can open `n` more files (no, when it can't tell).
+#[cfg(target_os = "linux")]
+pub fn room_for(n: usize) -> bool {
+    open_count().zip(soft_limit()).is_some_and(|(open, limit)| (open + n) as u64 <= limit)
+}
+
 /// Out of file handles: this process (EMFILE) or the whole system (ENFILE).
 #[cfg(unix)]
 pub fn exhausted(e: &io::Error) -> bool {
@@ -55,7 +61,7 @@ pub fn explain(e: io::Error) -> io::Error {
         return e;
     }
     let msg = match e.raw_os_error() {
-        Some(libc::ENFILE) => "the Mac is out of file handles (ENFILE): too many files open system-wide".to_string(),
+        Some(libc::ENFILE) => format!("the {} is out of file handles (ENFILE): too many files open system-wide", midna_proto::wording::MAC),
         _ => {
             let open = open_count().map_or("?".into(), |n| n.to_string());
             let limit = soft_limit().map_or("?".into(), |n| n.to_string());

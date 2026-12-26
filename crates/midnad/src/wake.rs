@@ -203,8 +203,9 @@ fn ident(d: &Daemon) -> Option<String> {
     if d.wake.inner().fake.is_some() {
         return Some("com.mrgnhnt.midna.test".into());
     }
-    // Windows: no scheduled wake yet (it would be a waitable timer that resumes the PC).
-    if cfg!(windows) {
+    // No scheduled wake elsewhere yet (Windows: a waitable timer that resumes the PC; Linux: an RTC
+    // alarm, which takes root).
+    if !cfg!(target_os = "macos") {
         return None;
     }
     let name = d.cfg.home.file_name()?.to_str()?;
@@ -242,6 +243,7 @@ pub fn sync(d: &Daemon, on: bool, want: Option<&(i64, String)>, now: i64) -> Kee
     let ready = i.ready;
     let Some(id) = id.clone().filter(|_| ready) else {
         let line = match (on, &id) {
+            (_, None) if cfg!(target_os = "linux") => "Scheduled wake isn't on Linux yet".to_string(),
             (_, None) => "Scheduled wake needs Midna's own daemon".to_string(),
             (false, _) => "Off (midna keep-awake wake on)".to_string(),
             (true, _) => "Needs a one-time admin grant: midna keep-awake wake setup".to_string(),

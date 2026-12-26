@@ -74,7 +74,13 @@ fn with_a_monitor_watching_it_asks_the_monitor_instead_and_logs_its_verdict() {
     let dm = d.daemon();
     let mut h = d.human();
     let opener = opener(&d, &mut h);
-    let monitor = open(&mut h);
+    // Linux: `cat`, since dash's errors about the note land in the middle of its echo.
+    let monitor = if cfg!(target_os = "linux") {
+        let s = call(&mut h, "session.open", json!({ "kind": "shell", "cwd": tmp(), "command": [sh(), "-c", "stty -echo; exec cat"] }));
+        s["id"].as_str().unwrap().to_string()
+    } else {
+        open(&mut h)
+    };
     // The monitor's terminal runs an agent (only an agent tab monitors).
     dm.core().state.session_mut(&monitor).unwrap().agent = Some(midna_proto::AgentKind::Claude);
     call(&mut h, "session.monitor_grant", json!({ "id": monitor, "scope": "all" }));

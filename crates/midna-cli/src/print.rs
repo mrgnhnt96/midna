@@ -420,7 +420,7 @@ pub fn keep_awake(v: &Value) {
     if let Some(since) = v["held_since"].as_str().and_then(midna_proto::time::parse_rfc3339) {
         println!("  {:<8} holding since {}", "held", at12(since));
     }
-    if let Some(line) = v["wake"]["line"].as_str() {
+    if !cfg!(target_os = "linux") && let Some(line) = v["wake"]["line"].as_str() {
         println!("  {:<8} {line}", "wake");
     }
 }
@@ -529,7 +529,7 @@ pub fn system_load(v: &Value) {
     }
     let system = v["system_percent"].as_u64().unwrap_or(0);
     if system > 0 {
-        println!("{} and other users' processes: {system}%", midna_proto::wording::os("macOS", "Windows"));
+        println!("{} and other users' processes: {system}%", midna_proto::wording::os("macOS", midna_proto::pc!("Windows", "Linux")));
     }
     if !top.is_empty() {
         println!("pause one with `midna system pause <terminal>`, stop what it started with `midna system stop <terminal>`");

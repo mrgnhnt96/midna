@@ -39,7 +39,7 @@ fn spec(d: &Daemon, key: &str) -> Result<&'static SettingSpec, RpcError> {
 pub fn list(d: &Daemon) -> R {
     let core = d.core();
     let st = &core.state;
-    ok(st.setting_keys().iter().filter_map(|k| Some(entry(k, st.setting_spec(k)?, st.setting(k)))).collect::<Vec<_>>())
+    ok(st.setting_keys().iter().filter(|k| midna_proto::settings::offered(k)).filter_map(|k| Some(entry(k, st.setting_spec(k)?, st.setting(k)))).collect::<Vec<_>>())
 }
 
 pub fn get(d: &Daemon, p: SettingKeyParams) -> R {

@@ -4,8 +4,11 @@
 //!   midnad --upgrade-to PATH      ask the running daemon to upgrade in place (daemon.upgrade)
 //!   midnad --install-self         rename this binary over $MIDNA_HOME/bin/current/midnad, the one path
 //!                                 midnad runs from (the build it replaces stays as midnad.prev)
-//!   midnad --launchd              how launchd starts us (SMAppService plist in Midna.app): foreground,
-//!                                 output to $MIDNA_HOME/midnad.log, and hand off to bin/current/midnad
+//!   midnad --launchd              how launchd starts us (SMAppService plist in Midna.app), and systemd on
+//!                                 Linux: foreground, output to $MIDNA_HOME/midnad.log, and hand off to
+//!                                 bin/current/midnad
+//!   midnad --install-service      Linux: --install-self, and start it at sign-in as a systemd user service
+//!   midnad --remove-service       Linux: stop that service and remove it
 //!   midnad --selftest             upgrade preflight: print {"ok":true,"handoff_versions":[..]}
 //!   midnad --resume FILE [--fallback]   (internal) the new image after an upgrade execv
 //!   midnad --upgrade-watchdog FILE      (internal) fallback if the new image doesn't come up
@@ -35,6 +38,8 @@ fn main() {
     let mut passthrough = vec![];
     let (mut resume, mut fallback, mut upgrade_to, mut install) = (None::<String>, false, None::<String>, false);
     let mut launchd = false;
+    #[cfg(target_os = "linux")]
+    let mut service = None::<bool>;
     while let Some(a) = args.next() {
         match a.as_str() {
             "-f" | "--foreground" => foreground = true,
@@ -63,6 +68,10 @@ fn main() {
             "--fallback" => fallback = true,
             "--upgrade-to" => upgrade_to = Some(args.next().unwrap_or_else(|| usage())),
             "--install-self" => install = true,
+            #[cfg(target_os = "linux")]
+            "--install-service" => service = Some(true),
+            #[cfg(target_os = "linux")]
+            "--remove-service" => service = Some(false),
             "--home" => {
                 let h = args.next().unwrap_or_else(|| usage());
                 passthrough.extend(["--home".to_string(), h.clone()]);
@@ -99,6 +108,17 @@ fn main() {
             }
             Err(e) => {
                 eprintln!("midnad --install-self: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(add) = service {
+        match if add { midnad::service::install(&cfg.home, &cfg.socket) } else { midnad::service::remove() } {
+            Ok(done) => println!("{done}"),
+            Err(e) => {
+                eprintln!("midnad {}: {e}", if add { "--install-service" } else { "--remove-service" });
                 std::process::exit(1);
             }
         }

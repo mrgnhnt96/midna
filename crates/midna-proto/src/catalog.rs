@@ -436,18 +436,18 @@ fn build() -> Vec<MethodSpec> {
              each with the `name` a setting takes and which settings use it. A category's sound, volume and image are the \
              settings `notify.sound.<category>`, `notify.volume.<category>` (0-100, scaled by `notify.volume`) and \
              `notify.image.<category>` (empty = `notify.image`, the image every notification uses).",
-            "The sounds and images notifications can use: midna's Twilight sounds, Windows' own sounds (chimes, tada, …) \
+            concat!("The sounds and images notifications can use: midna's Twilight sounds, ", crate::pc!("Windows' own sounds (chimes, tada, …)", "the desktop's own (message, bell, …)"), " \
              and what the human imported, each with the `name` a setting takes and which settings use it. \
              A category's sound, volume and image are the \
              settings `notify.sound.<category>`, `notify.volume.<category>` (0-100, scaled by `notify.volume`) and \
-             `notify.image.<category>` (empty = `notify.image`, the image every notification uses).")),
+             `notify.image.<category>` (empty = `notify.image`, the image every notification uses)."))),
         m::<NotifyImportParams, NotifyMedia>("notify.import").mutating().d(crate::wording::os(
             "Copy a sound (aiff, wav, mp3, m4a, caf) or image (png, jpg, gif) into midna so notifications can use it, and \
              optionally set it right away (`use_for: [\"notify.sound.approval\"]`). Its `name` is what the settings take. \
              Import what the human points you at (\"use ~/Downloads/ding.mp3 for approvals\"); don't pick sounds for them.",
-            "Copy a sound (wav: Windows plays only WAVs) or image (png, jpg, gif) into midna so notifications can use it, and \
+            concat!("Copy a sound (", crate::pc!("wav: Windows plays only WAVs", "wav, ogg, oga"), ") or image (png, jpg, gif) into midna so notifications can use it, and \
              optionally set it right away (`use_for: [\"notify.sound.approval\"]`). Its `name` is what the settings take. \
-             Import what the human points you at (\"use ~/Downloads/ding.wav for approvals\"); don't pick sounds for them.",
+             Import what the human points you at (\"use ~/Downloads/ding.wav for approvals\"); don't pick sounds for them."),
         )),
         m::<NotifyRemoveParams, NotifyRemoveResult>("notify.remove").mutating().d(
             "Delete an imported sound or image. Settings that used it go back to their defaults."),

@@ -317,7 +317,7 @@ fn a_closed_lid_is_never_woken() {
     assert_eq!((wakes(), cancels()), (1, 1));
     let s = status(&mut h);
     assert!(s["wake"]["next"].is_null() && s["wake"]["reason"].is_null(), "{s}");
-    assert_eq!(s["wake"]["line"], "Not waking the Mac while its lid is closed");
+    assert_eq!(s["wake"]["line"], format!("Not waking the {} while its lid is closed", midna_proto::wording::MAC));
     assert_eq!((wakes(), cancels()), (1, 1));
 
     // Open again, it's scheduled again; a tick alone also cancels it on a closed lid.

@@ -34,15 +34,15 @@ pub mod install;
 pub mod keep_awake;
 #[cfg(target_os = "macos")]
 pub mod lid;
-/// Windows wakes nothing for scheduled work, so its lid is never asked about.
+/// Only a Mac is woken for scheduled work, so no other lid is asked about.
 #[cfg(not(target_os = "macos"))]
 #[path = "lid_none.rs"]
 pub mod lid;
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 pub mod nearby;
-/// Nearby isn't on Windows yet: the same calls, refusing.
-#[cfg(windows)]
-#[path = "nearby_windows.rs"]
+/// Nearby is only on the Mac yet: the same calls, refusing.
+#[cfg(not(target_os = "macos"))]
+#[path = "nearby_none.rs"]
 pub mod nearby;
 pub mod links;
 pub mod local;
@@ -51,6 +51,8 @@ pub mod monitor_allow;
 pub mod queue;
 pub mod notify;
 pub mod notify_media;
+#[cfg(target_os = "linux")]
+pub mod notify_linux;
 #[cfg(windows)]
 pub mod notify_windows;
 pub mod panic;
@@ -69,6 +71,8 @@ pub mod rpc;
 pub mod scheduled_restart;
 pub mod schemes;
 pub mod server;
+#[cfg(target_os = "linux")]
+pub mod service;
 pub mod state;
 pub mod sys;
 pub mod stream;

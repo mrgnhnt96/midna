@@ -8,11 +8,20 @@ use midna_proto::Client;
 use serde_json::{Value, json};
 
 fn short_of_memory() -> TestDaemon {
+    short_of_memory_with(json!({}))
+}
+
+/// `settings` are there from the start: the guard's first sample may be in before a call could
+/// change them.
+fn short_of_memory_with(settings: Value) -> TestDaemon {
     unsafe {
         std::env::set_var("MIDNA_DEBUG_MEMORY", "warning:60");
         std::env::set_var("MIDNA_DEBUG_CPU", "10:5");
     }
-    TestDaemon::start()
+    TestDaemon::start_with(|cfg| {
+        std::fs::create_dir_all(&cfg.home).unwrap();
+        std::fs::write(cfg.home.join("state.json"), json!({ "version": 1, "settings": settings }).to_string()).unwrap();
+    })
 }
 
 /// `policy.request` for a tool call, as `midna hook claude` sends it.
@@ -51,7 +60,7 @@ fn memory_pressure_holds_heavy_work_back_and_says_so() {
         let list = call(&mut h, "needs_you.list", json!({}));
         list.as_array().unwrap().iter().find(|n| n["title"].as_str().is_some_and(|t| t.contains("short of memory"))).cloned()
     });
-    let said = midna_proto::wording::os("pressure is warning (60 MB available", "memory load is warning (60 MB available");
+    let said = if cfg!(windows) { "memory load is warning (60 MB available" } else { "pressure is warning (60 MB available" };
     assert!(item["detail"].as_str().unwrap().contains(said), "{item}");
     let events = call(&mut h, "events.list", json!({ "filter": { "kinds": ["system.memory_pressure"] } }));
     assert_eq!(events.as_array().unwrap().len(), 1, "{events}");
@@ -62,9 +71,8 @@ fn memory_pressure_holds_heavy_work_back_and_says_so() {
 
 #[test]
 fn memory_alert_off_still_holds_but_raises_no_needs_you() {
-    let d = short_of_memory();
+    let d = short_of_memory_with(json!({ "guard.memory_alert": false }));
     let mut h = d.human();
-    call(&mut h, "settings.set", json!({ "key": "guard.memory_alert", "value": false }));
     let sid = open_sh(&mut h);
     let mut a = d.agent(Some(&sid));
     let r = request(&mut a, "Bash(cargo build)");

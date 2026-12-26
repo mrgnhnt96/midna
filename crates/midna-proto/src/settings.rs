@@ -247,10 +247,15 @@ macro_rules! s {
 
 /// A notification category's sound, volume and image (see `notify::{sound_key, volume_key, image_key}`).
 /// The options are `none`, the Twilight sounds and the system's (`notify::SYSTEM_SOUNDS`).
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 const SOUNDS: SettingKind = en_path(&[
     "none", "Portal", "Call", "Uh-oh", "Strum", "Hm", "Rise", "Nn-nn", "Whoosh", "Fwip", "Close", "Tick", "Thump", "Tick-tick", "Settle", "Fall", "Step", "Tap-tap", "Tock", "Cascade", "Drop", "Basso", "Blow", "Bottle", "Frog", "Funk",
     "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink",
+]);
+#[cfg(target_os = "linux")]
+const SOUNDS: SettingKind = en_path(&[
+    "none", "Portal", "Call", "Uh-oh", "Strum", "Hm", "Rise", "Nn-nn", "Whoosh", "Fwip", "Close", "Tick", "Thump", "Tick-tick", "Settle", "Fall", "Step", "Tap-tap", "Tock", "Cascade", "Drop",
+    "message", "message-new-instant", "bell", "complete", "dialog-information", "dialog-warning", "dialog-error", "window-attention", "alarm-clock-elapsed", "phone-incoming-call",
 ]);
 #[cfg(windows)]
 const SOUNDS: SettingKind = en_path(&[
@@ -262,7 +267,7 @@ macro_rules! snd {
     ($cat:literal, $def:literal) => {
         s!(concat!("notify.sound.", $cat), SOUNDS, S($def), "notifications", false,
             os(concat!("Sound for “notify.", $cat, "”: none, one of midna's Twilight sounds (Portal, Call, …), a macOS sound (Glass, Ping, …) or a sound imported with `midna notify import <file>` (by its file name)."),
-                concat!("Sound for “notify.", $cat, "”: none, one of midna's Twilight sounds (Portal, Call, …), a Windows sound (Windows Notify, chimes, …) or a WAV imported with `midna notify import <file>` (by its file name).")))
+                concat!("Sound for “notify.", $cat, "”: none, one of midna's Twilight sounds (Portal, Call, …), a ", pc!("Windows sound (Windows Notify, chimes, …) or a WAV", "Linux sound (message, bell, …) or a WAV or Ogg file"), " imported with `midna notify import <file>` (by its file name).")))
     };
 }
 macro_rules! vol {
@@ -289,14 +294,14 @@ macro_rules! push {
     ($cat:literal, $def:literal) => {
         s!(concat!("notify.push.", $cat), SettingKind::Bool, B($def), "notifications", false,
             os(concat!("Show “notify.", $cat, "” as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed."),
-                concat!("Show “notify.", $cat, "” as a Windows notification (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.")))
+                concat!("Show “notify.", $cat, "” as a ", pc!("Windows", "desktop"), " notification (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.")))
     };
 }
 macro_rules! pushf {
     ($cat:literal) => {
         s!(concat!("notify.push_focused.", $cat), SettingKind::Bool, B(false), "notifications", false,
             os(concat!("Show “notify.", $cat, "” as a macOS banner for the terminal you're looking at too. Off: only its sound plays, and only when notify.push.", $cat, " is on."),
-                concat!("Show “notify.", $cat, "” as a Windows notification for the terminal you're looking at too. Off: only its sound plays, and only when notify.push.", $cat, " is on.")))
+                concat!("Show “notify.", $cat, "” as a ", pc!("Windows", "desktop"), " notification for the terminal you're looking at too. Off: only its sound plays, and only when notify.push.", $cat, " is on.")))
     };
 }
 macro_rules! ttl {
@@ -332,7 +337,7 @@ macro_rules! bell {
 pub const DEFAULT_LINK_PATTERNS: &[&str] = &[];
 
 use DefaultValue::{Bool as B, Int as I, List as L, Str as S};
-use crate::wording::os;
+use crate::{pc, wording::os};
 
 /// A per-kind setting of a kind you added (`notify::CustomKind`), by its field
 /// (`notify::KIND_FIELDS`): the type and default its `notify.<field>.<key>` key has. These
@@ -344,9 +349,9 @@ pub fn custom_kind_spec(field: &str) -> Option<&'static SettingSpec> {
 static CUSTOM_KIND: &[SettingSpec] = &[
     s!("notify.<kind>", SettingKind::Bool, B(true), "notifications", false, "Show notifications of this kind you added."),
     s!("notify.push.<kind>", SettingKind::Bool, B(true), "notifications", false,
-        os("Show this kind as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.", "Show this kind as a Windows notification (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.")),
-    s!("notify.push_focused.<kind>", SettingKind::Bool, B(false), "notifications", false, os("Show this kind as a macOS banner for the terminal you're looking at too.", "Show this kind as a Windows notification for the terminal you're looking at too.")),
-    s!("notify.sound.<kind>", SOUNDS, S("Hm"), "notifications", false, os("Sound for this kind: none, a Twilight sound, a macOS sound or an imported sound.", "Sound for this kind: none, a Twilight sound, a Windows sound or an imported sound.")),
+        os("Show this kind as a macOS banner (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed.", concat!("Show this kind as a ", pc!("Windows", "desktop"), " notification (with its sound) for a terminal you aren't looking at. Off: it's still recorded, just not pushed."))),
+    s!("notify.push_focused.<kind>", SettingKind::Bool, B(false), "notifications", false, os("Show this kind as a macOS banner for the terminal you're looking at too.", concat!("Show this kind as a ", pc!("Windows", "desktop"), " notification for the terminal you're looking at too."))),
+    s!("notify.sound.<kind>", SOUNDS, S("Hm"), "notifications", false, os("Sound for this kind: none, a Twilight sound, a macOS sound or an imported sound.", concat!("Sound for this kind: none, a Twilight sound, a ", pc!("Windows", "Linux"), " sound or an imported sound."))),
     SettingSpec { range: Some((0, 100)), ..s!("notify.volume.<kind>", SettingKind::Int, I(100), "notifications", false, "How loud this kind plays, 0–100 (scaled by notify.volume).") },
     s!("notify.image.<kind>", SettingKind::String, S(""), "notifications", false, "Image on this kind's notifications: empty = notify.image, none, or an imported image."),
     s!("notify.title.<kind>", SettingKind::String, S(""), "notifications", false, "Title of this kind's notifications, as a template: empty = midna's own ({{heading}}: the terminal · its project). {{title}} and {{body}} are what was sent."),
@@ -651,11 +656,11 @@ pub const fn is_beta(version: &str) -> bool {
 
 pub static SETTINGS: &[SettingSpec] = &[
     s!("theme", en_path(THEME_CHOICES), S("system"), "appearance", false,
-        os("Color theme of the midna UI and its terminals: system (follow macOS with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight.", "Color theme of the midna UI and its terminals: system (follow Windows' dark or light mode with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight.")),
+        os("Color theme of the midna UI and its terminals: system (follow macOS with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight.", concat!("Color theme of the midna UI and its terminals: system (follow ", pc!("Windows'", "the desktop's"), " dark or light mode with theme.dark / theme.light), a built-in theme (twilight, nord, dracula, gruvbox, tokyo-night, daylight, solarized-light, latte) or a custom theme's id ($MIDNA_HOME/themes/<id>.json; `midna themes`). dark and light still mean twilight and daylight."))),
     s!("theme.dark", en_path(&crate::themes::BUILTIN_IDS), S("twilight"), "appearance", false,
-        os("The theme used while macOS is in dark mode, when theme is system: a theme id (`midna themes`).", "The theme used while Windows is in dark mode, when theme is system: a theme id (`midna themes`).")),
+        os("The theme used while macOS is in dark mode, when theme is system: a theme id (`midna themes`).", concat!("The theme used while ", pc!("Windows", "the desktop"), " is in dark mode, when theme is system: a theme id (`midna themes`)."))),
     s!("theme.light", en_path(&crate::themes::BUILTIN_IDS), S("daylight"), "appearance", false,
-        os("The theme used while macOS is in light mode, when theme is system: a theme id (`midna themes`).", "The theme used while Windows is in light mode, when theme is system: a theme id (`midna themes`).")),
+        os("The theme used while macOS is in light mode, when theme is system: a theme id (`midna themes`).", concat!("The theme used while ", pc!("Windows", "the desktop"), " is in light mode, when theme is system: a theme id (`midna themes`)."))),
     s!("theme.colors", SettingKind::RuleList, L(&[]), "appearance", false,
         "Change single colors on top of the theme, like VS Code's colorCustomizations: `<color> = #RRGGBB` for every theme, or `<theme id>:<color> = #RRGGBB` for one. Colors: bg, panel, raised, line, fg, dim, accent, accent-fg, need, ok, err, work, term, and the terminal's black … white, bright-black … bright-white (or ansi0–ansi15). E.g. `accent = #FF79C6`, `nord:need = #EBCB8B`."),
     s!("density", en(&["comfortable", "compact"]), S("comfortable"), "appearance", false, "Spacing density of sidebar rows and headers."),
@@ -756,7 +761,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("agents.resume_after_sleep_prompt", SettingKind::String, S("continue"), "agents", false,
         "What agents.resume_after_sleep, agents.resume_after_network and agents.resume_after_limit type into an agent to resume it."),
     s!("keep_awake.enabled", SettingKind::Bool, B(false), "agents", false,
-        os("Keep the Mac from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a macOS power assertion (\"midna: keeping awake for agents\"); the display may still sleep and the screen lock. Closing the lid still sleeps. `midna keep-awake` says whether it is held and why.", "Keep the PC from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a Windows power request (\"midna: keeping awake for agents\", listed by `powercfg /requests`); the display may still sleep and the screen lock. Closing the lid does what Windows' lid setting says. `midna keep-awake` says whether it is held and why.")),
+        os("Keep the Mac from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a macOS power assertion (\"midna: keeping awake for agents\"); the display may still sleep and the screen lock. Closing the lid still sleeps. `midna keep-awake` says whether it is held and why.", concat!("Keep the PC from idle-sleeping during keep_awake hours, so agents, queued messages, schedule triggers and resumes keep going while you're away. midnad holds a ", pc!("Windows power request (\"midna: keeping awake for agents\", listed by `powercfg /requests`)", "logind inhibitor lock (\"midna: keeping awake for agents\", listed by `systemd-inhibit`)"), "; the display may still sleep and the screen lock. Closing the lid does what ", pc!("Windows'", "the system's"), " lid setting says. `midna keep-awake` says whether it is held and why."))),
     s!("keep_awake.mode", en(&["with_work", "always"]), S("with_work"), "agents", false,
         "When to hold it inside the hours. with_work: only while there is work (an agent working or with background work or scheduled wakeups, queued input, an agent waiting to resume, a schedule trigger due before the hours end), plus keep_awake.linger_mins after it. always: the whole time (pick this if webhook triggers should reach you)."),
     s!("keep_awake.start", SettingKind::String, S("09:00"), "agents", false,
@@ -772,7 +777,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((0, 240)), ..s!("keep_awake.linger_mins", SettingKind::Int, I(5), "agents", false,
         os("In with_work mode, keep holding this many minutes after the last work, so the next queued message, hook or reply still finds the Mac awake.", "In with_work mode, keep holding this many minutes after the last work, so the next queued message, hook or reply still finds the PC awake.")) },
     s!("keep_awake.wake", SettingKind::Bool, B(false), "agents", false,
-        os("Wake the Mac from sleep for work scheduled inside the keep-awake hours (a schedule trigger, a message queued for a time, an agent's wakeup): midnad asks macOS for a wake 2 minutes before it, then keeps the Mac awake until the work has run. A schedule trigger with wake on (`--wake`) is woken for at any hour, outside the keep-awake hours too, and kept awake while the work it started goes on. Needs a one-time admin grant (`midna keep-awake wake setup`). Closing the lid still keeps a laptop asleep.", "Wake the PC from sleep for work scheduled inside the keep-awake hours. Not on Windows yet: midna can't schedule a wake there, so this does nothing.")),
+        os("Wake the Mac from sleep for work scheduled inside the keep-awake hours (a schedule trigger, a message queued for a time, an agent's wakeup): midnad asks macOS for a wake 2 minutes before it, then keeps the Mac awake until the work has run. A schedule trigger with wake on (`--wake`) is woken for at any hour, outside the keep-awake hours too, and kept awake while the work it started goes on. Needs a one-time admin grant (`midna keep-awake wake setup`). Closing the lid still keeps a laptop asleep.", concat!("Wake the PC from sleep for work scheduled inside the keep-awake hours. Not on ", pc!("Windows", "Linux"), " yet: midna can't schedule a wake there, so this does nothing."))),
     s!("nearby.visibility", en(&["off", "paired", "everyone"]), S("paired"), "general", true,
         "Nearby: who on this network can find this Mac to send it things. off: Nearby is off; midna neither shows itself nor looks for other Midnas. paired: only devices you paired with can find it (midna still looks for others). everyone: every Midna on the network can find it, for 10 minutes, then back to paired. `midna peers` shows what midna sees. Human only."),
     s!("nearby.name", SettingKind::String, S(""), "general", false,
@@ -782,7 +787,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("nearby.downloads", SettingKind::String, S(""), "general", true,
         "Nearby: the folder accepted files and folders are saved in (an absolute path or ~/…). Empty = ~/Downloads/Midna. Each lands under its own name there (with a number added if the name is taken), marked as downloaded so macOS checks it before it opens. Human only: what other devices send never lands where an agent points it."),
     SettingSpec { range: Some((50, 2000)), ..s!("system.busy_load", SettingKind::Int, I(200), "general", false,
-        os("When midna counts the Mac as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). macOS's load average counts more than CPU work (processes waiting on the disk too), so a Mac running normally often reads 100% or more; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon upgrade or restart (under heavy load the handoff can time out and hang up every terminal); the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load.", "When midna counts the PC as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). Windows has no load average, so midna makes one from the CPU in use, averaged the way Unix averages its load; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon update; the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load.")) },
+        os("When midna counts the Mac as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). macOS's load average counts more than CPU work (processes waiting on the disk too), so a Mac running normally often reads 100% or more; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon upgrade or restart (under heavy load the handoff can time out and hang up every terminal); the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load.", concat!("When midna counts the PC as busy: the 1-minute load average per core, in percent (100 = every core busy, 200 = twice as much work as cores). ", pc!("Windows has no load average, so midna makes one from the CPU in use, averaged the way Unix averages its load", "Linux's load average counts more than CPU work (processes waiting on the disk too)"), "; overload and the busy gate go by system.busy_cpu instead. A busy load postpones a daemon update; the app asks once whether to wait or update anyway, then updates by itself when the load drops. `midna system` shows the load."))) },
     s!("daemon.restart_window", SettingKind::String, S("03:00-05:00"), "general", false,
         os("Restart midnad (the background service that runs every terminal) once a night inside these hours, local time: 3am-5am, or off. It goes through the same handoff as an update, so shells, agents and screens keep running. Only once midnad has run daemon.restart_min_uptime_hours. It waits while anything needs you, an agent is working or has background work, or the Mac is busy (system.busy_load), and tries the next night if the hours run out first. A safeguard against midnad slowing down over weeks of uptime.", "Restart midnad (the background service that runs every terminal) once a night inside these hours, local time: 3am-5am, or off. It goes through the same handoff as an update, so shells, agents and screens keep running. Only once midnad has run daemon.restart_min_uptime_hours. It waits while anything needs you, an agent is working or has background work, or the PC is busy (system.busy_load), and tries the next night if the hours run out first. A safeguard against midnad slowing down over weeks of uptime.")),
     SettingSpec { range: Some((1, 720)), ..s!("daemon.restart_min_uptime_hours", SettingKind::Int, I(12), "general", false,
@@ -790,9 +795,9 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((30, 100)), ..s!("system.busy_cpu", SettingKind::Int, I(90), "general", false,
         os("When midna counts the Mac's CPU as busy: the CPU in use across all cores, in percent (100 = every core busy). Sustained for guard.overload_secs, it shows the overload window. Only when midna's terminals use at least half of that CPU do the busy gate (guard.busy_gate) and background mode (guard.background_agents) hold agents back; when other apps keep the Mac busy, holding agents back would free nothing. `midna system` shows it.", "When midna counts the PC's CPU as busy: the CPU in use across all cores, in percent (100 = every core busy). Sustained for guard.overload_secs, it shows the overload window. Only when midna's terminals use at least half of that CPU do the busy gate (guard.busy_gate) and background mode (guard.background_agents) hold agents back; when other apps keep the PC busy, holding agents back would free nothing. `midna system` shows it.")) },
     s!("system.busy_memory", en(&["warning", "critical", "off"]), S("warning"), "general", false,
-        os("When midna counts the Mac as short of memory: macOS's memory pressure (Activity Monitor's yellow = warning, red = critical). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models on Apple silicon are mostly GPU and memory, so the CPU can look calm while the Mac runs out; past critical it can hang and kernel-panic. off = memory never holds anything back. `midna system` shows it.", "When midna counts the PC as short of memory: Windows' memory load (the share of physical memory in use: warning from 85%, critical from 95%). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models are mostly memory, so the CPU can look calm while the PC runs out. off = memory never holds anything back. `midna system` shows it.")),
+        os("When midna counts the Mac as short of memory: macOS's memory pressure (Activity Monitor's yellow = warning, red = critical). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models on Apple silicon are mostly GPU and memory, so the CPU can look calm while the Mac runs out; past critical it can hang and kernel-panic. off = memory never holds anything back. `midna system` shows it.", concat!("When midna counts the PC as short of memory: ", pc!("Windows' memory load", "the memory load"), " (the share of ", pc!("physical memory in use", "physical memory programs can't get"), ": warning from 85%, critical from 95%). At or above it, the busy gate (guard.busy_gate) holds new builds, tests, installs, model runs and subagents back whoever is using the memory, and a needs-you names the terminal using the most, with Pause (guard.memory_alert). Local models are mostly memory, so the CPU can look calm while the PC runs out. off = memory never holds anything back. `midna system` shows it."))),
     s!("guard.memory_alert", SettingKind::Bool, B(true), "general", false,
-        os("When macOS's memory pressure reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way.", "When Windows' memory load reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way.")),
+        os("When macOS's memory pressure reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way.", concat!("When ", pc!("Windows'", "the"), " memory load reaches system.busy_memory, raise a needs-you naming the terminal using the most memory, with Pause. Off = no needs-you; agents still wait while memory is short (system.busy_memory, guard.busy_gate), and event system.memory_pressure fires either way."))),
     s!("guard.overload_alert", SettingKind::Bool, B(true), "general", false,
         os("When the Mac's CPU stays busy (system.busy_cpu) for guard.overload_secs, show whether midna's terminals or other apps are using it, with Pause and Resume for the terminals. Event system.overloaded fires either way.", "When the PC's CPU stays busy (system.busy_cpu) for guard.overload_secs, show whether midna's terminals or other apps are using it, with Pause and Resume for the terminals. Event system.overloaded fires either way.")),
     SettingSpec { range: Some((10, 3600)), ..s!("guard.overload_secs", SettingKind::Int, I(120), "general", false,
@@ -800,9 +805,9 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((0, 168)), ..s!("guard.loop_max_hours", SettingKind::Int, I(3), "general", false,
         "Stop background shell loops an agent left running (a `while`/`until` loop around a sleep, polling for a build, a file or a process) once they are this many hours old. Only processes under agent terminals; the agent and its shell keep running. 0 = never.") },
     s!("guard.background_agents", SettingKind::Bool, B(true), "general", true,
-        os("While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) in macOS's background mode: lowest CPU priority on the efficiency cores and slower disk, so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile.", "While the PC's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) at Windows' lowest CPU priority (idle), so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile.")),
+        os("While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) in macOS's background mode: lowest CPU priority on the efficiency cores and slower disk, so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile.", concat!("While the PC's CPU is busy (system.busy_cpu) because of midna's terminals, run what the busiest agent terminals start (builds, tests, scripts) ", pc!("at Windows' lowest CPU priority (idle)", "on half of the cores and at idle disk priority"), ", so your own apps stay quick. The agent itself keeps its normal priority, nothing is stopped, and everything goes back to normal once the load drops. Their work finishes later meanwhile."))),
     SettingSpec { range: Some((0, 20)), ..s!("guard.agent_nice", SettingKind::Int, I(10), "general", true,
-        os("The nice value agent terminals start at: their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the Mac stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle Mac their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only.", "The nice value agent terminals start at (Windows has priority classes instead: 1–14 is below normal, 15 and up idle): their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the PC stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle PC their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only.")) },
+        os("The nice value agent terminals start at: their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the Mac stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle Mac their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only.", concat!("The nice value agent terminals start at", pc!(" (Windows has priority classes instead: 1–14 is below normal, 15 and up idle)", ""), ": their agent and everything it starts (builds, tests, scripts, dev servers) run below your own apps, the Midna window and midnad, so the PC stays responsive however many agents are busy. It only matters when the CPU is contended; on an idle PC their work runs at full speed. 0 = normal priority, 20 = lowest. A terminal's own `nice` (`midna open --nice N`) overrides it; agents and apps may only open one at a higher nice. A change applies to terminals opened after it; a terminal keeps its nice when it restarts. Human only."))) },
     s!("guard.busy_gate", SettingKind::Bool, B(true), "general", true,
         os("While the Mac's CPU is busy (system.busy_cpu) because of midna's terminals (they use at least half of it), tell agents to wait instead of starting heavy work: new subagents, and commands that build, test or install (cargo build/test, npm install, xcodebuild, make, …) are denied with the load, so the agent tries again later.", "While the PC's CPU is busy (system.busy_cpu) because of midna's terminals (they use at least half of it), tell agents to wait instead of starting heavy work: new subagents, and commands that build, test or install (cargo build/test, npm install, xcodebuild, make, …) are denied with the load, so the agent tries again later.")),
     SettingSpec { range: Some((0, 64)), ..s!("guard.max_subagents", SettingKind::Int, I(4), "general", true,
@@ -814,7 +819,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((0, 8)), ..s!("guard.model_slots", SettingKind::Int, I(1), "general", true,
         os("Most local model runs (mflux, MLX tools like mlx_lm and mlx_audio, ollama run/pull, llama.cpp, Hugging Face downloads, Python loading a model) that run at once across every terminal, in their own line apart from guard.build_slots. Each can take many GB of memory, and two at once can run a Mac out of it. Another one waits in line before it starts. 0 = no limit.", "Most local model runs (mflux, MLX tools like mlx_lm and mlx_audio, ollama run/pull, llama.cpp, Hugging Face downloads, Python loading a model) that run at once across every terminal, in their own line apart from guard.build_slots. Each can take many GB of memory, and two at once can run a PC out of it. Another one waits in line before it starts. 0 = no limit.")) },
     s!("guard.panic_hold", SettingKind::Bool, B(true), "general", true,
-        os("When the Mac comes back from a kernel panic, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Human only.", "After a crash that restarted the computer, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Not on Windows yet: midna doesn't notice a crash there, so this does nothing. Human only.")),
+        os("When the Mac comes back from a kernel panic, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Human only.", concat!("After a crash that restarted the computer, raise a needs-you saying what each terminal was running before it went down, and until you dismiss it, don't let agents start on their own: triggers, other agents and apps like the task board can't open or restart an agent terminal. You still can. Not on ", pc!("Windows", "Linux"), " yet: midna doesn't notice a crash there, so this does nothing. Human only."))),
     SettingSpec { range: Some((0, 5000)), ..s!("guard.hold_agents_at", SettingKind::Int, I(300), "general", true,
         os("While the Mac's load average is at least this far above its core count (load per core, in percent: 300 = three times as much work waiting as cores to run it) and its CPU is busy (system.busy_cpu), agent terminals that agents, triggers and apps like the task board open wait their turn: the terminal opens at once with the status Waiting for the Mac, and its agent starts once the load drops under 80% of this, one every 10 seconds, first opened first. Ctrl-C in the terminal starts it now. Agents you open start anyway, with a warning. 0 = never hold them. Human only.", "While the PC's load (see system.busy_load) is at least this far above its core count (load per core, in percent: 300 = three times as much work waiting as cores to run it) and its CPU is busy (system.busy_cpu), agent terminals that agents, triggers and apps like the task board open wait their turn: the terminal opens at once with the status Waiting for the PC, and its agent starts once the load drops under 80% of this, one every 10 seconds, first opened first. Ctrl-C in the terminal starts it now. Agents you open start anyway, with a warning. 0 = never hold them. Human only.")) },
     s!("cleanup.enabled", SettingKind::Bool, B(true), "agents", false,
@@ -842,7 +847,7 @@ pub static SETTINGS: &[SettingSpec] = &[
     s!("ui.ask.scope", en(&["project", "root"]), S("project"), "general", false,
         "Where the command bar's \"Ask an agent\" starts the agent: the current project or the root (shift-tab toggles it)."),
     s!("finder.quick_action", SettingKind::Bool, B(true), "general", false,
-        os("Show \"Open in Midna\", with Midna's icon, when you right-click a folder in Finder: it opens a terminal in that folder. It's midna's Finder extension, the same switch as System Settings › Login Items & Extensions › Finder.", "Show \"Open in Midna\" when you right-click a folder in File Explorer, to open a terminal there. Not on Windows yet: this does nothing there.")),
+        os("Show \"Open in Midna\", with Midna's icon, when you right-click a folder in Finder: it opens a terminal in that folder. It's midna's Finder extension, the same switch as System Settings › Login Items & Extensions › Finder.", concat!("Show \"Open in Midna\" when you right-click a folder in ", pc!("File Explorer", "the file manager"), ", to open a terminal there. Not on ", pc!("Windows", "Linux"), " yet: this does nothing there."))),
     s!("terminal.option_as_meta", SettingKind::Bool, B(true), "terminal", false,
         os("Option (alt) acts as Meta in terminals: option-b sends ESC b (word back in shells). Off = option types macOS characters (option-e e = é).", "Alt acts as Meta in terminals: Alt+B sends ESC b (word back in shells). Off = Alt+key goes in as the key's own text, without the ESC. AltGr always types its characters.")),
     s!("terminal.cmd_enter_sends", SettingKind::Bool, B(false), "terminal", false,
@@ -874,7 +879,7 @@ pub static SETTINGS: &[SettingSpec] = &[
         "Which IDE opens which folders, as `match = ide` rules (ide = an editor id or .app path, like ide.app). match is a project folder (`~/Development/app = cursor`, covers everything inside it) or a file in the folder (`pubspec.yaml = android-studio`, `*.xcodeproj = xcode`). Folder rules win (the longest), then file rules in order, then ide.app. Picking an IDE in the header menu saves a folder rule for that project. Comma-separated on the CLI."),
     SettingSpec { range: Some((2, 3600)), ..s!("git.refresh_secs", SettingKind::Int, I(10), "general", false, "How often midnad refreshes git info for terminals.") },
     s!("notify.enabled", SettingKind::Bool, B(true), "notifications", false,
-        os("Post macOS notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`.", "Post Windows notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`.")),
+        os("Post macOS notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`.", concat!("Post ", pc!("Windows", "desktop"), " notifications at all. Each kind has its own notify.<kind> switch, and a terminal can override any of them (or mute itself) with `midna notify set`."))),
     s!("notify.approval", SettingKind::Bool, B(true), "notifications", false,
         "Notify when an agent waits on you: an approval request, a permission prompt or a question in its terminal."),
     s!("notify.attention", SettingKind::Bool, B(true), "notifications", false, "Notify when an agent raises a needs-you note or says it's blocked."),
@@ -948,16 +953,16 @@ pub static SETTINGS: &[SettingSpec] = &[
     SettingSpec { range: Some((0, 4000)), ..s!("notify.badge.inset_y", SettingKind::Int, I(14), "notifications", false,
         os("How far the badge sits from the top or bottom of the screen (below the menu bar, above the Dock), in points.", "How far the badge sits from the top or bottom of the screen (clear of the taskbar), in points.")) },
     s!("notify.badge.sharing", en(&["hide", "count", "show"]), S("hide"), "notifications", false,
-        os("While your screen is being shared or recorded: hide = no badge until it stops (what came in is counted; the lines aren't replayed), count = the badge and its number only, no lines and no text, show = as usual. midna asks macOS whether something is watching the screen, so it covers Zoom, Meet, Teams, screen recording and Screen Sharing.", "What screen shares and recordings see of the badge. Windows can't tell midna when the screen is shared, so hide and count keep the badge out of every capture and share (Zoom, Meet, Teams, screenshots, recordings) while it stays on your screen as usual; show lets them see it.")),
+        os("While your screen is being shared or recorded: hide = no badge until it stops (what came in is counted; the lines aren't replayed), count = the badge and its number only, no lines and no text, show = as usual. midna asks macOS whether something is watching the screen, so it covers Zoom, Meet, Teams, screen recording and Screen Sharing.", concat!("What screen shares and recordings see of the badge. ", pc!("Windows can't tell midna when the screen is shared, so hide and count keep the badge out of every capture and share (Zoom, Meet, Teams, screenshots, recordings) while it stays on your screen as usual; show lets them see it.", "Not on Linux yet: midna can't tell when the screen is shared there, so the badge shows as usual.")))),
     s!("notify.badge.idle", SettingKind::Bool, B(false), "notifications", false,
         "Keep the floating badge out when nothing is waiting (it shows 0) instead of hiding it until something comes in (notify.badge always keeps it out regardless). notify.badge off and screen sharing still hide it."),
     s!("notify.when_app_closed", SettingKind::Bool, B(true), "notifications", false,
-        os("When the midna app isn't running, midnad posts the notification itself (shown as a system notification; clicking it doesn't open midna).", "When the midna app isn't running, midnad posts the notification itself, as a Windows notification; clicking it starts midna.")),
+        os("When the midna app isn't running, midnad posts the notification itself (shown as a system notification; clicking it doesn't open midna).", concat!("When the midna app isn't running, midnad posts the notification itself, as a ", pc!("Windows notification; clicking it starts midna", "desktop notification; clicking it doesn't open midna"), "."))),
     s!("keys.command_bar", KB, keys("cmd-k", "ctrl-shift-k"), "keys", false, "Open the command bar."),
     s!("keys.next_needs_you", KB, keys("cmd-j", "ctrl-shift-j"), "keys", false,
         os("Jump to the newest needs-you item on the Mac whose window is in front (this Mac's, or the other Mac's in its window); in the needs-you cards, the next card.", "Jump to the newest needs-you item; in the needs-you cards, the next card.")),
     s!("keys.next_needs_you_anywhere", KB, keys("cmd-alt-j", "alt-shift-j"), "keys", false,
-        os("Jump to the newest needs-you item on any of your Macs. On another Mac it brings that Mac's window forward on the item, opening one if none is open.", "Jump to the newest needs-you item on any of your devices. Nearby isn't on Windows yet, so on a PC that's its own newest, as keys.next_needs_you.")),
+        os("Jump to the newest needs-you item on any of your Macs. On another Mac it brings that Mac's window forward on the item, opening one if none is open.", concat!("Jump to the newest needs-you item on any of your devices. Nearby isn't on ", pc!("Windows", "Linux"), " yet, so on a PC that's its own newest, as keys.next_needs_you."))),
     s!("keys.new_agent", KB, keys("cmd-t", "ctrl-shift-t"), "keys", false, "New agent terminal in the current project, running the agent last started there."),
     s!("keys.new_terminal", KB, keys("cmd-shift-t", "ctrl-alt-t"), "keys", false, "New terminal in the current project."),
     s!("keys.new_agent_root", KB, keys("cmd-alt-t", "alt-shift-t"), "keys", false, "New agent terminal at root (no project, starts in $HOME)."),
@@ -1029,6 +1034,12 @@ pub static SETTINGS: &[SettingSpec] = &[
         "Send the composer's text to the terminal as soon as a Kass dictation ends, instead of keeping it open for review."),
 ];
 
+/// Whether this platform lists `key`: Nearby and waking for scheduled work have no Linux version,
+/// so their settings do nothing there.
+pub fn offered(key: &str) -> bool {
+    !(cfg!(target_os = "linux") && (key.starts_with("nearby.") || key.ends_with(".nearby") || key == "keep_awake.wake"))
+}
+
 pub fn setting(key: &str) -> Option<&'static SettingSpec> {
     SETTINGS.iter().find(|s| s.key == key)
 }
@@ -1036,6 +1047,15 @@ pub fn setting(key: &str) -> Option<&'static SettingSpec> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn linux_lists_no_setting_it_has_nothing_for() {
+        for key in ["nearby.visibility", "notify.nearby", "notify.sound.nearby", "keep_awake.wake"] {
+            assert!(setting(key).is_some(), "{key}");
+            assert_eq!(offered(key), !cfg!(target_os = "linux"), "{key}");
+        }
+        assert!(offered("keep_awake.start") && offered("notify.turn_done"));
+    }
 
     #[test]
     fn beta_versions_and_the_channel_default() {
@@ -1122,12 +1142,13 @@ mod tests {
     }
 
     /// Off macOS no setting's description names the Mac, macOS, Finder or a Mac key, except
-    /// Nearby's, which isn't on Windows yet.
+    /// Nearby's, which is only on macOS yet; nor Windows on Linux.
     #[cfg(not(target_os = "macos"))]
     #[test]
     fn descriptions_say_this_platforms_words() {
         for s in SETTINGS.iter().filter(|s| !s.key.starts_with("nearby.") && !s.key.ends_with(".nearby")) {
             assert_eq!(crate::wording::mac_words(s.description), None, "{}: {}", s.key, s.description);
+            assert!(cfg!(windows) || !s.description.contains("Windows"), "{}: {}", s.key, s.description);
         }
         for e in crate::notify::EFFECTS {
             assert_eq!((crate::wording::mac_words(e.label), crate::wording::mac_words(e.description)), (None, None), "{}", e.key);

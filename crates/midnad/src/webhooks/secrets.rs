@@ -11,6 +11,9 @@
 //!
 //! Windows: the "keychain" is the Windows Credential Manager, a generic credential per secret
 //! named `<service>/<id>` (Control Panel ▸ Credential Manager ▸ Windows Credentials).
+//!
+//! Linux: the "keychain" is the Secret Service (GNOME Keyring, KWallet, KeePassXC), see
+//! `secret_service.rs`. With none, setting a secret fails; it never falls back to a file.
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::PathBuf;
@@ -28,6 +31,10 @@ mod keychain {
         let _ = security_framework::passwords::delete_generic_password(service, id);
     }
 }
+
+#[cfg(target_os = "linux")]
+#[path = "secret_service.rs"]
+mod keychain;
 
 #[cfg(windows)]
 mod keychain {

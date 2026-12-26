@@ -472,12 +472,30 @@ pub fn wait_exit(pid: i32) -> (Option<i32>, Option<i32>) {
         }
         break; // ECHILD: not our child
     }
-    kqueue_wait_exit(pid);
+    wait_gone(pid);
     (None, None)
 }
 
-#[cfg(unix)]
-fn kqueue_wait_exit(pid: i32) {
+/// Wait for a process that isn't our child to end.
+#[cfg(target_os = "linux")]
+fn wait_gone(pid: i32) {
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+    let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) } as i32;
+    if fd >= 0 {
+        // Readable once the process has exited.
+        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+        let mut p = libc::pollfd { fd: fd.as_raw_fd(), events: libc::POLLIN, revents: 0 };
+        while unsafe { libc::poll(&mut p, 1, -1) } < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {}
+        return;
+    }
+    while unsafe { libc::kill(pid, 0) } == 0 {
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// Wait for a process that isn't our child to end.
+#[cfg(target_os = "macos")]
+fn wait_gone(pid: i32) {
     unsafe {
         let kq = libc::kqueue();
         if kq < 0 {

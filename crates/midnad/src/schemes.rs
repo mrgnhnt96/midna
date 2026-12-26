@@ -31,7 +31,7 @@ pub fn app_bundle(url: &str) -> Option<std::path::PathBuf> {
 }
 
 /// `Taskboard.app` -> `Taskboard`.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn name(bundle: &std::path::Path) -> Option<String> {
     let name = bundle.file_stem()?.to_string_lossy().into_owned();
     (!name.is_empty()).then_some(name)
@@ -66,6 +66,10 @@ pub fn app_links<'a>(text: &'a str, trim: impl Fn(&str) -> &str, app_for: &dyn F
     }
     out
 }
+
+#[cfg(target_os = "linux")]
+#[path = "schemes_linux.rs"]
+mod ls;
 
 /// Windows: the scheme's registered handler (HKCR\<scheme> with "URL Protocol"), by the
 /// friendly name of the app it runs.

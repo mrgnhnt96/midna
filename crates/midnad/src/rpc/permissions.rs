@@ -38,6 +38,36 @@ pub fn status(_d: &Daemon) -> R {
     })
 }
 
+/// Linux desktops have no page of their own for these that a link opens.
+#[cfg(target_os = "linux")]
+pub fn pane_url(_name: &str) -> Option<&'static str> {
+    None
+}
+
+/// Linux asks for nothing: notifications are the desktop's to show or hide, and starting at
+/// sign-in is midnad's systemd user service (`midnad --install-service`).
+#[cfg(target_os = "linux")]
+pub fn status(_d: &Daemon) -> R {
+    let entry = |name: &str, state: &str, detail: String| PermissionEntry {
+        name: name.into(),
+        state: state.into(),
+        detail,
+        open_cli: format!("midna permissions open {name}"),
+    };
+    let unit = midna_proto::paths::daemon_unit();
+    let login = if crate::service::enabled() {
+        ("enabled", format!("midnad starts at sign-in, as the systemd user service {unit}"))
+    } else {
+        ("disabled", format!("midnad doesn't start at sign-in; `midnad --install-service` adds the systemd user service {unit}"))
+    };
+    ok(PermissionsStatus {
+        permissions: vec![
+            entry("notifications", "unknown", "midnad can't see the switch; midna's notifications show unless your desktop's settings turn them off".into()),
+            entry("login-items", login.0, login.1),
+        ],
+    })
+}
+
 /// The System Settings URL for a permission name (shared with the CLI's `permissions open`).
 #[cfg(target_os = "macos")]
 pub fn pane_url(name: &str) -> Option<&'static str> {

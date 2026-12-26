@@ -579,8 +579,8 @@ fn status_sets_shows_and_clears_a_label() {
     assert_eq!(code(&midna(&s, &["status", "set", "x"], None, None)), 2, "no terminal outside midna");
 }
 
-/// Unix only: Nearby isn't on Windows yet, so midnad refuses every share and inbox call there.
-#[cfg(unix)]
+/// macOS only: Nearby isn't on Windows or Linux yet, so midnad refuses every share and inbox call there.
+#[cfg(target_os = "macos")]
 #[test]
 fn share_and_inbox_parse_and_agents_cant_decide() {
     let d = D::start();

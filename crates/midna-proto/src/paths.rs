@@ -1,6 +1,7 @@
 //! Where midna lives on disk. Socket: `MIDNA_SOCKET`, else `$MIDNA_HOME/midnad.sock`.
-//! Home: `MIDNA_HOME`, else `~/Library/Application Support/com.mrgnhnt.midna` on macOS and
-//! `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows.
+//! Home: `MIDNA_HOME`, else `~/Library/Application Support/com.mrgnhnt.midna` on macOS,
+//! `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows and `~/.local/share/com.mrgnhnt.midna` on Linux
+//! (`$XDG_DATA_HOME`).
 //!
 //! Midna Dev (`scripts/dev-app.sh`) is built with its home baked in ([`DEV_HOME`]). It ignores
 //! `MIDNA_HOME` / `MIDNA_SOCKET`, which every Midna terminal exports pointing at production,
@@ -10,7 +11,7 @@ use std::path::{Component, Path, PathBuf};
 pub const BUNDLE_ID: &str = "com.mrgnhnt.midna";
 pub const DAEMON_LABEL: &str = "com.mrgnhnt.midna.daemon";
 /// System Settings ▸ Notifications opened on midna's own page (not the list of every app).
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub const NOTIFICATIONS_PANE: &str = "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.mrgnhnt.midna";
 /// Windows Settings ▸ System ▸ Notifications & actions (it has no page per app).
 #[cfg(windows)]
@@ -71,10 +72,40 @@ pub fn user_home() -> PathBuf {
 }
 
 /// Where per-user app data lives: `~/Library/Application Support` on macOS,
-/// `%LOCALAPPDATA%` on Windows (local, not roaming: it holds sockets and logs).
-#[cfg(not(windows))]
+/// `%LOCALAPPDATA%` on Windows (local, not roaming: it holds sockets and logs), and
+/// `$XDG_DATA_HOME` (`~/.local/share`) on Linux.
+#[cfg(target_os = "macos")]
 pub fn app_data_dir() -> PathBuf {
     user_home().join("Library/Application Support")
+}
+
+#[cfg(target_os = "linux")]
+pub fn app_data_dir() -> PathBuf {
+    xdg_dir("XDG_DATA_HOME", ".local/share")
+}
+
+/// Where a user's settings live: `$XDG_CONFIG_HOME`, else `~/.config`.
+#[cfg(target_os = "linux")]
+pub fn config_dir() -> PathBuf {
+    xdg_dir("XDG_CONFIG_HOME", ".config")
+}
+
+/// `$var`, or `default` in the home folder when it's unset or relative (the XDG rule).
+#[cfg(target_os = "linux")]
+fn xdg_dir(var: &str, default: &str) -> PathBuf {
+    std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute()).unwrap_or_else(|| user_home().join(default))
+}
+
+/// The systemd user unit that starts midnad at sign-in: production's, or Midna Dev's.
+#[cfg(target_os = "linux")]
+pub fn daemon_unit() -> String {
+    format!("{}.daemon.service", app_id())
+}
+
+/// Where that unit's file goes.
+#[cfg(target_os = "linux")]
+pub fn daemon_unit_path() -> PathBuf {
+    config_dir().join("systemd/user").join(daemon_unit())
 }
 
 #[cfg(windows)]
@@ -122,7 +153,7 @@ fn resolve_socket(dev: Option<&str>, env: Option<std::ffi::OsString>, home: Path
 }
 
 /// What Midna Dev must never write: production's home, CLI link, Quick Action and app bundle.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub fn production_paths() -> Vec<PathBuf> {
     let home = user_home();
     vec![
@@ -132,6 +163,12 @@ pub fn production_paths() -> Vec<PathBuf> {
         home.join("Library/LaunchAgents").join(format!("{DAEMON_LABEL}.plist")),
         PathBuf::from("/Applications/Midna.app"),
     ]
+}
+
+/// What Midna Dev must never write on Linux: production's home, CLI link and systemd user unit.
+#[cfg(target_os = "linux")]
+pub fn production_paths() -> Vec<PathBuf> {
+    vec![production_home(), user_home().join(".local/bin/midna"), config_dir().join("systemd/user").join(format!("{DAEMON_LABEL}.service"))]
 }
 
 /// What Midna Dev must never write on Windows: production's home, install dir, CLI and Start
@@ -392,6 +429,19 @@ mod tests {
         assert_eq!(resolve_home(None, Some("".into())), production_home());
         assert_eq!(resolve_socket(None, Some("/tmp/s.sock".into()), "/tmp/h".into()), PathBuf::from("/tmp/s.sock"));
         assert_eq!(resolve_socket(None, None, "/tmp/h".into()), PathBuf::from("/tmp/h/midnad.sock"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn xdg_folders_come_from_the_environment_when_absolute() {
+        let home = user_home();
+        // Unset or relative: the default. (Reads the variable by name, so a made-up one will do.)
+        assert_eq!(xdg_dir("MIDNA_TEST_XDG_UNSET", ".local/share"), home.join(".local/share"));
+        unsafe { std::env::set_var("MIDNA_TEST_XDG_REL", "relative/dir") };
+        assert_eq!(xdg_dir("MIDNA_TEST_XDG_REL", ".config"), home.join(".config"));
+        unsafe { std::env::set_var("MIDNA_TEST_XDG_ABS", "/srv/data") };
+        assert_eq!(xdg_dir("MIDNA_TEST_XDG_ABS", ".config"), PathBuf::from("/srv/data"));
+        assert_eq!(daemon_unit(), format!("{}.daemon.service", app_id()));
     }
 
     #[test]

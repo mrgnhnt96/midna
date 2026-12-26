@@ -5,10 +5,10 @@ use common::*;
 use midna_proto::Client;
 use serde_json::{Value, json};
 
-/// Three of the system's own sounds: macOS's, or Windows' (`%WINDIR%\Media`).
-const SUBMARINE: &str = midna_proto::wording::os("Submarine", "chimes");
-const GLASS: &str = midna_proto::wording::os("Glass", "Windows Ding");
-const POP: &str = midna_proto::wording::os("Pop", "tada");
+/// Three of the system's own sounds: macOS's, Windows' (`%WINDIR%\Media`) or the freedesktop theme's.
+const SUBMARINE: &str = midna_proto::wording::os("Submarine", midna_proto::pc!("chimes", "bell"));
+const GLASS: &str = midna_proto::wording::os("Glass", midna_proto::pc!("Windows Ding", "complete"));
+const POP: &str = midna_proto::wording::os("Pop", midna_proto::pc!("tada", "message"));
 
 fn hook(a: &mut Client, ev: &str, payload: Value) {
     call(a, "agent.hook", json!({ "agent": "claude", "event": ev, "payload": payload }));
@@ -202,8 +202,8 @@ fn each_kind_has_its_sound_and_volume() {
     assert_eq!(n["sound_file"].as_str(), midna_proto::notify::system_sound_path(SUBMARINE).as_deref(), "{n}");
     // What macOS plays with the banner: that sound rendered at 25%, named (a full path plays the
     // default sound). Tests keep it in the daemon's home rather than ~/Library/Sounds.
-    // Windows plays the sound itself rather than with the toast, so there's none.
-    if cfg!(windows) {
+    // Windows and Linux play the sound themselves rather than with the banner, so there's none.
+    if cfg!(not(target_os = "macos")) {
         assert!(n["notification_sound"].is_null(), "{n}");
     } else {
         assert_eq!(n["notification_sound"], "Midna Submarine 25.wav", "{n}");

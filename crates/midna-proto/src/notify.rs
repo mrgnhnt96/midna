@@ -20,7 +20,7 @@
 //! plays in the app when its banner is skipped because you're looking at that terminal.
 //! `notify.sounds` turns every sound off; `notify.sounds_in_app` keeps only the ones that come
 //! with a banner. Agents play a sound on purpose with `notify.play`.
-use crate::wording::os;
+use crate::{pc, wording::os};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -112,8 +112,8 @@ pub static EFFECTS: &[SoundEffect] = &[
     fx!("copied", "Copy", "ui", "Tick-tick", 100, "midna copies something for you (a selection, a link, a session id)."),
 ];
 
-/// Whether a built-in kind can happen on this platform. Nearby isn't on Windows yet, so its
-/// answers never come and its kind isn't offered there.
+/// Whether a built-in kind can happen on this platform. Nearby is only on macOS yet, so its
+/// answers never come and its kind isn't offered elsewhere.
 pub fn available(key: &str) -> bool {
     cfg!(target_os = "macos") || key != "nearby"
 }
@@ -255,10 +255,14 @@ pub fn reserved_kind_key(k: &str) -> bool {
 }
 
 /// The system's own sounds, by name (no extension): on macOS the ones in /System/Library/Sounds,
-/// on Windows a few of the WAVs in `%WINDIR%\Media`. A sound setting's value is one of these,
+/// on Windows a few of the WAVs in `%WINDIR%\Media`, on Linux a few of the freedesktop sound
+/// theme's, where that's installed. A sound setting's value is one of these,
 /// `none`, or an imported sound's file name (which has an extension).
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub static SYSTEM_SOUNDS: &[&str] = &["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr", "Sosumi", "Submarine", "Tink"];
+#[cfg(target_os = "linux")]
+pub static SYSTEM_SOUNDS: &[&str] =
+    &["message", "message-new-instant", "bell", "complete", "dialog-information", "dialog-warning", "dialog-error", "window-attention", "alarm-clock-elapsed", "phone-incoming-call"];
 #[cfg(windows)]
 pub static SYSTEM_SOUNDS: &[&str] = &[
     "Windows Notify System Generic", "Windows Notify Messaging", "Windows Notify Email", "Windows Notify Calendar", "Windows Notify", "Windows Ding", "Windows Background",
@@ -266,8 +270,8 @@ pub static SYSTEM_SOUNDS: &[&str] = &[
 ];
 
 /// The system's sounds as a sound list's group (`NotifyMedia::set`) and its heading.
-pub const SYSTEM_SET: &str = os("macos", "windows");
-pub const SYSTEM_SET_NAME: &str = os("macOS", "Windows");
+pub const SYSTEM_SET: &str = os("macos", pc!("windows", "linux"));
+pub const SYSTEM_SET_NAME: &str = os("macOS", pc!("Windows", "Linux"));
 
 /// midna's own sounds (the "Twilight" set, synthesized for midna; source in tools/twilight).
 /// midnad ships them inside its binary and writes them to `MIDNA_HOME/notify/twilight/<name>.wav`
@@ -280,7 +284,7 @@ pub fn twilight_path(home: &std::path::Path, name: &str) -> Option<std::path::Pa
     TWILIGHT.contains(&name).then(|| home.join("notify/twilight").join(format!("{name}.wav")))
 }
 
-/// A sound that ships with midna or macOS (can't be removed): its name is a setting value as is.
+/// A sound that ships with midna or the system (can't be removed): its name is a setting value as is.
 pub fn is_builtin_sound(name: &str) -> bool {
     SYSTEM_SOUNDS.contains(&name) || TWILIGHT.contains(&name)
 }
@@ -291,17 +295,25 @@ pub fn builtin_sound_named(name: &str) -> Option<&'static str> {
 }
 
 /// What `notify.import` takes. Sounds play through NSSound / afplay on macOS, and PlaySound on
-/// Windows, which plays only WAV; images must be formats macOS shows as a notification attachment.
-#[cfg(not(windows))]
+/// Windows, which plays only WAV; on Linux through `pw-play` or `paplay`. Images must be formats macOS shows as a notification attachment.
+#[cfg(target_os = "macos")]
 pub static SOUND_EXTS: &[&str] = &["aiff", "aif", "wav", "mp3", "m4a", "caf"];
+#[cfg(target_os = "linux")]
+pub static SOUND_EXTS: &[&str] = &["wav", "ogg", "oga"];
 #[cfg(windows)]
 pub static SOUND_EXTS: &[&str] = &["wav"];
 pub static IMAGE_EXTS: &[&str] = &["png", "jpg", "jpeg", "gif"];
 
 /// Where a built-in sound's file is.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 pub fn system_sound_path(name: &str) -> Option<String> {
     SYSTEM_SOUNDS.contains(&name).then(|| format!("/System/Library/Sounds/{name}.aiff"))
+}
+
+/// Where a built-in sound's file is, if the sound theme is installed.
+#[cfg(target_os = "linux")]
+pub fn system_sound_path(name: &str) -> Option<String> {
+    SYSTEM_SOUNDS.contains(&name).then(|| format!("/usr/share/sounds/freedesktop/stereo/{name}.oga")).filter(|p| std::path::Path::new(p).is_file())
 }
 
 /// Where a built-in sound's file is: `%WINDIR%\Media\<name>.wav`.
@@ -311,7 +323,7 @@ pub fn system_sound_path(name: &str) -> Option<String> {
     SYSTEM_SOUNDS.contains(&name).then(|| format!(r"{windir}\Media\{name}.wav"))
 }
 
-/// The file a sound setting's value plays: the system's sound (macOS's, or Windows'), a Twilight sound, or a sound
+/// The file a sound setting's value plays: the system's sound (macOS's, Windows' or Linux's), a Twilight sound, or a sound
 /// imported into `home` (`MIDNA_HOME`). None: `none`, or a file that isn't there.
 pub fn sound_file(home: &std::path::Path, value: &str) -> Option<std::path::PathBuf> {
     if let Some(p) = system_sound_path(value) {

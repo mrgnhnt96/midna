@@ -6,13 +6,13 @@ use common::{TestDaemon, call, posix_bin, sh, tmp, wait_for};
 use serde_json::json;
 use std::time::{Duration, Instant};
 
-// The counts come from /dev/fd and libproc on macOS, and from Windows' own APIs below.
+// The counts come from /dev/fd, and libproc on macOS or /proc on Linux, and from Windows' own APIs below.
 #[cfg(unix)]
 fn fd_count() -> usize {
     std::fs::read_dir("/dev/fd").map(|d| d.count()).unwrap_or(0)
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn task_info() -> libc::proc_taskinfo {
     let mut info: libc::proc_taskinfo = unsafe { std::mem::zeroed() };
     let size = std::mem::size_of::<libc::proc_taskinfo>() as i32;
@@ -21,14 +21,31 @@ fn task_info() -> libc::proc_taskinfo {
     info
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn threads() -> i32 {
     task_info().pti_threadnum
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 fn rss_mb() -> u64 {
     task_info().pti_resident_size / (1 << 20)
+}
+
+/// A number from `/proc/self/status`.
+#[cfg(target_os = "linux")]
+fn status(name: &str) -> u64 {
+    let s = std::fs::read_to_string("/proc/self/status").unwrap();
+    s.lines().find_map(|l| l.strip_prefix(name)).and_then(|v| v.split_whitespace().next()?.parse().ok()).unwrap()
+}
+
+#[cfg(target_os = "linux")]
+fn threads() -> i32 {
+    status("Threads:") as i32
+}
+
+#[cfg(target_os = "linux")]
+fn rss_mb() -> u64 {
+    status("VmRSS:") / 1024
 }
 
 /// Windows: open handles stand for fds (a pseudoconsole, its pipes and the process are handles).
@@ -113,8 +130,8 @@ fn terminals_do_not_leak_and_floods_stay_bounded() {
     // 100 MB through one terminal: memory stays bounded (scrollback is capped) and the
     // daemon keeps answering other calls while it runs.
     let rss0 = rss_mb();
-    // GNU base64 (Git for Windows') wraps with -w.
-    let wrap = if cfg!(windows) { "-w" } else { "-b" };
+    // GNU base64 (Linux's, Git for Windows') wraps with -w.
+    let wrap = if cfg!(target_os = "macos") { "-b" } else { "-w" };
     let s = call(
         &mut h,
         "session.open",
@@ -123,6 +140,8 @@ fn terminals_do_not_leak_and_floods_stay_bounded() {
     let id = s["id"].as_str().unwrap().to_string();
     let mut peak = rss0;
     let mut other = d.human();
+    // The first call hashes the running build, and a debug one holds 300 MB of debug info on Linux.
+    call(&mut other, "daemon.info", json!({}));
     let t0 = Instant::now();
     wait_for(240, "flood to finish", || {
         peak = peak.max(rss_mb());

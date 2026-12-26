@@ -291,10 +291,10 @@ pub fn list(d: &Daemon, kind: Option<&str>) -> NotifyMediaResult {
     let media = |kind: &str, name: String, path: String, set: &str| NotifyMedia { kind: kind.into(), used_by: used_by(d, kind, &name), name, path, builtin: !set.is_empty(), set: set.into() };
     let sounds = if kind.is_none_or(|k| k == "sound") {
         let twilight = TWILIGHT.iter().filter_map(|n| twilight_path(home, n).map(|p| media("sound", n.to_string(), p.to_string_lossy().into_owned(), "twilight")));
-        // Windows: only the ones this copy of Windows has (they've changed between versions).
+        // Only the ones this PC has: they differ between versions of Windows and Linux themes.
         let system = SYSTEM_SOUNDS
             .iter()
-            .filter_map(|n| system_sound_path(n).filter(|p| cfg!(not(windows)) || Path::new(p).is_file()).map(|p| media("sound", n.to_string(), p, SYSTEM_SET)));
+            .filter_map(|n| system_sound_path(n).filter(|p| cfg!(target_os = "macos") || Path::new(p).is_file()).map(|p| media("sound", n.to_string(), p, SYSTEM_SET)));
         let mine = imported(home, "sound").into_iter().map(|(n, p)| media("sound", n, p.to_string_lossy().into_owned(), ""));
         twilight.chain(system).chain(mine).collect()
     } else {
@@ -377,8 +377,9 @@ mod tests {
     #[test]
     fn names_and_formats() {
         assert!(valid_name("ding.wav"));
-        // Windows plays only WAVs (PlaySoundW).
-        assert_eq!(valid_name("ding.mp3"), !cfg!(windows));
+        // Windows plays only WAVs (PlaySoundW), Linux WAV and Ogg.
+        assert_eq!(valid_name("ding.mp3"), cfg!(target_os = "macos"));
+        assert_eq!(valid_name("ding.ogg"), cfg!(target_os = "linux"));
         assert!(!valid_name("../ding.mp3"));
         assert!(!valid_name(".hidden.wav"));
         assert!(!valid_name("notes.txt"));
@@ -388,11 +389,12 @@ mod tests {
         assert!(sniff(Path::new("a.mp3"), b"ID3\x04"));
         assert!(sniff(Path::new("a.m4a"), b"\0\0\0\x20ftypM4A "));
         let home = Path::new("/nonexistent");
-        let system = midna_proto::wording::os("Glass", "chimes");
+        let system = midna_proto::wording::os("Glass", midna_proto::pc!("chimes", "message"));
         assert_eq!(sound_path(home, system), midna_proto::notify::system_sound_path(system).map(PathBuf::from));
-        assert!(sound_path(home, system).is_some());
+        // Linux: only when the sound theme is installed.
+        assert!(cfg!(target_os = "linux") || sound_path(home, system).is_some());
         assert_eq!(sound_path(home, "none"), None);
-        assert!(check_setting(home, "notify.sound.approval", &json!(midna_proto::wording::os("Ping", "tada"))).is_ok());
+        assert!(check_setting(home, "notify.sound.approval", &json!(midna_proto::wording::os("Ping", midna_proto::pc!("tada", "bell")))).is_ok());
         assert!(check_setting(home, "notify.sound.approval", &json!("/etc/passwd")).is_err());
         assert!(check_setting(home, "notify.image", &json!("")).is_ok());
         assert!(check_setting(home, "notify.image.failed", &json!("missing.png")).is_err());

@@ -6,7 +6,8 @@
 //! looking at); with no app connected midnad shows them itself (`via: system`). Each carries
 //! its category's sound file, volume and image (`style`, see `crate::notify_media`), and that
 //! sound rendered at its volume, in `~/Library/Sounds`, for macOS to play with the banner
-//! (`notify_media::banner_sound`). On Windows midnad's own are toasts (`crate::notify_windows`).
+//! (`notify_media::banner_sound`). On Windows midnad's own are toasts (`crate::notify_windows`), on
+//! Linux desktop notifications (`crate::notify_linux`).
 //! Its title and text are midna's own unless `notify.title.<key>` / `notify.body.<key>` hold
 //! a template (`texts`).
 //!
@@ -641,7 +642,7 @@ pub fn style(home: &std::path::Path, setting: &dyn Fn(&str) -> Value, category: 
 /// Play a sound now, with no notification (`notify.play`): `what` is a kind (a notification
 /// category or a sound effect: its sound at its volume) or a sound's name (at `volume`, else
 /// full). Scaled by `notify.volume`; nothing plays with `notify.sounds` off. The app plays it;
-/// with no app, midnad does (`afplay`; on Windows `PlaySoundW`) when `notify.when_app_closed`
+/// with no app, midnad does (`afplay`; on Windows `PlaySoundW`, on Linux `notify_linux`) when `notify.when_app_closed`
 /// allows.
 pub fn play(d: &Daemon, session: Option<Id>, what: &str, volume: Option<u8>, rate_limit: bool) -> Result<NotifyPlayResult, String> {
     let (file, volume, kind, enabled, when_app_closed) = {
@@ -656,6 +657,9 @@ pub fn play(d: &Daemon, session: Option<Id>, what: &str, volume: Option<u8>, rat
         let Some(file) = crate::notify_media::sound_path(&d.cfg.home, &name) else {
             if kind.is_some() {
                 return Ok(NotifyPlayResult { played: false, sound: name, reason: Some("no_sound".into()) });
+            }
+            if cfg!(target_os = "linux") && notify::SYSTEM_SOUNDS.contains(&what) {
+                return Err(format!("`{what}` isn't installed: it comes with the freedesktop sound theme (package sound-theme-freedesktop)"));
             }
             return Err(format!(
                 "no sound or kind `{what}`: a kind (approval, approved, …), a Twilight sound ({}), a {} sound ({}) or a sound from `midna notify media`",
@@ -702,7 +706,11 @@ pub fn play(d: &Daemon, session: Option<Id>, what: &str, volume: Option<u8>, rat
     if via == "system" {
         crate::notify_windows::play(&d.cfg.home, &file, volume as u8);
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    if via == "system" {
+        crate::notify_linux::play(&d.cfg.home, &file, volume as u8);
+    }
+    #[cfg(target_os = "macos")]
     if via == "system" {
         let v = format!("{:.2}", volume as f32 / 100.);
         let _ = std::thread::Builder::new().name("notify-afplay".into()).spawn(move || {
@@ -813,9 +821,15 @@ fn show_system(d: &Daemon, p: &Posted, session: Option<&str>) {
     crate::notify_windows::show(&d.cfg.home, p, session);
 }
 
+/// No app to show it: a desktop notification (`notify_linux::show`).
+#[cfg(target_os = "linux")]
+fn show_system(d: &Daemon, p: &Posted, session: Option<&str>) {
+    crate::notify_linux::show(&d.cfg.home, p, session);
+}
+
 /// No app to show it: post through `osascript` (shown as a Script Editor notification, no
 /// image) and play the sound with `afplay` at its volume.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
 fn show_system(_: &Daemon, p: &Posted, _: Option<&str>) {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     let script = format!("display notification \"{}\" with title \"{}\"", q(&midna_proto::notify::plain_body(&p.body)), q(&p.title));
