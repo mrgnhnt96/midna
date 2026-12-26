@@ -244,6 +244,8 @@ const description =
       $('title').textContent = `Downloading midna ${file.version} for ${mine.dataset.name}`;
       $('status').textContent = `For ${mine.dataset.needs}. Your download should start right away.${mine.dataset.note ? ` ${mine.dataset.note}` : ''}`;
       $('direct').setAttribute('href', file.url);
+      // Install commands name this release's file, so an older download can't match too.
+      for (const version of page.querySelectorAll('[data-version]')) version.textContent = file.version;
       $('fallback').hidden = false;
       window.location.href = file.url;
     })

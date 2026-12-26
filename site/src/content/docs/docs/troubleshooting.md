@@ -9,7 +9,7 @@ The app can't reach the daemon. It retries every second and reconnects on its ow
 
 - **midnad restarting…** is normal for a few seconds during an update or `midna daemon restart`.
 - On a Mac, check **Settings › Permissions › Login item**. If it isn't on, click **Fix**, which opens **System Settings › General › Login Items**, and allow Midna under **Allow in the Background**.
-- On Linux, **Couldn't register** next to **Settings › System › Login item** means systemd didn't take the service; the row says why. **Fix** tries again.
+- On Linux, **Couldn't register** next to **Settings › System › Login item** means systemd didn't take the service; the row says why. **Retry** tries again.
 - Quit and reopen midna. Every launch makes sure the daemon is installed and running.
 - Still stuck? Check `midnad.log` (see [Logs](#logs)).
 

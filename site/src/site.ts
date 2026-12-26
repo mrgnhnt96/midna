@@ -46,8 +46,8 @@ export const PLATFORMS = [
     // Android says Linux too; the download page rules phones and Arm out first.
     userAgent: 'Linux',
     steps: [
-      '<b>AppImage:</b> move it somewhere it can stay and let it run: <code>mkdir -p ~/Applications &amp;&amp; mv ~/Downloads/Midna-*.AppImage ~/Applications/Midna.AppImage &amp;&amp; chmod +x ~/Applications/Midna.AppImage</code>. It updates itself there. It needs FUSE (the <code>fuse3</code> package).',
-      '<b>Or the .deb,</b> on Ubuntu or Debian: <code>sudo apt install ~/Downloads/Midna-*-amd64.deb</code>. It tells you when a new version is out.',
+      '<b>AppImage:</b> move it somewhere it can stay and let it run: <code>mkdir -p ~/Applications &amp;&amp; mv ~/Downloads/Midna-<span data-version>&lt;version&gt;</span>-x86_64.AppImage ~/Applications/Midna.AppImage &amp;&amp; chmod +x ~/Applications/Midna.AppImage</code>. It updates itself there. It needs FUSE (the <code>fuse3</code> package).',
+      '<b>Or the .deb,</b> on Ubuntu or Debian: <code>sudo apt install ~/Downloads/Midna-<span data-version>&lt;version&gt;</span>-amd64.deb</code>. It tells you when a new version is out.',
       '<b>Open Midna</b> (<code>~/Applications/Midna.AppImage</code>, or from your list of apps). From then on its daemon starts when you sign in. Midna draws with Vulkan, so you need a Vulkan driver.',
     ],
   },
