@@ -7,7 +7,7 @@ most other distributions and updates itself.
 Wayland, a Vulkan driver, and systemd to start Midna's background service when you sign in. Midna
 doesn't install the programs you run in it: get Claude Code or Codex for agents.
 
-| | `.deb` | AppImage |
+| Compare | `.deb` | AppImage |
 |---|---|---|
 | Runs on | Ubuntu 22.04 and later, Debian 12 and later | Any distribution with what's above, and FUSE |
 | Installing needs `sudo` | Yes | No |
@@ -19,7 +19,7 @@ Use one of them, not both. To change from the AppImage to the `.deb`, uninstall 
 
 ## 1. Download
 
-Open <https://github.com/mrgnhnt96/midna/releases> and pick the newest release. Betas are marked
+Open [Midna's releases](https://github.com/mrgnhnt96/midna/releases) and pick the newest release. Betas are marked
 **Pre-release**. Under Assets, download one of:
 
 - `Midna-<version>-amd64.deb`
@@ -29,14 +29,17 @@ Open <https://github.com/mrgnhnt96/midna/releases> and pick the newest release. 
 
 ## 2. Install
 
+Follow the part for the file you downloaded.
+
 ### The .deb
 
+Install it with apt, which also installs the libraries Midna needs:
+
 ```sh
-sudo apt install ./Midna-<version>-amd64.deb
+sudo apt install ~/Downloads/Midna-<version>-amd64.deb
 ```
 
-The `./` matters: without it, apt looks for a package of that name. apt also installs the libraries
-Midna needs. Then open **Midna** from your list of apps, or run `midna-app`.
+Give the path to the file: with only its name, apt looks for a package called that. Then open **Midna** from your list of apps, or run `midna-app`.
 
 ### The AppImage
 
@@ -71,7 +74,7 @@ The first time Midna opens, it sets itself up for your account:
 
 To keep midnad from starting when you sign in, run
 `systemctl --user disable com.mrgnhnt.midna.daemon.service`. Midna leaves it off, and starts it when
-you open the app. **Fix**, next to Settings ▸ Linux ▸ **Login item**, switches it back on.
+you open the app. **Fix**, next to Settings ▸ System ▸ **Login item**, switches it back on.
 
 ## 4. The `midna` command
 
@@ -137,7 +140,8 @@ of apps and its icon go too.
 They leave Midna's **home**, `~/.local/share/com.mrgnhnt.midna`: your projects, settings, terminal
 history and logs. Delete that folder for a clean slate; if you install again without deleting it, you
 pick up where you left off. The global agent hooks Midna put in Claude's or Codex's settings stay as
-well. `midna hooks uninstall`, run before you uninstall, removes them.
+well. To remove them, run `midna hooks uninstall` before you uninstall, with Midna open, and approve
+it there.
 
 **Other people on the computer.** `apt remove` takes the service off every account that's signed in at
 the time. Someone who wasn't signed in still has theirs, running its own copy of midnad. They can

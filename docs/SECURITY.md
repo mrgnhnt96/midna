@@ -225,7 +225,7 @@ Webhook content is attacker-controlled: anyone who can open a PR or push a branc
   - run an older signed Midna, bugs included: a signature doesn't expire;
   - run its own midnad, or edit the files under `MIDNA_HOME`, as on the Mac.
 - **Linux before 6.5** has no `SO_PEERPIDFD`. A caller that exits right after connecting could have its pid reused before midnad holds it, but only by a process that passes every other check.
-- **Linux: the app is refused when it can't be told apart.** That happens when something in a terminal started it, when midnad did (a browser midnad opened, say), and where `/proc` hides other processes (`hidepid`). midnad's log says why.
+- **Linux: the app is refused when it can't be told apart.** That happens when something in a terminal started it (not with `midna <folder>`, which has the user's systemd start it), when midnad did (a browser midnad opened, say), and where `/proc` hides other processes (`hidepid`). midnad's log says why.
 - **Windows: a program that sets out to pass for the app.** As on Linux, the check stops an agent that uses midna's interfaces, not a program running as the same user on purpose. The install folder and `MIDNA_HOME` belong to that user, so such a program can:
   - replace midna-app.exe and rewrite `app.json` to match. **Signing our Windows builds would close this one**: midnad could then ask for our signature, as on the Mac, instead of a record anyone can write;
   - put its own code in the running app or in midnad, or take one of their handles. Windows lets a user's processes open each other;

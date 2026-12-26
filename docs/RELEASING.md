@@ -198,13 +198,16 @@ Linux is in [STATUS-linux.md](STATUS-linux.md). Three scripts make them:
 - `packaging/package-linux.sh --from <dir>/Midna --out <dir>` signs the app ("Signing the Linux app",
   below) and makes both packages.
 
+Set `MIDNA_UPDATE_PUBKEY` for the first and give the last the matching private key with `--key <file>`.
+It refuses a build made for another key, or for none.
+
 They run on Linux only. A program needs the glibc it was built with or a newer one, so the build runs
 in an `ubuntu:22.04` container (glibc 2.35), and that's the oldest system the packages run on.
 
 `package-linux.yml` runs all three, signs the AppImage's feed entry (`make-update.sh --linux`), then
 runs `packaging/e2e/install-check-linux.sh` for each package on a runner that built nothing. That
 installs the package, opens the app under X11 and Wayland, reads what a terminal printed, checks that
-midnad takes the app for the owner's and refuses a copy, restarts the user's systemd as signing out
+midnad takes the app for the owner's but not a `midna` CLI renamed `midna-app`, restarts the user's systemd as signing out
 and in does, then uninstalls and checks that everything is gone but Midna's home. The `.deb` is also
 installed in bare Ubuntu 22.04 and 24.04 containers, to check that it names every library it needs.
 Pictures of the app are in the run's `linux-deb-screenshots` and `linux-AppImage-screenshots`.
@@ -243,7 +246,7 @@ idempotent, so later launches only check:
    watchdog's fallback. A symlinked `bin/current` is turned into a directory with one atomic
    swap first.
 2. **Register the LaunchAgent**: `SMAppService.agent(plistName:)` on macOS 13+. If macOS says
-   *requires approval*, Settings ▸ Permissions ▸ Login item shows "Needs your OK in Login Items"
+   *requires approval*, Settings ▸ System ▸ Login item shows "Needs your OK in Login Items"
    with **Fix** (`SMAppService.openSystemSettingsLoginItems()`), and the app polls until it's on.
    On macOS 12 it writes `~/Library/LaunchAgents/<label>.plist` (program = `bin/current/midnad`)
    and runs `launchctl bootstrap`.
