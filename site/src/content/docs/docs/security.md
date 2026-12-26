@@ -53,7 +53,7 @@ Replaying a stored delivery doesn't re-check its signature, and agents may repla
 
 ## Files and builds
 
-midna's data folder and socket are private to your user (`0700` and `0600`).
+midna's data folder and socket are private to your user (`0700` and `0600` on Mac and Linux; on Windows, by being in your own `%LOCALAPPDATA%`).
 
 The Mac check relies on code signing. A Mac build you make yourself without a Developer ID certificate recognizes the app by name, which another program can imitate. Use the released builds for real work.
 
