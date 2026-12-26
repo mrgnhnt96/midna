@@ -101,11 +101,16 @@ pub fn share_live_agents(sessions: &[crate::model::Session]) {
     }
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // the composer's (macOS only)
 pub fn image_paste_inline() -> bool {
     IMAGE_PASTE_INLINE.load(Ordering::Relaxed)
 }
 
 type StreamSlot = Rc<RefCell<Option<Arc<dyn TermStream>>>>;
+
+/// A selection as it stands: the engine's rows, the keyboard selection's anchor (and whether
+/// it's all of an agent's box), and the cursor.
+type SelMark = (Vec<(u16, u16, u16)>, Option<(term_edit::Pos, bool)>, Option<(u16, u16)>);
 
 /// ⌘F find bar state.
 #[derive(Clone, Debug, Default)]
@@ -226,6 +231,9 @@ pub struct TerminalView {
     /// Claude's input text before each ⌘Z, latest last: ⇧⌘Z / ⌘Y types it back (Claude Code
     /// has undo but no redo). Any other input empties it.
     redo: Vec<String>,
+    /// Off macOS: the selection Ctrl+C last copied. Ctrl+C on it again is ^C, as when there's
+    /// no selection (Windows Terminal drops the selection on copy instead).
+    ctrl_c_copied: Option<SelMark>,
     font_family: SharedString,
     /// Prompt fast travel (agent terminals): the pinned bar, the rail, ⌥⌘↑ ⌥⌘↓.
     nav: prompt_nav::PromptNav,
@@ -281,17 +289,32 @@ fn key_msg(ks: &Keystroke, held: bool, option_as_meta: bool) -> Option<KeyMsg> {
     Some(KeyMsg { action: if held { KeyAction::Repeat } else { KeyAction::Press }, mods, key: ks.key.clone(), text })
 }
 
+/// ⌘Z (undo, `Some(true)`) and ⇧⌘Z or ⌘Y (redo, `Some(false)`) in Claude's input. Off macOS
+/// Ctrl+Z and Ctrl+Shift+Z; not Ctrl+Y, which is Claude Code's yank.
+fn undo_key(ks: &Keystroke) -> Option<bool> {
+    let m = &ks.modifiers;
+    let k = ks.key.as_str();
+    if cfg!(target_os = "macos") {
+        (m.platform && !m.alt && !m.control && matches!((k, m.shift), ("z", _) | ("y", false))).then(|| k == "z" && !m.shift)
+    } else {
+        (m.control && !m.alt && !m.platform && k == "z").then_some(!m.shift)
+    }
+}
+
 /// `terminal.cmd_enter_sends` for a key pressed in an agent's terminal: ⌘↩ becomes ↩, and ↩
 /// in the input box (`in_input`) becomes ⇧↩. Elsewhere, as in a menu, ↩ stays ↩. None leaves
 /// the key as it is.
 fn swap_enter(ks: &Keystroke, in_input: bool) -> Option<Keystroke> {
     let m = &ks.modifiers;
-    if ks.key != "enter" || m.shift || m.alt || m.control || m.function {
+    // The key that sends: ⌘↩, or Ctrl+↩ off macOS.
+    let (send, other) = if cfg!(target_os = "macos") { (m.platform, m.control) } else { (m.control, m.platform) };
+    if ks.key != "enter" || m.shift || m.alt || other || m.function {
         return None;
     }
     let mut out = ks.clone();
-    if m.platform {
+    if send {
         out.modifiers.platform = false;
+        out.modifiers.control = false;
     } else if in_input {
         out.modifiers.shift = true;
     } else {
@@ -314,7 +337,14 @@ fn key_msg_now(ks: &Keystroke, held: bool) -> Option<KeyMsg> {
     Some(k)
 }
 
+/// Off macOS GPUI's keystroke already carries what was typed: nothing to correct.
+#[cfg(not(target_os = "macos"))]
+fn current_event_chars(_ks: &Keystroke) -> Option<(String, bool)> {
+    None
+}
+
 /// The characters of the key event being handled, and whether Caps Lock is on.
+#[cfg(target_os = "macos")]
 fn current_event_chars(ks: &Keystroke) -> Option<(String, bool)> {
     use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSEventType};
     let m = &ks.modifiers;
@@ -539,6 +569,7 @@ impl TerminalView {
             erase_gen: 0,
             notice: None,
             redo: Vec::new(),
+            ctrl_c_copied: None,
             menu: None,
             link_menu: Default::default(),
             path_chips: Default::default(),
@@ -897,8 +928,7 @@ impl TerminalView {
         let swapped = self.enter_swap(ks);
         let ks = swapped.as_ref().unwrap_or(ks);
         let m = &ks.modifiers;
-        let undo_key = m.platform && !m.alt && !m.control && matches!((ks.key.as_str(), m.shift), ("z", _) | ("y", false));
-        if !undo_key {
+        if undo_key(ks).is_none() {
             self.redo.clear();
         }
         if self.erasing.is_some() && !m.platform {
@@ -930,34 +960,17 @@ impl TerminalView {
         }
         if m.platform {
             // ⌘-shortcuts are actions, except the terminal's own scrolling and find.
-            let handled = match (ks.key.as_str(), m.shift || m.alt || m.control) {
-                ("up" | "home", false) => {
-                    self.scroll(ScrollKind::Top, 0);
-                    true
-                }
-                ("down" | "end", false) => {
-                    self.scroll(ScrollKind::Bottom, 0);
-                    true
-                }
-                ("pageup", false) => {
-                    self.scroll(ScrollKind::Pages, -1);
-                    true
-                }
-                ("pagedown", false) => {
-                    self.scroll(ScrollKind::Pages, 1);
-                    true
-                }
-                ("f", false) => {
-                    self.open_find(cx);
-                    true
-                }
-                _ if undo_key => self.undo_input(ks.key == "z" && !m.shift, cx),
-                _ => false,
-            };
-            if handled {
+            if self.own_key(ks, cx) {
                 cx.stop_propagation();
                 cx.notify();
             }
+            return;
+        }
+        // Off macOS the terminal's own keys are Ctrl+Shift ones (and Ctrl+Z in Claude's
+        // input); any other Ctrl key goes to the terminal below.
+        if !cfg!(target_os = "macos") && self.own_key(ks, cx) {
+            cx.stop_propagation();
+            cx.notify();
             return;
         }
         if m.function && ks.key.len() == 1 {
@@ -992,6 +1005,39 @@ impl TerminalView {
             self.deliver(ClientMsg::Key(k));
             cx.stop_propagation();
             cx.notify();
+        }
+    }
+
+    /// The terminal's own keys: scrolling, find, and undo in Claude's input. ⌘↑ ⌘Home, ⌘↓ ⌘End,
+    /// ⌘PgUp ⌘PgDn and ⌘F; off macOS, Ctrl+Shift+Home, End, PgUp, PgDn and F, as in Windows
+    /// Terminal. True when the key was used.
+    fn own_key(&mut self, ks: &Keystroke, cx: &mut Context<Self>) -> bool {
+        let m = &ks.modifiers;
+        let own = if cfg!(target_os = "macos") {
+            m.platform && !(m.shift || m.alt || m.control)
+        } else {
+            m.control && m.shift && !(m.alt || m.platform)
+        };
+        let scroll = match ks.key.as_str() {
+            "up" | "home" if own && cfg!(target_os = "macos") => Some((ScrollKind::Top, 0)),
+            "down" | "end" if own && cfg!(target_os = "macos") => Some((ScrollKind::Bottom, 0)),
+            "home" if own => Some((ScrollKind::Top, 0)),
+            "end" if own => Some((ScrollKind::Bottom, 0)),
+            "pageup" if own => Some((ScrollKind::Pages, -1)),
+            "pagedown" if own => Some((ScrollKind::Pages, 1)),
+            _ => None,
+        };
+        if let Some((kind, n)) = scroll {
+            self.scroll(kind, n);
+            return true;
+        }
+        if own && ks.key == "f" {
+            self.open_find(cx);
+            return true;
+        }
+        match undo_key(ks) {
+            Some(undo) => self.undo_input(undo, cx),
+            None => false,
         }
     }
 
@@ -2214,6 +2260,29 @@ impl TerminalView {
         self.copy_selection(window, cx);
     }
 
+    /// What's selected now, mouse and keyboard, to tell whether Ctrl+C copied it already.
+    fn sel_mark(&self) -> SelMark {
+        (self.ext.selection.clone(), self.kbd_sel.map(|k| (k.anchor, k.all)), self.live_cursor())
+    }
+
+    /// Something to copy: a mouse selection, or a keyboard one (`copy_selection`'s cases).
+    fn has_selection(&self) -> bool {
+        self.kbd_sel.is_some_and(|k| k.all) || self.long_selected() || self.kbd_range().is_some() || !self.ext.selection.is_empty()
+    }
+
+    /// Off macOS, Ctrl+C copies the selection, as in Windows Terminal. With nothing selected,
+    /// or on a selection it copied already, the key goes on to the terminal as ^C.
+    fn on_copy_or_interrupt(&mut self, _: &TermCopyOrInterrupt, window: &mut Window, cx: &mut Context<Self>) {
+        let mark = self.sel_mark();
+        if !self.has_selection() || self.ctrl_c_copied.as_ref() == Some(&mark) {
+            self.ctrl_c_copied = None;
+            cx.propagate();
+            return;
+        }
+        self.copy_selection(window, cx);
+        self.ctrl_c_copied = Some(mark);
+    }
+
     /// ⌘X: copy the selection, then erase it as ⌫ would. Outside the input line (output, a
     /// full-screen app) there's nothing to erase, so it only copies.
     fn on_cut(&mut self, _: &TermCut, window: &mut Window, cx: &mut Context<Self>) {
@@ -2396,7 +2465,7 @@ impl TerminalView {
         if self.menu.take().is_some() {
             cx.notify();
         }
-        if ev.modifiers.platform && ev.button == MouseButton::Left {
+        if ev.modifiers.secondary() && ev.button == MouseButton::Left {
             self.open_link_at(x, y, window, cx);
             return;
         }
@@ -2437,7 +2506,7 @@ impl TerminalView {
         let Some((x, y)) = self.cell_pos(ev.position) else {
             return;
         };
-        let cmd = ev.modifiers.platform;
+        let cmd = ev.modifiers.secondary();
         if (cmd || link_preview::mode(&*self.backend, cx) == link_preview::Mode::Hover) && inside && over_grid && self.pressed == 0 && self.link_menu.menu.is_none() {
             if self.hover_cmd != cmd {
                 self.hover_cmd = cmd;
@@ -2703,6 +2772,7 @@ impl TerminalView {
     }
 
     fn render_menu(&self, theme: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::actions::{pretty, term_keys};
         let pos = self.menu?;
         let has_sel = !self.ext.selection.is_empty();
         let can_share = has_sel || self.kbd_range().is_some();
@@ -2749,12 +2819,12 @@ impl TerminalView {
                     .child(item("bang_copy", "Copy Command", "", true, cx))
                     .child(sep())
             })
-            .child(item("copy", "Copy", "⌘C", has_sel, cx))
-            .child(item("paste", "Paste", "⌘V", true, cx))
-            .child(item("paste_secret", "Paste as Secret", "⌥⌘V", true, cx))
-            .child(item("share", "Share with a Nearby Mac…", "", can_share, cx))
+            .child(item("copy", "Copy", &pretty(term_keys::COPY), has_sel, cx))
+            .child(item("paste", "Paste", &pretty(term_keys::PASTE), true, cx))
+            .child(item("paste_secret", "Paste as Secret", &pretty(term_keys::PASTE_SECRET), true, cx))
+            .when(cfg!(target_os = "macos"), |m| m.child(item("share", "Share with a Nearby Mac…", "", can_share, cx)))
             .child(sep())
-            .child(item("select_all", "Select All", "⌘A", true, cx))
+            .child(item("select_all", "Select All", &pretty(term_keys::SELECT_ALL), true, cx))
             .child(item("clear", "Clear", &clear_keys, true, cx));
         Some(deferred(anchored().position(pos).snap_to_window_with_margin(px(8.)).child(menu)).with_priority(2).into_any_element())
     }
@@ -2788,13 +2858,17 @@ impl TerminalView {
                 self.run_find(!m.shift, false, window, cx);
                 true
             }
-            "g" if m.platform => {
+            "g" if m.secondary() => {
+                self.run_find(!m.shift, false, window, cx);
+                true
+            }
+            "f3" if !cfg!(target_os = "macos") => {
                 self.run_find(!m.shift, false, window, cx);
                 true
             }
             "backspace" => {
                 if let Some(f) = self.find.as_mut() {
-                    if m.alt || m.platform {
+                    if m.alt || m.secondary() {
                         f.query.clear();
                     } else {
                         f.query.pop();
@@ -2803,9 +2877,9 @@ impl TerminalView {
                 self.run_find(true, true, window, cx);
                 true
             }
-            "f" if m.platform => true,
-            "v" if m.platform => false, // TermPaste appends to the query
-            _ if m.platform => false,
+            "f" if m.secondary() => true,
+            "v" if m.secondary() => false, // TermPaste appends to the query
+            _ if m.secondary() => false,
             _ => {
                 // Text keys type into the query; other keys are swallowed while finding.
                 if let Some(t) = ks.key_char.as_ref().filter(|t| !m.control && !t.is_empty() && t.chars().all(|c| !c.is_control())) {
@@ -2862,7 +2936,7 @@ impl TerminalView {
 
     /// The terminal being typed in: focused, in the active window.
     fn live(&self, window: &Window) -> bool {
-        self.focus.is_focused(window) && (window.is_window_active() || crate::dev::var_os("MIDNA_DEBUG_TERM").is_some())
+        self.focus.is_focused(window) && (crate::windows::in_use(window) || crate::dev::var_os("MIDNA_DEBUG_TERM").is_some())
     }
 
     /// Report focus changes (window activation included) to apps using mode 1004.
@@ -2900,7 +2974,10 @@ pub(crate) fn open_file(backend: Arc<dyn Backend>, session: String, path: String
             there_editor_command(&path, line)
         } else {
             let Some(editor) = login_editor() else {
+                #[cfg(target_os = "macos")]
                 let _ = std::process::Command::new("/usr/bin/open").arg(&path).status();
+                #[cfg(not(target_os = "macos"))]
+                crate::opener::open(&path);
                 return;
             };
             editor_command(&editor, &path, line)
@@ -2929,7 +3006,7 @@ fn sh_quote(s: &str) -> String {
 /// `editor` opening `path` at `line`: `-g path:line` for the GUI editors that take it, else
 /// `+line path`.
 fn editor_command(editor: &str, path: &str, line: Option<u32>) -> String {
-    let bin = editor.split_whitespace().next().unwrap_or("").rsplit('/').next().unwrap_or("");
+    let bin = midna_proto::paths::program_name(editor.split_whitespace().next().unwrap_or(""));
     match (bin, line) {
         ("code" | "cursor" | "zed" | "subl", Some(l)) => format!("{editor} -g {}", sh_quote(&format!("{path}:{l}"))),
         (_, Some(l)) => format!("{editor} +{l} {}", sh_quote(path)),
@@ -2958,7 +3035,8 @@ fn login_editor() -> Option<String> {
     EDITOR
         .get_or_init(|| {
             let from_env = std::env::var("VISUAL").ok().or_else(|| std::env::var("EDITOR").ok()).filter(|s| !s.trim().is_empty());
-            if from_env.is_some() {
+            // Windows has no login shell to ask.
+            if from_env.is_some() || cfg!(windows) {
                 return from_env;
             }
             let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
@@ -3081,7 +3159,7 @@ impl Render for TerminalView {
         }
         let focused = self.focus.is_focused(window);
         // Dev runs (MIDNA_DEBUG_TERM) don't activate the window; count it as active.
-        let active = window.is_window_active() || crate::dev::var_os("MIDNA_DEBUG_TERM").is_some();
+        let active = crate::windows::in_use(window) || crate::dev::var_os("MIDNA_DEBUG_TERM").is_some();
         self.report_focus(focused && active);
         let pal = Palette { fg: theme.fg, cursor: theme.fg.opacity(0.55), selection: theme.selection, ansi: theme.ansi_from.map(|f| (f, theme.def.ansi)) };
         let term_bg = theme.term;
@@ -3195,7 +3273,7 @@ impl Render for TerminalView {
                 CursorStyle::IBeam
             })
             .on_modifiers_changed(cx.listener(|t, ev: &ModifiersChangedEvent, _, cx| {
-                if ev.modifiers.platform || !t.hover_cmd {
+                if ev.modifiers.secondary() || !t.hover_cmd {
                     return;
                 }
                 t.hover_cmd = false;
@@ -3228,6 +3306,7 @@ impl Render for TerminalView {
                     .on_action(cx.listener(Self::on_paste_image_inline))
                     .on_action(cx.listener(|t, _: &TermPasteSecret, w, cx| t.paste_as_secret(w, cx)))
                     .on_action(cx.listener(Self::on_copy))
+                    .on_action(cx.listener(Self::on_copy_or_interrupt))
                     .on_action(cx.listener(Self::on_cut))
                     .on_action(cx.listener(Self::on_select_all))
                     .on_action(cx.listener(|t, _: &TermClear, w, cx| t.menu_action("clear", w, cx)))
@@ -3300,7 +3379,7 @@ impl Render for TerminalView {
             .children(pill)
             .children(preview)
             .when(!at_bottom && below > 0 && overlay.is_none(), |d| {
-                d.child(chip(div().absolute().bottom(px(10.)).right(px(18.))).text_color(dim).child(format!("↓ {below} line{} below · ⌘↓", if below == 1 { "" } else { "s" })))
+                d.child(chip(div().absolute().bottom(px(10.)).right(px(18.))).text_color(dim).child(format!("↓ {below} line{} below · {}", if below == 1 { "" } else { "s" }, crate::actions::pretty(crate::actions::term_keys::TO_BOTTOM))))
             })
             .when_some(self.find.clone(), |d, f| {
                 let count = if f.query.is_empty() {
@@ -3319,7 +3398,7 @@ impl Render for TerminalView {
                         .child(div().text_color(dim).child("Find"))
                         .child(div().min_w(px(140.)).font_family(self.font_family.clone()).text_color(theme.fg).child(format!("{}▏", f.query)))
                         .child(div().text_color(if f.total == 0 && !f.query.is_empty() { theme.err } else { dim }).child(count))
-                        .child(div().text_color(dim).child("↩ older · ⇧↩ newer · esc")),
+                        .child(div().text_color(dim).child(midna_proto::wording::os("↩ older · ⇧↩ newer · esc", "Enter older · Shift+Enter newer · Esc"))),
                 )
             })
             .children(not_running)
@@ -3599,7 +3678,9 @@ fn give_credits(stream: Option<&dyn TermStream>, owed: &mut u32, n: u32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{caps_text, focus_to_report, give_credits, editor_command, escaped_path, key_msg, link_span, not_running_detail, on_update_notice, other_text, there_editor_command};
+    #[cfg(unix)]
+    use super::there_editor_command;
+    use super::{caps_text, focus_to_report, give_credits, editor_command, escaped_path, key_msg, link_span, not_running_detail, on_update_notice, other_text};
     use serde_json::json;
 
     #[test]
@@ -3654,6 +3735,8 @@ mod tests {
     }
 
     /// Runs the script another Mac's login shell would, with fake editors that print their args.
+    /// Unix only: the fake editors are sh scripts, and the shells zsh and bash.
+    #[cfg(unix)]
     #[test]
     fn another_macs_file_opens_in_that_macs_editor_or_vi() {
         let dir = std::env::temp_dir().join(format!("midna-there-editor-{}", std::process::id()));
@@ -3703,7 +3786,7 @@ mod tests {
 
     #[test]
     fn not_running_says_why_and_where() {
-        let home = std::env::var("HOME").unwrap();
+        let home = midna_proto::paths::home_var().unwrap();
         let shell = json!({"kind": "shell", "cwd": home, "status": {"state": "exited", "reason": "daemon restarted"}});
         assert_eq!(not_running_detail(&shell), "Its shell ended when midnad restarted. Restart it for a fresh shell in ~.");
         let agent = json!({"kind": "agent", "cwd": "/tmp/x", "status": {"state": "exited", "exit_code": 2}});
@@ -3755,13 +3838,16 @@ mod tests {
     #[test]
     fn cmd_enter_sends_swaps_enter() {
         let swap = |s: &str, in_input: bool| super::swap_enter(&ks(s, None), in_input).map(|k| k.unparse());
+        // ⌘↩ sends; Ctrl+↩ off macOS.
+        let send = crate::actions::pick("cmd", "ctrl");
         assert_eq!(swap("enter", true).as_deref(), Some("shift-enter"), "in the input ↩ starts a new line");
         assert_eq!(swap("enter", false), None, "in a menu ↩ still confirms");
-        assert_eq!(swap("cmd-enter", true).as_deref(), Some("enter"), "⌘↩ sends");
-        assert_eq!(swap("cmd-enter", false).as_deref(), Some("enter"), "and confirms a menu");
+        assert_eq!(swap(&format!("{send}-enter"), true).as_deref(), Some("enter"), "⌘↩ sends");
+        assert_eq!(swap(&format!("{send}-enter"), false).as_deref(), Some("enter"), "and confirms a menu");
         assert_eq!(swap("shift-enter", true), None, "⇧↩ is already a new line");
         assert_eq!(swap("alt-enter", true), None);
-        assert_eq!(swap("cmd-shift-enter", true), None);
+        assert_eq!(swap(&format!("{send}-shift-enter"), true), None);
+        assert_eq!(swap(&format!("{}-enter", crate::actions::pick("ctrl", "cmd")), true), None, "the other one is left alone");
         assert_eq!(swap("a", true), None);
     }
 

@@ -20,33 +20,48 @@
 //! - `MIDNA_DEBUG_BADGE=list|card|menu|mac|switch:<ms>|tip` — once something's waiting, open this
 //!   Mac's list (with its first card) or the menu; the first other Mac's list (`mac`); or this
 //!   Mac's, then switch to the other Mac's and hold the slide `<ms>` in (`switch`); or rest on the
-//!   pill with its tooltip up (`tip`).
+//!   pill with its tooltip up (`tip`). Any value: on Windows, screenshots see the badge whatever
+//!   `notify.badge.sharing` says.
 //! - `MIDNA_DEV=1` — dev mode even inside a bundle: no install / login item / updates; a missing
 //!   midnad is spawned from next to this binary (`MIDNA_NO_SPAWN=1` to skip). See `lifecycle.rs`.
+//!
+//! A Windows release build is a GUI program: started from Explorer it opens no console window.
+//! Debug builds keep theirs, for panics and logs.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod actions;
 mod annotate;
 mod app;
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/audio.rs")]
 mod audio;
 mod backend;
 mod clipboard;
 mod commands;
+// AppKit-only modules: off macOS, `src/nonmac/` has the same API with fallbacks.
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/composer.rs")]
 mod composer;
 mod dev;
 mod finder;
 mod frame;
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/haptics.rs")]
 mod haptics;
 mod hidden;
 mod icons;
 mod ide;
+#[cfg(windows)]
+mod instance;
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/install.rs")]
 mod install;
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/kass.rs")]
 mod kass;
 mod lifecycle;
 mod list_edit;
+#[cfg_attr(not(target_os = "macos"), path = "nonmac/local_auth.rs")]
 mod local_auth;
 mod mac_feed;
 mod macs;
 mod model;
 mod notify;
+mod opener;
 mod report;
 mod settings_window;
 mod sounds;
@@ -59,15 +74,29 @@ mod ui;
 mod updater;
 mod used;
 mod windows;
+#[cfg(windows)]
+mod winreg;
 
 use actions::*;
 use gpui_kit::*;
 use theme::Theme;
 
 fn main() {
+    #[cfg(unix)]
     unsafe { libc::signal(libc::SIGPIPE, libc::SIG_IGN) };
     if let Some(code) = lifecycle::headless(&std::env::args().collect::<Vec<_>>()) {
         std::process::exit(code);
+    }
+    // Windows: one app per MIDNA_HOME. A second launch brings the running one to the front and
+    // exits (macOS does this itself). A fake backend, Slate and snapshot runs stand apart.
+    #[cfg(windows)]
+    let (stx, srx) = async_channel::unbounded::<()>();
+    #[cfg(windows)]
+    if single_instance() && !instance::claim(move || {
+        let _ = stx.try_send(());
+    }) {
+        lifecycle::log(&format!("launch: already running for {}, brought it to the front", midna_proto::paths::midna_home().display()));
+        return;
     }
     let backend = backend::from_env();
     std::thread::spawn(annotate::sweep);
@@ -95,6 +124,37 @@ fn main() {
         });
         // ⌘Q outside the main window (Settings, pop-outs) has no hold overlay: quit at once.
         cx.on_action(|_: &HoldToQuit, cx| cx.dispatch_action(&Quit));
+        // Windows: `midna-app.exe --quit` (instance.rs) quits the same way.
+        #[cfg(windows)]
+        {
+            let (qtx, qrx) = async_channel::bounded::<()>(1);
+            instance::on_quit_request(move || {
+                let _ = qtx.try_send(());
+            });
+            cx.spawn(async move |cx| {
+                if qrx.recv().await.is_ok() {
+                    lifecycle::log("quit: asked by --quit");
+                    // Whoever asked (an uninstall, a reinstall) is about to change the install.
+                    lifecycle::keep_update_on_quit();
+                    cx.update(|cx| cx.dispatch_action(&Quit));
+                }
+            })
+            .detach();
+            // Another launch handed over: the window you used last comes to the front (a new
+            // one when only Settings or a pop-out is open).
+            let b = backend.clone();
+            cx.spawn(async move |cx| {
+                while srx.recv().await.is_ok() {
+                    lifecycle::log("launch: another launch handed over");
+                    cx.update(|cx| {
+                        if !windows::focus_shown(cx) {
+                            let _ = windows::open(b.clone(), None, cx);
+                        }
+                    });
+                }
+            })
+            .detach();
+        }
         // A window with nothing focused (the overload window, a subagent's) dispatches keys to
         // its root node only, which is above the root div's own CloseWindow handler, so ⌘W
         // lands here. The window is mid-dispatch (taken out of the app), so close it after.
@@ -181,6 +241,13 @@ fn main() {
         .detach();
         hidden::activate(cx);
     });
+}
+
+/// Whether this run is the home's one app (`instance::claim`): not with the fake backend, under
+/// Slate or for a snapshot, which run beside the real one.
+#[cfg(windows)]
+fn single_instance() -> bool {
+    std::env::var("MIDNA_BACKEND").as_deref() != Ok("fake") && !hidden::enabled() && std::env::var_os("MIDNA_SNAPSHOT").is_none()
 }
 
 /// Dev: render the main window offscreen to `MIDNA_SNAPSHOT` after `MIDNA_SNAPSHOT_DELAY_MS`

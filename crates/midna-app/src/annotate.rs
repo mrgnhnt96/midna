@@ -24,14 +24,17 @@
 //! The composer's send (Kass, `composer.rs`) takes it too: the images, then its text and notes.
 //!
 //! Images are normalized into `$TMPDIR/midna-images/`: PNG, JPEG, GIF and WebP are kept as
-//! they are; anything else (HEIC, TIFF, …) is converted to PNG with `sips`. One turned by its
-//! EXIF orientation or longer than 2000 px is redrawn upright at that size (`fitted`), as a JPEG
-//! if it's a photo: Claude Code is slow to read a big file, and delivery waits on it.
+//! they are; anything else (HEIC, TIFF, BMP, …) is converted to PNG, with `sips` on macOS and
+//! the image crate elsewhere (BMP and TIFF: a screenshot pasted on Windows is a BMP). One
+//! turned by its EXIF orientation or longer than 2000 px is redrawn upright at that size
+//! (`fitted`), as a JPEG if it's a photo: Claude Code is slow to read a big file, and delivery
+//! waits on it.
 use crate::app::{MainWindow, Overlay};
 use crate::ui::text_input::{FieldChanged, TextField};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::frame::ClientMsg;
+use midna_proto::wording::os;
 pub use clip::{Clip, Deck, Recording, looks_like_audio};
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -651,7 +654,7 @@ impl AnnotateView {
             return;
         }
         if self.draft(cx).is_none_or(|d| d.items.is_empty()) {
-            self.toast("Add an image or audio first.", cx);
+            self.toast(format!("Add an {TAKES} first."), cx);
             return;
         }
         self.update_draft(cx, |d| d.attached = true);
@@ -1100,7 +1103,7 @@ impl AnnotateView {
     pub fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let s = clipboard_sources(cx);
         if s.is_empty() {
-            self.toast("No image or audio on the clipboard.", cx);
+            self.toast(format!("No {TAKES} on the clipboard."), cx);
         }
         self.add(s, window, cx);
     }
@@ -1157,7 +1160,7 @@ impl AnnotateView {
                     if shown && v.open && v.recording.is_none() && v.draft(cx).is_none_or(|d| d.items.is_empty()) {
                         v.pane = Pane::Unreadable(name.clone());
                     } else {
-                        v.toast(format!("Couldn't open {}. It isn't an image or audio format that macOS can read.", bad.join(", ")), cx);
+                        v.toast(format!("Couldn't open {}. It isn't an {TAKES} format that {} can read.", bad.join(", "), os("macOS", "Midna")), cx);
                     }
                 }
                 cx.notify();
@@ -1183,7 +1186,7 @@ impl AnnotateView {
     /// the note and add the image (it becomes the selected one).
     pub fn capture_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let ks = &ev.keystroke;
-        if !(ks.modifiers.platform && ks.key == "v") || !self.field.read(cx).focus.is_focused(window) {
+        if !(ks.modifiers.secondary() && ks.key == "v") || !self.field.read(cx).focus.is_focused(window) {
             return;
         }
         let sources = clipboard_sources(cx);
@@ -1242,9 +1245,9 @@ impl AnnotateView {
         let in_field = self.field.read(cx).focus.is_focused(window);
         let n_images = self.draft(cx).map(|d| d.items.len()).unwrap_or(0);
         let on_clip = self.clip(cx).is_some();
-        let handled = if md.platform {
+        let handled = if md.secondary() {
             match ks.key.as_str() {
-                "r" if md.shift => {
+                "r" if md.shift && crate::audio::AVAILABLE => {
                     self.record(window, cx);
                     true
                 }
@@ -1344,6 +1347,11 @@ impl AnnotateView {
 /// A drag of at least this many screen pixels draws an area; less is a click.
 const DRAG_MIN: f32 = 5.;
 
+/// What the sheet takes, in its texts: "Add an … first".
+pub const TAKES: &str = if crate::audio::AVAILABLE { "image or audio" } else { "image" };
+/// The button and menu item that open it.
+pub const ADD: &str = if crate::audio::AVAILABLE { "Add image or audio" } else { "Add image" };
+
 /// The space around the image inside the viewport.
 pub const STAGE_PAD: f32 = 16.;
 /// Zooming out stops at half the fit; in, at 8×.
@@ -1432,7 +1440,7 @@ pub fn is_agent(m: &MainWindow, session: &str) -> bool {
 /// Open the main window's sheet for `session` (the focused pane's when None).
 pub fn open(m: &mut MainWindow, session: Option<String>, window: &mut Window, cx: &mut Context<MainWindow>) -> bool {
     let Some(id) = session.or_else(|| pane_session(m, window, cx)) else {
-        m.toast("Select a terminal to add an image or audio to.", cx);
+        m.toast(format!("Select a terminal to add an {TAKES} to."), cx);
         return false;
     };
     // A popped-out terminal's sheet opens in its own window.
@@ -1631,6 +1639,8 @@ fn unshell_path(word: &str) -> Option<PathBuf> {
         let mut chars = word.chars();
         while let Some(c) = chars.next() {
             match c {
+                // Windows: a backslash is a separator unless it escapes what a shell would split on.
+                '\\' if cfg!(windows) && chars.clone().next().is_some_and(|n| !" ()'\"&;|<>$`".contains(n)) => s.push('\\'),
                 '\\' => s.push(chars.next()?),
                 c if c.is_whitespace() => return None,
                 c => s.push(c),
@@ -1639,7 +1649,7 @@ fn unshell_path(word: &str) -> Option<PathBuf> {
         s
     };
     let p = match s.strip_prefix("~/") {
-        Some(rest) => PathBuf::from(std::env::var_os("HOME")?).join(rest),
+        Some(rest) => PathBuf::from(midna_proto::paths::home_var()?).join(rest),
         None => PathBuf::from(s),
     };
     p.is_absolute().then_some(p)
@@ -1692,8 +1702,9 @@ fn load_image(src: Source) -> anyhow::Result<Item> {
         _ => None,
     };
     // A photo (JPEG, or HEIC and the like) is saved as a JPEG if it's redrawn below; a
-    // screenshot stays a PNG, so its text stays sharp.
-    let photo = matches!(kept, None | Some((ImageFormat::Jpeg, _)));
+    // screenshot stays a PNG, so its text stays sharp. A BMP is a screenshot: Windows pastes
+    // one as that.
+    let photo = matches!(kept, Some((ImageFormat::Jpeg, _))) || (kept.is_none() && !matches!(::image::guess_format(&bytes), Ok(::image::ImageFormat::Bmp)));
     let (format, path, bytes) = match kept {
         Some((f, ext)) => {
             let path = dir.join(format!("{stem}.{ext}"));
@@ -1701,17 +1712,12 @@ fn load_image(src: Source) -> anyhow::Result<Item> {
             (f, path, bytes)
         }
         None => {
-            // HEIC, TIFF, …: let macOS convert it.
-            let src = dir.join(format!("{stem}.src"));
             let path = dir.join(format!("{stem}.png"));
-            std::fs::write(&src, &bytes)?;
-            let out = std::process::Command::new("/usr/bin/sips").args(["-s", "format", "png"]).arg(&src).arg("--out").arg(&path).output();
-            let _ = std::fs::remove_file(&src);
-            match out {
-                Ok(o) if o.status.success() => {}
-                _ => anyhow::bail!("{name} is not an image macOS can read"),
-            }
-            (ImageFormat::Png, path.clone(), std::fs::read(&path)?)
+            let Some(png) = to_png(&dir, &stem, &bytes) else {
+                anyhow::bail!("{name} is not an image {} can read", midna_proto::wording::os("macOS", "midna on Windows"))
+            };
+            std::fs::write(&path, &png)?;
+            (ImageFormat::Png, path, png)
         }
     };
     let (format, path, bytes) = match fitted(&bytes, photo) {
@@ -1727,6 +1733,35 @@ fn load_image(src: Source) -> anyhow::Result<Item> {
     };
     let (w, h) = ::image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format()?.into_dimensions().map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
     Ok(Item { name, path, kind: Kind::Image { image: Arc::new(Image::from_bytes(format, bytes)), w, h }, notes: vec![] })
+}
+
+/// HEIC, TIFF, BMP, …: `bytes` as a PNG, converted by macOS (`sips`, through a scratch file in
+/// `dir` named after `stem`). None when it can't be read.
+#[cfg(target_os = "macos")]
+fn to_png(dir: &Path, stem: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+    let src = dir.join(format!("{stem}.src"));
+    let out = dir.join(format!("{stem}.conv.png"));
+    std::fs::write(&src, bytes).ok()?;
+    let ok = std::process::Command::new("/usr/bin/sips").args(["-s", "format", "png"]).arg(&src).arg("--out").arg(&out).output().is_ok_and(|o| o.status.success());
+    let _ = std::fs::remove_file(&src);
+    let png = ok.then(|| std::fs::read(&out).ok()).flatten();
+    let _ = std::fs::remove_file(&out);
+    png
+}
+
+/// BMP, TIFF, …: `bytes` as a PNG, converted by the image crate, since there's no `sips` here.
+/// A screenshot pasted on Windows arrives as a BMP (the clipboard's DIB). None when it can't be
+/// read (HEIC, for one).
+#[cfg(not(target_os = "macos"))]
+fn to_png(_dir: &Path, _stem: &str, bytes: &[u8]) -> Option<Vec<u8>> {
+    let mut img = ::image::load_from_memory(bytes).ok()?;
+    // A 32-bit bitmap whose alpha bytes are all zero is opaque, not invisible.
+    if img.color().has_alpha() && img.to_rgba8().pixels().all(|p| p.0[3] == 0) {
+        img = ::image::DynamicImage::ImageRgb8(img.to_rgb8());
+    }
+    let mut png = vec![];
+    img.write_to(&mut std::io::Cursor::new(&mut png), ::image::ImageFormat::Png).ok()?;
+    Some(png)
 }
 
 /// The longest side an image keeps. Claude scales anything bigger down to this before it
@@ -2020,6 +2055,36 @@ mod tests {
         assert_eq!(s.size(), Some((3., 2.)));
         assert!(s.path.exists() && s.path.extension().unwrap() == "png");
         assert!(load(Source::Bytes { name: "junk".into(), bytes: b"not an image".to_vec() }).is_err());
+    }
+
+    #[test]
+    fn converts_bmp_and_tiff_to_png() {
+        let enc = |img: ::image::DynamicImage, f| {
+            let mut out = vec![];
+            img.write_to(&mut std::io::Cursor::new(&mut out), f).unwrap();
+            out
+        };
+        for f in [::image::ImageFormat::Bmp, ::image::ImageFormat::Tiff] {
+            let s = load(Source::Bytes { name: "x".into(), bytes: enc(::image::RgbImage::new(3, 2).into(), f) }).unwrap();
+            assert_eq!(s.size(), Some((3., 2.)), "{f:?}");
+            assert_eq!(::image::guess_format(&std::fs::read(&s.path).unwrap()).unwrap(), ::image::ImageFormat::Png, "{f:?}");
+        }
+        // A big screenshot pasted on Windows (a BMP) shrinks as a PNG, so its text stays sharp.
+        let s = load(Source::Bytes { name: "shot".into(), bytes: enc(::image::RgbImage::new(4000, 1000).into(), ::image::ImageFormat::Bmp) }).unwrap();
+        assert_eq!(s.size(), Some((2000., 500.)));
+        assert_eq!(s.path.extension().unwrap(), "png");
+    }
+
+    /// A 32-bit DIB from the clipboard often leaves every alpha byte zero.
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_bitmap_with_zero_alpha_is_opaque() {
+        let img = ::image::RgbaImage::from_pixel(3, 2, ::image::Rgba([10, 20, 30, 0]));
+        let mut bmp = vec![];
+        img.write_to(&mut std::io::Cursor::new(&mut bmp), ::image::ImageFormat::Bmp).unwrap();
+        let s = load(Source::Bytes { name: "x".into(), bytes: bmp }).unwrap();
+        let out = ::image::open(&s.path).unwrap().to_rgba8();
+        assert_eq!(out.get_pixel(0, 0), &::image::Rgba([10, 20, 30, 255]));
     }
 
     #[test]

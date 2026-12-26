@@ -756,7 +756,7 @@ impl AnnotateView {
 
     /// ⇧⌘R and the Record buttons: start recording, once macOS lets Midna hear.
     pub fn record(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.recording.is_some() || self.target.is_none() {
+        if !crate::audio::AVAILABLE || self.recording.is_some() || self.target.is_none() {
             return;
         }
         self.commit(window, cx);
@@ -899,6 +899,9 @@ fn recording_path() -> std::io::Result<PathBuf> {
 }
 
 pub fn looks_like_audio(p: &Path) -> bool {
+    if !crate::audio::AVAILABLE {
+        return false;
+    }
     let ext = p.extension().and_then(|e| e.to_str()).map(str::to_ascii_lowercase).unwrap_or_default();
     matches!(ext.as_str(), "m4a" | "mp3" | "wav" | "aif" | "aiff" | "aifc" | "caf" | "aac" | "flac" | "m4b" | "ogg" | "oga" | "opus" | "amr" | "au")
 }

@@ -1719,7 +1719,7 @@ pub fn inbox_detail(m: &MainWindow, t: &Theme, it: &ShareItem, cx: &mut Context<
 #[cfg(test)]
 mod tests {
     // Not `super::*`: gpui's `test` attribute would shadow the std one.
-    use super::{Offer, PickerWords, agent_answered, answered, auto_accepted, dropped_file, file_head, file_of_body, file_params, first_choice, is_url, kinds, offer_of, order, payload, picker_kinds, send_params, start_params, tab_params, unpaired_line};
+    use super::{Offer, PickerWords, agent_answered, answered, auto_accepted, file_head, file_of_body, file_params, first_choice, is_url, kinds, offer_of, order, payload, picker_kinds, send_params, start_params, tab_params, unpaired_line};
     use midna_proto::AgentKind;
     use crate::model::{ApprovalRequest, NeedsYou, NeedsYouKind, PolicyAction};
     use midna_proto::nearby::{PairedPeer, ShareDirection, ShareItem, ShareKind, SharePayload, ShareState, Tier};
@@ -1760,8 +1760,11 @@ mod tests {
         assert_eq!(v["path"], "/Users/me/notes.md");
     }
 
+    /// Unix paths; Nearby isn't on Windows yet.
+    #[cfg(unix)]
     #[test]
     fn one_dropped_file_or_folder_is_sent() {
+        use super::dropped_file;
         use std::path::PathBuf;
         assert_eq!(dropped_file(&[PathBuf::from("/tmp/a.txt")]), Ok("/tmp/a.txt".to_string()));
         assert!(dropped_file(&[]).is_err());

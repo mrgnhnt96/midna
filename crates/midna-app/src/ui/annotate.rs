@@ -3,7 +3,7 @@
 //! `clip.rs` draws its audio.
 mod clip;
 
-use crate::actions::{overlay, overlay_context};
+use crate::actions::{glyph_keys, overlay, overlay_context, pick};
 use crate::annotate::{self as an, AnnotateView, Kind, Mark, MenuOf, Outbox, Pane};
 use crate::icons::Icon;
 use crate::theme::{Theme, ThemeMode};
@@ -12,6 +12,7 @@ use crate::ui::header::{tip, tip_fixed};
 use crate::ui::sidebar::{menu_box, menu_item};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 
 const RAIL_W: f32 = 300.;
 /// Below this window width (a pop-out) the sheet has less margin and a shorter hint.
@@ -116,9 +117,9 @@ fn zoom_bar(t: &Theme, label: String, ends: (bool, bool), fit: &'static str, cx:
         .border_color(t.line)
         .bg(t.bg)
         .text_color(t.dim)
-        .child(part("annot-zoom-out", "Zoom out", "⌘−", -1, ends.0, cx).rounded_l(px(7.)).child("−"))
-        .child(part("annot-zoom-fit", fit, "⌘0", 0, false, cx).min_w(px(64.)).border_l_1().border_r_1().border_color(t.line).font_family(t.mono_font.clone()).text_size(px(12.)).text_color(t.fg).child(label))
-        .child(part("annot-zoom-in", "Zoom in", "⌘+", 1, ends.1, cx).rounded_r(px(7.)).child("+"))
+        .child(part("annot-zoom-out", "Zoom out", pick("⌘−", "Ctrl+−"), -1, ends.0, cx).rounded_l(px(7.)).child("−"))
+        .child(part("annot-zoom-fit", fit, pick("⌘0", "Ctrl+0"), 0, false, cx).min_w(px(64.)).border_l_1().border_r_1().border_color(t.line).font_family(t.mono_font.clone()).text_size(px(12.)).text_color(t.fg).child(label))
+        .child(part("annot-zoom-in", "Zoom in", pick("⌘+", "Ctrl++"), 1, ends.1, cx).rounded_r(px(7.)).child("+"))
 }
 
 /// Note badge: its number, or `1–3` on a pin for several.
@@ -179,7 +180,7 @@ fn sheet(a: &AnnotateView, t: &Theme, window: &mut Window, cx: &mut Context<Anno
                     v.undo(false, w, cx);
                 }))
                 .child("Undo")
-                .child(kbd(t, "⌘Z", false)),
+                .child(kbd(t, glyph_keys("⌘Z"), false)),
         ),
         None if !showing => hint,
         None if a.clip(cx).is_none() => hint.child("Click to pin a note, drag to mark an area."),
@@ -196,7 +197,7 @@ fn sheet(a: &AnnotateView, t: &Theme, window: &mut Window, cx: &mut Context<Anno
         .pr(px(16.))
         .border_b_1()
         .border_color(t.line)
-        .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child("Add image or audio")).child(hint))
+        .child(div().flex().flex_col().flex_1().min_w_0().child(div().text_size(px(16.)).font_weight(FontWeight::BOLD).child(an::ADD)).child(hint))
         .map(|h| {
             // Attached already, so every change is in: all there is to do is leave.
             if attached {
@@ -298,22 +299,24 @@ fn big(text: impl Into<SharedString>) -> Div {
 /// Paste, choose or record: every way in but dropping.
 fn ways_in(t: &Theme, cx: &mut Context<AnnotateView>) -> Div {
     buttons()
-        .child(button(t, "annot-paste", "Paste", false).child(kbd(t, "⌘V", false)).on_click(cx.listener(|v, _, w, cx| v.paste(w, cx))))
+        .child(button(t, "annot-paste", "Paste", false).child(kbd(t, glyph_keys("⌘V"), false)).on_click(cx.listener(|v, _, w, cx| v.paste(w, cx))))
         .child(button(t, "annot-choose", "Choose file…", false).on_click(cx.listener(|v, _, w, cx| v.pick_files(w, cx))))
-        .child(
-            button(t, "annot-record", "", false)
-                .aria_label("Record")
-                .child(Icon::Mic.el(16., t.err))
-                .child("Record")
-                .child(kbd(t, "⇧⌘R", false))
-                .on_click(cx.listener(|v, _, w, cx| v.record(w, cx))),
-        )
+        .when(crate::audio::AVAILABLE, |d| {
+            d.child(
+                button(t, "annot-record", "", false)
+                    .aria_label("Record")
+                    .child(Icon::Mic.el(16., t.err))
+                    .child("Record")
+                    .child(kbd(t, glyph_keys("⇧⌘R"), false))
+                    .on_click(cx.listener(|v, _, w, cx| v.record(w, cx))),
+            )
+        })
 }
 
 fn empty(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
     middle(t)
-        .child(Icon::Audio.el(56., t.accent))
-        .child(big(if a.loading > 0 { "Reading…" } else { "Paste, choose or drop an image or audio" }))
+        .child((if crate::audio::AVAILABLE { Icon::Audio } else { Icon::Image }).el(56., t.accent))
+        .child(big(if a.loading > 0 { "Reading…".to_string() } else { format!("Paste, choose or drop an {}", an::TAKES) }))
         .child(ways_in(t, cx))
         .into_any_element()
 }
@@ -321,7 +324,7 @@ fn empty(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElem
 fn unreadable(name: &str, t: &Theme, cx: &mut Context<AnnotateView>) -> AnyElement {
     middle(t)
         .child(big(format!("{name} can't be opened")))
-        .child(div().text_color(t.dim).child("It isn't an image or audio format that macOS can read."))
+        .child(div().text_color(t.dim).child(format!("It isn't an {} format that {} can read.", an::TAKES, os("macOS", "Midna"))))
         .child(ways_in(t, cx))
         .into_any_element()
 }
@@ -473,12 +476,14 @@ fn strip(a: &AnnotateView, t: &Theme, tight: bool, cx: &mut Context<AnnotateView
             .child(Icon::Plus.el(16., t.dim))
             .child(if a.loading > 0 { "Reading…" } else { "Add file…" }),
     )
-    .child(
-        add("annot-strip-record", "Record")
-            .on_click(cx.listener(|v, _, w, cx| v.record(w, cx)))
-            .child(Icon::Mic.el(16., t.err))
-            .child("Record"),
-    )
+    .when(crate::audio::AVAILABLE, |d| {
+        d.child(
+            add("annot-strip-record", "Record")
+                .on_click(cx.listener(|v, _, w, cx| v.record(w, cx)))
+                .child(Icon::Mic.el(16., t.err))
+                .child("Record"),
+        )
+    })
 }
 
 // ------------------------------------------------------------------ middle: the image
@@ -802,7 +807,7 @@ fn rail(a: &AnnotateView, t: &Theme, window: &Window, cx: &mut Context<AnnotateV
                         .size(px(24.))
                         .when(!selected, |d| d.opacity(0.).group_hover("annot-note", |s| s.opacity(1.)))
                         .cursor_pointer()
-                        .tooltip(tip_fixed("Remove note", "⌫"))
+                        .tooltip(tip_fixed("Remove note", glyph_keys("⌫")))
                         .on_click(cx.listener(move |v, _, w, cx| {
                             cx.stop_propagation();
                             v.remove_note(i, w, cx);
@@ -918,7 +923,7 @@ fn menu(a: &AnnotateView, t: &Theme, cx: &mut Context<AnnotateView>) -> Option<A
             continue;
         };
         let view = cx.entity();
-        let row = menu_item(t, &format!("annot-menu-{n}"), &label, keys, move |_, w, cx| {
+        let row = menu_item(t, &format!("annot-menu-{n}"), &label, &glyph_keys(keys), move |_, w, cx| {
             if on {
                 view.update(cx, |v, cx| {
                     v.menu = None;
@@ -955,8 +960,8 @@ pub fn tray<V: 'static>(
     let held = an::is_held(id, cx);
     let when = match (out.writing, held) {
         (true, true) => "Sends as soon as the transcript is ready.",
-        (true, false) => "Still writing the transcript. ↩ sends as soon as it's ready.",
-        _ => "Goes in with your next ↩. Nothing has been typed into the terminal yet.",
+        (true, false) => os("Still writing the transcript. ↩ sends as soon as it's ready.", "Still writing the transcript. Enter sends as soon as it's ready."),
+        _ => os("Goes in with your next ↩. Nothing has been typed into the terminal yet.", "Goes in with your next Enter. Nothing has been typed into the terminal yet."),
     };
     let mut thumbs = div().flex().flex_none().gap(px(6.));
     for (i, kind) in out.thumbs.iter().take(4).enumerate() {
@@ -1006,7 +1011,7 @@ pub fn tray<V: 'static>(
                     .cursor_pointer()
                     .on_click(cx.listener(move |v, _, w, cx| edit(v, eid.clone(), w, cx)))
                     .child("Edit")
-                    .child(kbd(t, "⌘E", false)),
+                    .child(kbd(t, os("⌘E", "Ctrl+Shift+E"), false)),
             )
             .child(
                 div()

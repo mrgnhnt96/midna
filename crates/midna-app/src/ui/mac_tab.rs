@@ -9,6 +9,7 @@
 use crate::mac_feed::{Feed, Place, Post, Reach};
 use crate::model::NeedsYou;
 use gpui_kit::{Hsla, hsla};
+use midna_proto::wording::os;
 use std::time::{Duration, Instant};
 
 /// The tab popping onto the corner (the canvas's `cubic-bezier(.34,1.56,.64,1)`, a back-out).
@@ -23,7 +24,7 @@ pub const CAPSULE_AFTER: Duration = Duration::from_millis(160);
 /// and `anywhere` (`keys.next_needs_you_anywhere`) as their labels show them. A key that's
 /// unbound (an empty label) is left out.
 pub fn keys(next: &str, anywhere: &str) -> String {
-    let parts = [(next, "next on this window's Mac"), (anywhere, "next anywhere")];
+    let parts = [(next, os("next on this window's Mac", "next")), (anywhere, "next anywhere")];
     parts.iter().filter(|(k, _)| !k.is_empty()).map(|(k, what)| format!("{k} {what}")).collect::<Vec<_>>().join(" · ")
 }
 
@@ -209,12 +210,14 @@ pub fn uncleared(tabs: &[Tab], cleared: &[String]) -> Vec<Tab> {
 /// What a click on a part of the pill does: `part` is the part (None the pill, this Mac's;
 /// a Mac's tab, its peer), `open` whose list is open (None: none is).
 #[derive(Debug, PartialEq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))] // the badge's tabs are macOS only
 pub enum Click {
     Open,
     Switch,
     Close,
 }
 
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn click(open: Option<&Option<String>>, part: &Option<String>) -> Click {
     match open {
         None => Click::Open,
@@ -388,7 +391,7 @@ mod tests {
         assert_eq!(tip(0, &[tab("Home Mac Studio", 1, false)]), "Nothing on this Mac · 1 on Home Mac Studio");
         assert_eq!(tip(3, &[tab("Studio", 0, false), tab("Air", 2, true)]), "3 on this Mac · nothing on Studio · 2 on Air (asleep)");
         let both = keys("⌘J", "⌥⌘J");
-        assert_eq!(spoken(2, &[tab("Studio", 1, false)], &both), "Needs you: 2 on this Mac · 1 on Studio. ⌘J next on this window's Mac · ⌥⌘J next anywhere");
+        assert_eq!(spoken(2, &[tab("Studio", 1, false)], &both), format!("Needs you: 2 on this Mac · 1 on Studio. {both}"));
         assert_eq!(spoken(2, &[tab("Studio", 1, false)], ""), "Needs you: 2 on this Mac · 1 on Studio");
     }
 
@@ -411,9 +414,10 @@ mod tests {
 
     #[test]
     fn the_keys_follow_their_bindings() {
-        assert_eq!(keys("⌘J", "⌥⌘J"), "⌘J next on this window's Mac · ⌥⌘J next anywhere");
-        assert_eq!(keys("⌃J", "⇧⌃J"), "⌃J next on this window's Mac · ⇧⌃J next anywhere");
-        assert_eq!(keys("⌘J", ""), "⌘J next on this window's Mac");
+        let next = os("next on this window's Mac", "next");
+        assert_eq!(keys("⌘J", "⌥⌘J"), format!("⌘J {next} · ⌥⌘J next anywhere"));
+        assert_eq!(keys("⌃J", "⇧⌃J"), format!("⌃J {next} · ⇧⌃J next anywhere"));
+        assert_eq!(keys("⌘J", ""), format!("⌘J {next}"));
         assert_eq!(keys("", ""), "");
     }
 

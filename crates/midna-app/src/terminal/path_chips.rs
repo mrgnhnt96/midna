@@ -597,9 +597,11 @@ fn home() -> PathBuf {
 
 impl TerminalView {
     /// Whether chips show here now: Claude Code on this Mac, at the live screen, with nothing
-    /// working on the real cells.
+    /// working on the real cells. Only on macOS: [`find_spans`] reads `/` paths, and the menu
+    /// uses Quick Look and Finder. Elsewhere a path stays the text it is.
     fn chips_on(&self) -> bool {
-        self.agent_kind() == Some("claude")
+        cfg!(target_os = "macos")
+            && self.agent_kind() == Some("claude")
             && self.backend.mac().is_none()
             && self.live_cursor().is_some()
             && self.ext.selection.is_empty()

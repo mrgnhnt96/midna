@@ -5,6 +5,7 @@ pub mod ax_prompt;
 pub mod badge;
 pub mod banner;
 pub mod button_slots;
+pub mod caption;
 pub mod close_hold;
 pub mod update_banner;
 pub mod charts;
@@ -45,6 +46,7 @@ pub mod settings;
 pub mod setting_change;
 pub mod project_drag;
 pub mod row_drag;
+#[cfg_attr(not(target_os = "macos"), path = "../nonmac/window_anim.rs")]
 pub mod window_anim;
 pub mod window_move;
 pub mod sidebar;
@@ -272,7 +274,7 @@ impl Render for MainWindow {
                     }
                 }))
                 .children(setup_screen::render(self, &t, window, cx));
-            return crate::composer::register(MainWindow::register_actions(root, cx), cx);
+            return caption::wrap(&t, window, crate::composer::register(MainWindow::register_actions(root, cx), cx));
         }
         twilight::sync_lights(self, window);
         crate::windows::shows_now(self.id, window_move::base_name(self), self.shown_name(), cx);
@@ -400,14 +402,14 @@ impl Render for MainWindow {
                     cx.stop_propagation();
                 }
             }))
-            // ⌘Q hold: releasing ⌘ (or Q, when macOS reports it) cancels
+            // ⌘Q hold: releasing ⌘ (or Q, when macOS reports it) cancels; Ctrl off macOS
             .on_modifiers_changed(cx.listener(|m, ev: &ModifiersChangedEvent, _, cx| {
-                if !ev.modifiers.platform {
+                if !ev.modifiers.secondary() {
                     quit_hold::cancel(m, "⌘ released", cx);
                 }
             }))
             .capture_key_up(cx.listener(|m, ev: &KeyUpEvent, _, cx| {
-                if ev.keystroke.key == "q" || !ev.keystroke.modifiers.platform {
+                if ev.keystroke.key == "q" || !ev.keystroke.modifiers.secondary() {
                     quit_hold::cancel(m, &format!("key up {}", ev.keystroke.unparse()), cx);
                 }
             }))
@@ -446,7 +448,7 @@ impl Render for MainWindow {
                     .with_priority(0),
                 )
             });
-        crate::composer::register(MainWindow::register_actions(root, cx), cx)
+        caption::wrap(&t, window, crate::composer::register(MainWindow::register_actions(root, cx), cx))
     }
 }
 

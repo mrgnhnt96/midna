@@ -14,6 +14,7 @@ use crate::ui::row_drag::{DraggedRow, Lifted};
 use crate::ui::sidebar_anim::Frame;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 
 /// Default width; dragging the right edge keeps it within `MIN_WIDTH`..=`MAX_WIDTH`.
 pub const WIDTH: f32 = 264.;
@@ -260,7 +261,9 @@ fn full(m: &MainWindow, t: &Theme, sb_anim: Option<Frame>, window: &mut Window, 
         let g = m.groups().into_iter().find(|g| g.project.map_or("root", |p| p.id.as_str()) == h.group);
         g.map_or(vec![], |g| g.sessions.iter().map(|s| (s.id.clone(), heights.get(&s.id).map_or(h.h, |r| r.1))).collect())
     });
-    m.drop_glide.borrow_mut().aim(aimed.map(|h| h.group.as_str()), aimed.map_or(0, |h| h.index), &aimed_rows, aimed.map_or(0., |h| h.h), now);
+    // Asked only during a drag: the first answer can wait on `defaults`.
+    let still = aimed.is_some() && super::queue::reduce_motion();
+    m.drop_glide.borrow_mut().aim(aimed.map(|h| h.group.as_str()), aimed.map_or(0, |h| h.index), &aimed_rows, aimed.map_or(0., |h| h.h), now, still);
     let slot_dy = m.drop_glide.borrow().slot(now);
     if slide < 1. || m.drop_glide.borrow().moving(now) || hint.as_ref().is_some_and(|h| h.adds && h.since.elapsed().as_secs_f32() < 0.2) {
         window.request_animation_frame();
@@ -724,7 +727,7 @@ fn background_menu(t: &Theme, cx: &mut Context<MainWindow>) -> impl IntoElement 
                 t,
                 "background-hide",
                 "Hide from sidebar",
-                "show again from ⌘K",
+                os("show again from ⌘K", "show again from Ctrl+Shift+K"),
                 cx.listener(|m, _, _, cx| set_background_hidden(m, true, cx)),
             )),
         ),
@@ -739,7 +742,13 @@ pub fn set_background_hidden(m: &mut MainWindow, hidden: bool, cx: &mut Context<
     m.menu = Menu::None;
     crate::ui::statusbar::save_state(m);
     if hidden {
-        m.toast("Background terminals hidden from the sidebar. ⌘K \"Show background terminals\" brings them back.", cx);
+        m.toast(
+        os(
+            "Background terminals hidden from the sidebar. ⌘K \"Show background terminals\" brings them back.",
+            "Background terminals hidden from the sidebar. Ctrl+Shift+K \"Show background terminals\" brings them back.",
+        ),
+        cx,
+    );
     }
     cx.notify();
 }
@@ -946,7 +955,7 @@ fn rail_row(m: &MainWindow, s: &Session, project: &str, (grow, fade): (f32, f32)
 /// False for a click without ⌘ or ⇧.
 fn click_marks(m: &mut MainWindow, id: &str, ev: &ClickEvent, w: &mut Window, cx: &mut Context<MainWindow>) -> bool {
     let md = ev.modifiers();
-    match (md.platform, md.shift) {
+    match (md.secondary(), md.shift) {
         (_, true) => m.mark_range(id.to_string(), w, cx),
         (true, false) => m.toggle_mark(id.to_string(), w, cx),
         _ => return false,
@@ -1621,7 +1630,8 @@ fn project_menu(
                         cx.notify();
                     }),
                 ))
-                .when_some(ask, |d, sid| {
+                // Nearby isn't on Windows yet, as the terminal menu's Share item isn't.
+                .when_some(ask.filter(|_| cfg!(target_os = "macos")), |d, sid| {
                     let tab = sid.clone();
                     d.child(menu_item(t, "ask-nearby", "Ask an agent on a nearby Mac…", "", cx.listener(move |m, _, w, cx| {
                         m.menu = Menu::None;

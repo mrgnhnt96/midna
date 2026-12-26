@@ -6,8 +6,7 @@ name: Build and test (Windows)
 #   midna-proto, midna-pty   all of them
 #   midnad --lib             its unit tests
 #   midna-cli                unit and integration tests (they start real temp daemons)
-#
-# midna-app isn't built: it doesn't run on Windows yet.
+#   midna-app                its unit tests
 #
 # midnad's integration tests (crates/midnad/tests/*.rs) are compiled but not run: on Windows a few
 # of them fail now and then (STATUS-windows.md's "Not done yet" lists them), and a check that fails
@@ -113,11 +112,12 @@ jobs:
           . ./env.sh
           [ -n "${MIDNA_CONPTY:-}" ] || { echo "::error::env.sh found no ConPTY in .toolchain/conpty"; exit 1; }
           echo "MIDNA_CONPTY=$MIDNA_CONPTY"
-          cargo build --locked -p midna-proto -p midna-pty -p midnad -p midna-cli
+          cargo build --locked -p midna-proto -p midna-pty -p midnad -p midna-cli -p midna-app
           cargo test --locked -p midna-proto --no-run
           cargo test --locked -p midna-pty --no-run
           cargo test --locked -p midnad --no-run
           cargo test --locked -p midna-cli --no-run
+          cargo test --locked -p midna-app --no-run
 
       # Each crate runs once the build passed, so one crate's failure doesn't hide another's.
       - name: midna-proto
@@ -144,3 +144,11 @@ jobs:
         run: |
           . ./env.sh
           cargo test --locked -p midna-cli --no-fail-fast
+
+      # One test at a time: run side by side, one GPUI test's thread can wake another test's
+      # scheduler, which then fails as "not deterministic". Serial costs about 4 seconds.
+      - name: midna-app
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          . ./env.sh
+          cargo test --locked -p midna-app -- --test-threads=1 --skip commands::tests::temp_folders_are_listed_only_with_a_terminal_open

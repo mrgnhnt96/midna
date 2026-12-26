@@ -81,7 +81,9 @@ pub fn btn(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>) 
     btn_base(t, id, label).hover(move |s| s.bg(raised))
 }
 
-fn btn_base(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
+/// [`btn`] without its hover style, for a button that wants its own: GPUI takes one hover
+/// style per element (a second `.hover()` fails its debug assertion).
+pub fn btn_base(t: &Theme, id: impl Into<ElementId>, label: impl Into<SharedString>) -> Stateful<Div> {
     let (id, label) = (id.into(), label.into());
     div()
         .id(id.clone())
@@ -264,7 +266,10 @@ pub fn now_unix() -> i64 {
 fn local_tm(secs: i64) -> libc::tm {
     let t: libc::time_t = secs as libc::time_t;
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    #[cfg(unix)]
     unsafe { libc::localtime_r(&t, &mut tm) };
+    #[cfg(windows)]
+    unsafe { libc::localtime_s(&mut tm, &t) };
     tm
 }
 

@@ -21,6 +21,10 @@ snapshot = ["gpui-kit/test-support", "slate/render"]
 # human.
 dev-drivers = []
 
+# The app icon as a Windows resource (build.rs). Built only on a Windows host.
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
+
 [dependencies]
 midna-proto.workspace = true
 serde.workspace = true
@@ -35,16 +39,21 @@ async-channel = "2"
 # builds with the real crate and installs the `slate` command, both at this rev. Dev-driver builds only.
 slate = { git = "https://github.com/mrgnhnt96/slate", rev = "12953a42f720925eb20a8002483c452bf91aaf94" }
 # install / auto-update (src/install.rs, src/updater.rs)
-# (objc2 / objc2-foundation are declared below with the composer deps)
-objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 ureq = { version = "2.12", default-features = false, features = ["tls"] }
 ring = "0.17"
 base64 = "0.22"
 semver = "1"
+raw-window-handle = "0.6"
+# image annotations (src/annotate.rs): sniff formats, read dimensions, and off macOS convert BMP and
+# TIFF to PNG; also the snapshot PNG writer
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# install / auto-update (src/install.rs, src/updater.rs)
+objc2-service-management = { version = "0.3", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 # Kass composer (composer.rs / kass.rs): a native NSTextView in the GPUI window and the
 # distributed-notification handshake (spikes/kass-composer).
 core-foundation-sys = "0.8"
-raw-window-handle = "0.6"
 objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = "0.3"
@@ -59,8 +68,16 @@ objc2-user-notifications = { version = "0.3", default-features = false, features
 objc2-avf-audio = { version = "0.3", default-features = false, features = [
     "std", "AVAudioPlayer", "AVAudioRecorder", "AVAudioFile", "AVAudioFormat", "AVAudioBuffer", "AVAudioTypes", "AVAudioSettings",
 ] }
-# image annotations (src/annotate.rs): sniff formats and read dimensions; also the snapshot PNG writer
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation", "Win32_Graphics_Dwm", "Win32_Graphics_Gdi", "Win32_Media_Audio", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+    "Win32_System_Threading", "Win32_System_SystemInformation", "Win32_System_Com", "Win32_System_Registry", "Win32_System_Console",
+] }
+# Toasts (src/notify_windows.rs), through WinRT. The version GPUI already uses.
+windows = { version = "0.62", features = ["UI_Notifications", "Data_Xml_Dom", "Win32_Foundation", "Win32_System_Com", "Win32_UI_Notifications", "Win32_UI_Shell", "Win32_Storage_FileSystem"] }
+# `#[implement]` (the COM class toast clicks call) expands to paths into this crate.
+windows-core = "0.62"
 
 [dev-dependencies]
 # #[gpui_kit::test]: key dispatch through real windows (src/actions.rs)

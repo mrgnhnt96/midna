@@ -23,6 +23,7 @@ use crate::ui::a11y::Node as _;
 use midna_proto::kinds;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -526,7 +527,7 @@ pub struct WebhooksItem {
 
 const PATHS: [(&str, &str, &str, &str); 4] = [
     ("tailscale_funnel", "Tailscale Funnel", "free", "Through your tailnet on :8443. Misses deliveries while asleep; midnad reconciles from GitHub on wake."),
-    ("self_relay", "Self-hosted relay", "free", "midna-relay on a box you run. Queues while this Mac sleeps."),
+    ("self_relay", "Self-hosted relay", "free", os("midna-relay on a box you run. Queues while this Mac sleeps.", "midna-relay on a box you run. Queues while this PC sleeps.")),
     ("midna_relay", "midna relay", "paid", "Hosted by midna. Queues while asleep and keeps 7 days for replay."),
     ("off", "Off", "", "Stop receiving webhooks. Triggers stay, nothing fires."),
 ];
@@ -865,15 +866,15 @@ impl TriggersView {
     /// Send the pasted secret straight to midnad (Keychain) and forget it.
     fn save_secret(&mut self, id: String, cx: &mut Context<Self>) {
         if self.secret.text(cx).trim().is_empty() {
-            self.toast("Paste the secret first (⌘V).".into(), cx);
+            self.toast(os("Paste the secret first (⌘V).", "Paste the secret first (Ctrl+V).").into(), cx);
             return;
         }
         let secret = self.secret.text(cx);
         self.secret.clear(cx);
         self.replacing = None;
         self.call("trigger.set_secret", json!({"id": id, "secret": secret.trim()}), cx, |v, _, cx| {
-            let store = v.status.as_ref().map(|s| s.secret_store.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| "Keychain".into());
-            v.toast(format!("Secret saved to {}. It is never shown again.", if store == "keychain" { "Keychain" } else { &store }), cx);
+            let store = v.status.as_ref().map(|s| s.secret_store.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| os("Keychain", "Credential Manager").into());
+            v.toast(format!("Secret saved to {}. It is never shown again.", if store == "keychain" { os("Keychain", "Credential Manager") } else { &store }), cx);
             let _ = v.main.update(cx, |m, cx| m.request_refresh(refresh::NEEDS, cx));
             v.refetch(cx);
         });
@@ -975,7 +976,7 @@ impl Render for TriggersView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = crate::theme::of(window, cx).clone();
         let names = self.main.upgrade().map(|m| Names::from_main(m.read(cx))).unwrap_or_default();
-        let cmdk = self.main.upgrade().map(|m| m.read(cx).key_label("keys.command_bar")).unwrap_or_else(|| "⌘K".into());
+        let cmdk = self.main.upgrade().map(|m| m.read(cx).key_label("keys.command_bar")).unwrap_or_else(|| os("⌘K", "Ctrl+Shift+K").into());
         let crons = self.main.upgrade().map(|m| schedule::cron_rows(m.read(cx)).len()).unwrap_or(0);
         let streams = self.streams(cx);
         let empty = self.loaded && self.triggers.is_empty() && crons == 0 && streams.is_empty() && self.editor.is_none() && self.list_error.is_none();
@@ -1195,7 +1196,7 @@ impl TriggersView {
                     .flex_1()
                     .flex()
                     .gap(px(6.))
-                    .child(div().font_weight(FontWeight::BOLD).child("Webhooks can’t reach this Mac."))
+                    .child(div().font_weight(FontWeight::BOLD).child(os("Webhooks can’t reach this Mac.", "Webhooks can’t reach this PC.")))
                     .child(div().text_color(t.dim).truncate().child(s.detail)),
             )
             .when_some(fix, |d, fix| {
@@ -1272,7 +1273,7 @@ impl TriggersView {
                     .on_click(move |_, window, cx| ask(&main, prompt.clone(), window, cx))
                     .child(div().text_color(t.accent).font_weight(FontWeight::BOLD).child("Ask"))
                     .child(div().flex_1().child(s))
-                    .child(kit::mono(t, "↩", 11.).text_color(t.dim)),
+                    .child(kit::mono(t, midna_proto::wording::ENTER, 11.).text_color(t.dim)),
             );
         }
         let arrival = match &self.status {
@@ -1296,7 +1297,10 @@ impl TriggersView {
                 .child(Icon::Triggers.el(28., t.accent))
                 .child(div().text_size(px(20.)).font_weight(FontWeight::BOLD).child("No triggers yet"))
                 .child(div().text_color(t.dim).child(
-                    "A trigger turns a GitHub, Bitbucket or HTTP (Power Automate, Zapier) event into an agent terminal, a command, or a ping. Local triggers react to this Mac's terminals: an agent hook, a blocked prompt, an idle terminal. Describe one and an agent drafts it. You switch it on.",
+                    os(
+                        "A trigger turns a GitHub, Bitbucket or HTTP (Power Automate, Zapier) event into an agent terminal, a command, or a ping. Local triggers react to this Mac's terminals: an agent hook, a blocked prompt, an idle terminal. Describe one and an agent drafts it. You switch it on.",
+                        "A trigger turns a GitHub, Bitbucket or HTTP (Power Automate, Zapier) event into an agent terminal, a command, or a ping. Local triggers react to this PC's terminals: an agent hook, a blocked prompt, an idle terminal. Describe one and an agent drafts it. You switch it on.",
+                    ),
                 ))
                 .child(list)
                 .when_some(arrival, |d, a| d.child(div().text_size(px(12.)).text_color(t.dim).child(a))),
@@ -1603,7 +1607,7 @@ impl TriggersView {
         let callout = |body: Div| super::border_w(div().mt(px(16.)).px(px(16.)).py(px(14.)).rounded(px(10.)).bg(t.need_soft).child(body), 1.5).border_color(t.need);
         let drafted = drafted_line(n, s);
         let http = s.source == "http";
-        let http_url = self.status.as_ref().and_then(|w| w.http_url.clone()).unwrap_or_else(|| "this Mac’s /hooks/http (set up a webhook path first)".into());
+        let http_url = self.status.as_ref().and_then(|w| w.http_url.clone()).unwrap_or_else(|| os("this Mac’s /hooks/http (set up a webhook path first)", "this PC’s /hooks/http (set up a webhook path first)").into());
         let secret_box = (pending == Some(Pending::Secret)).then(|| {
             callout(
                 div()
@@ -1619,12 +1623,13 @@ impl TriggersView {
                             .child(div().text_color(t.dim).child(if http {
                                 format!(
                                     "{drafted}. Make up a long random one (openssl rand -hex 32). The sender, e.g. Power Automate’s HTTP action, POSTs JSON to {} \
-                                     with the header Authorization: Bearer <token> and X-Midna-Event: {}. Agents can’t see or set it; it goes straight to Keychain.",
+                                     with the header Authorization: Bearer <token> and X-Midna-Event: {}. Agents can’t see or set it; it goes straight to {}.",
                                     http_url,
-                                    s.event
+                                    s.event,
+                                    os("Keychain", "Credential Manager")
                                 )
                             } else {
-                                format!("{drafted}. Agents can’t see or set secrets; it goes straight to Keychain.")
+                                format!("{drafted}. Agents can’t see or set secrets; it goes straight to {}.", os("Keychain", "Credential Manager"))
                             })),
                     )
                     .child(
@@ -1736,7 +1741,7 @@ impl TriggersView {
         } else {
             let store = match s.secret_store.as_deref() {
                 Some("file") => "file",
-                _ => "Keychain",
+                _ => os("Keychain", "Credential Manager"),
             };
             match &s.secret_set_at {
                 Some(at) => format!("Set {} · {store}", kit::day_label(at)),

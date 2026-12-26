@@ -433,7 +433,7 @@ impl MainWindow {
             }
         }));
         cx.observe_window_activation(window, |m, window, cx| {
-            if window.is_window_active() {
+            if crate::windows::in_use(window) {
                 crate::windows::focused(m.id, cx);
                 crate::used::switched_to(cx);
                 if let Some(s) = m.selected.as_deref() {
@@ -1898,7 +1898,7 @@ impl MainWindow {
         if !self.marked.contains(&id) {
             self.marked.clear();
         }
-        if window.is_window_active() {
+        if crate::windows::in_use(window) {
             crate::notify::clear(&id);
             self.seen(&id, cx);
         }
@@ -2170,11 +2170,16 @@ impl MainWindow {
     }
 
     pub fn toast(&mut self, msg: impl Into<String>, cx: &mut Context<Self>) {
+        self.toast_for(msg, Duration::from_secs(4), cx);
+    }
+
+    /// A toast that stays `shown` long (a longer line than most).
+    pub fn toast_for(&mut self, msg: impl Into<String>, shown: Duration, cx: &mut Context<Self>) {
         self.toast = Some((msg.into(), Instant::now()));
         cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_millis(4200)).await;
+            cx.background_executor().timer(shown + Duration::from_millis(200)).await;
             let _ = this.update(cx, |m, cx| {
-                if m.toast.as_ref().is_some_and(|(_, t)| t.elapsed() >= Duration::from_secs(4)) {
+                if m.toast.as_ref().is_some_and(|(_, t)| t.elapsed() >= shown) {
                     m.toast = None;
                     cx.notify();
                 }
@@ -2558,7 +2563,8 @@ impl MainWindow {
             return;
         }
         if self.split.as_ref().is_some_and(|s| s.view.read(cx).focus_handle().contains_focused(window, cx)) {
-            self.close_split_terminal("Press ⌘W", window, cx);
+            let again = format!("Press {}", crate::actions::label(cx, "keys.close"));
+            self.close_split_terminal(&again, window, cx);
             return;
         }
         let Some(s) = self.selected_session() else {
@@ -2567,7 +2573,8 @@ impl MainWindow {
         };
         let (id, name) = (s.id.clone(), s.name.clone());
         let busy = busy_phrase(self.effective_state(s));
-        if !self.close_confirmed(&id, &name, busy, "Press ⌘W", cx) {
+        let again = format!("Press {}", crate::actions::label(cx, "keys.close"));
+        if !self.close_confirmed(&id, &name, busy, &again, cx) {
             return;
         }
         let names = [name];
@@ -2653,7 +2660,7 @@ impl MainWindow {
     /// below (else above). If any is busy, a second ⌘W within 2 s is needed first.
     fn close_marked(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let ids = self.marked_ids();
-        self.close_many(ids, "Press ⌘W", window, cx);
+        self.close_many(ids, &format!("Press {}", crate::actions::label(cx, "keys.close")), window, cx);
     }
 
     /// A project heading's … menu, "Close all tabs": close every terminal in its group

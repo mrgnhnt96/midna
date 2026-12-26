@@ -166,7 +166,7 @@ fn card(m: &MainWindow, s: &Session, t: &Theme, cx: &mut Context<MainWindow>) ->
         let (name, count) = name_and_count(b);
         div().flex().justify_between().child(name.to_string()).child(div().text_color(t.dim).child(count.to_string()))
     }));
-    let now = m.load.as_ref().filter(|l| l.cpu_percent > 0).map(|l| format!("The Mac's CPU is at {}% now.", l.cpu_percent));
+    let now = m.load.as_ref().filter(|l| l.cpu_percent > 0).map(|l| format!("The {}'s CPU is at {}% now.", midna_proto::wording::MAC, l.cpu_percent));
     let (sid1, sid2, sid3) = (s.id.clone(), s.id.clone(), s.id.clone());
     let actions = if confirming {
         div()
@@ -274,7 +274,7 @@ pub fn status_item(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> O
             .when_some(over, |d, l| {
                 let theirs = !midna_proto::system::midna_is_the_cause(l.cpu_percent, l.midna_percent);
                 d.child(div().text_color(t.status_color("orange")).child("●"))
-                    .child(format!("Mac CPU {}%", l.cpu_percent))
+                    .child(format!("{} CPU {}%", crate::ui::system_window::COMPUTER, l.cpu_percent))
                     .when(theirs, |d| d.child(div().text_color(t.dim).child("· other apps")))
             })
             .when(over.is_some() && pressure_shown, |d| d.child(div().text_color(t.dim).child("·")))
@@ -367,14 +367,15 @@ mod tests {
 
     #[test]
     fn a_calm_cpu_still_says_when_memory_or_the_load_is_the_trouble() {
-        use crate::ui::system_window::verdict;
+        use crate::ui::system_window::{COMPUTER, verdict};
+        use midna_proto::wording::os;
         use midna_proto::{SystemLoad, system::MemoryPressure};
         let calm = SystemLoad { cpu_percent: 30, load1: 4., cpus: 12, ..Default::default() };
-        assert_eq!(verdict(&calm).0, "Your Mac has calmed down");
+        assert_eq!(verdict(&calm).0, format!("Your {COMPUTER} has calmed down"));
         let short = SystemLoad { memory_pressure: MemoryPressure::Warning, memory_held: true, memory_available_bytes: 60 << 20, busy: true, ..calm.clone() };
-        assert_eq!(verdict(&short), ("Your Mac is short of memory".into(), "macOS's memory pressure is warning, 60 MB free. Agents wait before starting more builds, tests or subagents.".into()));
+        assert_eq!(verdict(&short), (format!("Your {COMPUTER} is short of memory"), format!("{}'s memory pressure is warning, 60 MB free. Agents wait before starting more builds, tests or subagents.", os("macOS", "Windows"))));
         let loaded = SystemLoad { load1: 280., load_percent: 2333, busy: true, ..calm };
-        assert_eq!(verdict(&loaded).0, "Your Mac's load is high");
+        assert_eq!(verdict(&loaded).0, format!("Your {COMPUTER}'s load is high"));
         assert!(verdict(&loaded).1.starts_with("load 280.0 on 12 cores (2333%)"), "{:?}", verdict(&loaded));
     }
 }

@@ -24,6 +24,7 @@ use crate::ide::{self, Ide};
 use crate::theme::Theme;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use midna_proto::LinkPreview;
@@ -585,9 +586,12 @@ impl TerminalView {
     fn preview_reveal(&mut self, cx: &mut Context<Self>) {
         let Some(l) = self.card_link() else { return };
         if crate::dev::var_os("MIDNA_DEBUG_TERM").is_none() {
+            #[cfg(target_os = "macos")]
             let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&l.target).spawn();
+            #[cfg(not(target_os = "macos"))]
+            crate::opener::reveal(&l.target);
         }
-        self.preview_flash("Revealed in Finder", false, cx);
+        self.preview_flash(os("Revealed in Finder", "Revealed in File Explorer"), false, cx);
     }
 
     fn preview_copy(&mut self, cx: &mut Context<Self>) {
@@ -736,7 +740,7 @@ impl TerminalView {
         } else {
             let tip = match env.path_click {
                 _ if self.preview_elsewhere() => "Copy path".to_string(),
-                PathClick::Reveal => "Reveal in Finder".to_string(),
+                PathClick::Reveal => os("Reveal in Finder", "Reveal in File Explorer").to_string(),
                 PathClick::Copy => "Copy path".to_string(),
                 PathClick::Ide => c.ide.as_ref().map(|(i, _)| format!("Open in {}", i.name)).unwrap_or_else(|| "Open".into()),
             };
@@ -1639,7 +1643,18 @@ fn run_preview(path: &Path, args: &[String], url: &str, timeout: Duration) -> Op
     preview_cmd::run_preview(path, args, url, timeout).and_then(|out| parse_app_preview(&out))
 }
 
+/// Off macOS there's no Launch Services to ask: no default app, so no app preview.
+#[cfg(not(target_os = "macos"))]
+mod ls {
+    use std::path::PathBuf;
+
+    pub fn default_app(_url: &str) -> Option<PathBuf> {
+        None
+    }
+}
+
 /// Launch Services' default app for a URL, as `midnad`'s `schemes.rs` names it for `session.link_at`.
+#[cfg(target_os = "macos")]
 mod ls {
     use core_foundation_sys::base::{CFRelease, CFTypeRef, kCFAllocatorDefault};
     use core_foundation_sys::string::{CFStringCreateWithBytes, kCFStringEncodingUTF8};
@@ -1847,11 +1862,20 @@ pub(super) fn fetchable(url: &str) -> bool {
     }
 }
 
+/// The system's own curl. Windows has had one in System32 since 10.
+fn curl() -> std::path::PathBuf {
+    if cfg!(windows) {
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        return std::path::Path::new(&root).join("System32").join("curl.exe");
+    }
+    "/usr/bin/curl".into()
+}
+
 fn load_page(url: &str) -> Body {
     if !fetchable(url) {
         return Body::Web { title: None, desc: None };
     }
-    let mut cmd = std::process::Command::new("/usr/bin/curl");
+    let mut cmd = std::process::Command::new(curl());
     cmd.args(["-sfL", "--max-time", "6", "--max-redirs", "4", "--proto", "=http,https", "--proto-redir", "=http,https", "-A", "Mozilla/5.0 (Macintosh) midna-link-preview", "-H", "Accept: text/html"]).arg(url);
     // -f fails on an HTTP error, so a 404 or login page never lends the card its title
     let Some((true, out)) = run_capped(cmd, 512 << 10, Duration::from_secs(7)) else {
@@ -1966,9 +1990,11 @@ fn decode(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[cfg_attr(not(unix), allow(unused_imports))] // the script-running tests are Unix only
     use super::{AppPreview, Body, Check, Link, RunState, Tone, duration, fade, fetchable, github_issue, github_pr, github_run, load, load_pattern, page_meta, parse_app_preview, parse_issue, parse_pr, parse_preview_command, parse_run, path_title, pattern_command, pr_state, preview_command, run_link_state, run_pattern_on, run_preview, unix_time, url_title};
     use serde_json::json;
     use std::path::Path;
+    #[cfg_attr(not(unix), allow(unused_imports))]
     use std::time::{Duration, Instant};
 
     #[test]
@@ -2287,6 +2313,7 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     fn script(path: &Path, body: &str) {
         use std::os::unix::fs::PermissionsExt;
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -2294,6 +2321,8 @@ mod tests {
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
     }
 
+    /// App bundles, `sh` scripts and `plutil`: macOS only.
+    #[cfg(target_os = "macos")]
     #[test]
     fn bundles_declare_their_preview() {
         let dir = std::env::temp_dir().join(format!("midna-app-preview-{}", std::process::id()));
@@ -2331,6 +2360,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// `sh` scripts as the commands: Unix only.
+    #[cfg(unix)]
     #[test]
     fn link_patterns_fill_the_card() {
         let dir = std::env::temp_dir().join(format!("midna-app-pattern-{}", std::process::id()));
@@ -2373,6 +2404,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(unix)]
     #[test]
     fn pattern_previews_are_cached() {
         let dir = std::env::temp_dir().join(format!("midna-app-pattern-cache-{}", std::process::id()));

@@ -11,6 +11,7 @@ use crate::theme::Theme;
 use crate::ui::a11y::Node as _;
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use midna_proto::wording::os;
 use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -119,7 +120,7 @@ fn resolve(found: &[(PathBuf, String)], home: &Path, exists: &dyn Fn(&Path) -> b
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    midna_proto::paths::home_var().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// The installed editors, plus the bundle `ide.app` names by path. Blocking (Spotlight, sips).
@@ -194,7 +195,7 @@ pub enum Source {
 
 /// A folder rule's match is a path; anything else is a file pattern.
 fn is_folder_rule(m: &str) -> bool {
-    m.starts_with('/') || m == "~" || m.starts_with("~/")
+    midna_proto::paths::is_absolute(m) || m.strip_prefix('~').is_some_and(|r| r.is_empty() || r.starts_with(midna_proto::paths::SEPARATORS))
 }
 
 /// `*` and `?` over one file name.
@@ -647,7 +648,11 @@ pub fn menu(m: &MainWindow, t: &Theme, cx: &mut Context<MainWindow>) -> impl Int
         .text_color(t.dim)
         .child(line(dir).font_family(t.mono_font.clone()))
         .child(line(why))
-        .child(line(if project(m).is_some() { "↩ this project · ⌥↩ all projects".into() } else { "↩ remembers it for all folders".into() }));
+        .child(line(if project(m).is_some() {
+            os("↩ this project · ⌥↩ all projects", "Enter this project · Alt+Enter all projects").into()
+        } else {
+            os("↩ remembers it for all folders", "Enter remembers it for all folders").into()
+        }));
     deferred(
         anchored().anchor(Anchor::TopRight).snap_to_window_with_margin(px(8.)).child(
             div()

@@ -208,11 +208,14 @@ mod tests {
             let said = view.read_with(cx, |v, _| v.notice.as_ref().map(|n| n.0.clone()));
             assert!(said.is_some_and(|s| s.starts_with("Couldn't read notes")));
 
-            view.update(cx, |v, cx| v.send_images(vec![Source::Path("/x/talk.m4a".into()), Source::Bytes { name: "a".into(), bytes: png() }], cx));
-            cx.run_until_parked();
-            assert_eq!(sent(&t).len(), 1, "the image goes, the audio stays");
-            let said = view.read_with(cx, |v, _| v.notice.as_ref().map(|n| n.0.clone()));
-            assert_eq!(said.as_deref(), Some("Only images can be sent to Bravo. talk.m4a stayed on this Mac."));
+            // Without audio (`audio::AVAILABLE`), a sound file is just another file that isn't an image.
+            if crate::audio::AVAILABLE {
+                view.update(cx, |v, cx| v.send_images(vec![Source::Path("/x/talk.m4a".into()), Source::Bytes { name: "a".into(), bytes: png() }], cx));
+                cx.run_until_parked();
+                assert_eq!(sent(&t).len(), 1, "the image goes, the audio stays");
+                let said = view.read_with(cx, |v, _| v.notice.as_ref().map(|n| n.0.clone()));
+                assert_eq!(said.as_deref(), Some("Only images can be sent to Bravo. talk.m4a stayed on this Mac."));
+            }
 
             let here = there(None);
             let view = open(here.clone(), cx);

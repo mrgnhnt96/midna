@@ -22,6 +22,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 use midna_proto::link_actions;
 use midna_proto::{AppLinkActions, AppLinkMenu, LinkItemStyle, LinkMenuItem};
+use midna_proto::wording::os;
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -322,7 +323,7 @@ pub(super) fn own_head(own: &AppLinkMenu, base: Head, body: Option<&Body>) -> He
         _ => None,
     };
     let (icon, image) = match own.icon.as_deref() {
-        Some(path) if path.starts_with('/') => (base.icon, Path::new(path).is_file().then(|| PathBuf::from(path))),
+        Some(path) if midna_proto::paths::is_absolute(path) => (base.icon, Path::new(path).is_file().then(|| PathBuf::from(path))),
         Some(name) => (Icon::from_name(name).unwrap_or(base.icon), None),
         None => (base.icon, None),
     };
@@ -442,7 +443,7 @@ pub(super) fn entries(kind: &Kind, ide: Option<&str>, agent: bool, body: Option<
         Kind::File { line } => {
             let mut v = vec![
                 item(Act::OpenIde, &open_in, "↩"),
-                item(Act::Reveal, "Reveal in Finder", ""),
+                item(Act::Reveal, os("Reveal in Finder", "Reveal in File Explorer"), ""),
                 Entry::Sep,
                 item(Act::CopyPath, "Copy path", "⌘C"),
                 item(Act::CopyRelative, "Copy relative path", ""),
@@ -458,7 +459,7 @@ pub(super) fn entries(kind: &Kind, ide: Option<&str>, agent: bool, body: Option<
         Kind::Folder => vec![
             item(Act::NewTerminal, "New terminal here", "↩"),
             item(Act::OpenIde, &open_in, ""),
-            item(Act::Reveal, "Reveal in Finder", ""),
+            item(Act::Reveal, os("Reveal in Finder", "Reveal in File Explorer"), ""),
             Entry::Sep,
             item(Act::CopyPath, "Copy path", "⌘C"),
             item(Act::CopyRelative, "Copy relative path", ""),
@@ -739,14 +740,16 @@ pub(super) fn relative(path: &str, base: Option<&str>) -> String {
     }
 }
 
-/// A shortcut as menus show it (`⌘C`, `⇧⌘C`, `⌥⌘D`), for keys with ⌘, ⌃ or ⌥ held.
+/// A shortcut as menus write it (`⌘C`, `⇧⌘C`, `⌥⌘D`), for keys with ⌘, ⌃ or ⌥ held. Off macOS
+/// Ctrl is the menus' ⌘ (they show it in words: `actions::glyph_keys`).
 pub(super) fn key_glyphs(ks: &Keystroke) -> Option<String> {
     let m = &ks.modifiers;
-    if !(m.platform || m.control || m.alt) || ks.key.chars().count() != 1 {
+    let (cmd, ctrl) = if cfg!(target_os = "macos") { (m.platform, m.control) } else { (m.control, false) };
+    if !(cmd || ctrl || m.alt) || ks.key.chars().count() != 1 {
         return None;
     }
     let mut out = String::new();
-    for (on, glyph) in [(m.control, "⌃"), (m.alt, "⌥"), (m.shift, "⇧"), (m.platform, "⌘")] {
+    for (on, glyph) in [(ctrl, "⌃"), (m.alt, "⌥"), (m.shift, "⇧"), (cmd, "⌘")] {
         if on {
             out.push_str(glyph);
         }
@@ -1016,7 +1019,10 @@ impl TerminalView {
             }
             Act::Reveal => {
                 if !debug() {
+                    #[cfg(target_os = "macos")]
                     let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&target).spawn();
+                    #[cfg(not(target_os = "macos"))]
+                    crate::opener::reveal(&target);
                 }
             }
             Act::NewTerminal => self.new_terminal_in(target, cx),
@@ -1113,6 +1119,9 @@ impl TerminalView {
                 if let Some(argv) = item.run {
                     let mut cmd = std::process::Command::new(&argv[0]);
                     cmd.args(&argv[1..]).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+                    // A console program gets no window of its own (a GUI one is unaffected).
+                    #[cfg(windows)]
+                    std::os::windows::process::CommandExt::creation_flags(&mut cmd, windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
                     if let Some(cwd) = s.get("cwd").and_then(Value::as_str).filter(|c| Path::new(c).is_dir()) {
                         cmd.current_dir(cwd);
                     }
@@ -1230,7 +1239,7 @@ impl TerminalView {
                                     .text_color(if on { theme.accent_fg.opacity(0.75) } else { theme.dim })
                                     .text_size(px(11.5))
                                     .when(!it.detail.is_empty(), |d| d.max_w(px(130.)).overflow_hidden().text_ellipsis().whitespace_nowrap().font_family(theme.mono_font.clone()))
-                                    .child(SharedString::from(if it.detail.is_empty() { it.keys.clone() } else { it.detail.clone() })),
+                                    .child(SharedString::from(if it.detail.is_empty() { crate::actions::glyph_keys(&it.keys) } else { it.detail.clone() })),
                             ),
                     )
                 }
@@ -1281,6 +1290,13 @@ impl TerminalView {
     }
 }
 
+/// Off macOS there's no opening without the browser coming forward.
+#[cfg(not(target_os = "macos"))]
+pub(super) fn open_in_background(url: &str) {
+    crate::opener::open(url);
+}
+
+#[cfg(target_os = "macos")]
 pub(super) fn open_in_background(url: &str) {
     let url = url.to_string();
     std::thread::spawn(move || {
@@ -1299,6 +1315,8 @@ mod tests {
     use gpui_kit::{Keystroke, Modifiers};
     use midna_proto::AppLinkActions;
     use serde_json::json;
+
+    const REVEAL: &str = super::os("Reveal in Finder", "Reveal in File Explorer");
 
     fn vite() -> midna_proto::ServedBy {
         midna_proto::ServedBy { session: "s2".into(), name: "dev".into(), command: "vite".into(), pid: 4242, port: 5173 }
@@ -1348,10 +1366,10 @@ mod tests {
         let k = Kind::File { line: Some(42) };
         assert_eq!(
             labels(&k, Some("Zed"), true),
-            ["Open in Zed ↩", "Reveal in Finder", "--", "Copy path ⌘C", "Copy relative path", "Copy path:line", "--", "Mention in prompt"]
+            ["Open in Zed ↩", REVEAL, "--", "Copy path ⌘C", "Copy relative path", "Copy path:line", "--", "Mention in prompt"]
         );
         // No line, not an agent, no editor found.
-        assert_eq!(labels(&Kind::File { line: None }, None, false), ["Open in editor ↩", "Reveal in Finder", "--", "Copy path ⌘C", "Copy relative path"]);
+        assert_eq!(labels(&Kind::File { line: None }, None, false), ["Open in editor ↩", REVEAL, "--", "Copy path ⌘C", "Copy relative path"]);
     }
 
     #[test]
@@ -1373,7 +1391,7 @@ mod tests {
     fn folder_and_session_items() {
         assert_eq!(
             labels(&Kind::Folder, Some("Cursor"), true),
-            ["New terminal here ↩", "Open in Cursor", "Reveal in Finder", "--", "Copy path ⌘C", "Copy relative path"]
+            ["New terminal here ↩", "Open in Cursor", REVEAL, "--", "Copy path ⌘C", "Copy relative path"]
         );
         assert_eq!(labels(&Kind::Session, None, false), ["Go to terminal ↩", "Show details", "--", "Copy id ⌘C"]);
         assert_eq!(labels(&Kind::Me, None, false), ["Show details ↩", "--", "Copy id ⌘C"]);
@@ -1660,7 +1678,13 @@ mod tests {
 
     #[test]
     fn shortcuts() {
-        let ks = |key: &str, platform, shift, alt| Keystroke { key: key.into(), modifiers: Modifiers { platform, shift, alt, ..Default::default() }, ..Default::default() };
+        // `cmd`: the menus' ⌘, which is Ctrl off macOS.
+        let mac = cfg!(target_os = "macos");
+        let ks = |key: &str, cmd: bool, shift, alt| Keystroke {
+            key: key.into(),
+            modifiers: Modifiers { platform: cmd && mac, control: cmd && !mac, shift, alt, ..Default::default() },
+            ..Default::default()
+        };
         assert_eq!(key_glyphs(&ks("c", true, false, false)).as_deref(), Some("⌘C"));
         assert_eq!(key_glyphs(&ks("c", true, true, false)).as_deref(), Some("⇧⌘C"));
         assert_eq!(key_glyphs(&ks("d", true, false, true)).as_deref(), Some("⌥⌘D"));
