@@ -1,0 +1,187 @@
+name: Check a release (Windows)
+
+# Checks a published release's Windows file on a clean runner, the way someone who downloads it
+# meets it (packaging/e2e/release-check-windows.ps1). Run it by hand after a release:
+#   gh workflow run check-release-windows.yml -f version=0.2.0
+# On a PR that changes the check, it checks the newest release that has a Windows file.
+#
+#   files      the release holds the Mac and Windows files, and each update feed names the version
+#              and is signed by a key the apps accept
+#   released   install it; run the real Claude Code in a terminal; the app may make owner-only
+#              calls and a renamed copy may not; uninstall it
+#   old-build  the release's own source, built as a version older than any release. It's only ever
+#              an artifact of this run: never publish it
+#   update     install that build and let it update itself, from the real feed, to the release
+#
+# Screenshots of each step are in the run's artifacts. A runner can't sign out and in again;
+# docs/RELEASING.md says how to check that on a real PC.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The release to check, e.g. 0.2.0-beta.1. It must be its channel's newest.
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/check-release-windows.yml
+      - packaging/e2e/release-check-windows.ps1
+      - packaging/e2e/stub-claude-api.ps1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-release-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  # Older than any release. The -beta makes the beta feed its default, as in a beta's own build.
+  OLD_VERSION: 0.0.1-beta.1
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  files:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: version
+        env:
+          ASKED: ${{ inputs.version }}
+        run: |
+          version="${ASKED#v}"
+          [ -n "$version" ] || version="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" \
+            --jq '[.[] | select(any(.assets[]; .name | endswith("-windows-x86_64.zip")))][0].tag_name // "" | ltrimstr("v")')"
+          [ -n "$version" ] || { echo "::error::No release has a Windows file"; exit 1; }
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+
+      - name: The release's files and its update feeds
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          mkdir release feeds
+          gh release download "v$VERSION" --dir release
+          ls -l release
+          channel=stable
+          case "$VERSION" in *-*) channel=beta ;; esac
+          gh release download channels --dir feeds --pattern "$channel.json" --pattern "windows-$channel.json"
+          test -f "release/Midna-$VERSION-macos-arm64.dmg"
+          cargo build --release -q --manifest-path packaging/release-tool/Cargo.toml --target-dir "$RUNNER_TEMP/tool"
+          check() {
+            said="$("$RUNNER_TEMP/tool/release/midna-release" verify "$1" "$MIDNA_UPDATE_PUBKEY" "$2")"
+            echo "$1: $said"
+            [[ "$said" == "ok: $VERSION for $3 "* ]] || { echo "::error::$1 isn't $VERSION for $3"; exit 1; }
+          }
+          check "feeds/$channel.json" "release/Midna-$VERSION.app.tar.gz" macos
+          check "feeds/windows-$channel.json" "release/Midna-$VERSION-windows-x86_64.zip" windows
+
+  released:
+    needs: files
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      VERSION: ${{ needs.files.outputs.version }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the release
+        run: gh release download "v$env:VERSION" --pattern '*-windows-x86_64.zip' --dir release
+      - name: Everything the install adds and the uninstall removes
+        shell: pwsh
+        run: packaging/e2e/install-check-windows.ps1 -Zip "release/Midna-$env:VERSION-windows-x86_64.zip" -Version $env:VERSION
+      - name: Install
+        run: packaging/e2e/release-check-windows.ps1 install -Version $env:VERSION -Shots shots -Zip "release/Midna-$env:VERSION-windows-x86_64.zip"
+      - name: Claude Code in a terminal
+        run: packaging/e2e/release-check-windows.ps1 claude -Version $env:VERSION -Shots shots
+      - name: Owner-only calls
+        if: ${{ !cancelled() }}
+        run: packaging/e2e/release-check-windows.ps1 owner -Version $env:VERSION -Shots shots
+      - name: Uninstall
+        if: ${{ !cancelled() }}
+        run: packaging/e2e/release-check-windows.ps1 uninstall -Version $env:VERSION -Shots shots
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-released
+          path: shots/
+
+  # As in package-windows.yml's build job.
+  old-build:
+    needs: files
+    runs-on: windows-2022
+    timeout-minutes: 75
+    steps:
+      - name: Long paths
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.files.outputs.version }}
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          shared-key: windows-package
+          workspaces: ". -> target/package"
+          save-if: false
+      - name: Toolchain cache
+        uses: actions/cache@v4
+        with:
+          path: .toolchain
+          key: toolchain-${{ runner.os }}-${{ hashFiles('scripts/setup-toolchain.sh', 'scripts/setup-conpty.sh') }}
+      - name: Set up toolchain
+        run: |
+          ./scripts/setup-toolchain.sh
+          ./scripts/setup-conpty.sh
+      - name: Build
+        env:
+          MIDNA_UPDATE_PUBKEY: ${{ vars.MIDNA_UPDATE_PUBKEY }}
+        run: |
+          packaging/build-windows.sh --version "$OLD_VERSION" --out build
+          cd build && 7z a -bso0 "../Midna-$OLD_VERSION-windows-x86_64.zip" Midna
+      - uses: actions/upload-artifact@v4
+        with:
+          name: old-build-never-publish
+          path: Midna-*-windows-x86_64.zip
+          compression-level: 0
+          retention-days: 7
+
+  update:
+    needs: [files, old-build]
+    runs-on: windows-2022
+    timeout-minutes: 25
+    env:
+      VERSION: ${{ needs.files.outputs.version }}
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: old-build-never-publish
+          path: old
+      - name: Install the older build
+        run: packaging/e2e/release-check-windows.ps1 install -Version $env:OLD_VERSION -Shots shots -Zip "old/Midna-$env:OLD_VERSION-windows-x86_64.zip"
+      - name: It updates itself
+        run: packaging/e2e/release-check-windows.ps1 update -Version $env:VERSION -Shots shots
+      - name: Uninstall
+        run: packaging/e2e/release-check-windows.ps1 uninstall -Version $env:VERSION -Shots shots
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: screenshots-update
+          path: shots/
