@@ -1,8 +1,8 @@
 # Releasing midna
 
-How a `Midna.app` is built, signed, published as an update, and installed. Code:
-`packaging/`, `crates/midna-app/src/{install,updater,lifecycle}.rs`, and `midnad --launchd`
-(`crates/midnad/src/main.rs`). Design decisions are in `docs/DECISIONS.md` ("Packaging,
+How Midna is built, signed, published as an update, and installed, on the Mac and on Windows
+("Windows", below). Code: `packaging/`, `crates/midna-app/src/{install,updater,lifecycle}.rs`, and
+`midnad --launchd` (`crates/midnad/src/main.rs`). Design decisions are in `docs/DECISIONS.md` ("Packaging,
 install and auto-update").
 
 ## TL;DR: cut a release
@@ -16,8 +16,7 @@ tb release cut v0.3.0-beta.1   # beta (prerelease), from any branch
 task board when it succeeds. Run on its own, `release.sh` refuses unless you pass `--force`.
 `release.sh` checks the version is newer than the last one (`scripts/newest-version.py`), writes it
 into `Cargo.toml`/`Cargo.lock` (`scripts/set-version.sh`), commits, tags `vX.Y.Z` and pushes.
-The tag runs `.github/workflows/release.yml`, in three jobs that hand their files on as
-artifacts, so **Re-run failed jobs** picks up where it stopped instead of rebuilding:
+The tag runs `.github/workflows/release.yml`, in jobs that hand their files on as artifacts, so **Re-run failed jobs** picks up where it stopped instead of rebuilding:
 
 - **build** (`macos-15`, the slow one)
   1. checks the files' version matches the tag, sets up `.toolchain/` (`scripts/setup-toolchain.sh`)
@@ -29,11 +28,17 @@ artifacts, so **Re-run failed jobs** picks up where it stopped instead of rebuil
   6. `scripts/build-dmg.sh` (branded window, `packaging/assets/dmg`), signs, notarizes and staples the DMG
   7. release notes = this version's `CHANGELOG.md` section, else its `## Unreleased` section
   8. `packaging/make-update.sh`: the `.app.tar.gz` and its signed feed entry
-- **publish** (`ubuntu-latest`)
-  9. publishes the GitHub release (DMG + archive; betas as prereleases), or replaces its files
-     when a re-run finds it already made
-  10. updates the feeds on the `channels` release: `stable.json` (public releases) and `beta.json`
-      (newest of any; a stable hotfix older than the current beta leaves it alone)
+- **windows** (`windows-2022`, alongside the two above; `.github/workflows/package-windows.yml`)
+  9. builds the Windows app with the same public key compiled in, makes its zip and signed feed
+     entry, then installs that zip on a clean runner, opens a terminal in it and uninstalls it
+     ("Windows", below)
+- **publish** (`ubuntu-latest`), only once **package** and **windows** have both passed, so a
+  release never has only one platform's files
+  10. publishes the GitHub release (DMG, Mac archive and Windows zip; betas as prereleases), or
+      replaces its files when a re-run finds it already made
+  11. updates the feeds on the `channels` release: `stable.json` (public releases) and `beta.json`
+      (newest of any; a stable hotfix older than the current beta leaves it alone), and
+      `windows-stable.json` and `windows-beta.json` by the same rules
 
 Apple's notary and timestamp services drop connections now and then (`The network connection
 was lost`, `stapler` error 68). `notarize.sh` and the DMG's `codesign --timestamp` retry those
@@ -73,7 +78,7 @@ without publishing anything.
 | `MIDNA_UPDATE_KEY` | secret | contents of `~/.config/midna-release/update-ed25519.key` |
 | `DEVELOPER_ID_IDENTITY` | variable | `Developer ID Application: Morgan Hunt (U2G2XV3688)` |
 | `APP_STORE_CONNECT_KEY_ID` / `APP_STORE_CONNECT_ISSUER_ID` | variable | the API key's ids |
-| `MIDNA_UPDATE_PUBKEY` | variable | contents of `update-ed25519.pub`; the workflow checks it matches the secret |
+| `MIDNA_UPDATE_PUBKEY` | variable | contents of `update-ed25519.pub`; the workflow checks it matches the secret. Both platforms use this key |
 
 ### By hand (no CI)
 
@@ -132,6 +137,28 @@ Midna.app/Contents/
 - **TCC**: grants (Accessibility) are keyed to the designated requirement, which is the same
   for every Developer ID build, so they survive updates. An ad-hoc build's requirement is its
   hash, so each ad-hoc build is a new app to TCC.
+
+## Windows
+
+`packaging/build-windows.sh --version <v>` makes the `Midna` folder that ships: the app, midnad,
+the CLI, the terminal keeper, Microsoft's ConPTY, the fonts and `midna-bundle.txt`, the marker that
+makes `midna-app.exe` run as an installed Midna. `packaging/check-windows-runtime.sh` checks that no
+file in it needs the Visual C++ redistributable, which a clean PC doesn't have. Nothing is signed
+with a code-signing certificate yet, so SmartScreen warns once. People follow
+[INSTALL-windows.md](INSTALL-windows.md); how the install and update work is in
+[STATUS-windows.md](STATUS-windows.md).
+
+`.github/workflows/package-windows.yml` builds it, zips it and signs its feed entry
+(`make-update.sh --windows`), then runs `packaging/e2e/install-check-windows.ps1` on a runner that
+built nothing. That installs the zip, checks the Start menu, Settings ▸ Apps, login and `midna`
+command entries, starts the daemon the way signing in does, opens a terminal and reads what it
+printed, then uninstalls and checks that everything is gone but Midna's home.
+
+The release calls it with the real key. It also runs, with a throwaway key and nothing published,
+on PRs that touch the installer, the updater or `packaging/`, and from a branch with
+`gh workflow run build-windows.yml --ref <branch>`.
+
+A release carries one zip, `Midna-<v>-windows-x86_64.zip`, with the same version as the Mac's files.
 
 ## Notarization (`packaging/notarize.sh`)
 
@@ -214,6 +241,25 @@ is replaced by `updates.channel`, `stable` or `beta`; `midna_proto::settings::DE
 - `arch`: `aarch64`, `x86_64` or `universal` (default). `minimum_macos` defaults to `12.0`.
 - Archive: `.tar.gz` (or `.zip`) containing `Midna.app` at the top level.
 
+**Windows feed.** Windows reads its own file: `{channel}` becomes `windows-<channel>`. A Windows
+entry adds `"os": "windows"` and `minimum_windows` (`10.0.17763`, Windows 10 1809, when absent),
+and has no `minimum_macos`.
+
+- Its `signature` covers a different message:
+  `"midna-update-v2\nos=<os>\nversion=<version>\nsha256=<lowercase sha256>\narch=<arch>\nminimum_windows=<min>\n"`.
+  An entry without `os` is a Mac entry and is checked with v1, so a Mac entry relabelled `windows`
+  doesn't verify, and each app refuses an entry for the other OS.
+- `arch` is `x86_64`; a Windows app refuses `universal`.
+- Archive: a `.zip` with the `Midna` folder at the top level.
+- **Channel**: a Windows build whose version has `-beta` in it follows `beta` until the person
+  picks a channel (`midna_proto::settings::DEFAULT_CHANNEL`). The Mac's default is `stable`. While
+  no public release exists, a missing `windows-stable.json` reads as up to date.
+
+**Several keys.** `MIDNA_UPDATE_PUBKEY` can list keys, separated by commas or spaces, and an entry
+signed by any of them passes. To move to a new key: release once with both listed, signed with the
+old one, then sign with the new one, and drop the old one when nobody runs a build from before.
+The Mac's **package** job compares the secret with the whole variable, so change that check first.
+
 **Client flow** (`updater.rs`). It runs about 5s after launch, then every 6h (Settings has
 "Check now"):
 
@@ -295,4 +341,4 @@ reuses them, `--keep` skips deleting the installs):
 - [ ] `CHANGELOG.md`: `## Unreleased` renamed to the version; `cargo test` green
 - [ ] `tb release cut v<version>` (a beta first for anything risky)
 - [ ] the Release workflow is green; the DMG opens without a Gatekeeper warning on another Mac
-- [ ] an installed copy on that channel picks the update up (Settings › Updates › Check now)
+- [ ] an installed copy on that channel picks the update up (Settings › Updates › Check now), on the Mac and on Windows

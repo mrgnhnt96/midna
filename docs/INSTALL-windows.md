@@ -10,17 +10,11 @@ you want a Git Bash terminal.
 
 ## 1. Download
 
-Open <https://github.com/slider9/midna/releases> and pick the newest release whose title ends in
-**for Windows** (`Midna 0.1.0-beta.58.w.1 for Windows`; its tag is `windows-v<version>`). While
-the macOS beta it's built from is a beta, Windows releases are marked **Pre-release**. Under
-Assets, download `Midna-<version>-windows-x86_64.zip`.
+Open <https://github.com/mrgnhnt96/midna/releases> and pick the newest release. Betas are marked
+**Pre-release**. Under Assets, download `Midna-<version>-windows-x86_64.zip`. The `.dmg` and
+`.app.tar.gz` beside it are for the Mac.
 
-Leave the other things on that page alone:
-
-- `windows-feed.json` is what the updater reads, not something to open.
-- **Update channels** is a release that only holds the update feeds. It has nothing to
-  download.
-- Releases whose tag is `v<version>`, with no `windows-`, are macOS builds.
+**Update channels** is a release that only holds the update feeds. It has nothing to download.
 
 ## 2. Unzip
 
@@ -49,8 +43,9 @@ Start menu instead. An update that Midna downloads itself carries no mark either
 
 If you'd rather check the file first: **Properties** on the zip, ticking **Unblock** under
 Security before you extract it, has the same effect for the unzipped files, and the zip's
-checksum is in `windows-feed.json` (`sha256`), the signed feed that Midna checks every update
-against.
+checksum (`sha256`) is in the signed feed that Midna checks every update against:
+[`windows-beta.json`](https://github.com/mrgnhnt96/midna/releases/download/channels/windows-beta.json)
+for the newest build.
 
 ## 4. First run
 
@@ -118,11 +113,11 @@ apply is applied when you quit.
 
 Where the updates come from:
 
-- **Feed.** Windows releases look at the `channels` release of `slider9/midna` on GitHub
-  (`https://github.com/slider9/midna/releases/download/channels/windows-<channel>.json`). It's
+- **Feed.** Midna looks at the `channels` release of `mrgnhnt96/midna` on GitHub
+  (`https://github.com/mrgnhnt96/midna/releases/download/channels/windows-<channel>.json`). It's
   compiled into the build; `updates.feed_url` in Settings changes it.
 - **Channel.** `updates.channel` (Settings ▸ General ▸ Updates ▸ Channel) is `beta` or `stable`.
-  A build of a beta version (the `0.1.0-beta.58.w.1` kind) follows `beta` until you pick one,
+  A build of a beta version (`0.1.0-beta.58`) follows `beta` until you pick one,
   because those builds are published only to the beta feed. A release of a stable version follows
   `stable` unless you pick `beta`. `beta` offers the newest Windows build of any kind; `stable`
   only builds of a stable version, and until the first of those is published, it reads as up to

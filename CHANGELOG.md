@@ -9,6 +9,7 @@ The first public release.
 ### New
 
 - **A terminal agents can drive.** Claude Code, Codex and any other tool can open terminals, send input, read screens and raise your attention through the `midna` CLI or its MCP server. `midna capabilities` lists what an agent can do and what only you can.
+- **midna on Windows.** Unzip the download and run `midna-app.exe`: it installs itself for your user, starts its background service when you sign in, puts `midna` on your Path, updates itself and uninstalls from Settings ▸ Apps. For 64-bit Windows 10 (1809 or later) and Windows 11. It isn't code-signed yet, so Windows warns you the first time.
 - **Shells that survive everything.** A background daemon owns every terminal. Quit midna, update it or restart the daemon, and your shells keep running with the same processes and screens.
 - **Needs you.** Permission prompts, failed monitors and agent requests from every terminal wait in one queue. Press <kbd>⌘J</kbd> to go through them, and approve once, for a while, for the session or always.
 - **Rules.** Allow, ask or deny commands and tools, globally or per project. Agents can add rules; only you can remove them.
