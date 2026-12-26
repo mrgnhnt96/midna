@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Fixes for the most common problems.
+description: "Fix midna on Mac or Windows: the app won't open, midnad isn't running, or the midna command isn't found."
 ---
 
 ## "midnad not running"
@@ -8,15 +8,15 @@ description: Fixes for the most common problems.
 The app can't reach the daemon. It retries every second and reconnects on its own.
 
 - **midnad restarting…** is normal for a few seconds during an update or `midna daemon restart`.
-- Check **Settings › Permissions › Login item**. If it isn't on, click **Fix**, which opens **System Settings › General › Login Items**, and allow Midna under **Allow in the Background**.
+- On a Mac, check **Settings › Permissions › Login item**. If it isn't on, click **Fix**, which opens **System Settings › General › Login Items**, and allow Midna under **Allow in the Background**.
 - Quit and reopen midna. Every launch makes sure the daemon is installed and running.
 - Still stuck? Check `midnad.log` (see [Logs](#logs)).
 
-If the daemon crashed or was killed, its terminals are gone and show as exited.
+If the daemon crashed or was killed on a Mac, its terminals are gone and show as exited. On Windows they keep running and midna re-attaches to them, though scrollback is lost.
 
 ## `midna: command not found`
 
-Inside a midna terminal, `midna` is always on `PATH`. Outside one, open **Settings › Agents › midna CLI**:
+Inside a midna terminal, `midna` is always on `PATH`. On Windows, open a new terminal outside midna after installing; if it's still not found, **Settings › Agents › midna CLI** has **Add to Path**. On a Mac, outside a midna terminal, open **Settings › Agents › midna CLI**:
 
 - If `~/.local/bin` isn't on your `PATH`, it shows the line to add to your shell config, like `export PATH="$HOME/.local/bin:$PATH"`.
 - If it says **Not installed**, click **Install to ~/.local/bin**.
@@ -28,13 +28,20 @@ Inside a midna terminal, `midna` is always on `PATH`. Outside one, open **Settin
 - midna needs Apple Silicon and macOS 12 or later.
 - If macOS still blocks it, look in **System Settings › Privacy & Security** for an **Open Anyway** button.
 
+## Windows won't run Midna
+
+- **Windows protected your PC:** the app isn't code-signed yet. Click **More info**, then **Run anyway**.
+- Extract the whole zip first, and run `midna-app.exe` from a folder that holds only what was in it.
+- midna needs 64-bit (x64) Windows 10 version 1809 or later, or Windows 11.
+- If nothing happens, `%LOCALAPPDATA%\com.mrgnhnt.midna\app.log` says why.
+
 ## An agent can't do something
 
 That's often on purpose. Most refusals say what to do next, and many raised a Needs you item. Use the **Test** field in [Rules](/docs/rules/#testing-an-action) or `midna check` to see what decides an action.
 
 ## A terminal is stuck on "needs you"
 
-Press <kbd>⌘</kbd> <kbd>J</kbd> to see what it's waiting on. If the agent's dialog is already gone, **Dismiss** the item. `midna explain <terminal-id>` shows why the terminal has its status.
+Press <kbd>⌘</kbd> <kbd>J</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>J</kbd> on Windows) to see what it's waiting on. If the agent's dialog is already gone, **Dismiss** the item. `midna explain <terminal-id>` shows why the terminal has its status.
 
 ## A typed `claude` doesn't show its status
 
@@ -49,7 +56,7 @@ Agents typed into a shell are picked up through a small wrapper on `PATH`. If yo
 
 ## Logs
 
-Both logs are in `~/Library/Application Support/com.mrgnhnt.midna`:
+Both logs are in `~/Library/Application Support/com.mrgnhnt.midna` on a Mac and `%LOCALAPPDATA%\com.mrgnhnt.midna` on Windows:
 
 - `app.log`: the app, including updates
 - `midnad.log`: the daemon
@@ -58,4 +65,4 @@ Both logs are in `~/Library/Application Support/com.mrgnhnt.midna`:
 
 ## Something else
 
-[Report an issue](https://github.com/mrgnhnt96/midna/issues/new/choose) with your version (`midna info`) and what's in the logs. <kbd>⌘</kbd> <kbd>K</kbd> › **Report an issue…** fills in the details for you.
+[Report an issue](https://github.com/mrgnhnt96/midna/issues/new/choose) with your version (`midna info`) and what's in the logs. <kbd>⌘</kbd> <kbd>K</kbd> (<kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>K</kbd>) › **Report an issue…** fills in the details for you.

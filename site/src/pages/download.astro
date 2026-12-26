@@ -1,7 +1,11 @@
 ---
 import '../styles/site.css';
 import SeoHead from '../components/SeoHead.astro';
-import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
+import { NEW_ISSUE, PLATFORMS, PLATFORM_NAMES, RELEASES, REPO_API } from '../site';
+
+const title = `Download midna for ${PLATFORM_NAMES}`;
+const description =
+  'Download midna, the terminal built for working with AI agents. For Macs with Apple Silicon (macOS 12 or later) and 64-bit Windows 10 or 11.';
 ---
 
 <!doctype html>
@@ -9,7 +13,7 @@ import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <SeoHead title="Download midna for Mac" description="Download midna, the macOS terminal built for working with AI agents. For Macs with Apple Silicon and macOS 12 or later." />
+    <SeoHead title={title} description={description} />
   </head>
   <body>
     <main class="wrap page" data-api={REPO_API} data-releases={RELEASES}>
@@ -17,25 +21,41 @@ import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
 
       <img class="icon" src="/icon.png" alt="" width="104" height="104" />
 
-      <h1 data-title>Download midna for Mac</h1>
+      <h1 data-title>{title}</h1>
       <p class="lede" data-status>
-        For Macs with Apple Silicon, macOS 12 or later.
+        For {PLATFORMS.map((p) => p.needs).join(', and for ')}.
         <noscript
           >This page needs JavaScript to find the newest version. <a href={RELEASES}>Download it from GitHub</a
           > instead.</noscript
         >
       </p>
       <p class="fallback" data-fallback hidden>
-        Didn’t start? <a data-direct href={RELEASES}>Download it directly</a>.
+        Didn’t start? <a data-direct href={RELEASES}>Download it directly</a>, or see{' '}
+        <a href={RELEASES}>every release</a>.
       </p>
 
-      <ol class="steps">
-        <li data-install><b>Open the DMG</b> from your Downloads folder.</li>
-        <li data-install><b>Drag Midna into Applications.</b> It updates itself in place there.</li>
-        <li data-install>
-          <b>Open Midna.</b> If macOS asks, allow it in <b>Login Items</b> so its daemon keeps your terminals running.
-        </li>
-      </ol>
+      <div class="others" data-others>
+        {
+          PLATFORMS.map((p) => (
+            <a class="btn btn-ghost" data-get={p.id} data-asset={p.asset} data-ua={p.userAgent} data-needs={p.needs} data-name={p.name} href={RELEASES}>
+              {p.button}
+            </a>
+          ))
+        }
+      </div>
+
+      {
+        PLATFORMS.map((p) => (
+          <section class="install-steps" data-platform={p.id}>
+            <h2>Install on {p.name}</h2>
+            <ol class="steps">
+              {p.steps.map((step) => (
+                <li set:html={step} />
+              ))}
+            </ol>
+          </section>
+        ))
+      }
 
       <p class="help">Stuck? The <a href="/docs/install/">install guide</a> walks through every step.</p>
 
@@ -95,19 +115,37 @@ import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
     font-size: 0.92rem;
   }
 
+  [hidden] {
+    display: none !important;
+  }
+
+  .others {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 24px;
+  }
+
+  .install-steps {
+    width: 100%;
+    margin-top: 48px;
+    padding: 0;
+  }
+
+  .install-steps h2 {
+    font-size: 1.25rem;
+  }
+
   .steps {
     counter-reset: step;
     list-style: none;
     padding: 0;
-    margin: 48px 0 0;
+    margin: 20px 0 0;
     display: grid;
     gap: 12px;
     width: 100%;
     text-align: left;
-  }
-
-  .steps li[hidden] {
-    display: none;
   }
 
   .steps li {
@@ -140,45 +178,62 @@ import { NEW_ISSUE, RELEASES, REPO_API } from '../site';
 </style>
 
 <script>
-  // Ask GitHub for the newest release with a DMG, betas included, and start it.
-  // The file comes straight from GitHub; this page just finds it.
+  // Find the newest release with each system's file, betas included, and start the
+  // visitor's own. The files come straight from GitHub; this page just finds them.
   type Asset = { name: string; browser_download_url: string };
   type Release = { tag_name: string; draft: boolean; assets: Asset[] };
 
   const page = document.querySelector<HTMLElement>('[data-api]')!;
   const $ = (name: string) => page.querySelector<HTMLElement>(`[data-${name}]`)!;
   const releases = page.dataset.releases!;
+  const buttons = [...page.querySelectorAll<HTMLAnchorElement>('[data-get]')];
 
-  const fail = (title: string, status: string) => {
-    $('title').textContent = title;
-    $('status').innerHTML = status;
-    for (const step of page.querySelectorAll<HTMLElement>('[data-install]')) step.hidden = true;
-  };
+  // Phones and tablets get no download. An iPad can call itself a Macintosh.
+  const agent = navigator.userAgent;
+  const phone = /iPhone|iPad|Android/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+  const mine = phone ? undefined : buttons.find((b) => agent.includes(b.dataset.ua!));
 
-  $('status').textContent = 'Getting the latest version. Your download starts in a moment.';
+  if (mine) {
+    $('title').textContent = `Download midna for ${mine.dataset.name}`;
+    $('status').textContent = `For ${mine.dataset.needs}. Getting the latest version.`;
+    for (const section of page.querySelectorAll<HTMLElement>('[data-platform]')) {
+      section.hidden = section.dataset.platform !== mine.dataset.get;
+    }
+    mine.hidden = true;
+  }
 
   fetch(`${page.dataset.api}/releases`, { headers: { Accept: 'application/vnd.github+json' } })
     .then(async (response) => {
       if (!response.ok) throw new Error(String(response.status));
       const list: Release[] = await response.json();
-      const found = list
-        .filter((release) => !release.draft)
-        .map((release) => ({ release, dmg: release.assets.find((a) => a.name.endsWith('.dmg')) }))
-        .find(({ dmg }) => dmg);
-      if (!found?.dmg) throw new Error('No release with a DMG');
-      const { release, dmg } = found;
+      const published = list.filter((release) => !release.draft);
 
-      const version = release.tag_name.replace(/^v/, '');
-      $('title').textContent = `Downloading midna ${version}`;
-      $('status').textContent = 'For Macs with Apple Silicon, macOS 12 or later. Your download should start right away.';
-      $('direct').setAttribute('href', dmg.browser_download_url);
+      // The newest release with a file ending in `suffix`, and that file.
+      const newest = (suffix: string) => {
+        for (const release of published) {
+          const asset = release.assets.find((a) => a.name.endsWith(suffix));
+          if (asset) return { version: release.tag_name.replace(/^v/, ''), url: asset.browser_download_url };
+        }
+      };
+
+      for (const button of buttons) {
+        const file = newest(button.dataset.asset!);
+        if (file) button.href = file.url;
+      }
+
+      if (!mine) return;
+      const file = newest(mine.dataset.asset!);
+      if (!file) throw new Error('No release with a file for this system');
+      $('title').textContent = `Downloading midna ${file.version} for ${mine.dataset.name}`;
+      $('status').textContent = `For ${mine.dataset.needs}. Your download should start right away.`;
+      $('direct').setAttribute('href', file.url);
       $('fallback').hidden = false;
-      window.location.href = dmg.browser_download_url;
+      window.location.href = file.url;
     })
     .catch(() => {
-      fail(
-        'Download midna',
-        `We couldn’t reach GitHub to find the newest version. <a href="${releases}">Download it from the Releases page</a> instead.`,
-      );
+      $('title').textContent = 'Download midna';
+      $('status').innerHTML =
+        `We couldn’t get the newest version from GitHub. <a href="${releases}">Download it from the Releases page</a> instead.`;
+      for (const button of buttons) button.hidden = true;
     });
 </script>

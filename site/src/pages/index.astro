@@ -9,11 +9,10 @@ import approveMenu from '../assets/screens/approve-menu.png';
 import rules from '../assets/screens/rules.png';
 import triggers from '../assets/screens/triggers.png';
 import commandBar from '../assets/screens/command-bar.png';
-import { DOWNLOAD, REPO } from '../site';
+import { DOWNLOAD, PLATFORMS, PLATFORM_NAMES, REPO } from '../site';
 
-const title = 'midna: a macOS terminal for Claude Code and Codex';
-const description =
-  'midna is a native macOS terminal for working with AI agents. Agents can open and read terminals through a CLI and MCP server, Claude Code approvals from every terminal land in one queue, and your shells keep running when the app restarts.';
+const title = `midna: a ${PLATFORM_NAMES} terminal for Claude Code and Codex`;
+const description = `midna is a native terminal for ${PLATFORM_NAMES}, for working with AI agents. Agents can open and read terminals through a CLI and MCP server, Claude Code approvals from every terminal land in one queue, and your shells keep running when the app restarts.`;
 
 const siteUrl = Astro.site!.href;
 const structuredData = {
@@ -34,7 +33,7 @@ const structuredData = {
       url: siteUrl,
       description,
       applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'macOS 12 or later',
+      operatingSystem: PLATFORMS.map((p) => p.os).join(', '),
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       publisher: { '@id': `${siteUrl}#organization` },
     },
@@ -46,7 +45,7 @@ const sections = [
     id: 'approvals',
     title: 'Approvals from every terminal in one place',
     body: [
-      'When Claude Code shows a permission prompt, or a rule says to ask, the terminal is marked in the sidebar and the request shows along the bottom of it. ⌘↩ approves, ⌘⌫ denies, and ⌘J steps through everything that’s waiting across all projects.',
+      'When Claude Code shows a permission prompt, or a rule says to ask, the terminal is marked in the sidebar and the request shows along the bottom of it. ⌘↩ approves, ⌘⌫ denies, and ⌘J steps through everything that’s waiting across all projects. On Windows: Ctrl+Enter, Ctrl+Backspace and Ctrl+Shift+J.',
       'Approving for 15 minutes, an hour, the session or always adds a rule, so you aren’t asked about the same thing again. Codex’s own approval prompts stay in its terminal: midna doesn’t queue them yet.',
     ],
     image: approveMenu,
@@ -68,7 +67,7 @@ const sections = [
     id: 'triggers',
     title: 'Triggers',
     body: [
-      'Start an agent when a pull request opens on GitHub or Bitbucket, with webhooks delivered to your Mac over Tailscale Funnel. Or react to local events: a blocked prompt, an idle terminal, a schedule.',
+      'Start an agent when a pull request opens on GitHub or Bitbucket, with webhooks delivered to your computer over Tailscale Funnel. Or react to local events: a blocked prompt, an idle terminal, a schedule.',
       'Agents can draft webhook triggers. You paste the signing secret and switch them on.',
     ],
     image: triggers,
@@ -77,9 +76,9 @@ const sections = [
   },
   {
     id: 'command-bar',
-    title: 'Everything from ⌘K',
+    title: 'Everything from the command bar',
     body: [
-      'Jump to a terminal, answer what’s waiting, run a project’s saved commands, or open Rules, Triggers and Settings. Type a sentence and press ⇧↩ to start an agent with it as the first prompt.',
+      'Press ⌘K (Ctrl+Shift+K on Windows) to jump to a terminal, answer what’s waiting, run a project’s saved commands, or open Rules, Triggers and Settings. Type a sentence and press ⇧↩ to start an agent with it as the first prompt.',
     ],
     image: commandBar,
     alt: 'The command bar listing waiting items, terminals and suggestions to ask an agent',
@@ -98,7 +97,7 @@ const details = [
   },
   {
     title: 'Terminal basics',
-    body: 'Splits, pop-out windows, find in scrollback, ⌘-click for URLs and file:line paths, rectangular selection, Mac text editing keys.',
+    body: 'Splits, pop-out windows, find in scrollback, ⌘-click (Ctrl+click on Windows) for URLs and file:line paths, rectangular selection.',
   },
   {
     title: 'Built for long agent sessions',
@@ -106,11 +105,11 @@ const details = [
   },
   {
     title: 'Themes',
-    body: 'Eight built-in themes, light and dark, that follow macOS. Custom themes are JSON files that can extend a built-in one.',
+    body: 'Eight built-in themes, light and dark, that follow your system. Custom themes are JSON files that can extend a built-in one.',
   },
   {
     title: 'Native',
-    body: 'Written in Rust with GPUI for the window and libghostty for the terminal engine. Signed, notarized, and updates itself.',
+    body: 'Written in Rust with GPUI for the window and libghostty for the terminal engine. It updates itself; the Mac app is also signed and notarized.',
   },
 ];
 ---
@@ -129,7 +128,7 @@ const details = [
     <main>
       <section class="hero">
         <div class="wrap">
-          <h1>A macOS terminal for working with Claude Code and Codex</h1>
+          <h1>A terminal for working with Claude Code and Codex, on {PLATFORM_NAMES}</h1>
           <p class="lede">
             Agents can open terminals, run commands you can watch and read each other’s output through the <code
               >midna</code
@@ -137,10 +136,10 @@ const details = [
             shells keep running when the app restarts or updates.
           </p>
           <div class="ctas">
-            <a class="btn btn-accent" href={DOWNLOAD}>Download for Mac</a>
+            <a class="btn btn-accent" href={DOWNLOAD}>Download for {PLATFORM_NAMES}</a>
             <a class="btn btn-ghost" href="/docs/">Documentation</a>
           </div>
-          <p class="fineprint">Free and open source (MIT) · Apple Silicon · macOS 12 or later</p>
+          <p class="fineprint">Free and open source (MIT) · Apple Silicon Macs (macOS 12 or later) · 64-bit Windows 10 and 11</p>
         </div>
         <div class="wrap shot-wrap">
           <figure class="shot hero-shot">
@@ -153,7 +152,7 @@ const details = [
               fetchpriority="high"
             />
           </figure>
-          <p class="shot-note">Example data</p>
+          <p class="shot-note">Example data, shown with Mac shortcuts</p>
         </div>
       </section>
 
@@ -227,17 +226,18 @@ to ask the human</span>
           <div>
             <h2>Install</h2>
             <ol>
-              <li><a href={DOWNLOAD}>Download the DMG</a> and drag Midna into Applications.</li>
-              <li>Open it. midna installs its daemon as a login item and links the <code>midna</code> CLI into <code>~/.local/bin</code>.</li>
-              <li>Open a folder with ⌘O, or start an agent with ⇧⌘T.</li>
+              <li><a href={DOWNLOAD}>Download midna</a>. On a Mac, drag it into Applications. On Windows, extract the zip and run <code>midna-app.exe</code>.</li>
+              <li>Open it. midna starts its daemon at sign-in and sets up the <code>midna</code> CLI.</li>
+              <li>Open a folder with ⌘O (Ctrl+Shift+O on Windows), or start an agent with ⌘T (Ctrl+Shift+T).</li>
             </ol>
             <p class="fineprint">
-              Needs a Mac with Apple Silicon and macOS 12 or later. Install Claude Code or Codex yourself; midna finds them
-              through your login shell.
+              Needs a Mac with Apple Silicon and macOS 12 or later, or 64-bit Windows 10 (version 1809 or later) or 11.
+              The Windows app isn’t code-signed yet, so Windows may warn the first time. Install Claude Code or Codex
+              yourself.
             </p>
           </div>
           <div class="ctas install-ctas">
-            <a class="btn btn-accent" href={DOWNLOAD}>Download for Mac</a>
+            <a class="btn btn-accent" href={DOWNLOAD}>Download for {PLATFORM_NAMES}</a>
             <a class="btn btn-ghost" href="/docs/install/">Install guide</a>
           </div>
         </div>
