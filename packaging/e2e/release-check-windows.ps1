@@ -220,7 +220,8 @@ function Step-Update {
 
     Wait-For 'the old app quit' 60 { $before.HasExited }
     Wait-For 'the new one opened its window' 120 { App-Process }
-    Check "Settings > Apps lists $Version" ((Get-ItemProperty $appsKey).DisplayVersion -eq $Version)
+    # The app brings its entry up to date as it starts, which its window can beat.
+    Wait-For "Settings > Apps lists $Version" 30 { (Get-ItemProperty $appsKey).DisplayVersion -eq $Version }
     Wait-For "the app says it is $Version, and the newest" 120 { $u = Midna-Json updates; $u.current_version -eq $Version -and $u.state -eq 'up_to_date' }
     Wait-For "midnad is $Version" 120 { (Midna-Json info).version -eq $Version }
     Check "the midna command is $Version" ((Get-FileHash $cli).Hash -eq (Get-FileHash "$install\midna.exe").Hash)
