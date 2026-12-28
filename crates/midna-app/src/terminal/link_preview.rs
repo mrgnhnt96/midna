@@ -1244,8 +1244,21 @@ pub(super) fn path_title(path: &Path, is_dir: bool, project: Option<&str>) -> (S
     (name, sub)
 }
 
-/// (name, where): `#42`, `owner/repo` for a pull request or an issue, else the host and the rest.
+/// The path a `file://` URL names (`file:///a%20b.html#top` -> `/a b.html`).
+pub(super) fn file_url_path(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("file://")?;
+    let path = &rest[rest.find('/')?..];
+    let path = crate::finder::percent_decode(&path[..path.find(['?', '#']).unwrap_or(path.len())]);
+    // Windows: `file:///C:/x` names `C:/x`.
+    Some(if cfg!(windows) { path.trim_start_matches('/').to_string() } else { path })
+}
+
+/// (name, where): `#42`, `owner/repo` for a pull request or an issue, a `file://` page's name
+/// and folder, else the host and the rest.
 pub(super) fn url_title(url: &str) -> (String, String) {
+    if let Some(path) = file_url_path(url) {
+        return path_title(Path::new(&path), false, None);
+    }
     if let Some((owner, repo, n)) = github_pr(url).or_else(|| github_issue(url)) {
         return (format!("#{n}"), format!("{owner}/{repo}"));
     }

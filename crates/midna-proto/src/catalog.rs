@@ -227,10 +227,10 @@ fn build() -> Vec<MethodSpec> {
             "Clear a terminal like its right-click \"Clear\": drops the scrollback and presses ctrl-l so the shell (or app) \
              redraws. On the alternate screen (vim, less, an agent's TUI) only ctrl-l is sent. Returns {ok, scrollback_cleared}."),
         m::<SessionLinkAtParams, LinkAtResult>("session.link_at").d(
-            "What link is at a viewport cell: an OSC 8 hyperlink, a detected http(s) URL, another terminal (its id, an \
+            "What link is at a viewport cell: an OSC 8 hyperlink, a detected http(s) URL or file:// URL of an existing web page, another terminal (its id, an \
              agent's conversation id or a midna://session/<id> link; kind `session`, target its id), a closed terminal \
              kept in a Summary named the same way (kind `closed`, target its record's id for summary.get and \
-             summary.resume; an open terminal wins a clash), or an existing file path with optional :line[:column] \
+             summary.resume; an open terminal wins a clash), or an existing file, by path or file:// URL, with optional :line[:column] \
              (relative paths resolve against the shell's directory)."),
         m::<SessionFindParams, FindResult>("session.find").mutating().d(
             "Find text in a terminal's scrollback and screen: scrolls to the next (or previous, `backwards`) match and \

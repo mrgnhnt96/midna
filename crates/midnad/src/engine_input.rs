@@ -741,7 +741,7 @@ impl Engine {
         Some((lines, at, hit?))
     }
 
-    /// The OSC 8 hyperlink at a viewport cell, else a detected http(s) URL, a reference to
+    /// The OSC 8 hyperlink at a viewport cell, else a detected http(s) or `file://` URL, a reference to
     /// another terminal (`tabs`, see `tab_ref`), an app link (`schemes.rs`) or an existing file
     /// path (`path:line[:col]`, relative paths resolved against `cwd`, then the shell's OSC 7
     /// directory), or text one of `patterns` (`terminal.link_patterns`) turns into a link.
@@ -1031,6 +1031,13 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
             return Some(Link::Url(url.to_string()));
         }
     }
+    // `file://` URLs of files that exist.
+    for (start, _) in word.match_indices("file://") {
+        let url = trim_url(&word[start..]);
+        if click >= start && click < start + url.len() && let Some(link) = file_url_link(url) {
+            return Some(link);
+        }
+    }
     // Another terminal: its id, an agent's conversation id, or `midna://session/<id>`.
     let t = word.trim_matches(|c: char| matches!(c, '(' | ')' | '[' | ']' | '<' | '>' | '"' | '\'' | '`' | ',' | ';'));
     let t = t.trim_end_matches(['.', ':']);
@@ -1103,6 +1110,31 @@ fn file_link(path: &str, line: Option<u32>, column: Option<u32>, dirs: &[&str]) 
     };
     let found = candidates.into_iter().find(|p| p.exists())?;
     Some(Link::File { path: found.to_string_lossy().into_owned(), line, column })
+}
+
+/// A `file://` URL of an existing file. A web page keeps its URL, so it opens in the browser;
+/// anything else is a file like one named by its path, with an optional `:line[:col]`.
+fn file_url_link(url: &str) -> Option<Link> {
+    // The URL as written first: a file's own name may have a `#` or `?` in it.
+    let bare = &url[..url.find(['?', '#']).unwrap_or(url.len())];
+    [url, bare].into_iter().find_map(|u| {
+        let path = osc7_path(u)?;
+        // Windows: `file:///C:/x` names `C:/x`.
+        let path = if cfg!(windows) { path.trim_start_matches('/') } else { path.as_str() };
+        if !paths::is_absolute(path) {
+            return None;
+        }
+        let p = std::path::Path::new(path);
+        let page = p.extension().is_some_and(|e| ["html", "htm", "xhtml"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if page && p.is_file() {
+            return Some(Link::Url(url.to_string()));
+        }
+        file_link(path, None, None, &[]).or_else(|| {
+            let (path, position) = split_position(path);
+            let mut parts = position.splitn(2, ':').map(|n| n.parse::<u32>().ok());
+            file_link(path, Some(parts.next()??), parts.next().flatten(), &[])
+        })
+    })
 }
 
 /// Top-level domains a scheme-less host may end in. File extensions that are also TLDs
@@ -1626,6 +1658,37 @@ mod tests {
         let mut e = Engine::new(200, 4, None);
         e.feed(format!("at {file}:12:5: oops").as_bytes(), 1);
         assert_eq!(e.link_at(9, 0, "/", &[], &[]), Some(Link::File { path: file, line: Some(12), column: Some(5) }));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn file_urls() {
+        let dir = std::env::temp_dir().join(format!("midna-fileurl-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["clock face.html", "clock.html", "main.rs"] {
+            std::fs::write(dir.join(f), "x").unwrap();
+        }
+        let base = format!("file://{}{}", if cfg!(windows) { "/" } else { "" }, dir.to_string_lossy().replace('\\', "/"));
+        let at = |s: &str| detect_link(&s.chars().collect::<Vec<_>>(), s.find("file://").unwrap() + 9, &[], &no_apps, &[], &[]);
+        // A web page opens as its URL, in the browser.
+        for page in ["clock.html", "clock%20face.html", "clock.html#top"] {
+            let url = format!("{base}/{page}");
+            assert_eq!(at(&format!("in one page: {url}")), Some(Link::Url(url.clone())));
+            assert_eq!(at(&format!("[page]({url}).")), Some(Link::Url(url)), "without the brackets around it");
+        }
+        // Other files are files, as when named by their path.
+        let same = |l: Option<Link>, at: (Option<u32>, Option<u32>)| matches!(l, Some(Link::File { path, line, column }) if std::path::Path::new(&path) == dir.join("main.rs") && (line, column) == at);
+        assert!(same(at(&format!("see {base}/main.rs, ok")), (None, None)));
+        assert!(same(at(&format!("see {base}/main.rs:12:5: oops")), (Some(12), Some(5))));
+        // One that isn't there stays text.
+        assert_eq!(at(&format!("{base}/gone.html")), None);
+        // An app that broke the URL at the edge itself.
+        let url = format!("{base}/clock.html");
+        let cols = url.len() - 4;
+        let mut e = Engine::new(cols as u16, 4, None);
+        e.feed(format!("{}\r\n  {} ok", &url[..cols], &url[cols..]).as_bytes(), 1);
+        assert_eq!(e.link_at(9, 0, "/", &[], &[]), Some(Link::Url(url.clone())));
+        assert_eq!(e.link_at(3, 1, "/", &[], &[]), Some(Link::Url(url)));
         let _ = std::fs::remove_dir_all(dir);
     }
 
