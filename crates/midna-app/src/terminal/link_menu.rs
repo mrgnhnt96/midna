@@ -1014,6 +1014,8 @@ impl TerminalView {
                 self.paste_text(&at, window, cx);
             }
             Act::AddLink => {
+                // A `file://` page is kept as its path: links are web URLs, app links or paths.
+                let target = link_preview::file_url_path(&target).unwrap_or(target);
                 let (backend, session) = (self.backend.clone(), self.session_id.clone());
                 cx.background_executor().spawn(async move { backend.call("links.add", json!({ "session": session, "target": target })) }).detach();
             }
@@ -1311,7 +1313,7 @@ pub(super) fn open_in_background(url: &str) {
 mod tests {
     use super::{Act, Apps, Body, Entry, Gh, Icon, Kind, Tint, config_remotes, elsewhere, entries, head, key_glyphs, kind_of, open_params, own_head, relative, remote_repo, with_apps};
     use super::State;
-    use super::link_preview::{parse_app_preview, parse_issue, parse_pr, parse_run};
+    use super::link_preview::{file_url_path, parse_app_preview, parse_issue, parse_pr, parse_run};
     use gpui_kit::{Keystroke, Modifiers};
     use midna_proto::AppLinkActions;
     use serde_json::json;
@@ -1351,6 +1353,17 @@ mod tests {
         assert_eq!(labels(&Kind::Server(None), None, false), ["Open in browser ↩", "Copy link ⌘C", "--", "Add to links ⌘L"]);
         let served = labels(&Kind::Server(Some(vite())), None, false);
         assert_eq!(served, ["Open in browser ↩", "Copy link ⌘C", "--", "Go to the terminal serving it", "--", "Add to links ⌘L"]);
+    }
+
+    #[test]
+    fn file_url_pages() {
+        let url = if cfg!(windows) { "file:///C:/tmp/clock%20face.html#top" } else { "file:///tmp/clock%20face.html#top" };
+        assert_eq!(file_url_path(url).as_deref(), Some(if cfg!(windows) { "C:/tmp/clock face.html" } else { "/tmp/clock face.html" }));
+        assert_eq!(file_url_path("https://midna.dev/a"), None);
+        assert_eq!(kind_of(&json!({ "kind": "url", "target": url }), url, false), Some(Kind::Url));
+        let h = head(&Kind::Url, url, None, None);
+        assert_eq!(h.title, "clock face.html");
+        assert!(h.sub.contains("tmp"), "{}", h.sub);
     }
 
     #[test]

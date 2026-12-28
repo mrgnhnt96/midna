@@ -1359,8 +1359,8 @@ pub struct SessionLinkAtParams {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct LinkAtResult {
-    /// `url` (OSC 8 hyperlink, a detected http(s) URL, or a `<scheme>://` URL an app opens),
-    /// `file` (an existing path), `session` (another terminal: its id, 8+ hex digits of an
+    /// `url` (OSC 8 hyperlink, a detected http(s) URL, the `file://` URL of an existing web page,
+    /// or a `<scheme>://` URL an app opens), `file` (an existing path or other `file://` URL), `session` (another terminal: its id, 8+ hex digits of an
     /// agent's conversation id, or a `midna://session/<id>` link; `target` is the terminal's
     /// id), `closed` (a closed terminal kept in a Summary, named the same way; `target` is its
     /// record's id, for `summary.get` and `summary.resume`), or `none`.
