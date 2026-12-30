@@ -42,9 +42,27 @@ pub struct Palette {
     user: Vec<Command>,
     /// `session.prompts` of the terminal the prompt list (⌘P) was opened for.
     prompts: Option<(String, Value)>,
+    /// The pictures beside those prompts (`session.prompt_images`), kept while the bar is
+    /// closed so the list opens with them.
+    pictures: Pictures,
     /// The other Macs as the bar opened, and what's on each once its daemon answered (only
     /// Macs this one can drive now are asked).
     macs: Vec<(crate::macs::Entry, Option<OnMac>)>,
+}
+
+/// A terminal's prompt pictures, by the prompt's number and time (a resumed conversation can
+/// renumber them).
+#[derive(Default)]
+struct Pictures {
+    session: String,
+    by: HashMap<(u32, String), Picture>,
+}
+
+#[derive(Clone)]
+struct Picture {
+    image: std::sync::Arc<Image>,
+    /// Where the first note is in it: `[x, y]` or `[x0, y0, x1, y1]`, or empty.
+    mark: Vec<f32>,
 }
 
 /// What another Mac's daemon listed while the bar was open.
@@ -59,7 +77,7 @@ impl Palette {
     pub fn new(cx: &mut App) -> Palette {
         let input = cx.new(|cx| super::text_input::TextField::new(cx, false, "Type a command, or ask an agent…").named("command-input", "Command"));
         let focus = input.read(cx).focus.clone();
-        Palette { input, focus, query: String::new(), sel: 0, armed: None, scroll: ScrollHandle::new(), policy: HashMap::new(), user: vec![], prompts: None, macs: vec![] }
+        Palette { input, focus, query: String::new(), sel: 0, armed: None, scroll: ScrollHandle::new(), policy: HashMap::new(), user: vec![], prompts: None, pictures: Pictures::default(), macs: vec![] }
     }
 }
 
@@ -378,7 +396,7 @@ fn prompt_rows(m: &MainWindow) -> Vec<Row> {
     let cmds = commands::prompt_rows(&s.id, s.agent, v);
     let q = m.palette.query[commands::PROMPT_PREFIX.len()..].trim();
     if !q.is_empty() {
-        return commands::search(&cmds, q, cmds.len()).into_iter().map(|h| Row { cmd: h.cmd.clone(), hits: h.hits, head: None }).collect();
+        return commands::search_prompts(&cmds, q).into_iter().map(|(cmd, hits)| Row { cmd, hits, head: None }).collect();
     }
     let mut earlier = false;
     cmds.into_iter()
@@ -410,9 +428,76 @@ fn fetch_prompts(m: &mut MainWindow, cx: &mut Context<MainWindow>) {
     m.rpc("session.prompts", json!({ "id": id }), cx, move |m, v, _, cx| {
         if m.palette.prompts.as_ref().is_some_and(|(x, _)| *x == id) {
             m.palette.prompts = Some((id, v));
+            // Scrolled back: start from the prompt being read, so its neighbours are a key away.
+            let rows = rows(m);
+            if m.palette.query == commands::PROMPT_PREFIX
+                && m.palette.sel == 0
+                && let Some(i) = here_row(m, &rows)
+            {
+                m.palette.sel = i;
+                m.palette.scroll.scroll_to_item(i);
+            }
+            fetch_pictures(m, &rows, cx);
             cx.notify();
         }
     });
+}
+
+/// The row of the prompt the view is scrolled back to.
+fn here_row(m: &MainWindow, rows: &[Row]) -> Option<usize> {
+    let (_, v) = m.palette.prompts.as_ref().filter(|(_, v)| v["scrolled"] == true)?;
+    let here = v["here"].as_u64()? as u32;
+    rows.iter().position(|r| r.cmd.prompt.as_ref().is_some_and(|p| p.n == Some(here)))
+}
+
+/// Fetch the pictures not here yet: the ones in view first, then the rest. The daemon reads
+/// them out of the agent's transcript, which can be long. A failure (a daemon from before
+/// pictures) leaves the rows their image icon.
+fn fetch_pictures(m: &mut MainWindow, rows: &[Row], cx: &mut Context<MainWindow>) {
+    let Some((id, _)) = m.palette.prompts.clone() else { return };
+    if m.palette.pictures.session != id {
+        m.palette.pictures = Pictures { session: id.clone(), by: HashMap::new() };
+    }
+    let mut want: Vec<(u32, String)> = rows.iter().filter_map(|r| r.cmd.prompt.as_ref().filter(|p| p.images > 0)).filter_map(|p| Some((p.n?, p.at.clone()))).collect();
+    want.retain(|k| !m.palette.pictures.by.contains_key(k));
+    let first = want.len().min(8);
+    let batches: Vec<Vec<(u32, String)>> = std::iter::once(want[..first].to_vec()).chain(want[first..].chunks(64).map(<[_]>::to_vec)).filter(|b| !b.is_empty()).collect();
+    let backend = m.backend.clone();
+    cx.spawn(async move |this, cx| {
+        for batch in batches {
+            let (b, params) = (backend.clone(), json!({ "id": id, "ns": batch.iter().map(|k| k.0).collect::<Vec<_>>() }));
+            let got = cx.background_executor().spawn(async move { b.call("session.prompt_images", params).ok().and_then(|v| pictures_of(v, &batch)) }).await;
+            let Some(got) = got else { return };
+            let more = this.update(cx, |m, cx| {
+                if m.palette.pictures.session != id {
+                    return false;
+                }
+                m.palette.pictures.by.extend(got);
+                cx.notify();
+                true
+            });
+            if !matches!(more, Ok(true)) {
+                return;
+            }
+        }
+    })
+    .detach();
+}
+
+/// A `session.prompt_images` result as pictures, for the prompts asked for.
+fn pictures_of(v: Value, asked: &[(u32, String)]) -> Option<Vec<((u32, String), Picture)>> {
+    use base64::Engine;
+    let r: midna_proto::SessionPromptImagesResult = serde_json::from_value(v).ok()?;
+    Some(
+        r.images
+            .into_iter()
+            .filter_map(|p| {
+                let key = asked.iter().find(|k| k.0 == p.n)?.clone();
+                let bytes = base64::engine::general_purpose::STANDARD.decode(p.data).ok()?;
+                Some((key, Picture { image: std::sync::Arc::new(Image::from_bytes(ImageFormat::Png, bytes)), mark: p.mark }))
+            })
+            .collect(),
+    )
 }
 
 /// Open the bar on a typed query, e.g. "Add project folder…" from the empty pane.
@@ -821,7 +906,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
         .child(kbd(t, "esc"));
 
     // ---- list
-    let mut list = div().id("cmd-list").node(Role::List, "command-list", "Commands").flex().flex_col().max_h(px(470.)).overflow_y_scroll().track_scroll(&m.palette.scroll).p(px(6.));
+    let mut list = div().id("cmd-list").node(Role::List, "command-list", "Commands").flex().flex_col().max_h(px(if prompt_mode(m) { 520. } else { 470. })).overflow_y_scroll().track_scroll(&m.palette.scroll).p(px(6.));
     if empty {
         list = list.child(div().px(px(10.)).pt(px(4.)).pb(px(2.)).text_size(px(12.)).text_color(t.dim).child("Run a command, or type anything else to hand it to an agent."));
     }
@@ -969,6 +1054,7 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
     let sel_danger = rows.get(sel).is_some_and(|r| r.cmd.danger.is_some());
     let sel_project = rows.get(sel).is_some_and(|r| matches!(r.cmd.run, Some(Run::OpenProject { path: Some(_) })));
     let other_label = format!("{} open {}", crate::actions::glyph_keys("⌥↩"), if m.empty_opens_agent() { "terminal" } else { "agent" });
+    let cant_jump = prompts_mode && rows.get(sel).is_some_and(|r| r.cmd.run.is_none());
     let enter_label = if prompts_mode {
         "jump"
     } else if let Some(step) = mac_agent {
@@ -994,9 +1080,9 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
         .text_size(px(11.5))
         .text_color(t.dim)
         .child("↑↓ select")
-        .child(format!("{} {enter_label}", midna_proto::wording::ENTER))
+        .when(!cant_jump, |d| d.child(format!("{} {enter_label}", midna_proto::wording::ENTER)))
         .when(sel_project && !prompts_mode, |d| d.child(other_label))
-        .when(prompts_mode, |d| d.child("prompts sent before a /clear can't be jumped to"))
+        .when(cant_jump, |d| d.child("sent before a /clear, so it can't be jumped to"))
         .when(matches!(mac_agent, Some(commands::MacAgentStep::Prompt { .. })), |d| d.child(os("⇥ agent", "Tab agent")))
         .when(!prompts_mode && mac_agent.is_none(), |d| {
             d.child(os("⇧↩ ask instead", "Shift+Enter ask instead"))
@@ -1057,6 +1143,38 @@ pub fn render(m: &MainWindow, t: &Theme, _window: &mut Window, cx: &mut Context<
     .with_priority(2)
 }
 
+/// The prompt list's picture, in points: 8 by 5, like the daemon's crop.
+const PICTURE: (f32, f32) = (96., 60.);
+
+/// Beside a prompt: the part of its screenshot its first note is on, with the note's pin or
+/// box, or an icon in the same column so every title starts at one edge.
+fn prompt_picture(m: &MainWindow, t: &Theme, p: &commands::PromptRow) -> Div {
+    let slot = div().relative().flex().flex_none().items_center().justify_center().w(px(PICTURE.0));
+    let Some(n) = p.n else { return slot.child(Icon::ToEnd.el(16., t.dim)) };
+    let slot = slot.h(px(PICTURE.1)).rounded(px(6.)).border_1().border_color(t.line).bg(t.panel).overflow_hidden();
+    if p.images == 0 {
+        return slot.child(Icon::Message.el(16., t.dim));
+    }
+    let Some(pic) = m.palette.pictures.by.get(&(n, p.at.clone())) else { return slot.child(Icon::Image.el(16., t.dim)) };
+    // Each mark has a dark edge, so it shows on a white page too. A box's is an outline: a shadow
+    // would darken what's in it.
+    let dark = hsla(0., 0., 0., 0.7);
+    let mark = match pic.mark[..] {
+        [x, y] => Some(
+            div().left(relative(x)).top(relative(y)).ml(px(-7.)).mt(px(-7.)).size(px(14.)).rounded_full().border_2().border_color(white()).bg(t.accent)
+                .shadow(vec![BoxShadow { color: dark, offset: point(px(0.), px(0.)), blur_radius: px(2.), spread_radius: px(1.), inset: false }]),
+        ),
+        [x0, y0, x1, y1] => Some(
+            div().left(relative(x0)).top(relative(y0)).w(relative(x1 - x0)).h(relative(y1 - y0)).min_w(px(8.)).min_h(px(8.)).rounded(px(3.)).border_1().border_color(dark)
+                .child(div().size_full().rounded(px(2.)).border_2().border_color(t.accent)),
+        ),
+        _ => None,
+    };
+    slot.child(img(pic.image.clone()).size_full().rounded(px(5.)).object_fit(ObjectFit::Cover)).children(mark.map(|d| d.absolute())).when(p.images > 1, |d| {
+        d.child(div().absolute().right(px(3.)).bottom(px(3.)).px(px(5.)).rounded(px(4.)).bg(t.raised).text_size(px(11.)).text_color(t.fg).child(format!("+{}", p.images - 1)))
+    })
+}
+
 fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<MainWindow>) -> impl IntoElement + use<> {
     let c = &r.cmd;
     let armed = m.palette.armed.as_deref() == Some(c.id.as_str());
@@ -1090,6 +1208,9 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<
         badges = badges.child(kbd(t, k.clone()));
     }
     let cmd = c.clone();
+    let sub = |d: Div| d.min_w_0().truncate().text_size(px(12.)).text_color(t.dim).child(c.sub.clone());
+    // A prompt that can't be jumped to is selected quietly, without the accent.
+    let inert = c.prompt.is_some() && c.run.is_none();
     let line = div()
         .id(("cmd-row", n))
         .node(Role::ListItem, format!("cmd-{}", c.id), c.title.clone())
@@ -1102,7 +1223,8 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<
         .py(px(8.))
         .rounded(px(8.))
         .cursor_pointer()
-        .when(on, |d| d.bg(t.accent_soft).shadow(vec![BoxShadow { color: edge, offset: point(px(2.), px(0.)), blur_radius: px(0.), spread_radius: px(0.), inset: true }]))
+        .when(on && inert, |d| d.bg(t.panel))
+        .when(on && !inert, |d| d.bg(t.accent_soft).shadow(vec![BoxShadow { color: edge, offset: point(px(2.), px(0.)), blur_radius: px(0.), spread_radius: px(0.), inset: true }]))
         .when(!on, |d| d.hover(|s| s.bg(t.panel)))
         .on_click(cx.listener(move |m, ev: &ClickEvent, w, cx| {
             m.palette.sel = n;
@@ -1110,16 +1232,34 @@ fn row(m: &MainWindow, t: &Theme, r: &Row, n: usize, on: bool, cx: &mut Context<
                 activate(m, &cmd, w, cx);
             }
         }))
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .child(div().w(px(20.)).flex().flex_none().justify_center().child(icon_of(c.icon).el(16., icon_color)))
-                .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_size(px(14.)).child(highlighted(t, &c.title, &r.hits)))
-                .child(badges),
-        )
-        .when(!c.sub.is_empty(), |d| d.child(div().pl(px(32.)).min_w_0().truncate().text_size(px(12.)).text_color(t.dim).child(c.sub.clone())));
+        .map(|d| match &c.prompt {
+            Some(p) => {
+                let (title, hits) = commands::prompt_excerpt(&c.title, &r.hits);
+                d.child(
+                    div().flex().items_center().gap(px(12.)).child(prompt_picture(m, t, p)).child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_w_0()
+                            .gap(px(1.))
+                            .child(div().min_w_0().line_clamp(2).text_size(px(14.)).when(inert, |d| d.text_color(t.dim)).child(highlighted(t, &title, &hits)))
+                            .child(sub(div())),
+                    ),
+                )
+            }
+            None => d
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(12.))
+                        .child(div().w(px(20.)).flex().flex_none().justify_center().child(icon_of(c.icon).el(16., icon_color)))
+                        .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_size(px(14.)).child(highlighted(t, &c.title, &r.hits)))
+                        .child(badges),
+                )
+                .when(!c.sub.is_empty(), |d| d.child(sub(div().pl(px(32.))))),
+        });
 
     let chips = (on && c.approve_menu && !armed).then(|| {
         let session_name = match &c.run {

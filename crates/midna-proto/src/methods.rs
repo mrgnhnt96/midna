@@ -1282,7 +1282,7 @@ pub struct SessionScrollParams {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct PromptMark {
     pub n: u32,
-    /// The prompt (first 200 characters).
+    /// The prompt, whole. An agent's image chips read `[Image #N]`.
     pub text: String,
     pub at: Timestamp,
     /// The agent's conversation id when it was sent (Claude's session id, Codex's thread id).
@@ -1302,6 +1302,31 @@ pub struct SessionPromptsResult {
     pub here: Option<u32>,
     /// The agent's view is scrolled back from the live end.
     pub scrolled: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct SessionPromptImagesParams {
+    pub id: Id,
+    /// The prompts to get pictures of (`n` from session.prompts), at most 64.
+    pub ns: Vec<u32>,
+}
+
+/// A small picture of the first image in a prompt that has a note, or of its first image.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct PromptImage {
+    pub n: u32,
+    /// A PNG, base64: the part of the image around the first note, 8 by 5.
+    pub data: String,
+    /// Where that note is in the picture, in fractions of it: `[x, y]` for a pin,
+    /// `[x0, y0, x1, y1]` for an area. Empty when the image has no note.
+    #[serde(default)]
+    pub mark: Vec<f32>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]
+pub struct SessionPromptImagesResult {
+    /// The ones found. A prompt with no image, or whose transcript is gone, is left out.
+    pub images: Vec<PromptImage>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, JsonSchema)]

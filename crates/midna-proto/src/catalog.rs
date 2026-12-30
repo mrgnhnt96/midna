@@ -239,6 +239,9 @@ fn build() -> Vec<MethodSpec> {
             "The prompts the human sent an agent terminal, oldest first and numbered from 1, with where the agent's view \
              is: `here` is the prompt the top of the screen belongs to and `scrolled` says it is scrolled back. \
              Prompts with `on_screen: false` were sent before a /clear or a fresh start."),
+        m::<SessionPromptImagesParams, SessionPromptImagesResult>("session.prompt_images").d(
+            "Small pictures (base64 PNG) of the images the human sent with prompts (`ns`: `n` from session.prompts), cropped \
+             around the first note, with where that note is. Read from the agent's transcript; prompts with no image are left out."),
         m::<SessionJumpPromptParams, JumpPromptResult>("session.jump_prompt").mutating().d(
             "Scroll an agent terminal to one of the human's prompts (`n` from session.prompts) so it sits at the top of \
              the screen, or `to: prev|next|latest|live`. Claude Code and Codex scroll their own full-screen view, so \

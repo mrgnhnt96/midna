@@ -336,7 +336,7 @@ impl TerminalView {
         let (num, title, pos) = match shown {
             Some((Some(i), text)) => {
                 let pos = vis.iter().position(|&j| j == i).map(|k| format!("{}/{}", k + 1, vis.len())).unwrap_or_default();
-                (format!("#{}", nav.prompts[i].n), scr::key(text), pos)
+                (format!("#{}", nav.prompts[i].n), scr::title(text).chars().take(200).collect(), pos)
             }
             Some((None, text)) => (String::new(), text.to_string(), String::new()),
             None => (String::new(), String::new(), String::new()),
@@ -518,7 +518,7 @@ impl TerminalView {
                     .shadow(vec![BoxShadow { color: hsla(0., 0., 0., 0.35), offset: point(px(0.), px(8.)), blur_radius: px(24.), spread_radius: px(0.), inset: false }])
                     .font_family(t.ui_font.clone())
                     .child(div().flex().justify_between().text_size(px(11.)).text_color(t.dim).child(format!("#{}", p.n)).child(sub))
-                    .child(div().mt(px(3.)).text_size(px(12.5)).text_color(t.fg).overflow_hidden().whitespace_nowrap().text_ellipsis().child(scr::key(&p.text))),
+                    .child(div().mt(px(3.)).text_size(px(12.5)).text_color(t.fg).overflow_hidden().whitespace_nowrap().text_ellipsis().child(scr::title(&p.text).chars().take(200).collect::<String>())),
             );
         }
         rail.into_any_element()

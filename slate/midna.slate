@@ -82,6 +82,17 @@ test "closing the command bar" @flows {
   wait for #command-bar is hidden within 3s
 }
 
+test "the prompt list finds a prompt by its note" @flows {
+  press cmd-p
+  wait for #"cmd-prompt:3" within 3s
+  type "assembly" into #command-input
+  wait for text(#command-input) == ">assembly" within 3s
+  wait for #"cmd-prompt:4" is hidden within 3s
+  expect #"cmd-prompt:3"
+  press escape
+  wait for #command-bar is hidden within 3s
+}
+
 test "the needs-you panel" @flows {
   tap #need-you
   wait for #needs-you-panel within 3s

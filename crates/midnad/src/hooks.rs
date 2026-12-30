@@ -60,7 +60,7 @@ include!("../../midna-cli/assets/skill_topics.rs");
 /// Read-only midna MCP tools Claude may call without its own permission prompt. Everything
 /// that acts still goes through Claude's normal permission flow and midna's own policy.
 const CLAUDE_MCP_READ_ONLY: &[&str] = &[
-    "capabilities", "explain", "guide", "rpc_discover", "daemon_info", "project_list", "project_discover", "session_list", "session_get", "session_read", "session_prompts",
+    "capabilities", "explain", "guide", "rpc_discover", "daemon_info", "project_list", "project_discover", "session_list", "session_get", "session_read", "session_prompts", "session_prompt_images",
     "needs_you_list", "policy_check", "rule_list", "trigger_list", "trigger_deliveries", "trigger_test", "webhooks_status",
     "settings_list", "settings_get", "insights_summary", "insights_series", "insights_detail", "insights_activity", "events_list", "window_list", "links_list", "queue_list", "session_subagent_log", "usage_get", "clock_sleeps", "keep_awake_status",
 ];

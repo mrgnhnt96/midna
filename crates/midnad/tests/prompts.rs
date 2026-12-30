@@ -31,6 +31,7 @@ fn prompts_list_marks_the_ones_before_a_clear() {
     hook(&mut a, "SessionStart", json!({ "session_id": "c2", "source": "clear" }));
     hook(&mut a, "UserPromptSubmit", json!({ "session_id": "c2", "prompt": "now the relay" }));
     let r = call(&mut h, "session.prompts", json!({ "id": sid }));
+    assert_eq!(call(&mut h, "session.prompt_images", json!({ "id": sid, "ns": [1, 2] })), json!({ "images": [] }), "no images in these");
     let p = r["prompts"].as_array().unwrap();
     let got: Vec<(u64, &str, bool)> = p.iter().map(|x| (x["n"].as_u64().unwrap(), x["text"].as_str().unwrap(), x["on_screen"].as_bool().unwrap())).collect();
     assert_eq!(got, [(1, "fix the tests", false), (2, "ship it", false), (3, "now the relay", true)]);

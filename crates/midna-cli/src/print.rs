@@ -362,7 +362,7 @@ pub fn prompts(v: &Value) {
         let n = p["n"].as_u64().unwrap_or(0);
         let mark = if Some(n) == here { "▸" } else { " " };
         let time = s(p, "at").get(11..16).unwrap_or("").to_string();
-        let text: String = s(p, "text").lines().next().unwrap_or("").chars().take(100).collect();
+        let text: String = midna_proto::prompts::title(&s(p, "text")).chars().take(100).collect();
         let gone = if p["on_screen"].as_bool() == Some(false) { "  (before /clear)" } else { "" };
         println!("{mark} {n:>3}  {time}  {text}{gone}");
     }
