@@ -532,7 +532,7 @@ pub static VERBS: &[Verb] = &[
         details: "Numbered from 1, oldest first; ▸ marks the prompt the agent's view is in. Prompts sent before a\n\
                   /clear are listed but the agent no longer shows them. --jump scrolls the agent's own view (it\n\
                   presses page keys until the prompt shows, a second or two).",
-        methods: &["session.prompts", "session.jump_prompt"],
+        methods: &["session.prompts", "session.prompt_images", "session.jump_prompt"],
     },
     Verb {
         name: "send",

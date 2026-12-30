@@ -990,6 +990,18 @@ impl FakeState {
     }
 }
 
+/// The attach sheet's line above an image's notes (`annotate::notes_text`).
+const FAKE_NOTES: &str = "Annotations (coordinates are percentages from the image's top-left):";
+
+/// A picture for the fake prompts: a few boards on paper.
+fn fake_picture() -> String {
+    use base64::Engine;
+    let img = image::RgbImage::from_fn(192, 120, |x, y| image::Rgb(if y > 20 && y < 100 && (x % 48 < 12 || y < 32 || y > 88) { [217, 178, 124] } else { [251, 250, 247] }));
+    let mut png = vec![];
+    let _ = img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png);
+    base64::engine::general_purpose::STANDARD.encode(png)
+}
+
 impl Backend for FakeBackend {
     fn label(&self) -> &'static str {
         "fake"
@@ -1477,11 +1489,18 @@ impl Backend for FakeBackend {
                     vec![
                         json!({ "n": 1, "text": "Read the auth middleware and list what still uses the old session cookie", "at": ago(25), "on_screen": true }),
                         json!({ "n": 2, "text": "Move those over to the token check, then run the auth tests and fix what breaks", "at": ago(9), "on_screen": true }),
+                        json!({ "n": 3, "text": format!("[Image #1]\n{FAKE_NOTES}\n1. [x=22, y=54] We don't have assembly instructions (mainly glue and screw), please add them for each wall"), "at": ago(7), "on_screen": true }),
+                        json!({ "n": 4, "text": format!("[Image #2]\n{FAKE_NOTES}\n1. [x=30-60, y=30-60] Remove this"), "at": ago(5), "on_screen": true }),
+                        json!({ "n": 5, "text": "[Image #3] [Image #4]", "at": ago(4), "on_screen": true }),
                     ]
                 } else {
                     vec![]
                 };
                 json!({ "prompts": prompts, "here": null, "scrolled": false })
+            }
+            "session.prompt_images" => {
+                let picture = |n: u32, mark: Value| json!({ "n": n, "data": fake_picture(), "mark": mark });
+                json!({ "images": [picture(3, json!([0.4, 0.5])), picture(4, json!([0.2, 0.2, 0.7, 0.8])), picture(5, json!([]))] })
             }
             _ => bail!("rpc error -32601: unknown method {method}"),
         })

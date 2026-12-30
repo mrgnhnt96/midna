@@ -75,6 +75,172 @@ pub fn matches(row: &str, prompt: &str) -> bool {
     !a.is_empty() && (a == b || a == all || (a.chars().count() >= 8 && (b.starts_with(a) || all.starts_with(a))))
 }
 
+// ------------------------------------------------------------------ what a prompt says
+
+/// Where a note is marked on its image, in fractions of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NoteMark {
+    Pin { x: f32, y: f32 },
+    Area { x0: f32, y0: f32, x1: f32, y1: f32 },
+}
+
+/// A numbered note on one of the prompt's images, or on an audio clip.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PromptNote {
+    /// The image it's on: 0 for the first one attached. None for a clip's note.
+    pub image: Option<usize>,
+    pub mark: Option<NoteMark>,
+    pub text: String,
+}
+
+/// A prompt taken apart: what the human typed and the notes they pinned, without the attach
+/// sheet's wording around them (midna-app `annotate::notes_text`, `clip::clip_text`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PromptParts {
+    /// The typed words, whitespace collapsed, without the agent's `[Image #N]` chips.
+    pub words: String,
+    pub notes: Vec<PromptNote>,
+    /// How many images it has (its `[Image #N]` chips).
+    pub images: usize,
+    /// The names of its audio clips.
+    pub clips: Vec<String>,
+}
+
+/// `text` without its `[Image #N]` chips (and the brackets around one, "([Image #34])"), and
+/// how many there were.
+pub fn strip_images(text: &str) -> (String, usize) {
+    const OPEN: &str = "[Image #";
+    let (mut out, mut rest, mut n) = (String::new(), text, 0);
+    while let Some(at) = rest.find(OPEN) {
+        let tail = &rest[at + OPEN.len()..];
+        let digits = tail.len() - tail.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+        let Some(after) = tail[digits..].strip_prefix(']').filter(|_| digits > 0) else {
+            out.push_str(&rest[..at + OPEN.len()]);
+            rest = tail;
+            continue;
+        };
+        n += 1;
+        out.push_str(&rest[..at]);
+        rest = after;
+        if out.ends_with('(') && let Some(r) = rest.strip_prefix(')') {
+            out.pop();
+            rest = r;
+        }
+        out.push(' ');
+    }
+    out.push_str(rest);
+    (out, n)
+}
+
+/// `"2. [x=16-42, y=17] Look"` as (2, its mark, "Look"). A clip's mark is a time, so it has none.
+fn note_line(line: &str) -> Option<(usize, Option<NoteMark>, &str)> {
+    let (n, rest) = line.split_once(". [")?;
+    let n = n.parse().ok()?;
+    let (mark, text) = rest.split_once(']')?;
+    if !mark.chars().all(|c| c.is_ascii_digit() || "xy=, -:.".contains(c)) {
+        return None;
+    }
+    let pct = |s: &str| s.parse::<f32>().ok().map(|v| (v / 100.).clamp(0., 1.));
+    let span = |s: &str| match s.split_once('-') {
+        Some((a, b)) => Some((pct(a)?, pct(b)?)),
+        None => pct(s).map(|v| (v, v)),
+    };
+    let at = mark.strip_prefix("x=").and_then(|m| m.split_once(", y=")).and_then(|(x, y)| {
+        let ((x0, x1), (y0, y1)) = (span(x)?, span(y)?);
+        Some(if x.contains('-') || y.contains('-') { NoteMark::Area { x0, y0, x1, y1 } } else { NoteMark::Pin { x: x0, y: y0 } })
+    });
+    Some((n, at, text.trim()))
+}
+
+/// Take a prompt apart (see [`PromptParts`]).
+pub fn parts(prompt: &str) -> PromptParts {
+    #[derive(PartialEq)]
+    enum In {
+        Words,
+        /// Under "Annotations (…):": the image its notes are on, and the last note's number.
+        Notes(usize, usize),
+        /// Under "Audio: …": its path, then its notes and transcript.
+        Clip(usize),
+        Transcript,
+    }
+    let (text, images) = strip_images(prompt);
+    let mut out = PromptParts { images, ..Default::default() };
+    let mut words: Vec<&str> = vec![];
+    let mut at = In::Words;
+    let mut gap = false; // a blank line since the last note
+    for line in text.lines().map(str::trim) {
+        if line.is_empty() {
+            gap = true;
+            continue;
+        }
+        let after_gap = std::mem::take(&mut gap);
+        if line.starts_with("Annotations (coordinates are percentages from ") {
+            at = In::Notes(0, 0);
+            continue;
+        }
+        if line == "———" {
+            at = In::Words;
+            continue;
+        }
+        if let Some(name) = line.strip_prefix("Audio: ").filter(|_| at == In::Words) {
+            // Only the sheet's own block: its next line is the clip's path.
+            if text.lines().map(str::trim).skip_while(|l| *l != line).nth(1).is_some_and(crate::paths::is_absolute) {
+                out.clips.push(name.to_string());
+                at = In::Clip(0);
+                continue;
+            }
+        }
+        match &mut at {
+            In::Words => words.push(line),
+            In::Notes(image, last) => {
+                if let Some((n, _)) = line.strip_prefix("Image ").filter(|l| l.ends_with("):")).and_then(|l| l.split_once(" (")) && let Ok(n) = n.parse::<usize>() {
+                    (*image, *last) = (n.saturating_sub(1), 0);
+                } else if let Some((n, mark, text)) = note_line(line).filter(|(n, ..)| *n == *last + 1) {
+                    *last = n;
+                    out.notes.push(PromptNote { image: Some(*image), mark, text: text.into() });
+                } else if let Some(note) = out.notes.last_mut().filter(|_| !after_gap && *last > 0) {
+                    // A note of several lines.
+                    note.text = format!("{} {line}", note.text).trim().to_string();
+                } else {
+                    at = In::Words;
+                    words.push(line);
+                }
+            }
+            In::Clip(last) => {
+                if line == "Transcript:" {
+                    at = In::Transcript;
+                } else if let Some((n, _, text)) = note_line(line).filter(|(n, ..)| *n == *last + 1) {
+                    *last = n;
+                    if text != "(marked, no note)" {
+                        out.notes.push(PromptNote { text: text.into(), ..Default::default() });
+                    }
+                } else if let Some(note) = out.notes.last_mut().filter(|_| !after_gap && *last > 0) {
+                    note.text = format!("{} {line}", note.text).trim().to_string();
+                }
+            }
+            In::Transcript => {}
+        }
+    }
+    out.words = words.iter().flat_map(|l| l.split_whitespace()).collect::<Vec<_>>().join(" ");
+    out
+}
+
+/// What a prompt says, on one line, for lists that name prompts: the typed words, then its
+/// notes. One with neither is named by what's attached ("2 images").
+pub fn title(prompt: &str) -> String {
+    let p = parts(prompt);
+    let said: Vec<&str> = std::iter::once(p.words.as_str()).chain(p.notes.iter().map(|n| n.text.as_str())).filter(|s| !s.is_empty()).collect();
+    if !said.is_empty() {
+        return said.join(" · ").split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+    match p.images {
+        0 if p.clips.is_empty() => key(prompt),
+        0 => p.clips.join(", "),
+        1 => "Image".into(),
+        n => format!("{n} images"),
+    }
+}
+
 fn is_rule(line: &str) -> bool {
     let t = line.trim();
     let n = t.chars().count();
@@ -164,6 +330,43 @@ mod tests {
     }
 
     const RULE: &str = "────────────────────────────────────────────────────────────";
+
+    #[test]
+    fn a_prompt_is_named_by_its_words_and_notes() {
+        let one = "[Image #38]\nAnnotations (coordinates are percentages from the image's top-left):\n1. [x=22, y=54] We don't have assembly instructions";
+        assert_eq!(title(one), "We don't have assembly instructions");
+        let p = parts(one);
+        assert_eq!((p.images, p.words.as_str()), (1, ""));
+        assert_eq!(p.notes[0].mark, Some(NoteMark::Pin { x: 0.22, y: 0.54 }));
+
+        let typed = "Apply this to all[Image #16]\nAnnotations (coordinates are percentages from the image's top-left):\n1. [x=16-20, y=17-42] Display the length\nand width";
+        assert_eq!(title(typed), "Apply this to all · Display the length and width");
+        assert_eq!(parts(typed).notes[0].mark, Some(NoteMark::Area { x0: 0.16, y0: 0.17, x1: 0.2, y1: 0.42 }));
+
+        assert_eq!(title("Do the same here ([Image #34])"), "Do the same here");
+        assert_eq!(title("fix  the tests\nand more"), "fix the tests and more");
+        assert_eq!((title("[Image #1]"), title("[Image #1] [Image #2]")), ("Image".into(), "2 images".into()));
+        assert_eq!(title("[Image #x] stays"), "[Image #x] stays");
+        assert_eq!(title(""), "");
+    }
+
+    #[test]
+    fn notes_know_which_image_they_are_on() {
+        let p = parts(
+            "[Image #1] [Image #2]\n\nAnnotations (coordinates are percentages from each image's top-left; images are in the order attached):\n\nImage 2 (pasted image):\n1. [x=14-15, y=31-35] First\n2. [x=1, y=2] Second\n\nAnd this was typed after",
+        );
+        assert_eq!(p.images, 2);
+        assert_eq!(p.notes.iter().map(|n| (n.image, n.text.as_str())).collect::<Vec<_>>(), [(Some(1), "First"), (Some(1), "Second")]);
+        assert_eq!(p.words, "And this was typed after");
+    }
+
+    #[test]
+    fn a_clip_is_named_by_its_notes_or_its_file() {
+        let clip = "Audio: bug.m4a\n/tmp/bug.m4a\n\nNotes (times are minutes:seconds into the clip):\n1. [0:09.3] Here\n2. [0:19.0-0:27.0] (marked, no note)\n\nTranscript:\n[0:00] Okay so";
+        assert_eq!(title(clip), "Here");
+        assert_eq!(title("Audio: bug.m4a\n/tmp/bug.m4a"), "bug.m4a");
+        assert_eq!(title("Audio: is it on?\nI can't hear it"), "Audio: is it on? I can't hear it", "typed words that only look like a clip");
+    }
 
     #[test]
     fn keys_and_matching() {

@@ -322,6 +322,14 @@ pub fn clock_or_day(ts: &str) -> String {
     if a.tm_year == b.tm_year && a.tm_yday == b.tm_yday { clock(ts) } else { format!("{} {}", a.tm_mday, MONTHS[a.tm_mon.clamp(0, 11) as usize]) }
 }
 
+/// "2:17 PM" when today, else "2 Sep" (local).
+pub fn clock_short_or_day(ts: &str) -> String {
+    match parse_rfc3339(ts) {
+        Some(s) if same_day(s, now_unix()) => hm(s),
+        _ => clock_or_day(ts),
+    }
+}
+
 /// "today 11:20 AM" or "2 Sep" (local), as on the Rules-B cards.
 pub fn day_label(ts: &str) -> String {
     let Some(s) = parse_rfc3339(ts) else {

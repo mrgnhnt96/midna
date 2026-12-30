@@ -1163,6 +1163,14 @@ pub fn prompts(d: &Daemon, p: IdParams) -> R {
     ok(crate::prompts::locate(d, &p.id).ok_or_else(|| not_found(&p.id))?)
 }
 
+pub fn prompt_images(d: &Daemon, p: SessionPromptImagesParams) -> R {
+    d.core().state.session(&p.id).ok_or_else(|| not_found(&p.id))?;
+    if p.ns.len() > crate::prompt_images::MAX_ASKED {
+        return Err(RpcError::bad_params(format!("at most {} prompts at a time", crate::prompt_images::MAX_ASKED)));
+    }
+    ok(SessionPromptImagesResult { images: crate::prompt_images::get(d, &p.id, &p.ns) })
+}
+
 /// `session.jump_prompt`: scrolls on a thread of its own (it presses keys and waits for the
 /// screen, a second or two), so a client that doesn't wait isn't held up.
 pub fn jump_prompt(d: &Arc<Daemon>, ctx: &Ctx, p: SessionJumpPromptParams) -> R {

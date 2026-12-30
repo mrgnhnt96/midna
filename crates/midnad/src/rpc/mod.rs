@@ -383,6 +383,7 @@ fn dispatch(d: &Arc<Daemon>, ctx: &Ctx, method: &str, p: Value) -> R {
         "session.link_at" => session::link_at(d, parse(p)?),
         "session.find" => session::find(d, parse(p)?),
         "session.prompts" => session::prompts(d, parse(p)?),
+        "session.prompt_images" => session::prompt_images(d, parse(p)?),
         "session.jump_prompt" => session::jump_prompt(d, ctx, parse(p)?),
         "session.restart" => session::restart(d, ctx, parse(p)?),
         "session.replace" => session::replace(d, ctx, parse(p)?),

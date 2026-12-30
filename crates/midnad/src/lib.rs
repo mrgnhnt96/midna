@@ -66,6 +66,7 @@ pub mod terminal_jobs_windows;
 pub mod policy;
 pub mod procs;
 pub mod producers;
+pub mod prompt_images;
 pub mod prompts;
 pub mod pty;
 pub mod question;

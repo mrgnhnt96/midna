@@ -131,7 +131,19 @@ pub struct Command {
     /// Built-in rows only.
     #[serde(skip)]
     pub group: Option<String>,
+    /// A row of the prompt list (⌘P), which draws its picture. Built-in rows only.
+    #[serde(skip)]
+    pub prompt: Option<PromptRow>,
     pub run: Option<Run>,
+}
+
+/// What the prompt list draws beside a prompt's words.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PromptRow {
+    /// The prompt's number; None for "End of the conversation".
+    pub n: Option<u32>,
+    pub at: String,
+    pub images: usize,
 }
 
 impl Command {
@@ -1479,18 +1491,21 @@ pub const FOLDER_PREFIX: &str = "Project folder: ";
 /// A query starting with this lists the selected agent terminal's prompts (⌘P).
 pub const PROMPT_PREFIX: &str = ">";
 
-/// Rows for a [`PROMPT_PREFIX`] query, newest first, from a `session.prompts` result. Prompts
-/// sent before a /clear are listed but can't be jumped to (the agent no longer shows them).
+/// Rows for a [`PROMPT_PREFIX`] query, newest first, from a `session.prompts` result: each named
+/// by what the human wrote, typed or in its notes. Prompts sent before a /clear are listed but
+/// can't be jumped to (the agent no longer shows them).
 pub fn prompt_rows(session: &str, agent: Option<AgentKind>, v: &Value) -> Vec<Command> {
     let icon = if agent == Some(AgentKind::Codex) { CmdIcon::Codex } else { CmdIcon::Claude };
-    let here = v.get("here").and_then(Value::as_u64);
+    // At the live end only "End of the conversation" says "you're here".
     let scrolled = v.get("scrolled").and_then(Value::as_bool).unwrap_or(false);
+    let here = v.get("here").and_then(Value::as_u64).filter(|_| scrolled);
     let list = v.get("prompts").and_then(Value::as_array).cloned().unwrap_or_default();
     let live = (!list.is_empty()).then(|| Command {
         id: "prompt:live".into(),
         icon,
         title: "End of the conversation".into(),
-        sub: if scrolled { "↓ live · write a new prompt".into() } else { "↓ live · you're here".into() },
+        sub: if scrolled { "back to the newest reply".into() } else { "you're here".into() },
+        prompt: Some(PromptRow::default()),
         run: Some(Run::JumpPrompt { session: session.into(), n: None }),
         ..Default::default()
     });
@@ -1500,20 +1515,86 @@ pub fn prompt_rows(session: &str, agent: Option<AgentKind>, v: &Value) -> Vec<Co
             let text = p.get("text").and_then(Value::as_str).unwrap_or("");
             let on_screen = p.get("on_screen").and_then(Value::as_bool).unwrap_or(true);
             let at = p.get("at").and_then(Value::as_str).unwrap_or("");
-            let mut sub = format!("#{n} · {}", crate::ui::screen_kit::clock_or_day(at));
+            let parts = midna_proto::prompts::parts(text);
+            let mut sub = vec![format!("#{n}"), crate::ui::screen_kit::clock_short_or_day(at)];
+            match parts.images {
+                0 => {}
+                1 => sub.push("1 image".into()),
+                i => sub.push(format!("{i} images")),
+            }
+            if parts.notes.len() > 1 {
+                sub.push(format!("{} notes", parts.notes.len()));
+            }
             if here == Some(n as u64) {
-                sub.push_str(" · you're here");
+                sub.push("you're here".into());
             }
             if !on_screen {
-                sub.push_str(" · before /clear");
+                sub.push("before /clear".into());
             }
-            let mut c = Command { id: format!("prompt:{n}"), icon, title: midna_proto::prompts::key(text), sub, ..Default::default() };
-            if on_screen {
-                c.run = Some(Run::JumpPrompt { session: session.into(), n: Some(n) });
-            }
-            Some(c)
+            Some(Command {
+                id: format!("prompt:{n}"),
+                icon,
+                title: midna_proto::prompts::title(text),
+                sub: sub.join(" · "),
+                prompt: Some(PromptRow { n: Some(n), at: at.into(), images: parts.images }),
+                run: on_screen.then(|| Run::JumpPrompt { session: session.into(), n: Some(n) }),
+                ..Default::default()
+            })
         }))
         .collect()
+}
+
+/// The prompt rows that hold every word of `query` (in what was written, or `#59`), in their
+/// order, with the matched characters of each title. Prompts are long, so unlike [`search`] a
+/// word has to be there whole: scattered letters would match most of them.
+pub fn search_prompts(cmds: &[Command], query: &str) -> Vec<(Command, Vec<usize>)> {
+    cmds.iter()
+        .filter_map(|c| {
+            let t = lower_chars(&c.title);
+            let mut hits = vec![];
+            for tok in query.split_whitespace() {
+                let n = c.prompt.as_ref().and_then(|p| p.n);
+                if n.is_some_and(|n| tok == format!("#{n}")) {
+                    continue;
+                }
+                let tok = lower_chars(tok);
+                let (mut from, before) = (0, hits.len());
+                while let Some(i) = find(&t, &tok, from) {
+                    hits.extend(i..i + tok.len());
+                    from = i + tok.len();
+                }
+                if hits.len() == before {
+                    return None;
+                }
+            }
+            hits.sort_unstable();
+            hits.dedup();
+            Some((c.clone(), hits))
+        })
+        .collect()
+}
+
+/// How much of a prompt fits on its row's two lines, about.
+const PROMPT_FITS: usize = 140;
+/// What's kept before the first match when a title starts near it.
+const PROMPT_LEAD: usize = 30;
+
+/// A prompt's title as its row shows it: from the start, or from just before the first match
+/// when that would be past the row's two lines, so the row always shows why it's there.
+pub fn prompt_excerpt(title: &str, hits: &[usize]) -> (String, Vec<usize>) {
+    let chars: Vec<char> = title.chars().collect();
+    let start = match hits.first() {
+        Some(&h) if h > PROMPT_FITS - PROMPT_LEAD => {
+            let from = h - PROMPT_LEAD;
+            chars[from..h].iter().position(|c| c.is_whitespace()).map_or(from, |i| from + i + 1)
+        }
+        _ => 0,
+    };
+    // Two lines never show more than this; shaping a pasted log for them would be slow.
+    let end = chars.len().min(start + 400);
+    let cut = usize::from(start > 0);
+    let text = if start > 0 { "…" } else { "" }.chars().chain(chars[start..end].iter().copied()).collect();
+    (text, hits.iter().filter(|h| (start..end).contains(h)).map(|h| h - start + cut).collect())
 }
 
 /// Most folder completions listed.
@@ -1595,6 +1676,37 @@ mod tests {
 
     fn rows(q: &str, selected: Option<&str>) -> Vec<Command> {
         monitor_rows(q, &monitor_sessions(), selected, NOW, 0)
+    }
+
+    #[test]
+    fn prompts_are_listed_by_what_was_written() {
+        let note = |t: &str| format!("[Image #38]\nAnnotations (coordinates are percentages from the image's top-left):\n1. [x=22, y=54] {t}");
+        let long = format!("{}until the clamps fit", "why is this inlet so high ".repeat(8));
+        let mut v = json!({ "here": 2, "scrolled": false, "prompts": [
+            { "n": 1, "text": note(&long), "at": "2026-12-30T02:00:00Z", "on_screen": false },
+            { "n": 2, "text": note("Remove this"), "at": "2026-12-30T02:01:00Z", "on_screen": true },
+            { "n": 3, "text": "[Image #1]", "at": "2026-12-30T02:02:00Z", "on_screen": true },
+        ]});
+        let rows = prompt_rows("s1", Some(AgentKind::Claude), &v);
+        assert_eq!(rows.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["End of the conversation", "Image", "Remove this", &long]);
+        assert!(rows[2].sub.starts_with("#2 · ") && rows[2].sub.ends_with(" · 1 image"), "{}", rows[2].sub);
+        assert_eq!(rows.iter().filter(|r| r.sub.contains("you're here")).count(), 1, "live: only the end says so");
+        assert!(rows[3].run.is_none() && rows[3].sub.ends_with("before /clear"));
+        v["scrolled"] = json!(true);
+        let rows = prompt_rows("s1", Some(AgentKind::Claude), &v);
+        assert_eq!(rows.iter().filter(|r| r.sub.contains("you're here")).map(|r| r.id.as_str()).collect::<Vec<_>>(), ["prompt:2"]);
+
+        let found = |q: &str| search_prompts(&rows, q).into_iter().map(|(c, _)| c.id).collect::<Vec<_>>();
+        assert_eq!(found("remove"), ["prompt:2"]);
+        assert_eq!(found("this so"), ["prompt:1"], "every word");
+        assert_eq!(found("rmv"), Vec::<String>::new(), "no scattered letters");
+        assert_eq!(found("#3"), ["prompt:3"]);
+
+        let (c, hits) = search_prompts(&rows, "clamps").remove(0);
+        let (text, hits) = prompt_excerpt(&c.title, &hits);
+        assert!(text.starts_with('…') && text.chars().count() < 60, "{text}");
+        assert_eq!(hits.iter().map(|&i| text.chars().nth(i).unwrap()).collect::<String>(), "clamps");
+        assert_eq!(prompt_excerpt("Remove this", &[0, 1]), ("Remove this".into(), vec![0, 1]));
     }
 
     #[test]
