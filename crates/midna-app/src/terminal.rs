@@ -2696,8 +2696,7 @@ impl TerminalView {
                 let span = r.ok().filter(|v| v.get("kind").and_then(Value::as_str).is_some_and(|k| k != "none")).and_then(|v| {
                     let row = t.grid.get(cell.1 as usize)?;
                     let chars: Vec<char> = row.cells.iter().map(|c| c.ch).collect();
-                    let target = v.get("target").and_then(Value::as_str).filter(|_| v.get("kind").and_then(Value::as_str) == Some("url"));
-                    link_span(&chars, cell.0 as usize, target).map(|(a, b)| (cell.1 as u16, a as u16, b as u16))
+                    link_span_of(&chars, cell.0 as usize, &v).map(|(a, b)| (cell.1 as u16, a as u16, b as u16))
                 });
 
                 t.set_hover(span, cx);
@@ -3478,6 +3477,63 @@ pub fn on_update_notice(grid: &[RowData], (col, row): (i32, i32)) -> bool {
     (start..end).contains(&col) && grid.iter().skip(row + 1).take(3).any(is_rule)
 }
 
+/// Columns `(first, last)` of the `session.link_at` result `v` around `col` on one screen row.
+pub fn link_span_of(chars: &[char], col: usize, v: &Value) -> Option<(usize, usize)> {
+    let target = v.get("target").and_then(Value::as_str);
+    match v.get("kind").and_then(Value::as_str) {
+        Some("url") => link_span(chars, col, target),
+        Some("file") => target.and_then(|t| spaced_path_span(chars, col, t)).or_else(|| link_span(chars, col, None)),
+        _ => link_span(chars, col, None),
+    }
+}
+
+/// The span of a file link whose text on this row has spaces in it: the longest piece of
+/// `path` through `col`, out to the ends of its first and last words (`~` before it, `:12`
+/// after), less the brackets, quotes and punctuation around them. None when it has no spaces.
+fn spaced_path_span(chars: &[char], col: usize, path: &str) -> Option<(usize, usize)> {
+    let ws = |c: char| c.is_whitespace() || c == '\0';
+    let at = *chars.get(col)?;
+    let path: Vec<char> = path.chars().collect();
+    let runs = path.iter().enumerate().filter(|(_, c)| **c == at).map(|(p, _)| {
+        let back = (1..=col.min(p)).take_while(|&k| chars[col - k] == path[p - k]).count();
+        let on = (1..(chars.len() - col).min(path.len() - p)).take_while(|&k| chars[col + k] == path[p + k]).count();
+        (col - back, col + on)
+    });
+    let (mut first, mut last) = runs.max_by_key(|(a, b)| b - a)?;
+    while first < last && ws(chars[first]) {
+        first += 1;
+    }
+    while last > first && ws(chars[last]) {
+        last -= 1;
+    }
+    if !(first..=last).contains(&col) || !chars[first..=last].iter().any(|c| ws(*c)) {
+        return None;
+    }
+    let (mut a, mut b) = (first, last);
+    while a > 0 && !ws(chars[a - 1]) {
+        a -= 1;
+    }
+    while b + 1 < chars.len() && !ws(chars[b + 1]) {
+        b += 1;
+    }
+    while a < first && link_lead(chars[a]) {
+        a += 1;
+    }
+    while b > last && link_trail(chars[b]) {
+        b -= 1;
+    }
+    Some((a, b))
+}
+
+/// Punctuation before and after a link that isn't part of it.
+fn link_lead(c: char) -> bool {
+    matches!(c, '(' | '[' | '<' | '"' | '\'' | '`')
+}
+
+fn link_trail(c: char) -> bool {
+    matches!(c, ')' | ']' | '>' | '"' | '\'' | '`' | ',' | ';' | '.' | ':')
+}
+
 /// Columns `(first, last)` of the link around `col` on one screen row: the whitespace-
 /// delimited word, narrowed to the URL `target` when it appears there, else trimmed of the
 /// brackets, quotes and trailing punctuation the daemon's detector ignores.
@@ -3505,12 +3561,10 @@ pub fn link_span(chars: &[char], col: usize, target: Option<&str>) -> Option<(us
             }
         }
     }
-    let lead = |c: char| matches!(c, '(' | '[' | '<' | '"' | '\'' | '`');
-    let trail = |c: char| matches!(c, ')' | ']' | '>' | '"' | '\'' | '`' | ',' | ';' | '.' | ':');
-    while a < b && lead(chars[a]) {
+    while a < b && link_lead(chars[a]) {
         a += 1;
     }
-    while b > a && trail(chars[b]) {
+    while b > a && link_trail(chars[b]) {
         b -= 1;
     }
     (a <= col && col <= b).then_some((a, b))
@@ -3691,7 +3745,7 @@ fn give_credits(stream: Option<&dyn TermStream>, owed: &mut u32, n: u32) {
 mod tests {
     #[cfg(unix)]
     use super::there_editor_command;
-    use super::{caps_text, focus_to_report, give_credits, editor_command, escaped_path, key_msg, link_span, not_running_detail, on_update_notice, other_text};
+    use super::{caps_text, focus_to_report, give_credits, editor_command, escaped_path, key_msg, link_span, link_span_of, not_running_detail, on_update_notice, other_text};
     use serde_json::json;
 
     #[test]
@@ -3835,6 +3889,25 @@ mod tests {
         // An app link: the URL, not the comma after it.
         let row: Vec<char> = "open taskboard://#/?task=T6, then".chars().collect();
         assert_eq!(link_span(&row, 10, Some("taskboard://#/?task=T6")), Some((5, 26)));
+    }
+
+    #[test]
+    fn link_spans_of_paths_with_spaces() {
+        let span = |row: &str, on: &str, path: &str| {
+            let chars: Vec<char> = row.chars().collect();
+            let v = serde_json::json!({ "kind": "file", "target": path });
+            link_span_of(&chars, row.find(on).unwrap(), &v).map(|(a, b)| chars[a..=b].iter().collect::<String>())
+        };
+        let path = "/Users/me/Movies/Demo Day/a b.mp4";
+        let text = |s: &str| Some(s.to_string());
+        for on in ["/Users", " Day", "Day", "b.mp4"] {
+            assert_eq!(span("Video: /Users/me/Movies/Demo Day/a b.mp4 (four stills)", on, path), text(path), "on {on:?}");
+        }
+        assert_eq!(span("see (~/Movies/Demo Day/a b.mp4:12), ok", "Day", path), text("~/Movies/Demo Day/a b.mp4:12"));
+        // The rest of one that wrapped, and a path named without its folder.
+        assert_eq!(span("  Day/a b.mp4 ok", "Day", path), text("Day/a b.mp4"));
+        assert_eq!(span("at main.rs:3: oops", "main", "/Users/me/Demo Day/main.rs"), text("main.rs:3"));
+        assert_eq!(span("./Notes (old), then", "(old", "/x/./Notes (old)"), text("./Notes (old)"));
     }
 
     use crate::frame::{KeyAction, MOD_ALT, MOD_CTRL, MOD_SHIFT};

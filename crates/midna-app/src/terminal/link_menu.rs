@@ -14,7 +14,7 @@
 
 use super::link_preview::{self, Body, Check, Link, RunState, TermKind, Tone};
 use super::pr_status::State;
-use super::{LINE_H, PAD_X, PAD_Y, TerminalView, link_span};
+use super::{LINE_H, PAD_X, PAD_Y, TerminalView, link_span_of};
 use crate::icons::Icon;
 use crate::ide::{self, Ide};
 use crate::theme::Theme;
@@ -828,8 +828,7 @@ impl TerminalView {
     fn link_menu_show(&mut self, cell: (i32, i32), v: Value, is_dir: bool, cwd: Option<String>, apps: Vec<AppLinkActions>, cx: &mut Context<Self>) {
         let Some(row) = self.grid.get(cell.1 as usize) else { return };
         let chars: Vec<char> = row.cells.iter().map(|c| c.ch).collect();
-        let url = v.get("target").and_then(Value::as_str).filter(|_| v.get("kind").and_then(Value::as_str) == Some("url"));
-        let Some((a, b)) = link_span(&chars, cell.0 as usize, url) else { return };
+        let Some((a, b)) = link_span_of(&chars, cell.0 as usize, &v) else { return };
         let text: String = chars[a..=b].iter().collect();
         let Some(kind) = kind_of(&v, &text, is_dir) else { return };
         let kind = if kind == Kind::Session && v.get("target").and_then(Value::as_str) == Some(self.session_id.as_str()) { Kind::Me } else { kind };

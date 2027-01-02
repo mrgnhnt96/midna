@@ -764,7 +764,11 @@ impl Engine {
         }
         let (lines, at, i) = self.nearby_lines(x, y)?;
         let pwd = osc7_path(self.term.pwd().unwrap_or(""));
+        if word_gap(&lines[at], i) {
+            return None; // blank space, not one inside a path
+        }
         let joined = join_hard_wrapped(&lines, at, i);
+        let wrapped = join_word_wrapped(&lines, at, i);
         let detect = |dirs: &[&str]| {
             // A URL an app broke onto the next line itself (Claude Code does, indenting the rest).
             if let Some((joined, j)) = &joined
@@ -773,6 +777,8 @@ impl Engine {
                 return Some(link);
             }
             detect_link(&lines[at], i, dirs, &crate::schemes::app_for, tabs, patterns)
+                // A path with spaces that an app wrapped at one of them.
+                .or_else(|| wrapped.as_ref().and_then(|(text, j)| spaced_path(text, *j, dirs)))
         };
         let mut dirs = vec![pwd.as_deref().unwrap_or(""), cwd];
         if let Some(link) = detect(&dirs) {
@@ -974,6 +980,92 @@ fn join_hard_wrapped(lines: &[Vec<char>], at: usize, i: usize) -> Option<(Vec<ch
     joined.then_some((line, hit))
 }
 
+/// `lines` from the one above `lines[at]` to the one below, joined with single spaces as if the
+/// app hadn't wrapped them between words, and the index of char `i` of `lines[at]` in that.
+fn join_word_wrapped(lines: &[Vec<char>], at: usize, i: usize) -> Option<(Vec<char>, usize)> {
+    let ws = |c: &char| c.is_whitespace() || *c == '\0';
+    if lines.len() < 2 || lines.get(at)?.get(i).is_none_or(ws) {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut hit = 0;
+    for (k, l) in lines.iter().enumerate().take(at + 2).skip(at.saturating_sub(1)) {
+        let Some(a) = l.iter().position(|c| !ws(c)) else { continue };
+        let b = l.iter().rposition(|c| !ws(c)).unwrap_or(a);
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        if k == at {
+            hit = out.len() + i - a;
+        }
+        out.extend_from_slice(&l[a..=b]);
+    }
+    Some((out, hit))
+}
+
+/// Is char `i` blank space that no path can run through: not a single space between two words?
+fn word_gap(chars: &[char], i: usize) -> bool {
+    let blank = |k: usize| chars.get(k).is_none_or(|c| c.is_whitespace() || *c == '\0');
+    blank(i) && (i == 0 || blank(i - 1) || blank(i + 1))
+}
+
+/// How many words `spaced_path` may join.
+const SPACED_PATH_WORDS: usize = 12;
+
+/// The longest existing path with spaces in it that runs through char `i`, with an optional
+/// `:line[:col]`: words next to each other, one space apart (`~/Movies/Demo Day/a.mp4`).
+fn spaced_path(chars: &[char], i: usize, dirs: &[&str]) -> Option<Link> {
+    if i >= chars.len() || word_gap(chars, i) {
+        return None;
+    }
+    let ws = |k: usize| chars[k].is_whitespace();
+    // Where the words at or before the click start, and those at or after it end.
+    let (mut starts, mut ends) = (Vec::new(), Vec::new());
+    let mut k = i;
+    while starts.len() < SPACED_PATH_WORDS {
+        if k == 0 || ws(k - 1) {
+            if !ws(k) {
+                starts.push(k);
+            }
+            if k < 2 || (!ws(k) && ws(k - 2)) {
+                break;
+            }
+        }
+        k -= 1;
+    }
+    let mut k = i + 1;
+    while ends.len() < SPACED_PATH_WORDS {
+        if k == chars.len() || ws(k) {
+            if !ws(k - 1) {
+                ends.push(k);
+            }
+            if k + 1 >= chars.len() || (!ws(k - 1) && ws(k + 1)) {
+                break;
+            }
+        }
+        k += 1;
+    }
+    let mut spans: Vec<(usize, usize)> = starts.iter().flat_map(|&a| ends.iter().map(move |&b| (a, b))).collect();
+    spans.sort_by_key(|(a, b)| std::cmp::Reverse(b - a));
+    spans.into_iter().find_map(|(a, b)| {
+        let text: String = chars[a..b].iter().collect();
+        if text.split(char::is_whitespace).count() > SPACED_PATH_WORDS {
+            return None;
+        }
+        let text = text.trim_start_matches(['(', '[', '<', '"', '\'', '`', '*']);
+        // Less one closing mark at a time: a name may end in one (`Notes (old),`).
+        std::iter::successors(Some(text), |t| t.strip_suffix([')', ']', '>', '"', '\'', '`', '*', ',', ';', '.', ':'])).find_map(|t| {
+            let (path, position) = split_position(t);
+            let spaced = path.contains(char::is_whitespace) && !position.contains(char::is_whitespace);
+            if !spaced || !(path.contains(paths::SEPARATORS) || path.contains('.')) {
+                return None;
+            }
+            let mut parts = position.splitn(2, ':').map(|n| n.trim_end_matches(|c: char| !c.is_ascii_digit()).parse::<u32>().ok());
+            file_link(path, parts.next().flatten(), parts.next().flatten(), dirs)
+        })
+    })
+}
+
 /// `file://host/path` (OSC 7) -> `/path`.
 fn osc7_path(pwd: &str) -> Option<String> {
     if pwd.is_empty() {
@@ -1007,8 +1099,11 @@ fn percent_decode(s: &str) -> String {
 /// scheme opens (`schemes::app_for`); `tabs` are the terminals a word can name (`tab_ref`);
 /// `patterns` are the `terminal.link_patterns` rules that apply in this terminal.
 pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&str) -> Option<String>, tabs: &[TabKey], patterns: &[LinkPattern]) -> Option<Link> {
-    if i >= chars.len() || chars[i].is_whitespace() {
+    if i >= chars.len() {
         return None;
+    }
+    if chars[i].is_whitespace() {
+        return spaced_path(chars, i, dirs);
     }
     let mut a = i;
     while a > 0 && !chars[a - 1].is_whitespace() {
@@ -1071,8 +1166,14 @@ pub fn detect_link(chars: &[char], i: usize, dirs: &[&str], app_for: &dyn Fn(&st
             });
         }
     }
-    // File paths, optionally with :line[:col].
-    if t.is_empty() || t.contains("://") {
+    // File paths, optionally with :line[:col]. One with spaces first: it's the longer one.
+    if t.contains("://") {
+        return None;
+    }
+    if let Some(file) = spaced_path(chars, i, dirs) {
+        return Some(file);
+    }
+    if t.is_empty() {
         return None;
     }
     let (path, position) = split_position(t);
@@ -1658,6 +1759,52 @@ mod tests {
         let mut e = Engine::new(200, 4, None);
         e.feed(format!("at {file}:12:5: oops").as_bytes(), 1);
         assert_eq!(e.link_at(9, 0, "/", &[], &[]), Some(Link::File { path: file, line: Some(12), column: Some(5) }));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn paths_with_spaces() {
+        let dir = std::env::temp_dir().join(format!("midna-spaced-{}", std::process::id()));
+        let day = dir.join("Demo Day").join("2027-01-01");
+        std::fs::create_dir_all(&day).unwrap();
+        std::fs::create_dir_all(dir.join("Notes (old)")).unwrap();
+        std::fs::create_dir_all(dir.join("Demo")).unwrap();
+        for f in ["arc demo.mp4", "main.rs"] {
+            std::fs::write(day.join(f), "x").unwrap();
+        }
+        let d = dir.to_str().unwrap();
+        let file = |p: std::path::PathBuf, line, column| Some(Link::File { path: p.to_string_lossy().into(), line, column });
+        let at = |s: &str, on: &str| detect_link(&s.chars().collect::<Vec<_>>(), s.find(on).unwrap(), &[d], &no_apps, &[], &[]);
+        let video = day.join("arc demo.mp4");
+        let text = format!("Video: {} (four stills are in the same folder)", video.display());
+        // From any word of it, and the spaces between; `Demo` is a folder too, but shorter.
+        for on in ["Demo Day", " Day", "Day", "arc", " demo", "demo.mp4"] {
+            assert_eq!(at(&text, on), file(video.clone(), None, None), "on {on:?}");
+        }
+        for on in ["Video", " (four", "(four", "stills", "same"] {
+            assert_eq!(at(&text, on), None, "on {on:?}");
+        }
+        // Relative, quoted, with a position; the words after it aren't part of it.
+        let text = "see `Demo Day/2027-01-01/main.rs:12:5`: it broke";
+        let named = dir.join("Demo Day/2027-01-01/main.rs");
+        assert_eq!(at(text, "Day"), file(named, Some(12), Some(5)));
+        assert_eq!(at(text, "it"), None);
+        assert_eq!(at("open ./Notes (old), then", "(old"), file(dir.join("./Notes (old)"), None, None));
+        // A path without spaces is still itself, and a missing one is text.
+        assert_eq!(at("./Demo and more", "./"), file(dir.join("./Demo"), None, None));
+        assert_eq!(at("Demo Day/gone.mp4", "Day"), None);
+        // More than one space apart: columns, not one name.
+        assert_eq!(at("./Demo  Day/2027-01-01", "Day"), None);
+        // Wrapped by the app at the space.
+        let (first, rest) = (format!("  Video: {d}/Demo"), "  Day/2027-01-01/arc demo.mp4 ok");
+        std::fs::remove_dir(dir.join("Demo")).unwrap();
+        let mut e = Engine::new(first.len() as u16 + 3, 6, None);
+        e.feed(format!("{first}\r\n{rest}").as_bytes(), 1);
+        let want = file(std::path::PathBuf::from(format!("{d}/Demo Day/2027-01-01/arc demo.mp4")), None, None);
+        assert_eq!(e.link_at(12, 0, "/", &[], &[]), want);
+        assert_eq!(e.link_at(3, 1, "/", &[], &[]), want);
+        assert_eq!(e.link_at(3, 0, "/", &[], &[]), None);
+        assert_eq!(e.link_at(3, 4, "/", &[], &[]), None);
         let _ = std::fs::remove_dir_all(dir);
     }
 
